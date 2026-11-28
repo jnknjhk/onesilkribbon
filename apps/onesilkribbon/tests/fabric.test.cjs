@@ -96,6 +96,27 @@ test('fabric descriptions and filter slugs stay consistent', () => {
   assert.equal(fabric.fabricFilterSlug('Crêpe de Chine'), 'crepe-de-chine')
   assert.equal(fabric.fabricFilterSlug('Bridal & Décor'), 'bridal-decor')
   assert.equal(fabric.fabricFilterSlug('19 momme'), '19-momme')
+  assert.equal(fabric.fabricFilterSlug('中国红'), '中国红')
+  assert.equal(fabric.fabricFilterSlug('孔雀蓝'), '孔雀蓝')
+})
+
+test('fabric colour filters keep non-Latin colour names distinct', () => {
+  const chineseProduct = {
+    ...product,
+    id: 'chinese-product',
+    slug: 'chinese-product',
+    attribute_config: [{ name: 'Colour', options: ['中国红', '孔雀蓝'] }],
+  }
+  const chineseSkus = [
+    { id: 'cn-red', colour: '中国红', colour_hex: '#C3272B', price_gbp: '14.99', stock_qty: 999, is_active: true },
+    { id: 'cn-blue', colour: '孔雀蓝', colour_hex: '#0F7C8C', price_gbp: '14.99', stock_qty: 999, is_active: true },
+  ]
+  const products = [fabric.fabricView(chineseProduct, chineseSkus)]
+  const options = fabric.buildFabricFilters(products)
+  assert.equal(options.colours.length, 2)
+  assert.deepEqual(options.colours.map(item => item.id).sort(), ['中国红', '孔雀蓝'].sort())
+  assert.deepEqual(fabric.filterFabricProducts(products, { colour: '中国红' }).map(item => item.id), ['chinese-product'])
+  assert.deepEqual(fabric.filterFabricProducts(products, { colour: '孔雀蓝' }).map(item => item.id), ['chinese-product'])
 })
 
 test('momme parsing rejects ranges, approximations and unrelated units', () => {

@@ -103,7 +103,7 @@ export default function MediaPicker({ open, onClose, multiple = false, namespace
             onClick={() => fileRef.current?.click()} disabled={uploading}>
             <Icon name={uploading ? 'clock' : 'upload'} size={28} />
             <span style={{ color: 'var(--text-2)', fontSize: 14 }}>{uploading ? '上传中…' : multiple ? '点击选择图片（可多选）' : '点击选择图片'}</span>
-            <span>会自动压缩，手机原图也可以直接传</span>
+            <span>{namespace === 'product' ? '保留原图，单张最大 4 MiB' : '会自动压缩，手机原图也可以直接传'}</span>
           </button>
           <input ref={fileRef} type="file" accept={ACCEPT} multiple={multiple} onChange={upload} style={{ display: 'none' }} />
         </div>

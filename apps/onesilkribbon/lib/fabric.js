@@ -191,19 +191,21 @@ const colourName = sku => explicitColour(sku) || 'Natural'
 
 export const fabricSkuColour = sku => explicitColour(sku)
 
+const fabricColourOptions = product => {
+  const attribute = (Array.isArray(product?.attribute_config) ? product.attribute_config : [])
+    .find(item => /^(colou?r|颜色)$/i.test(cleanText(item?.name)))
+  return Array.isArray(attribute?.options) ? attribute.options : []
+}
+
 // Same-price SKUs come back from the database in physical row order, which for
 // a large colour range can start in the middle. Show the merchant's configured
 // colour order instead, falling back to a natural sort for unlisted colours.
 export function orderFabricSkus(product, skus = []) {
-  const configured = (Array.isArray(product?.attribute_config) ? product.attribute_config : [])
-    .find(attribute => /^(colou?r|颜色)$/i.test(cleanText(attribute?.name)))
   const optionOrder = new Map()
-  if (Array.isArray(configured?.options)) {
-    configured.options.forEach((option, index) => {
-      const value = cleanText(option && typeof option === 'object' ? option.value : option)
-      if (value && !optionOrder.has(value)) optionOrder.set(value, index)
-    })
-  }
+  fabricColourOptions(product).forEach((option, index) => {
+    const value = cleanText(option && typeof option === 'object' ? option.value : option)
+    if (value && !optionOrder.has(value)) optionOrder.set(value, index)
+  })
   return (Array.isArray(skus) ? skus : [])
     .map((sku, index) => ({ sku, index, name: colourName(sku) }))
     .sort((a, b) => {
@@ -262,18 +264,27 @@ export function fabricView(product, skus = []) {
   )
   const colours = []
   const seen = new Set()
+  const optionImages = new Map()
+  for (const option of fabricColourOptions(product)) {
+    const key = cleanText(option?.value).toLowerCase()
+    const image = typeof option?.image === 'string' ? option.image.trim() : ''
+    if (key && image && !optionImages.has(key)) optionImages.set(key, image)
+  }
   for (const sku of activeSkus) {
     const name = colourName(sku)
     const key = name.toLowerCase()
     if (seen.has(key)) continue
     seen.add(key)
+    const skuImage = Array.isArray(sku.images)
+      ? sku.images.find(image => typeof image === 'string' && image.trim())?.trim()
+      : null
     colours.push({
       skuId: sku.id,
       name,
       hex: colourHex(sku.colour_hex),
       price: Number(sku.price_gbp),
       stock: Number.isSafeInteger(Number(sku.stock_qty)) ? Number(sku.stock_qty) : 0,
-      image: Array.isArray(sku.images) ? sku.images.find(Boolean) || null : null,
+      image: skuImage || optionImages.get(key) || null,
     })
   }
 

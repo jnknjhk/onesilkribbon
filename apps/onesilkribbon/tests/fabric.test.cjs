@@ -62,6 +62,28 @@ test('fabric view reads type, weight, width, use, group and max continuous cut',
   assert.equal(fabric.fabricMaxCutM(product), 12)
 })
 
+test('fabric colour images prefer the SKU photo, then the matching colour option photo', () => {
+  const photographed = {
+    ...product,
+    attribute_config: [
+      { name: 'Width', options: [{ value: 'Matte', image: '/width.jpg' }] },
+      { name: '颜色', options: [
+        { value: 'Pearl White', image: '/pearl-option.jpg' },
+        { value: ' oyster ', image: ' /oyster-option.jpg ' },
+        'Matte',
+      ] },
+    ],
+  }
+  const variants = [
+    { ...skus[0], images: ['', '/pearl-sku.jpg'] },
+    { ...skus[1], images: [' '] },
+    { ...skus[2], colour: 'Matte', is_active: true },
+  ]
+  assert.deepEqual(fabric.fabricView(photographed, variants).fabric.colours.map(({ image }) => image), [
+    '/pearl-sku.jpg', '/oyster-option.jpg', null,
+  ])
+})
+
 test('maximum continuous cut accepts only a complete positive integer metres value', () => {
   const valid = ['5', '5 m', '5m', '5 metres', '5 metre', '5 meters', '5 meter', '5 M', '5 米', '05']
   for (const value of valid) assert.equal(fabric.parseFabricMaxCut(value), 5, value)

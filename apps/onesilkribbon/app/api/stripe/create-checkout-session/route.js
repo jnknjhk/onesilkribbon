@@ -48,7 +48,7 @@ export async function POST(req) {
       expires_at: expiresAt,
       line_items: [{ price_data: { currency: 'gbp', unit_amount: gbpToPence(totals.total),
         product_data: { name: 'One Silk Ribbon Order',
-          description: lineItems.map(i => `${i.name} ×${i.qty}`).join(', ').slice(0, 500) } }, quantity: 1 }],
+          description: lineItems.map(i => `${i.unit === 'm' && i.skuDesc ? `${i.name} — ${i.skuDesc}` : i.name} ×${i.qty}`).join(', ').slice(0, 500) } }, quantity: 1 }],
       success_url: `${process.env.NEXT_PUBLIC_SITE_URL}/api/payment-confirmation?order=${orderNumber}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${process.env.NEXT_PUBLIC_SITE_URL}/api/stripe/cancel?order=${encodeURIComponent(orderNumber)}&proof=${encodeURIComponent(createCancelProof(orderNumber))}`,
       metadata: { orderNumber, couponCode: totals.couponCode || '' },

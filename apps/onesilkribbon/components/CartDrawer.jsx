@@ -1,6 +1,7 @@
 'use client'
 import React from 'react'
 import { useCart, basketQuantityLimit } from '@/lib/cart'
+import { fabricCartItemDescription } from '@/lib/fabric'
 import { formatGBP, calculateTotals, shippingSettingsFromApi } from '@/lib/pricing'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -164,7 +165,7 @@ function CartItem({ item, onRemove, onQtyChange }) {
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <p style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 400, marginBottom: 4, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</p>
-        <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 10, letterSpacing: '0.04em' }}>{item.skuDesc}</p>
+        <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 10, letterSpacing: '0.04em' }}>{fabricCartItemDescription(item)}</p>
         <div className="cart-item-controls" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div className="cart-quantity" style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--warm)' }}>
             <button aria-label={`Decrease quantity of ${item.name}`} onClick={() => onQtyChange(item.qty - 1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>

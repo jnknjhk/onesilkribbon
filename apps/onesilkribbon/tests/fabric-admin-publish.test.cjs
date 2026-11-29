@@ -9,7 +9,7 @@ const load = (file, bindings, names) => {
   return new Function(...Object.keys(bindings), `${source};return {${names}}`)(...Object.values(bindings))
 }
 
-const fabric = load('lib/fabric.js', {}, 'FABRIC_COLLECTION,fabricPublishErrors,normalizeFabricDraftSkus')
+const fabric = load('lib/fabric.js', {}, 'FABRIC_COLLECTION,fabricPublishErrors,normalizeFabricDraftSkus,normalizeFabricSpecifications')
 const { parseStockQuantity } = load('admin/lib/stock-quantity.js', {}, 'parseStockQuantity')
 
 const validSpecifications = [
@@ -180,7 +180,7 @@ test('an existing published fabric updated without fields is validated before wr
   const response = await POST(request(body))
   assert.equal(response.status, 400)
   const payload = await response.json()
-  assert.ok(payload.fields.includes('面料品类 Fabric type（例如 Silk Chiffon、Silk Charmeuse 或 Crêpe de Chine）'))
+  assert.ok(payload.fields.includes('面料品类 Fabric type（请选择：Crêpe Satin、Crêpe de Chine、Chiffon 或 Georgette）'))
   assert.ok(payload.fields.includes('织法 Weave'))
   assert.equal(calls.length, 0)
 })
@@ -263,6 +263,53 @@ test('publishing a fabric with an explicitly empty specification array is reject
   const payload = await response.json()
   assert.ok(payload.fields.some(field => field.includes('Fabric type')))
   assert.equal(calls.length, 0)
+})
+
+test('a recognised legacy Fabric type is saved in its standard English form', async () => {
+  const { POST, calls } = api()
+  const body = {
+    ...validBody,
+    product: {
+      ...validBody.product,
+      specifications: validSpecifications.map(spec =>
+        spec.key === 'Fabric type' ? { ...spec, value: '真丝双绉' } : spec
+      ),
+    },
+  }
+  const response = await POST(request(body))
+  assert.equal(response.status, 200)
+  assert.equal(calls.length, 1)
+  assert.deepEqual(
+    calls[0].args.p_product.specifications.find(spec => spec.key === 'Fabric type'),
+    { key: 'Fabric type', value: 'Crêpe de Chine' },
+  )
+})
+
+test('an unrecognised Fabric type cannot be published but may stay as a draft', async () => {
+  const body = {
+    ...validBody,
+    product: {
+      ...validBody.product,
+      specifications: validSpecifications.map(spec =>
+        spec.key === 'Fabric type' ? { ...spec, value: 'Charmeuse' } : spec
+      ),
+    },
+  }
+  const publish = api()
+  const response = await publish.POST(request(body))
+  assert.equal(response.status, 400)
+  const payload = await response.json()
+  assert.ok(payload.fields.some(field => field.includes('无法识别')))
+  assert.equal(publish.calls.length, 0)
+
+  const draft = api()
+  const draftResponse = await draft.POST(request({ ...body, product: { ...body.product, is_active: false } }))
+  assert.equal(draftResponse.status, 200)
+  assert.equal(draft.calls.length, 1)
+  assert.equal(
+    draft.calls[0].args.p_product.specifications.find(spec => spec.key === 'Fabric type').value,
+    'Charmeuse',
+  )
 })
 
 test('an update that omits specifications validates and saves the retained old array', async () => {

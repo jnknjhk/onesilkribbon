@@ -7,11 +7,13 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'fabric.js'), '
   .replace(/^import .*$/gm, '')
   .replace(/^export /gm, '')
 const fabric = new Function(`${source};return {
-  FABRIC_COLLECTION,FABRIC_WEIGHT_GROUPS,fabricView,fabricQuantityError,fabricQuantityLimit,
+  FABRIC_COLLECTION,FABRIC_WEIGHT_GROUPS,FABRIC_TYPE_OPTIONS,FABRIC_TYPE_UNCERTAIN,FABRIC_COLOUR_NAMES,
+  fabricView,fabricQuantityError,fabricQuantityLimit,
   fabricSkuDescription,fabricFilterSlug,buildFabricFilters,filterFabricProducts,fabricDraftTemplate,
   fabricSpecRows,fabricType,fabricWeight,fabricWidth,fabricUses,fabricMaxCutM,parseFabricMaxCut,
   fabricMomme,parseFabricMomme,fabricWeightGroup,fabricPublishErrors,normalizeFabricDraftSkus,
-  orderFabricSkus
+  orderFabricSkus,canonicalFabricType,fabricTypeDisplay,fabricTypeFilterIds,normalizeFabricSpecifications,
+  fabricColourDisplayName,fabricColourNameDuplicates,fabricCartItemDescription
 }`)()
 
 const product = {
@@ -122,7 +124,7 @@ test('fabric descriptions and filter slugs stay consistent', () => {
   assert.equal(fabric.fabricFilterSlug('孔雀蓝'), '孔雀蓝')
 })
 
-test('fabric colour filters keep non-Latin colour names distinct', () => {
+test('fabric colours display in English but keep their raw name and SKU link', () => {
   const chineseProduct = {
     ...product,
     id: 'chinese-product',
@@ -133,12 +135,105 @@ test('fabric colour filters keep non-Latin colour names distinct', () => {
     { id: 'cn-red', colour: '中国红', colour_hex: '#C3272B', price_gbp: '14.99', stock_qty: 999, is_active: true },
     { id: 'cn-blue', colour: '孔雀蓝', colour_hex: '#0F7C8C', price_gbp: '14.99', stock_qty: 999, is_active: true },
   ]
-  const products = [fabric.fabricView(chineseProduct, chineseSkus)]
+  const view = fabric.fabricView(chineseProduct, chineseSkus)
+  assert.deepEqual(view.fabric.colours.map(item => item.name), ['China Red', 'Peacock Blue'])
+  assert.deepEqual(view.fabric.colours.map(item => item.rawName), ['中国红', '孔雀蓝'])
+  assert.deepEqual(view.fabric.colours.map(item => item.skuId), ['cn-red', 'cn-blue'])
+  assert.equal(fabric.fabricSkuDescription(chineseProduct, chineseSkus[0]), 'China Red · 114 cm wide · sold by the metre')
+  assert.equal(
+    fabric.fabricCartItemDescription({ unit: 'm', skuDesc: '中国红 · 114 cm wide · sold by the metre' }),
+    'China Red · 114 cm wide · sold by the metre',
+  )
+  assert.equal(fabric.fabricCartItemDescription({ skuDesc: '2mm · Pearl White' }), '2mm · Pearl White')
+
+  const products = [view]
   const options = fabric.buildFabricFilters(products)
   assert.equal(options.colours.length, 2)
-  assert.deepEqual(options.colours.map(item => item.id).sort(), ['中国红', '孔雀蓝'].sort())
+  assert.deepEqual(options.colours.map(item => item.id).sort(), ['china-red', 'peacock-blue'].sort())
+  assert.deepEqual(options.colours.map(item => item.label).sort(), ['China Red', 'Peacock Blue'].sort())
+  assert.ok(options.colours.every(item => item.legacyIds.length === 1))
   assert.deepEqual(fabric.filterFabricProducts(products, { colour: '中国红' }).map(item => item.id), ['chinese-product'])
   assert.deepEqual(fabric.filterFabricProducts(products, { colour: '孔雀蓝' }).map(item => item.id), ['chinese-product'])
+  assert.deepEqual(fabric.filterFabricProducts(products, { colour: 'china-red' }).map(item => item.id), ['chinese-product'])
+  assert.deepEqual(fabric.filterFabricProducts(products, { colour: 'peacock-blue' }).map(item => item.id), ['chinese-product'])
+})
+
+test('the silk fabric colour table is complete, unique and confirmed', () => {
+  assert.equal(fabric.FABRIC_COLOUR_NAMES.length, 130)
+  assert.deepEqual(fabric.fabricColourNameDuplicates(), [])
+  assert.equal(new Set(fabric.FABRIC_COLOUR_NAMES.map(entry => entry.english.toLowerCase())).size, 130)
+  assert.equal(fabric.fabricColourDisplayName('中国红'), 'China Red')
+  assert.equal(fabric.fabricColourDisplayName('孔雀蓝'), 'Peacock Blue')
+  assert.equal(fabric.fabricColourDisplayName('荷粉色'), 'Lotus Pink')
+  assert.equal(fabric.fabricColourDisplayName('37#'), 'Shade 37')
+  assert.equal(fabric.fabricColourDisplayName('Not mapped'), 'Not mapped')
+  assert.ok(fabric.FABRIC_COLOUR_NAMES.every(entry => entry.needsReview === false))
+  assert.ok(fabric.FABRIC_COLOUR_NAMES.every(entry => entry.english && typeof entry.needsReview === 'boolean'))
+})
+
+test('legacy and standard fabric type values collapse to one filter type', () => {
+  assert.equal(fabric.canonicalFabricType('真丝素绉缎'), 'Crêpe Satin')
+  assert.equal(fabric.canonicalFabricType('Crêpe Satin'), 'Crêpe Satin')
+  assert.equal(fabric.canonicalFabricType('Silk Crepe Satin'), 'Crêpe Satin')
+  assert.equal(fabric.canonicalFabricType('真丝双绉'), 'Crêpe de Chine')
+  assert.equal(fabric.canonicalFabricType('Silk Chiffon'), 'Chiffon')
+  assert.equal(fabric.canonicalFabricType('乔其纱'), 'Georgette')
+  assert.equal(fabric.canonicalFabricType('Charmeuse'), '')
+  assert.deepEqual(fabric.FABRIC_TYPE_UNCERTAIN, ['Charmeuse', 'Silk Charmeuse', '真丝缎面', '缎面'])
+  assert.deepEqual(fabric.FABRIC_TYPE_OPTIONS.map(option => option.value),
+    ['Crêpe Satin', 'Crêpe de Chine', 'Chiffon', 'Georgette'])
+  assert.ok(fabric.FABRIC_TYPE_OPTIONS.every(option =>
+    /[一-鿿]/.test(option.label) && option.label.includes(option.value)))
+
+  const legacyProduct = {
+    ...withSpec('Fabric type', '真丝素绉缎'),
+    id: 'legacy-type',
+    slug: 'legacy-type',
+  }
+  const legacy = fabric.fabricView(legacyProduct, skus)
+  const modern = fabric.fabricView(withSpec('Fabric type', 'Silk Crepe Satin'), skus)
+  const options = fabric.buildFabricFilters([legacy, modern])
+  assert.equal(options.types.length, 1)
+  assert.equal(options.types[0].id, 'crepe-satin')
+  assert.equal(options.types[0].label, 'Crêpe Satin')
+  assert.equal(options.types[0].count, 2)
+  assert.ok(options.types[0].legacyIds.includes('真丝素绉缎'))
+  assert.deepEqual(fabric.filterFabricProducts([legacy, modern], { type: '真丝素绉缎' }).map(item => item.id),
+    ['legacy-type', 'fabric-product'])
+  assert.deepEqual(fabric.filterFabricProducts([legacy, modern], { type: 'silk-crepe-satin' }).map(item => item.id),
+    ['legacy-type', 'fabric-product'])
+  assert.equal(fabric.fabricType(legacyProduct), 'Crêpe Satin')
+})
+
+test('publishing an unrecognised fabric type asks for a standard type', () => {
+  assert.match(fabric.fabricPublishErrors(withSpec('Fabric type', 'Charmeuse'), skus)[0], /无法识别/)
+  assert.deepEqual(fabric.fabricPublishErrors(withSpec('Fabric type', 'Silk Crepe Satin'), skus), [])
+  assert.deepEqual(fabric.fabricPublishErrors(withSpec('Fabric type', '真丝素绉缎'), skus), [])
+  assert.equal(fabric.fabricType(withSpec('Fabric type', '真丝素绉缎')), 'Crêpe Satin')
+  assert.deepEqual(
+    fabric.normalizeFabricSpecifications([{ key: '面料类型', value: '真丝双绉' }]),
+    [{ key: 'Fabric type', value: 'Crêpe de Chine' }],
+  )
+  assert.deepEqual(
+    fabric.normalizeFabricSpecifications([{ key: 'Fabric type', value: 'Charmeuse' }]),
+    [{ key: 'Fabric type', value: 'Charmeuse' }],
+  )
+})
+
+test('weight filters only list tiers represented by public products', () => {
+  const onlyMedium = [fabric.fabricView(withSpec('Weight', '16 momme'), skus)]
+  const options = fabric.buildFabricFilters(onlyMedium)
+  assert.deepEqual(options.weights.map(item => item.id), ['medium'])
+  assert.deepEqual(options.weights.map(item => item.count), [1])
+  assert.deepEqual(fabric.filterFabricProducts(onlyMedium, { weight: 'lightweight' }), [])
+  assert.deepEqual(fabric.filterFabricProducts(onlyMedium, { weight: 'medium' }).map(item => item.id), ['fabric-product'])
+})
+
+test('the admin fabric type field renders a bilingual standard dropdown', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'admin', 'pages', 'products', 'ProductSpecificationsCard.jsx'), 'utf8')
+  assert.match(source, /FABRIC_TYPE_OPTIONS/)
+  assert.match(source, /<Select/)
+  assert.match(source, /canonicalFabricType/)
 })
 
 test('momme parsing rejects ranges, approximations and unrelated units', () => {
@@ -287,7 +382,7 @@ test('fabric colour filters sort numeric labels naturally', () => {
 test('fabric publish validation reports every missing field and sellable SKU failure', () => {
   assert.deepEqual(fabric.fabricPublishErrors(product, skus), [])
   assert.deepEqual(fabric.fabricPublishErrors({ ...product, specifications: [] }, skus), [
-    '面料品类 Fabric type（例如 Silk Chiffon、Silk Charmeuse 或 Crêpe de Chine）',
+    '面料品类 Fabric type（请选择：Crêpe Satin、Crêpe de Chine、Chiffon 或 Georgette）',
     '织法 Weave',
     '姆米 Weight（例如 19 momme）',
     '门幅 Width',

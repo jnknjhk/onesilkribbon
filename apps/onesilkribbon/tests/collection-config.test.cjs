@@ -41,3 +41,13 @@ test('storefront and home page consume the shared directory instead of local lis
   assert.doesNotMatch(read('app/HomeClient.jsx'), /const COLLECTIONS = \[/)
   assert.match(read('admin/site-config.js'), /COLLECTIONS\.map/)
 })
+
+test('silk fabric copy does not promise fabric types that are not published', () => {
+  const fabricMeta = COLLECTION_META['silk-fabric']
+  assert.doesNotMatch(fabricMeta.seoTitle, /chiffon|charmeuse/i)
+  assert.doesNotMatch(fabricMeta.desc, /chiffon|charmeuse/i)
+  assert.doesNotMatch(read('lib/storefront-nav.js'), /Chiffon, crêpe, charmeuse/i)
+  const collectionClient = read('components/fabric/FabricCollectionClient.jsx')
+  assert.doesNotMatch(collectionClient, /chiffon, crêpe, charmeuse/i)
+  assert.match(collectionClient, /options\.types\.slice/)
+})

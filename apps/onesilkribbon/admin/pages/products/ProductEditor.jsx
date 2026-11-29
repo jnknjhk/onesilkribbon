@@ -221,7 +221,7 @@ export default function ProductEditor({ product, initialSkus, onSaved }) {
             fabricMode={form.collection === FABRIC_COLLECTION}
             deletedSkuIds={deletedSkuIds} onUpdate={updateSku} onUpdateAttr={updateSkuAttr}
             onRemove={removeSku} onAdd={addSku} onBatch={() => setBatchOpen(true)} />
-          <ProductSpecificationsCard specifications={specifications} setSpecifications={setSpecifications} />
+          <ProductSpecificationsCard specifications={specifications} setSpecifications={setSpecifications} collection={form.collection} />
         </div>
 
         <ProductSidebar form={form} setForm={setForm} onCollectionChange={selectCollection} cfg={cfg} isNew={isNew} product={product}

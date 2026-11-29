@@ -11,7 +11,7 @@ import { parseStockQuantity } from '../lib/stock-quantity'
 import { revalidateCatalog } from '../lib/revalidate'
 import { recordAdminAction } from '../lib/audit'
 import { canAccessInternalProductNames } from '../lib/internal-product-names'
-import { FABRIC_COLLECTION, fabricPublishErrors, normalizeFabricDraftSkus } from '@/lib/fabric'
+import { FABRIC_COLLECTION, fabricPublishErrors, normalizeFabricDraftSkus, normalizeFabricSpecifications } from '@/lib/fabric'
 
 const DEFAULT_LOW_STOCK = 3
 
@@ -277,14 +277,20 @@ export async function POST(req) {
       const effectiveSpecifications = hasSpecifications
         ? product.specifications
         : (existingProduct?.specifications ?? [])
+      const isFabric = effectiveCollection === FABRIC_COLLECTION
+      // Recognised legacy Fabric type values are stored in their standard
+      // English form; unrecognised values stay untouched so publication can
+      // point the merchant at the dropdown.
+      const normalizedSpecifications = isFabric
+        ? normalizeFabricSpecifications(effectiveSpecifications)
+        : effectiveSpecifications
       const effectiveProduct = {
         ...(existingProduct || {}),
         ...product,
         collection: effectiveCollection,
         is_active: effectiveActive,
-        specifications: effectiveSpecifications,
+        specifications: normalizedSpecifications,
       }
-      const isFabric = effectiveCollection === FABRIC_COLLECTION
       const fabricDraft = isFabric && !effectiveActive
       const normalizedSkus = fabricDraft ? normalizeFabricDraftSkus(skus) : skus
 
@@ -346,7 +352,7 @@ export async function POST(req) {
           }
       if (hasSpecifications || !existingProduct || existingProduct.specifications == null ||
           Array.isArray(existingProduct.specifications)) {
-        rpcProduct.specifications = Array.isArray(effectiveSpecifications) ? effectiveSpecifications : []
+        rpcProduct.specifications = Array.isArray(normalizedSpecifications) ? normalizedSpecifications : []
       }
       const { data, error } = await supabase.rpc('admin_save_product', {
         p_product: rpcProduct,

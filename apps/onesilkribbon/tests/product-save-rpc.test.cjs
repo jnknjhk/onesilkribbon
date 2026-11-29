@@ -20,7 +20,7 @@ const fabric = (() => {
     'utf8'
   ).replace(/^export /gm, '')
   return new Function(
-    fabricSource + ';return { FABRIC_COLLECTION, fabricPublishErrors, normalizeFabricDraftSkus }'
+    fabricSource + ';return { FABRIC_COLLECTION, fabricPublishErrors, normalizeFabricDraftSkus, normalizeFabricSpecifications }'
   )()
 })()
 
@@ -29,7 +29,7 @@ function compile({ rpc, from }) {
     'supabase', 'verifyAdmin', 'errorResponse', 'parseStockQuantity',
     'cleanSearch', 'pageRange', 'readSettings', 'revalidateCatalog',
     'isMissingRpc', 'recordAdminAction',
-    'FABRIC_COLLECTION', 'fabricPublishErrors', 'normalizeFabricDraftSkus',
+    'FABRIC_COLLECTION', 'fabricPublishErrors', 'normalizeFabricDraftSkus', 'normalizeFabricSpecifications',
     source + ';return { POST }'
   )(
     { rpc, from },
@@ -44,7 +44,8 @@ function compile({ rpc, from }) {
     async () => {},
     fabric.FABRIC_COLLECTION,
     fabric.fabricPublishErrors,
-    fabric.normalizeFabricDraftSkus
+    fabric.normalizeFabricDraftSkus,
+    fabric.normalizeFabricSpecifications
   )
 }
 

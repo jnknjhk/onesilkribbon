@@ -20,12 +20,22 @@ function FabricMedia({ src, alt, sizes, className = '' }) {
 export default function FabricCollectionClient({ products = [] }) {
   const fabricProducts = useMemo(() => (products || []).filter(product => product.fabric), [products])
   const options = useMemo(() => buildFabricFilters(fabricProducts), [fabricProducts])
+  const aliases = useMemo(() => {
+    const map = { type: new Map(), use: new Map(), weight: new Map(), colour: new Map() }
+    for (const item of options.types) {
+      for (const id of item.legacyIds || []) map.type.set(id, item.id)
+    }
+    for (const item of options.colours) {
+      for (const id of item.legacyIds || []) map.colour.set(id, item.id)
+    }
+    return map
+  }, [options])
   const valid = useMemo(() => ({
-    type: new Set(options.types.map(item => item.id)),
+    type: new Set([...options.types.map(item => item.id), ...aliases.type.keys()]),
     use: new Set(options.uses.map(item => item.id)),
     weight: new Set(options.weights.map(item => item.id)),
-    colour: new Set(options.colours.map(item => item.id)),
-  }), [options])
+    colour: new Set([...options.colours.map(item => item.id), ...aliases.colour.keys()]),
+  }), [options, aliases])
   const [filters, setFilters] = useState(EMPTY)
 
   useEffect(() => {
@@ -33,7 +43,8 @@ export default function FabricCollectionClient({ products = [] }) {
       const params = new URLSearchParams(window.location.search)
       const next = { ...EMPTY }
       for (const key of Object.keys(EMPTY)) {
-        const value = params.get(key) || ''
+        let value = params.get(key) || ''
+        if (value && aliases[key]?.has(value)) value = aliases[key].get(value)
         if (value && valid[key].has(value)) next[key] = value
       }
       setFilters(next)
@@ -41,7 +52,7 @@ export default function FabricCollectionClient({ products = [] }) {
     read()
     window.addEventListener('popstate', read)
     return () => window.removeEventListener('popstate', read)
-  }, [valid])
+  }, [valid, aliases])
 
   const filtered = useMemo(() => filterFabricProducts(fabricProducts, filters), [fabricProducts, filters])
 
@@ -92,17 +103,22 @@ export default function FabricCollectionClient({ products = [] }) {
             <a className="fabric-way-card" href="#by-type">
               <span>01</span>
               <strong>By Fabric Type</strong>
-              <small>{options.types.length} types · chiffon, crêpe, charmeuse</small>
+              <small>
+                {options.types.length} {options.types.length === 1 ? 'type' : 'types'}
+                {options.types.length > 0
+                  ? ` · ${options.types.slice(0, 3).map(type => type.label).join(', ')}${options.types.length > 3 ? ` +${options.types.length - 3}` : ''}`
+                  : ''}
+              </small>
             </a>
             <a className="fabric-way-card" href="#by-use">
               <span>02</span>
               <strong>By Use</strong>
-              <small>{options.uses.length} ways to make</small>
+              <small>{options.uses.length} {options.uses.length === 1 ? 'way' : 'ways'} to make</small>
             </a>
             <a className="fabric-way-card" href="#by-weight">
               <span>03</span>
               <strong>By Weight</strong>
-              <small>{options.weights.length} weights in momme</small>
+              <small>{options.weights.length} {options.weights.length === 1 ? 'weight' : 'weights'} in momme</small>
             </a>
           </div>
         </section>

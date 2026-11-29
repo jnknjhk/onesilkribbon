@@ -1,6 +1,6 @@
 // Storefront navigation for the live catalogue.
-// Only collections with purchasable products belong here; preview-only rooms
-// (fabric by the metre, pillowcases, masks, scrunchies) stay out of production.
+// The fabric group appears only when shopGroupsFor(true) confirms an active
+// fabric product; preview-only rooms (pillowcases, masks, scrunchies) stay out.
 export const RIBBON_HOUSES = [
   {
     slug: 'fine-silk-ribbons',
@@ -90,9 +90,9 @@ export const FABRIC_GROUP = {
   note: 'Cut to order by the metre',
   links: [
     { label: 'Fabric Library', href: '/collections/silk-fabric', note: 'All cloths by the metre' },
-    { label: 'By Fabric Type', href: '/collections/silk-fabric#by-type', note: 'Chiffon, crêpe, charmeuse' },
-    { label: 'By Use', href: '/collections/silk-fabric#by-use', note: 'Dresses, bridal, home' },
-    { label: 'By Weight', href: '/collections/silk-fabric#by-weight', note: 'Weight in momme' },
+    { label: 'By Fabric Type', href: '/collections/silk-fabric#by-type', note: 'Filter by type' },
+    { label: 'By Use', href: '/collections/silk-fabric#by-use', note: 'Filter by use' },
+    { label: 'By Weight', href: '/collections/silk-fabric#by-weight', note: 'Filter by weight' },
   ],
 }
 

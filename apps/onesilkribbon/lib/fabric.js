@@ -67,11 +67,65 @@ const normalizeKey = value => String(value || '')
   .toLowerCase()
   .replace(/[：:]/g, ' ')
   .replace(/\s+/g, ' ')
+  .replace(/[.,;]+$/, '')
   .trim()
 
 const cleanText = value => typeof value === 'string' || typeof value === 'number'
   ? String(value).trim()
   : ''
+
+export const FABRIC_TYPE_OPTIONS = [
+  { value: 'Crêpe Satin', label: '真丝素绉缎 — Crêpe Satin' },
+  { value: 'Crêpe de Chine', label: '真丝双绉 — Crêpe de Chine' },
+  { value: 'Chiffon', label: '真丝雪纺 — Chiffon' },
+  { value: 'Georgette', label: '真丝乔其 — Georgette' },
+]
+
+// Merchant-facing spellings that mean the same standard type. Kept in sync with
+// the four dropdown values so old products and old filter links still group.
+const FABRIC_TYPE_ALIASES = {
+  'Crêpe Satin': ['Crêpe Satin', 'Crepe Satin', 'Silk Crêpe Satin', 'Silk Crepe Satin', '真丝素绉缎', '素绉缎'],
+  'Crêpe de Chine': ['Crêpe de Chine', 'Crepe de Chine', 'Silk Crêpe de Chine', 'Silk Crepe de Chine', '真丝双绉', '双绉'],
+  Chiffon: ['Chiffon', 'Silk Chiffon', '真丝雪纺', '雪纺'],
+  Georgette: ['Georgette', 'Silk Georgette', '真丝乔其', '真丝乔其纱', '乔其', '乔其纱'],
+}
+
+// Legacy values that need the supplier's confirmation before they can be
+// mapped to one of the standard types. Charmeuse may or may not share the
+// Crêpe Satin specification; do not merge it automatically.
+export const FABRIC_TYPE_UNCERTAIN = ['Charmeuse', 'Silk Charmeuse', '真丝缎面', '缎面']
+
+const FABRIC_TYPE_LOOKUP = new Map()
+for (const option of FABRIC_TYPE_OPTIONS) {
+  for (const alias of FABRIC_TYPE_ALIASES[option.value] || [option.value]) {
+    FABRIC_TYPE_LOOKUP.set(normalizeKey(alias), option.value)
+  }
+}
+
+export function canonicalFabricType(value) {
+  return FABRIC_TYPE_LOOKUP.get(normalizeKey(value)) || ''
+}
+
+export function fabricTypeDisplay(value) {
+  const text = cleanText(value)
+  return canonicalFabricType(text) || text
+}
+
+const FABRIC_TYPE_KEYS = new Set(SPEC_ALIASES.type.map(normalizeKey))
+
+export function isFabricTypeKey(key) {
+  return FABRIC_TYPE_KEYS.has(normalizeKey(key))
+}
+
+export function normalizeFabricSpecifications(specifications) {
+  if (!Array.isArray(specifications)) return specifications
+  return specifications.map(spec => {
+    if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return spec
+    if (!isFabricTypeKey(spec.key)) return spec
+    const canonical = canonicalFabricType(spec.value)
+    return canonical ? { ...spec, key: FABRIC_SPEC_KEYS.type, value: canonical } : spec
+  })
+}
 
 export function isFabricCollection(collection) {
   return collection === FABRIC_COLLECTION
@@ -103,7 +157,7 @@ export function specificationValue(product, aliases) {
 }
 
 export function fabricType(product) {
-  return specificationValue(product, SPEC_ALIASES.type) || 'Silk fabric'
+  return fabricTypeDisplay(specificationValue(product, SPEC_ALIASES.type)) || 'Silk fabric'
 }
 
 export function fabricWeight(product) {
@@ -176,6 +230,170 @@ export function fabricMaxCutM(product) {
   return parseFabricMaxCut(specificationValue(product, SPEC_ALIASES.maxCut))
 }
 
+// English names for the silk-fabric colour range. Keys are the merchant's raw
+// SKU colour values, which stay untouched in the database for stock, photos and
+// supplier matching. `needsReview` marks names that still need the owner's or
+// supplier's confirmation. Add a row here when a new colour is loaded.
+export const FABRIC_COLOUR_NAMES = [
+  { raw: '中国红', english: 'China Red', needsReview: false, note: '' },
+  { raw: '孔雀蓝', english: 'Peacock Blue', needsReview: false, note: '' },
+  { raw: '特黑色', english: 'Jet Black', needsReview: false, note: '' },
+  { raw: '浅香槟', english: 'Pale Champagne', needsReview: false, note: '' },
+  { raw: '橙黄色', english: 'Tangerine', needsReview: false, note: '' },
+  { raw: '浅蓝色', english: 'Light Blue', needsReview: false, note: '' },
+  { raw: '品红色', english: 'Magenta', needsReview: false, note: '' },
+  { raw: '金盏黄', english: 'Marigold', needsReview: false, note: '' },
+  { raw: '豆沙色', english: 'Rosewood', needsReview: false, note: '中文为传统色名，Rosewood 为意译，已确认' },
+  { raw: '嫩黄色', english: 'Pale Lemon', needsReview: false, note: '' },
+  { raw: '宝蓝色', english: 'Royal Blue', needsReview: false, note: '' },
+  { raw: '天水碧', english: 'Sky Mint', needsReview: false, note: '传统色名，已确认' },
+  { raw: '枣红色', english: 'Oxblood', needsReview: false, note: '' },
+  { raw: '荷粉色', english: 'Lotus Pink', needsReview: false, note: '' },
+  { raw: '驼色', english: 'Camel', needsReview: false, note: '' },
+  { raw: '沉水紫', english: 'Deep Plum', needsReview: false, note: '' },
+  { raw: '灰蓝色', english: 'Slate Blue', needsReview: false, note: '' },
+  { raw: '釉红色', english: 'Brick Red', needsReview: false, note: '釉红为传统色名，Brick Red 为意译，已确认' },
+  { raw: '豆绿色', english: 'Pea Green', needsReview: false, note: '' },
+  { raw: '浅酡红', english: 'Pale Coral', needsReview: false, note: '酡红为传统色名，已确认' },
+  { raw: '叠翠色', english: 'Jade Green', needsReview: false, note: '叠翠为传统色名，Jade Green 为意译，已确认' },
+  { raw: '深豆沙', english: 'Deep Rosewood', needsReview: false, note: '与豆沙色相近，已确认两者色差' },
+  { raw: '玫红色', english: 'Raspberry Pink', needsReview: false, note: '' },
+  { raw: '金黄色', english: 'Golden Yellow', needsReview: false, note: '' },
+  { raw: '浅咖色', english: 'Light Mocha', needsReview: false, note: '' },
+  { raw: '本白色', english: 'Natural White', needsReview: false, note: '' },
+  { raw: '银灰色', english: 'Silver Grey', needsReview: false, note: '' },
+  { raw: '雪青色', english: 'Pale Violet', needsReview: false, note: '' },
+  { raw: '浅驼色', english: 'Light Camel', needsReview: false, note: '' },
+  { raw: '酒红色', english: 'Burgundy', needsReview: false, note: '' },
+  { raw: '血牙色', english: 'Peach Ivory', needsReview: false, note: '传统色名，Peach Ivory 为意译，已确认' },
+  { raw: '妃红色', english: 'Rose Pink', needsReview: false, note: '妃红为传统色名，英文名已确认' },
+  { raw: '兰花绿', english: 'Orchid Green', needsReview: false, note: '供应商自定义色名，已确认' },
+  { raw: '龙胆紫', english: 'Gentian Violet', needsReview: false, note: '' },
+  { raw: '皇帝黄', english: 'Imperial Yellow', needsReview: false, note: '' },
+  { raw: '浅苔绿', english: 'Pale Moss', needsReview: false, note: '' },
+  { raw: '37#', english: 'Shade 37', needsReview: false, note: '' },
+  { raw: '桃红色', english: 'Peach Blossom', needsReview: false, note: '' },
+  { raw: '军绿色', english: 'Army Green', needsReview: false, note: '' },
+  { raw: '漂白色', english: 'Bleached White', needsReview: false, note: '' },
+  { raw: '深咖色', english: 'Dark Mocha', needsReview: false, note: '' },
+  { raw: '棕红色', english: 'Auburn', needsReview: false, note: '' },
+  { raw: '深藏青', english: 'Navy', needsReview: false, note: '' },
+  { raw: '艾绿色', english: 'Sage Green', needsReview: false, note: '' },
+  { raw: '45#', english: 'Shade 45', needsReview: false, note: '' },
+  { raw: '秋香绿', english: 'Olive Green', needsReview: false, note: '秋香为传统色名，Olive Green 为意译，已确认' },
+  { raw: '正粉红', english: 'Bright Pink', needsReview: false, note: '' },
+  { raw: '雾青色', english: 'Misty Teal', needsReview: false, note: '传统色名，已确认' },
+  { raw: '浅金色', english: 'Pale Gold', needsReview: false, note: '' },
+  { raw: '深宝蓝', english: 'Deep Royal Blue', needsReview: false, note: '' },
+  { raw: '深玫红', english: 'Deep Raspberry', needsReview: false, note: '' },
+  { raw: '墨绿色', english: 'Forest Green', needsReview: false, note: '' },
+  { raw: '青莲色', english: 'Blue Violet', needsReview: false, note: '' },
+  { raw: '哈青色', english: 'Dark Teal', needsReview: false, note: '色名来源不明确，已确认' },
+  { raw: '亮玫红', english: 'Hot Pink', needsReview: false, note: '' },
+  { raw: '深海蓝', english: 'Deep Sea Blue', needsReview: false, note: '' },
+  { raw: '新娘红', english: 'Bridal Red', needsReview: false, note: '婚庆用途色名，英文名已确认' },
+  { raw: '深灰色', english: 'Charcoal Grey', needsReview: false, note: '' },
+  { raw: '浅藕色', english: 'Powder Blush', needsReview: false, note: '藕色为传统色名，已确认' },
+  { raw: '象牙白', english: 'Ivory', needsReview: false, note: '' },
+  { raw: '圣诞绿', english: 'Christmas Green', needsReview: false, note: '' },
+  { raw: '莉紫色', english: 'Heather Purple', needsReview: false, note: '色名来源不明确，已确认' },
+  { raw: '浅白灰', english: 'Light Grey', needsReview: false, note: '' },
+  { raw: '鹅黄色', english: 'Butter Yellow', needsReview: false, note: '' },
+  { raw: '银红色', english: 'Silver Rose', needsReview: false, note: '银红为传统色名，已确认' },
+  { raw: '正灰色', english: 'Grey', needsReview: false, note: '' },
+  { raw: '绛红色', english: 'Crimson', needsReview: false, note: '' },
+  { raw: '亮孔兰', english: 'Bright Teal', needsReview: false, note: '疑为“亮孔雀蓝”的简写，已确认' },
+  { raw: '樱花粉', english: 'Cherry Blossom', needsReview: false, note: '' },
+  { raw: '琥珀黄', english: 'Amber', needsReview: false, note: '' },
+  { raw: '褪红色', english: 'Faded Red', needsReview: false, note: '' },
+  { raw: '竹青色', english: 'Bamboo Green', needsReview: false, note: '' },
+  { raw: '琉璃绀', english: 'Indigo Blue', needsReview: false, note: '琉璃绀为传统色名，Indigo Blue 为意译，已确认' },
+  { raw: '焦糖红', english: 'Caramel Red', needsReview: false, note: '' },
+  { raw: '群青色', english: 'Ultramarine', needsReview: false, note: '' },
+  { raw: '柏枝青', english: 'Cypress Green', needsReview: false, note: '' },
+  { raw: '绛紫色', english: 'Deep Purple', needsReview: false, note: '' },
+  { raw: '佛头青', english: 'Storm Blue', needsReview: false, note: '佛头青为传统色名，Storm Blue 为意译，已确认' },
+  { raw: '深殷红', english: 'Dark Crimson', needsReview: false, note: '' },
+  { raw: '胭脂红', english: 'Carmine', needsReview: false, note: '' },
+  { raw: '肉桂粉', english: 'Cinnamon Rose', needsReview: false, note: '' },
+  { raw: '天青色', english: 'Sky Blue', needsReview: false, note: '' },
+  { raw: '海棠红', english: 'Begonia Pink', needsReview: false, note: '海棠为传统色名，英文名已确认' },
+  { raw: '燕尾青', english: 'Slate Teal', needsReview: false, note: '燕尾青为传统色名，Slate Teal 为意译，已确认' },
+  { raw: '松花绿', english: 'Moss Green', needsReview: false, note: '松花为传统色名，Moss Green 为意译，已确认' },
+  { raw: '火柿红', english: 'Persimmon', needsReview: false, note: '' },
+  { raw: '浅檀红', english: 'Pale Sandalwood', needsReview: false, note: '檀红为传统色名，已确认' },
+  { raw: '珊瑚粉', english: 'Coral Pink', needsReview: false, note: '' },
+  { raw: '海军蓝', english: 'Midnight Navy', needsReview: false, note: '' },
+  { raw: '石青色', english: 'Stone Blue', needsReview: false, note: '石青为传统色名，已确认' },
+  { raw: '荧光绿', english: 'Neon Green', needsReview: false, note: '' },
+  { raw: '祖母绿', english: 'Emerald Green', needsReview: false, note: '' },
+  { raw: '纽普蓝', english: 'Newport Blue', needsReview: false, note: '音译色名，来源已确认' },
+  { raw: '薰衣草', english: 'Lavender', needsReview: false, note: '' },
+  { raw: '哑翠绿', english: 'Muted Jade', needsReview: false, note: '哑翠为自定义色名，已确认' },
+  { raw: '灰玫红', english: 'Dusty Mauve', needsReview: false, note: '' },
+  { raw: '绢丝色', english: 'Silk Beige', needsReview: false, note: '供应商描述色名，已确认' },
+  { raw: '丁香紫', english: 'Lilac', needsReview: false, note: '' },
+  { raw: '沉香褐', english: 'Agarwood Brown', needsReview: false, note: '沉香为传统色名，英文名已确认' },
+  { raw: '檀香褐', english: 'Sandalwood Brown', needsReview: false, note: '檀香为传统色名，英文名已确认' },
+  { raw: '青黛灰', english: 'Indigo Grey', needsReview: false, note: '青黛为传统色名，已确认' },
+  { raw: '暗龙灰', english: 'Dragon Grey', needsReview: false, note: '色名来源不明确，已确认' },
+  { raw: '杏花粉', english: 'Apricot Pink', needsReview: false, note: '' },
+  { raw: '牡丹红', english: 'Peony Red', needsReview: false, note: '' },
+  { raw: '木槿紫', english: 'Hibiscus Purple', needsReview: false, note: '' },
+  { raw: '桔梗紫', english: 'Bellflower Purple', needsReview: false, note: '' },
+  { raw: '月白青', english: 'Moonlight Blue', needsReview: false, note: '月白为传统色名，已确认' },
+  { raw: '松石绿', english: 'Turquoise', needsReview: false, note: '' },
+  { raw: '琉璃黄', english: 'Glazed Yellow', needsReview: false, note: '琉璃黄为传统色名，Glazed Yellow 为意译，已确认' },
+  { raw: '槐叶黄', english: 'Chartreuse Yellow', needsReview: false, note: '槐叶为传统色名，已确认' },
+  { raw: '珍珠白', english: 'Pearl White', needsReview: false, note: '' },
+  { raw: '香槟金', english: 'Champagne Gold', needsReview: false, note: '' },
+  { raw: '冷调白', english: 'Cool White', needsReview: false, note: '' },
+  { raw: '浅茶棕', english: 'Light Taupe', needsReview: false, note: '' },
+  { raw: '胭脂紫', english: 'Plum Rose', needsReview: false, note: '胭脂紫为传统色名，英文名已确认' },
+  { raw: '藤萝紫', english: 'Wisteria Purple', needsReview: false, note: '' },
+  { raw: '月白灰', english: 'Moon Grey', needsReview: false, note: '月白为传统色名，已确认' },
+  { raw: '烟墨灰', english: 'Smoke Grey', needsReview: false, note: '烟墨为传统色名，已确认' },
+  { raw: '清水蓝', english: 'Water Blue', needsReview: false, note: '建议曾考虑 Clear Blue，店主已确认使用 Water Blue' },
+  { raw: '水绿色', english: 'Aqua Green', needsReview: false, note: '' },
+  { raw: '葱青色', english: 'Spring Green', needsReview: false, note: '葱青为传统色名，Spring Green 为意译，已确认' },
+  { raw: '栀子黄', english: 'Gardenia Yellow', needsReview: false, note: '' },
+  { raw: '白胚', english: 'Natural Greige', needsReview: false, note: '坯布色名，已确认指未染色本色' },
+  { raw: '124#', english: 'Shade 124', needsReview: false, note: '' },
+  { raw: '125#', english: 'Shade 125', needsReview: false, note: '' },
+  { raw: '126#', english: 'Shade 126', needsReview: false, note: '' },
+  { raw: '127#', english: 'Shade 127', needsReview: false, note: '' },
+  { raw: '128#', english: 'Shade 128', needsReview: false, note: '' },
+  { raw: '129#', english: 'Shade 129', needsReview: false, note: '' },
+  { raw: '130#', english: 'Shade 130', needsReview: false, note: '' },
+]
+
+const normalizeColourName = value => cleanText(value).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ')
+
+const FABRIC_COLOUR_LOOKUP = new Map(
+  FABRIC_COLOUR_NAMES.map(entry => [normalizeColourName(entry.raw), entry]),
+)
+
+export function fabricColourNameEntry(raw) {
+  return FABRIC_COLOUR_LOOKUP.get(normalizeColourName(raw)) || null
+}
+
+export function fabricColourDisplayName(raw) {
+  const text = cleanText(raw)
+  if (!text || /^(默认|default)$/i.test(text)) return ''
+  return fabricColourNameEntry(text)?.english || text
+}
+
+export function fabricColourNameDuplicates() {
+  const seen = new Map()
+  const duplicates = []
+  for (const entry of FABRIC_COLOUR_NAMES) {
+    const key = normalizeColourName(entry.english)
+    if (seen.has(key)) duplicates.push([seen.get(key), entry.raw])
+    else seen.set(key, entry.raw)
+  }
+  return duplicates
+}
+
 const explicitColour = sku => {
   const direct = cleanText(sku?.colour)
   if (direct && !/^(默认|default)$/i.test(direct)) return direct
@@ -237,8 +455,11 @@ export function normalizeFabricDraftSkus(skus = []) {
 export function fabricPublishErrors(product, skus = []) {
   const errors = []
   // Use the stored specification, not fabricType()'s display fallback.
-  if (!specificationValue(product, SPEC_ALIASES.type)) {
-    errors.push('面料品类 Fabric type（例如 Silk Chiffon、Silk Charmeuse 或 Crêpe de Chine）')
+  const storedType = specificationValue(product, SPEC_ALIASES.type)
+  if (!storedType) {
+    errors.push('面料品类 Fabric type（请选择：Crêpe Satin、Crêpe de Chine、Chiffon 或 Georgette）')
+  } else if (!canonicalFabricType(storedType)) {
+    errors.push(`面料品类 Fabric type“${storedType}”无法识别；请选择标准类型：Crêpe Satin、Crêpe de Chine、Chiffon 或 Georgette`)
   }
   if (!fabricWeave(product)) errors.push('织法 Weave')
   if (fabricMomme(product) === null) errors.push('姆米 Weight（例如 19 momme）')
@@ -266,13 +487,13 @@ export function fabricView(product, skus = []) {
   const seen = new Set()
   const optionImages = new Map()
   for (const option of fabricColourOptions(product)) {
-    const key = cleanText(option?.value).toLowerCase()
+    const key = normalizeColourName(option?.value)
     const image = typeof option?.image === 'string' ? option.image.trim() : ''
     if (key && image && !optionImages.has(key)) optionImages.set(key, image)
   }
   for (const sku of activeSkus) {
-    const name = colourName(sku)
-    const key = name.toLowerCase()
+    const rawName = colourName(sku)
+    const key = normalizeColourName(rawName)
     if (seen.has(key)) continue
     seen.add(key)
     const skuImage = Array.isArray(sku.images)
@@ -280,12 +501,26 @@ export function fabricView(product, skus = []) {
       : null
     colours.push({
       skuId: sku.id,
-      name,
+      name: fabricColourDisplayName(rawName) || rawName,
+      rawName,
       hex: colourHex(sku.colour_hex),
       price: Number(sku.price_gbp),
       stock: Number.isSafeInteger(Number(sku.stock_qty)) ? Number(sku.stock_qty) : 0,
       image: skuImage || optionImages.get(key) || null,
     })
+  }
+  // A display-name collision must never hide a shade. The mapping is checked
+  // for uniqueness, and this is the last line of defence if a new colour is
+  // loaded before its English name is reviewed.
+  const labelCounts = new Map()
+  for (const colour of colours) {
+    const key = normalizeColourName(colour.name)
+    labelCounts.set(key, (labelCounts.get(key) || 0) + 1)
+  }
+  for (const colour of colours) {
+    if (labelCounts.get(normalizeColourName(colour.name)) > 1) {
+      colour.name = `${colour.name} (${colour.rawName})`
+    }
   }
 
   const prices = colours.map(colour => colour.price).filter(price => price > 0)
@@ -336,11 +571,22 @@ export function fabricQuantityError(product, sku, qty) {
 
 export function fabricSkuDescription(product, sku) {
   const width = fabricWidth(product)
+  const raw = colourName(sku)
   return [
-    colourName(sku),
+    fabricColourDisplayName(raw) || raw,
     width ? `${width} wide` : '',
     'sold by the metre',
   ].filter(Boolean).join(' · ')
+}
+
+// Basket items saved before the English names existed still carry the raw
+// Chinese label in their stored description. Normalise the colour segment on
+// display so the basket, checkout and the order it creates read the same.
+export function fabricCartItemDescription(item) {
+  if (!item || item.unit !== 'm' || typeof item.skuDesc !== 'string') return item?.skuDesc || ''
+  const [colour, ...rest] = item.skuDesc.split(' · ')
+  const label = fabricColourDisplayName(colour) || colour
+  return [label, ...rest].join(' · ')
 }
 
 export function fabricFilterSlug(value) {
@@ -351,6 +597,18 @@ export function fabricFilterSlug(value) {
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
   return slug || 'other'
+}
+
+export function fabricTypeFilterIds(value) {
+  const text = cleanText(value)
+  if (!text) return []
+  const canonical = canonicalFabricType(text)
+  const ids = [fabricFilterSlug(canonical || text)]
+  for (const alias of canonical ? FABRIC_TYPE_ALIASES[canonical] || [] : []) {
+    const id = fabricFilterSlug(alias)
+    if (!ids.includes(id)) ids.push(id)
+  }
+  return ids
 }
 
 export function buildFabricFilters(products = []) {
@@ -370,8 +628,15 @@ export function buildFabricFilters(products = []) {
     const fabric = product.fabric
     if (!fabric) continue
 
-    const typeId = fabricFilterSlug(fabric.type)
-    const type = types.get(typeId) || { id: typeId, label: fabric.type, count: 0, image: fabric.image }
+    const typeIds = fabricTypeFilterIds(fabric.type)
+    const typeId = typeIds[0]
+    const type = types.get(typeId) || {
+      id: typeId,
+      label: fabricTypeDisplay(fabric.type),
+      legacyIds: typeIds.slice(1),
+      count: 0,
+      image: fabric.image,
+    }
     type.count += 1
     if (!type.image && fabric.image) type.image = fabric.image
     types.set(typeId, type)
@@ -393,7 +658,14 @@ export function buildFabricFilters(products = []) {
 
     for (const colour of fabric.colours) {
       const colourId = fabricFilterSlug(colour.name)
-      const entry = colours.get(colourId) || { id: colourId, label: colour.name, hex: colour.hex, count: 0 }
+      const rawId = fabricFilterSlug(colour.rawName || colour.name)
+      const entry = colours.get(colourId) || {
+        id: colourId,
+        label: colour.name,
+        hex: colour.hex,
+        count: 0,
+        legacyIds: rawId === colourId ? [] : [rawId],
+      }
       entry.count += 1
       colours.set(colourId, entry)
     }
@@ -402,7 +674,8 @@ export function buildFabricFilters(products = []) {
   return {
     types: [...types.values()].sort((a, b) => a.label.localeCompare(b.label)),
     uses: [...uses.values()].sort((a, b) => a.label.localeCompare(b.label)),
-    weights: [...weights.values()],
+    // Only offer a weight tier when at least one public cloth falls in it.
+    weights: [...weights.values()].filter(group => group.count > 0),
     colours: [...colours.values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })),
   }
 }
@@ -411,10 +684,13 @@ export function filterFabricProducts(products = [], filters = {}) {
   return products.filter(product => {
     const fabric = product.fabric
     if (!fabric) return false
-    if (filters.type && fabricFilterSlug(fabric.type) !== filters.type) return false
+    if (filters.type && !fabricTypeFilterIds(fabric.type).includes(filters.type)) return false
     if (filters.use && !fabric.uses.some(use => fabricFilterSlug(use) === filters.use)) return false
     if (filters.weight && fabric.weightGroup?.id !== filters.weight) return false
-    if (filters.colour && !fabric.colours.some(colour => fabricFilterSlug(colour.name) === filters.colour)) return false
+    if (filters.colour && !fabric.colours.some(colour => {
+      if (fabricFilterSlug(colour.name) === filters.colour) return true
+      return Boolean(colour.rawName) && fabricFilterSlug(colour.rawName) === filters.colour
+    })) return false
     return true
   })
 }

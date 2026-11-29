@@ -41,11 +41,14 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
       <div className="osr-hero-sticky">
         <div className="osr-hero-frame">
           <picture>
-            <source media="(max-width: 700px)" srcSet="/images/silk-gallery/hero-mobile.jpg" />
+            <source
+              media="(max-width: 700px), (max-aspect-ratio: 5/4)"
+              srcSet="/images/silk-gallery/hero-atelier-mobile.webp"
+            />
             <img
               className="osr-hero-media"
-              src="/images/silk-gallery/hero-desktop.jpg"
-              alt="Pearl White hand-frayed silk ribbon on a vintage wooden spool beside white lace and a ceramic rabbit"
+              src="/images/silk-gallery/hero-atelier-desktop.webp"
+              alt="Pearl White hand-frayed silk, blush crinkle ribbon and berry-red fine ribbon beside a tied invitation and floral embroidery"
               loading="eager"
               fetchPriority="high"
             />
@@ -58,7 +61,7 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
           <p className="osr-hero-kicker">One Silk Ribbon · The studio collection</p>
           <h1 className="osr-hero-title" id="osr-hero-title">The quiet theatre of <em>silk.</em></h1>
           <p className="osr-hero-sub">
-            Hand-torn ribbon, fine embroidery silk and the small tools of the atelier — photographed in the studio and made to be used slowly.
+            Explore hand-torn silk ribbon, fine ribbon for embroidery and the small tools of the atelier.
           </p>
           <div className="osr-hero-actions">
             <a className="osr-btn osr-btn--light" href="#rooms">Enter the gallery</a>
@@ -71,7 +74,7 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
           <span>No. 01 — Pearl White</span>
           <strong>Hand-torn silk crêpe satin, 19 momme</strong>
           <small>
-            Live product photography · {freeEnabled ? `complimentary shipping over ${formatGBP(freeThreshold)}` : 'worldwide shipping available'}
+            {freeEnabled ? `Complimentary shipping over ${formatGBP(freeThreshold)}` : 'Worldwide shipping available'}
           </small>
         </div>
       </div>

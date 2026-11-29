@@ -2,30 +2,98 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import Image, { getImageProps } from 'next/image'
 import { useCart } from '@/lib/cart'
 import { formatGBP, shippingDescription } from '@/lib/pricing'
 import { fabricSkuDescription, fabricSpecRows } from '@/lib/fabric'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 
+const COLOUR_THUMBNAIL_SIZE = '30px'
+const MAIN_IMAGE_SIZES = '(max-width: 960px) 100vw, 52vw'
+const MAX_CONCURRENT_COLOUR_PRELOADS = 3
+const EMPTY_COLOURS = []
+
+function preloadColourImage(src, onSettled) {
+  const { props } = getImageProps({ src, alt: '', fill: true, sizes: MAIN_IMAGE_SIZES })
+  const image = new window.Image()
+  image.onload = onSettled
+  image.onerror = onSettled
+  image.fetchPriority = 'low'
+  image.sizes = props.sizes
+  image.srcset = props.srcSet
+  image.src = props.src
+}
+
 export default function FabricProductClient({ product, initialSkuId = '', initialShippingSettings, related = [] }) {
-  const colours = product.fabric?.colours || []
-  const [colourId, setColourId] = useState(() =>
-    colours.find(item => item.skuId === initialSkuId)?.skuId || colours[0]?.skuId || ''
-  )
+  const colours = product.fabric?.colours || EMPTY_COLOURS
+  const initialColour = colours.find(item => item.skuId === initialSkuId) || colours[0]
+  const initialImage = initialColour?.image || product.images?.[0] || null
+  const [colourId, setColourId] = useState(() => initialColour?.skuId || '')
+  const [imageResult, setImageResult] = useState(null)
   const [metres, setMetres] = useState('1')
   const [added, setAdded] = useState(false)
   const [error, setError] = useState('')
   const addedTimer = useRef(null)
+  const preloadIntentTimer = useRef(null)
+  const colourPreloads = useRef(null)
   const { addItem, items } = useCart()
   const { settings: shippingSettings, error: shippingError } = useShippingSettings(initialShippingSettings)
   const colour = colours.find(item => item.skuId === colourId) || colours[0]
+  const image = colour?.image || product.images?.[0] || null
+  const mainImageSettled = imageResult !== null
+  const imageLoading = Boolean(image && imageResult?.src !== image && (mainImageSettled || colourId !== initialColour?.skuId))
+  const imageFailed = imageResult?.src === image && imageResult?.failed
 
-  useEffect(() => () => clearTimeout(addedTimer.current), [])
+  useEffect(() => () => {
+    clearTimeout(addedTimer.current)
+    clearTimeout(preloadIntentTimer.current)
+  }, [])
 
-  const selectColour = skuId => {
-    setColourId(skuId)
+  useEffect(() => {
+    if (!colours.length || (initialImage && !mainImageSettled)) return
+    const connection = navigator.connection
+    if (connection?.saveData || /2g$/.test(connection?.effectiveType || '')) return
+
+    const pending = new Set(colours.map(item => item.image).filter(src => src && src !== initialImage))
+    let prioritySrc = null
+    let inFlight = 0
+    let stopped = false
+    const fillPreloads = () => {
+      while (!stopped && pending.size && inFlight < MAX_CONCURRENT_COLOUR_PRELOADS) {
+        const src = pending.has(prioritySrc) ? prioritySrc : pending.values().next().value
+        pending.delete(src)
+        inFlight += 1
+        preloadColourImage(src, () => {
+          inFlight -= 1
+          fillPreloads()
+        })
+      }
+    }
+    colourPreloads.current = {
+      prioritize: src => { prioritySrc = src },
+      remove: src => pending.delete(src),
+    }
+    const id = setTimeout(fillPreloads, 100)
+    return () => {
+      stopped = true
+      colourPreloads.current = null
+      clearTimeout(id)
+    }
+  }, [colours, initialImage, mainImageSettled])
+
+  const cancelColourPreload = () => clearTimeout(preloadIntentTimer.current)
+  const queueColourPreload = src => {
+    cancelColourPreload()
+    if (src && src !== image) {
+      preloadIntentTimer.current = setTimeout(() => colourPreloads.current?.prioritize(src), 120)
+    }
+  }
+
+  const selectColour = item => {
+    cancelColourPreload()
+    colourPreloads.current?.remove(item.image)
+    setColourId(item.skuId)
     setMetres('1')
     setError('')
   }
@@ -49,8 +117,6 @@ export default function FabricProductClient({ product, initialSkuId = '', initia
   const total = valid ? colour.price * parsed : 0
   const canBuy = valid && limit > 0
   const specs = fabricSpecRows(product)
-  const images = product.images || []
-  const image = colour.image || images[0] || null
 
   const step = delta => {
     if (!limit) return
@@ -89,9 +155,18 @@ export default function FabricProductClient({ product, initialSkuId = '', initia
       <div className="fabric-detail-media">
         <div className="fabric-detail-media-frame">
           {image ? (
-            <Image src={image} alt={product.name} fill priority sizes="(max-width: 960px) 100vw, 52vw" style={{ objectFit: 'cover' }} />
+            <Image key={image} src={image} alt={colour.image ? `${product.name} — ${colour.name}` : product.name}
+              fill loading="eager" fetchPriority="high" sizes={MAIN_IMAGE_SIZES}
+              className={imageLoading || imageFailed ? 'fabric-detail-image--hidden' : undefined}
+              onLoad={() => setImageResult({ src: image, failed: false })}
+              onError={() => setImageResult({ src: image, failed: true })} />
           ) : (
             <div className="fabric-media-fallback" aria-hidden="true" />
+          )}
+          {(imageLoading || imageFailed) && (
+            <div className="fabric-detail-image-status" role="status">
+              {imageLoading ? 'Loading image…' : 'Image unavailable'}
+            </div>
           )}
           <span className="osr-badge osr-badge--ink">Sold by the metre</span>
         </div>
@@ -136,8 +211,12 @@ export default function FabricProductClient({ product, initialSkuId = '', initia
           <div className="fabric-swatches">
             {colours.map(item => (
               <button key={item.skuId} type="button" className="fabric-swatch" aria-pressed={item.skuId === colour.skuId}
-                onClick={() => selectColour(item.skuId)} style={{ '--swatch': item.hex }}>
-                <i aria-hidden="true" />
+                onPointerEnter={() => queueColourPreload(item.image)} onPointerLeave={cancelColourPreload}
+                onFocus={() => queueColourPreload(item.image)} onBlur={cancelColourPreload}
+                onClick={() => selectColour(item)} style={{ '--swatch': item.hex }}>
+                <span className="fabric-swatch-preview" aria-hidden="true">
+                  {item.image && <Image src={item.image} alt="" fill sizes={COLOUR_THUMBNAIL_SIZE} />}
+                </span>
                 {item.name}
               </button>
             ))}

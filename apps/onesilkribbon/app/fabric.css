@@ -556,6 +556,19 @@
   object-fit: cover;
 }
 
+.fabric-detail-image--hidden {
+  opacity: 0;
+}
+
+.fabric-detail-image-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--osr-muted);
+  font-size: 12px;
+}
+
 .fabric-detail-media-frame .osr-badge {
   position: absolute;
   top: 14px;
@@ -696,12 +709,19 @@
   letter-spacing: 0.03em;
 }
 
-.fabric-swatch i {
+.fabric-swatch-preview {
+  position: relative;
+  flex: none;
   width: 30px;
   height: 30px;
+  overflow: hidden;
   border-radius: 50%;
   background: var(--swatch);
   border: 1px solid rgba(27, 23, 20, 0.12);
+}
+
+.fabric-swatch-preview img {
+  object-fit: cover;
 }
 
 .fabric-swatch:hover {

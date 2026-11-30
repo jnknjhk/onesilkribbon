@@ -180,8 +180,10 @@ test('legacy and standard fabric type values collapse to one filter type', () =>
   assert.equal(fabric.canonicalFabricType('乔其纱'), 'Georgette')
   assert.equal(fabric.canonicalFabricType('Charmeuse'), '')
   assert.deepEqual(fabric.FABRIC_TYPE_UNCERTAIN, ['Charmeuse', 'Silk Charmeuse', '真丝缎面', '缎面'])
-  assert.deepEqual(fabric.FABRIC_TYPE_OPTIONS.map(option => option.value),
+  assert.deepEqual(fabric.FABRIC_TYPE_OPTIONS.slice(0, 4).map(option => option.value),
     ['Crêpe Satin', 'Crêpe de Chine', 'Chiffon', 'Georgette'])
+  assert.equal(fabric.FABRIC_TYPE_OPTIONS.length, 24)
+  assert.equal(fabric.canonicalFabricType('丝毛缎'), 'Silk-Wool Satin')
   assert.ok(fabric.FABRIC_TYPE_OPTIONS.every(option =>
     /[一-鿿]/.test(option.label) && option.label.includes(option.value)))
 
@@ -203,6 +205,28 @@ test('legacy and standard fabric type values collapse to one filter type', () =>
   assert.deepEqual(fabric.filterFabricProducts([legacy, modern], { type: 'silk-crepe-satin' }).map(item => item.id),
     ['legacy-type', 'fabric-product'])
   assert.equal(fabric.fabricType(legacyProduct), 'Crêpe Satin')
+})
+
+test('catalogue-only fabrics are discoverable by width and colour without a sale SKU', () => {
+  const listing = {
+    ...product,
+    specifications: [...product.specifications.slice(0, 3), { key: 'Catalogue only', value: 'Yes' }],
+    attribute_config: [{ name: 'Colour', options: [{ value: '03#特黑色' }, { value: '1639#' }] }],
+  }
+  const preparedSku = { id: 'catalogue-black', colour: '03#特黑色', price_gbp: 0, stock_qty: 0, is_active: false }
+  const view = fabric.fabricView(listing, [preparedSku])
+  assert.equal(view.fabric.catalogueOnly, true)
+  assert.equal(view.fabric.priceFrom, 0)
+  assert.deepEqual(view.fabric.colours.map(({ rawName, skuId, hex }) => [rawName, skuId, hex]), [
+    ['03#特黑色', undefined, null], ['1639#', undefined, null],
+  ])
+  const filters = fabric.buildFabricFilters([view])
+  assert.equal(filters.widths[0].id, '114-cm')
+  assert.deepEqual(fabric.filterFabricProducts([view], { width: '114-cm', colour: filters.colours[0].id }), [view])
+  assert.deepEqual(fabric.filterFabricProducts([view], { width: '140-cm' }), [])
+  assert.deepEqual(fabric.fabricPublishErrors(listing, [preparedSku]), [])
+  assert.ok(fabric.fabricPublishErrors(listing, [{ ...preparedSku, is_active: true, price_gbp: 20 }]).some(field => field.includes('最大连续裁剪')))
+  assert.equal(fabric.fabricView(product, [preparedSku]).fabric.colours.length, 0)
 })
 
 test('publishing an unrecognised fabric type asks for a standard type', () => {
@@ -382,7 +406,7 @@ test('fabric colour filters sort numeric labels naturally', () => {
 test('fabric publish validation reports every missing field and sellable SKU failure', () => {
   assert.deepEqual(fabric.fabricPublishErrors(product, skus), [])
   assert.deepEqual(fabric.fabricPublishErrors({ ...product, specifications: [] }, skus), [
-    '面料品类 Fabric type（请选择：Crêpe Satin、Crêpe de Chine、Chiffon 或 Georgette）',
+    '面料品类 Fabric type（请选择目录中的标准类型）',
     '织法 Weave',
     '姆米 Weight（例如 19 momme）',
     '门幅 Width',

@@ -25,7 +25,58 @@ function preloadColourImage(src, onSettled) {
   image.src = props.src
 }
 
-export default function FabricProductClient({ product, initialSkuId = '', initialShippingSettings, related = [] }) {
+function FabricCatalogueDetail({ product }) {
+  const { colours, image: cover, width } = product.fabric
+  const [selected, setSelected] = useState('')
+  const colour = colours.find(item => item.rawName === selected)
+  const image = colour?.image || cover
+
+  return (
+    <div className={image ? 'fabric-detail' : 'fabric-detail fabric-detail--catalogue-text'}>
+      {image && <div className="fabric-detail-media">
+        <div className="fabric-detail-media-frame">
+          <Image src={image} alt={colour?.image ? `${product.name} — ${colour.name}` : product.name}
+            fill sizes={MAIN_IMAGE_SIZES} />
+        </div>
+      </div>}
+      <div className="fabric-detail-panel">
+        <p className="fabric-crumb"><Link href="/collections/silk-fabric">Silk Fabric by the Metre</Link></p>
+        <span className="osr-eyebrow">Catalogue preview</span>
+        <h1>{product.name}</h1>
+        <p className="fabric-detail-desc">Browse the specifications and colour options. Online ordering is not yet open for this fabric.</p>
+        <dl className="fabric-spec-table">
+          {fabricSpecRows(product).map(([label, value]) => (
+            <div key={label} className="fabric-spec-row"><dt>{label}</dt><dd>{value}</dd></div>
+          ))}
+        </dl>
+        <div className="fabric-option-group">
+          <div className="fabric-option-head">
+            <strong>Colour options</strong>
+            <span aria-live="polite">{colour ? colour.rawName : `${colours.length} options${width ? ` · ${width} wide` : ''}`}</span>
+          </div>
+          <div className="fabric-swatches">
+            {colours.map(item => (
+              <button key={item.rawName} type="button" className="fabric-swatch" aria-pressed={item === colour}
+                onClick={() => setSelected(item.rawName)}>
+                {item.image && <span className="fabric-swatch-preview" aria-hidden="true">
+                  <Image src={item.image} alt="" fill sizes={COLOUR_THUMBNAIL_SIZE} />
+                </span>}
+                {item.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function FabricProductClient(props) {
+  if (props.product.fabric?.catalogueOnly) return <FabricCatalogueDetail product={props.product} />
+  return <OrderableFabricProduct {...props} />
+}
+
+function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSettings, related = [] }) {
   const colours = product.fabric?.colours || EMPTY_COLOURS
   const initialColour = colours.find(item => item.skuId === initialSkuId) || colours[0]
   const initialImage = initialColour?.image || product.images?.[0] || null

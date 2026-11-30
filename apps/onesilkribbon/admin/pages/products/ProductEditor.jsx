@@ -33,7 +33,7 @@ import {
 import {
   PageHeader, Button, Badge, ConfirmDialog, Icon, Notice, useToast, useUnsavedWarning, styles as s, cx,
 } from '../../ui'
-import { FABRIC_COLLECTION, fabricDraftTemplate } from '@/lib/fabric'
+import { FABRIC_COLLECTION, fabricDraftTemplate, isFabricCatalogueListing } from '@/lib/fabric'
 
 export default function ProductEditor({ product, initialSkus, onSaved }) {
   const cfg = useAdminConfig()
@@ -186,6 +186,8 @@ export default function ProductEditor({ product, initialSkus, onSaved }) {
   }
 
   const totalStock = useMemo(() => skus.filter(k => k.is_active !== false).reduce((n, k) => n + (parseInt(k.stock_qty) || 0), 0), [skus])
+  const catalogueOnly = isFabricCatalogueListing({ collection: form.collection, specifications }) &&
+    !skus.some(sku => sku.is_active !== false)
 
   return (
     <div>
@@ -193,7 +195,7 @@ export default function ProductEditor({ product, initialSkus, onSaved }) {
         back="/admin/products"
         title={isNew ? '新建商品' : (form.name || '未命名商品')}
         subtitle={!isNew && <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <Badge tone={form.active ? 'success' : 'neutral'}>{form.active ? '上架中' : '已下架'}</Badge>
+          <Badge tone={form.active ? 'success' : 'neutral'}>{form.active ? (catalogueOnly ? '目录展示' : '上架中') : '已下架'}</Badge>
           <span>{skus.length} 个 SKU · 库存共 {totalStock}</span>
         </span>}
         actions={!isNew && <>
@@ -206,7 +208,9 @@ export default function ProductEditor({ product, initialSkus, onSaved }) {
 
       {form.collection === FABRIC_COLLECTION && (
         <Notice style={{ marginBottom: 14 }}>
-          面料按整米销售。SKU 价格填<strong>每米价</strong>，库存填<strong>可用米数</strong>。上架前请填齐面料品类、织法、姆米、门幅、用途和最大连续裁剪长度（正整数米），并启用至少一个填写了每米价的颜色 SKU。资料未齐时，可以先以下架状态保存。
+          {catalogueOnly ? '目录展示只公开面料规格和色号。开放购买前，请补齐销售资料，再启用可售的颜色 SKU。' : <>
+            面料按整米销售。SKU 价格填<strong>每米价</strong>，库存填<strong>可用米数</strong>。开放购买前请填齐面料品类、织法、姆米、门幅、用途和最大连续裁剪长度（正整数米），并启用至少一个填写了每米价的颜色 SKU。
+          </>}
         </Notice>
       )}
 

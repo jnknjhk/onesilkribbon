@@ -255,10 +255,11 @@ export async function POST(req) {
       // deciding whether this save is a draft or a publication.
       let existingProduct = null
       const needsExisting = action === 'update' &&
-        (product.collection === undefined || product.is_active === undefined || !hasSpecifications)
+        (product.collection === undefined || product.is_active === undefined || !hasSpecifications ||
+          (product.collection === FABRIC_COLLECTION && product.attribute_config === undefined))
       if (needsExisting) {
         const { data, error } = await supabase.from('products')
-          .select('collection,is_active,specifications')
+          .select('collection,is_active,specifications,attribute_config')
           .eq('id', product.id)
           .maybeSingle()
         if (error) return errorResponse(error, { tag: 'admin-products-publish-check' })

@@ -180,7 +180,7 @@ test('an existing published fabric updated without fields is validated before wr
   const response = await POST(request(body))
   assert.equal(response.status, 400)
   const payload = await response.json()
-  assert.ok(payload.fields.includes('面料品类 Fabric type（请选择：Crêpe Satin、Crêpe de Chine、Chiffon 或 Georgette）'))
+  assert.ok(payload.fields.includes('面料品类 Fabric type（请选择目录中的标准类型）'))
   assert.ok(payload.fields.includes('织法 Weave'))
   assert.equal(calls.length, 0)
 })

@@ -144,6 +144,8 @@ export default async function ProductPage({ params, searchParams }) {
     ? orderFabricSkus(product, purchasableSkus)
     : purchasableSkus
   const initialSku = selectInitialSku(orderedSkus, typeof query?.sku === 'string' ? query.sku : '')
+  const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus) : null
+  const catalogueOnly = fabricProduct?.fabric.catalogueOnly
   const family = slug === FINE_SILK_COLLECTION ? await readFineSilkFamily(supabaseServer) : null
   const colours = family?.colours[product.id] ? await fineSilkColourChoices(supabaseServer, family) : []
   const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug)
@@ -244,7 +246,7 @@ export default async function ProductPage({ params, searchParams }) {
 
   return (
     <>
-      {product && (
+      {!catalogueOnly && (
         <>
           {/* generateMetadata 里的 openGraph.type 不能设成 'product'（Next.js 会校验报错），
               这几个标签只能在这里手写 property=，Facebook/Pinterest 的商品富预览靠它们触发 */}
@@ -261,14 +263,14 @@ export default async function ProductPage({ params, searchParams }) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd([
-            productGroupSchema(product, orderedSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup),
+            ...(!catalogueOnly ? [productGroupSchema(product, orderedSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup)] : []),
             { '@context': 'https://schema.org', ...breadcrumb },
           ]) }}
         />
       )}
-      {product.collection === FABRIC_COLLECTION ? (
+      {fabricProduct ? (
         <FabricProductClient
-          product={{ ...fabricView(product, orderedSkus), descriptionHtml: safeProductHtml(product.description) }}
+          product={{ ...fabricProduct, descriptionHtml: safeProductHtml(product.description) }}
           initialSkuId={initialSku?.id || ''}
           initialShippingSettings={settings}
           related={related}

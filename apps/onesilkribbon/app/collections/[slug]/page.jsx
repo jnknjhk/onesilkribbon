@@ -25,7 +25,9 @@ const getHeroImage = cache(async (slug) => {
 const getActiveProducts = cache(async (slug) => {
   const { data, error } = await supabaseServer
     .from('products')
-    .select('id, name, slug, images, collection, description, specifications')
+    .select(slug === 'silk-fabric'
+      ? 'id, name, slug, images, collection, description, specifications, attribute_config'
+      : 'id, name, slug, images, collection, description, specifications')
     .eq('collection', slug)
     .eq('is_active', true)
     .order('sort_order', { ascending: true, nullsFirst: false })
@@ -93,13 +95,23 @@ export default async function CollectionPage({ params }) {
   let products = rawProducts || []
   if (products.length > 0) {
     const productIds = products.map(p => p.id)
-    const { data: allSkus, error: skuError } = await supabaseServer
+    const skuQuery = () => supabaseServer
       .from('product_skus')
       .select('product_id, price_gbp, colour_hex, colour, attributes, id, stock_qty, images')
       .in('product_id', productIds)
       .eq('is_active', true)
       .order('price_gbp', { ascending: true })
-    if (skuError) throw new Error('Unable to load collection prices. Please try again.')
+    const allSkus = []
+    const pageSize = 500
+    for (let offset = 0; ; offset += pageSize) {
+      const query = skuQuery()
+      const { data, error } = await (slug === 'silk-fabric'
+        ? query.order('id').range(offset, offset + pageSize - 1)
+        : query)
+      if (error) throw new Error('Unable to load collection prices. Please try again.')
+      allSkus.push(...(data || []))
+      if (slug !== 'silk-fabric' || (data || []).length < pageSize) break
+    }
 
     const skuMap = {}
     const skusByProduct = {}
@@ -111,11 +123,11 @@ export default async function CollectionPage({ params }) {
       })
     }
 
-    products = products.map(p => ({
+    products = products.map(({ attribute_config, ...p }) => ({
       ...p,
       lowestPrice: parseFloat(skuMap[p.id]?.price_gbp || 0),
       firstSku: skuMap[p.id] || null,
-      ...(slug === 'silk-fabric' ? { fabric: fabricView(p, skusByProduct[p.id] || []).fabric } : {}),
+      ...(slug === 'silk-fabric' ? { fabric: fabricView({ ...p, attribute_config }, skusByProduct[p.id] || []).fabric } : {}),
     }))
   }
 

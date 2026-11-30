@@ -1,10 +1,11 @@
 // Silk fabric by the metre.
 //
-// A fabric product is one cloth (type + weight). Its SKUs are the colours.
+// A fabric product is one cloth (type, width and weight). Its SKUs are the colours.
 // `price_gbp` is the price per metre, `stock_qty` is metres in stock, and the
 // product specification `Max continuous cut` is the longest single cut. This
 // keeps the existing product/SKU tables and cart format unchanged.
 export const FABRIC_COLLECTION = 'silk-fabric'
+export const FABRIC_CATALOGUE_SPEC = { key: 'Catalogue only', value: 'Yes' }
 
 export const FABRIC_SPEC_KEYS = {
   type: 'Fabric type',
@@ -79,10 +80,32 @@ export const FABRIC_TYPE_OPTIONS = [
   { value: 'Crêpe de Chine', label: '真丝双绉 — Crêpe de Chine' },
   { value: 'Chiffon', label: '真丝雪纺 — Chiffon' },
   { value: 'Georgette', label: '真丝乔其 — Georgette' },
+  ...[
+    ['弹力缎', 'Stretch Satin'],
+    ['弹力双乔', 'Stretch Double Georgette'],
+    ['欧根纱', 'Organza'],
+    ['电力纺', 'Habotai'],
+    ['丝毛斜纹', 'Silk-Wool Twill'],
+    ['丝毛缎', 'Silk-Wool Satin'],
+    ['鬼绉', 'Ghost Crêpe'],
+    ['斜纹绸', 'Silk Twill'],
+    ['珍珠缎', 'Pearl Satin'],
+    ['团花', 'Medallion Floral'],
+    ['防勾丝素绉缎', 'Snag-Resistant Crêpe Satin'],
+    ['花式真丝绡', 'Fancy Silk Voile'],
+    ['重乔', 'Heavy Georgette'],
+    ['双面缎', 'Double-Faced Satin'],
+    ['双乔', 'Double Georgette'],
+    ['顺纡乔其', 'Crinkled Georgette'],
+    ['丝毛重乔', 'Silk-Wool Heavy Georgette'],
+    ['丝棉纺', 'Silk-Cotton Habotai'],
+    ['丝人丝姹紫嫣红', 'Chazi Yanhong'],
+    ['欧根纱提花凤穿牡丹', 'Phoenix & Peony Jacquard Organza'],
+  ].map(([chinese, value]) => ({ value, label: `${chinese} — ${value}` })),
 ]
 
 // Merchant-facing spellings that mean the same standard type. Kept in sync with
-// the four dropdown values so old products and old filter links still group.
+// the dropdown values so old products and old filter links still group.
 const FABRIC_TYPE_ALIASES = {
   'Crêpe Satin': ['Crêpe Satin', 'Crepe Satin', 'Silk Crêpe Satin', 'Silk Crepe Satin', '真丝素绉缎', '素绉缎'],
   'Crêpe de Chine': ['Crêpe de Chine', 'Crepe de Chine', 'Silk Crêpe de Chine', 'Silk Crepe de Chine', '真丝双绉', '双绉'],
@@ -97,7 +120,7 @@ export const FABRIC_TYPE_UNCERTAIN = ['Charmeuse', 'Silk Charmeuse', '真丝缎�
 
 const FABRIC_TYPE_LOOKUP = new Map()
 for (const option of FABRIC_TYPE_OPTIONS) {
-  for (const alias of FABRIC_TYPE_ALIASES[option.value] || [option.value]) {
+  for (const alias of FABRIC_TYPE_ALIASES[option.value] || [option.value, option.label.split(' — ')[0]]) {
     FABRIC_TYPE_LOOKUP.set(normalizeKey(alias), option.value)
   }
 }
@@ -158,6 +181,11 @@ export function specificationValue(product, aliases) {
 
 export function fabricType(product) {
   return fabricTypeDisplay(specificationValue(product, SPEC_ALIASES.type)) || 'Silk fabric'
+}
+
+export function isFabricCatalogueListing(product) {
+  return product?.collection === FABRIC_COLLECTION &&
+    specificationValue(product, [FABRIC_CATALOGUE_SPEC.key]) === FABRIC_CATALOGUE_SPEC.value
 }
 
 export function fabricWeight(product) {
@@ -380,7 +408,8 @@ export function fabricColourNameEntry(raw) {
 export function fabricColourDisplayName(raw) {
   const text = cleanText(raw)
   if (!text || /^(默认|default)$/i.test(text)) return ''
-  return fabricColourNameEntry(text)?.english || text
+  const codedName = text.match(/^\d+#\s*(.+)$/)?.[1]
+  return (fabricColourNameEntry(text) || fabricColourNameEntry(codedName))?.english || text
 }
 
 export function fabricColourNameDuplicates() {
@@ -457,13 +486,18 @@ export function fabricPublishErrors(product, skus = []) {
   // Use the stored specification, not fabricType()'s display fallback.
   const storedType = specificationValue(product, SPEC_ALIASES.type)
   if (!storedType) {
-    errors.push('面料品类 Fabric type（请选择：Crêpe Satin、Crêpe de Chine、Chiffon 或 Georgette）')
+    errors.push('面料品类 Fabric type（请选择目录中的标准类型）')
   } else if (!canonicalFabricType(storedType)) {
-    errors.push(`面料品类 Fabric type“${storedType}”无法识别；请选择标准类型：Crêpe Satin、Crêpe de Chine、Chiffon 或 Georgette`)
+    errors.push(`面料品类 Fabric type“${storedType}”无法识别，请选择目录中的标准类型`)
   }
-  if (!fabricWeave(product)) errors.push('织法 Weave')
+  const catalogueOnly = isFabricCatalogueListing(product) && !(skus || []).some(sku => sku && sku.is_active !== false)
+  if (!catalogueOnly && !fabricWeave(product)) errors.push('织法 Weave')
   if (fabricMomme(product) === null) errors.push('姆米 Weight（例如 19 momme）')
   if (!fabricWidth(product)) errors.push('门幅 Width')
+  if (catalogueOnly) {
+    if (!fabricColourOptions(product).some(option => cleanText(option?.value ?? option))) errors.push('至少一个目录色号')
+    return errors
+  }
   if (!fabricUses(product).length) errors.push('用途 Use')
   if (fabricMaxCutM(product) === null) {
     errors.push('最大连续裁剪 Max continuous cut（正整数米，例如 5 或 5 m）')
@@ -484,9 +518,11 @@ export function fabricView(product, skus = []) {
     sku && sku.is_active !== false && Number.isFinite(Number(sku.price_gbp)) && Number(sku.price_gbp) > 0
   )
   const colours = []
+  const catalogueOnly = isFabricCatalogueListing(product) && activeSkus.length === 0
   const seen = new Set()
   const optionImages = new Map()
-  for (const option of fabricColourOptions(product)) {
+  const options = fabricColourOptions(product)
+  for (const option of options) {
     const key = normalizeColourName(option?.value)
     const image = typeof option?.image === 'string' ? option.image.trim() : ''
     if (key && image && !optionImages.has(key)) optionImages.set(key, image)
@@ -509,6 +545,15 @@ export function fabricView(product, skus = []) {
       image: skuImage || optionImages.get(key) || null,
     })
   }
+  if (catalogueOnly) {
+    for (const option of options) {
+      const rawName = cleanText(option?.value ?? option)
+      const key = normalizeColourName(rawName)
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      colours.push({ name: fabricColourDisplayName(rawName), rawName, hex: null, image: optionImages.get(key) || null })
+    }
+  }
   // A display-name collision must never hide a shade. The mapping is checked
   // for uniqueness, and this is the last line of defence if a new colour is
   // loaded before its English name is reviewed.
@@ -524,7 +569,7 @@ export function fabricView(product, skus = []) {
   }
 
   const prices = colours.map(colour => colour.price).filter(price => price > 0)
-  const stockTotal = colours.reduce((total, colour) => total + colour.stock, 0)
+  const stockTotal = colours.reduce((total, colour) => total + (colour.stock || 0), 0)
   const images = Array.isArray(product?.images) ? product.images.filter(Boolean) : []
   const momme = fabricMomme(product)
 
@@ -539,6 +584,7 @@ export function fabricView(product, skus = []) {
       weave: fabricWeave(product),
       uses: fabricUses(product),
       maxCutM: fabricMaxCutM(product),
+      catalogueOnly,
       priceFrom: prices.length ? Math.min(...prices) : 0,
       stockTotal,
       colours,
@@ -614,6 +660,7 @@ export function fabricTypeFilterIds(value) {
 export function buildFabricFilters(products = []) {
   const types = new Map()
   const uses = new Map()
+  const widths = new Map()
   const weights = new Map(FABRIC_WEIGHT_GROUPS.map(group => [group.id, {
     id: group.id,
     label: group.label,
@@ -640,6 +687,13 @@ export function buildFabricFilters(products = []) {
     type.count += 1
     if (!type.image && fabric.image) type.image = fabric.image
     types.set(typeId, type)
+
+    if (fabric.width) {
+      const id = fabricFilterSlug(fabric.width)
+      const width = widths.get(id) || { id, label: fabric.width, count: 0 }
+      width.count += 1
+      widths.set(id, width)
+    }
 
     for (const use of fabric.uses) {
       const useId = fabricFilterSlug(use)
@@ -676,6 +730,7 @@ export function buildFabricFilters(products = []) {
     uses: [...uses.values()].sort((a, b) => a.label.localeCompare(b.label)),
     // Only offer a weight tier when at least one public cloth falls in it.
     weights: [...weights.values()].filter(group => group.count > 0),
+    widths: [...widths.values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })),
     colours: [...colours.values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })),
   }
 }
@@ -687,6 +742,7 @@ export function filterFabricProducts(products = [], filters = {}) {
     if (filters.type && !fabricTypeFilterIds(fabric.type).includes(filters.type)) return false
     if (filters.use && !fabric.uses.some(use => fabricFilterSlug(use) === filters.use)) return false
     if (filters.weight && fabric.weightGroup?.id !== filters.weight) return false
+    if (filters.width && (!fabric.width || fabricFilterSlug(fabric.width) !== filters.width)) return false
     if (filters.colour && !fabric.colours.some(colour => {
       if (fabricFilterSlug(colour.name) === filters.colour) return true
       return Boolean(colour.rawName) && fabricFilterSlug(colour.rawName) === filters.colour

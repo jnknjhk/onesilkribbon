@@ -1,6 +1,6 @@
 import { unstable_cache } from 'next/cache'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
-import { FABRIC_COLLECTION } from './fabric'
+import { FABRIC_CATALOGUE_SPEC, FABRIC_COLLECTION } from './fabric'
 
 async function readAvailability() {
   try {
@@ -12,8 +12,11 @@ async function readAvailability() {
       .eq('product_skus.is_active', true)
       .gt('product_skus.price_gbp', 0)
       .limit(1)
-    if (error) return { fabricAvailable: false }
-    return { fabricAvailable: (data || []).length > 0 }
+    if (!error && data?.length) return { fabricAvailable: true }
+    const catalogue = await supabaseAdmin.from('products').select('id')
+      .eq('collection', FABRIC_COLLECTION).eq('is_active', true)
+      .contains('specifications', [FABRIC_CATALOGUE_SPEC]).limit(1)
+    return { fabricAvailable: !catalogue.error && Boolean(catalogue.data?.length) }
   } catch {
     return { fabricAvailable: false }
   }

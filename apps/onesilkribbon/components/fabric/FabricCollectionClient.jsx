@@ -7,7 +7,7 @@ import { formatGBP } from '@/lib/pricing'
 import { buildFabricFilters, filterFabricProducts } from '@/lib/fabric'
 import Reveal from '@/components/home/Reveal'
 
-const EMPTY = { type: '', use: '', weight: '', colour: '' }
+const EMPTY = { type: '', use: '', weight: '', width: '', colour: '' }
 
 const productHref = slug => `/collections/silk-fabric/${slug}`
 const filterHref = (key, value) => `/collections/silk-fabric?${key}=${encodeURIComponent(value)}#fabric-library`
@@ -34,6 +34,7 @@ export default function FabricCollectionClient({ products = [] }) {
     type: new Set([...options.types.map(item => item.id), ...aliases.type.keys()]),
     use: new Set(options.uses.map(item => item.id)),
     weight: new Set(options.weights.map(item => item.id)),
+    width: new Set(options.widths.map(item => item.id)),
     colour: new Set([...options.colours.map(item => item.id), ...aliases.colour.keys()]),
   }), [options, aliases])
   const [filters, setFilters] = useState(EMPTY)
@@ -78,6 +79,7 @@ export default function FabricCollectionClient({ products = [] }) {
     filters.type && { key: 'type', label: options.types.find(item => item.id === filters.type)?.label || filters.type },
     filters.use && { key: 'use', label: options.uses.find(item => item.id === filters.use)?.label || filters.use },
     filters.weight && { key: 'weight', label: options.weights.find(item => item.id === filters.weight)?.label || filters.weight },
+    filters.width && { key: 'width', label: options.widths.find(item => item.id === filters.width)?.label || filters.width },
     filters.colour && { key: 'colour', label: options.colours.find(item => item.id === filters.colour)?.label || filters.colour },
   ].filter(Boolean)
 
@@ -130,7 +132,7 @@ export default function FabricCollectionClient({ products = [] }) {
                 <span className="osr-eyebrow">Way in 01</span>
                 <h2 id="fabric-type-title">By Fabric Type</h2>
               </div>
-              <p>Start with a cloth you know. Each type shows how many fabrics are cut to order in that weave.</p>
+              <p>Compare weights, widths and colours within each fabric type.</p>
             </Reveal>
             <div className="fabric-type-grid">
               {options.types.map((type, index) => (
@@ -141,7 +143,6 @@ export default function FabricCollectionClient({ products = [] }) {
                       <span className="osr-badge">{type.count} {type.count === 1 ? 'cloth' : 'cloths'}</span>
                     </div>
                     <h3>{type.label}</h3>
-                    <p>Cut to order by the metre, in the colours currently in stock.</p>
                     <span className="osr-textlink">See the {type.label.toLowerCase()}</span>
                   </Link>
                 </Reveal>
@@ -209,6 +210,7 @@ export default function FabricCollectionClient({ products = [] }) {
             <FilterGroup label="Fabric type" options={options.types} value={filters.type} onToggle={value => update({ ...filters, type: filters.type === value ? '' : value })} />
             <FilterGroup label="Use" options={options.uses} value={filters.use} onToggle={value => update({ ...filters, use: filters.use === value ? '' : value })} />
             <FilterGroup label="Weight" options={options.weights} value={filters.weight} onToggle={value => update({ ...filters, weight: filters.weight === value ? '' : value })} />
+            <FilterGroup label="Width" options={options.widths} value={filters.width} onToggle={value => update({ ...filters, width: filters.width === value ? '' : value })} />
             <FilterGroup label="Colour" options={options.colours} value={filters.colour} colour onToggle={value => update({ ...filters, colour: filters.colour === value ? '' : value })} />
           </div>
 
@@ -240,7 +242,7 @@ export default function FabricCollectionClient({ products = [] }) {
                   <Link key={product.slug} className="fabric-card" href={productHref(product.slug)}>
                     <div className="fabric-card-media">
                       <FabricMedia src={product.fabric.image || product.images?.[0]} alt={product.name} sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw" />
-                      <span className="osr-badge osr-badge--ink">Sold by the metre</span>
+                      <span className="osr-badge osr-badge--ink">{product.fabric.catalogueOnly ? 'Catalogue preview' : 'Sold by the metre'}</span>
                     </div>
                     <div className="fabric-card-body">
                       <h3>{product.name}</h3>
@@ -253,8 +255,9 @@ export default function FabricCollectionClient({ products = [] }) {
                         <p>Good for {product.fabric.uses.slice(0, 3).join(' · ')}{product.fabric.uses.length > 3 ? ` +${product.fabric.uses.length - 3}` : ''}</p>
                       )}
                       <div className="fabric-card-price">
-                        <strong>{product.fabric.priceFrom > 0 ? formatGBP(product.fabric.priceFrom) : '—'}</strong>
-                        <span>per metre</span>
+                        {product.fabric.catalogueOnly
+                          ? <span>{product.fabric.colours.length} colour options</span>
+                          : <><strong>{product.fabric.priceFrom > 0 ? formatGBP(product.fabric.priceFrom) : '—'}</strong><span>per metre</span></>}
                       </div>
                     </div>
                   </Link>
@@ -263,7 +266,7 @@ export default function FabricCollectionClient({ products = [] }) {
             )}
 
             <p className="osr-note fabric-library-note">
-              All fabric is sold in whole metres and cut in one continuous length up to the maximum shown on each cloth.
+              Orderable fabrics are sold in whole metres. Catalogue previews show specifications and colours before ordering opens.
             </p>
           </div>
       </section>
@@ -280,7 +283,7 @@ function FilterGroup({ label, options, value, colour = false, onToggle }) {
         {options.map(option => (
           <button key={option.id} type="button" className={`fabric-chip ${colour ? 'fabric-chip--colour' : ''}`}
             aria-pressed={value === option.id} onClick={() => onToggle(option.id)}>
-            {colour && <i aria-hidden="true" style={{ background: option.hex }} />}
+            {colour && option.hex && <i aria-hidden="true" style={{ background: option.hex }} />}
             {option.label}{typeof option.count === 'number' ? <small>{option.count}</small> : null}
           </button>
         ))}

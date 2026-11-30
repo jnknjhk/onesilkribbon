@@ -537,6 +537,11 @@
   padding: calc(var(--osr-nav-h) + 40px) clamp(22px, 4.8vw, 68px) clamp(56px, 7vw, 96px);
 }
 
+.fabric-detail--catalogue-text {
+  display: block;
+  max-width: 900px;
+}
+
 .fabric-detail-media {
   position: sticky;
   top: calc(var(--osr-nav-h) + 22px);

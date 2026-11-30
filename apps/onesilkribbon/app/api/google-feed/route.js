@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
-import { variantUrl, variantImage, merchantVariantAttributes, skuLabel } from '@/lib/product-variants'
+import { variantUrl, variantImage, merchantVariantAttributes, skuLabel, merchantSkuInStock } from '@/lib/product-variants'
 import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'
 import { readWoodSpoolFamily } from '@/lib/wooden-spools'
 
@@ -41,7 +41,7 @@ function buildItemXml({ product, sku, family }) {
   const label = family ? (fixedSize ? color : size) : skuLabel(sku, product)
   const title = [product.name, label].filter(Boolean).join(' - ')
   const description = stripHtml(product.description).slice(0, 5000)
-  const availability = (sku.stock_qty || 0) > 0 ? 'in_stock' : 'out_of_stock'
+  const availability = merchantSkuInStock(product, sku) ? 'in_stock' : 'out_of_stock'
   const price = `${Number(sku.price_gbp || 0).toFixed(2)} ${CURRENCY}`
 
   const fields = [
@@ -76,7 +76,7 @@ export async function GET() {
   try {
     const [{ data: products, error }, family, spoolFamily] = await Promise.all([
       supabaseAdmin.from('products')
-        .select('id, name, slug, description, collection, images, attribute_config')
+        .select('id, name, slug, description, collection, images, attribute_config, specifications')
         .eq('is_active', true),
       readFineSilkFamily(supabaseAdmin),
       readWoodSpoolFamily(supabaseAdmin),

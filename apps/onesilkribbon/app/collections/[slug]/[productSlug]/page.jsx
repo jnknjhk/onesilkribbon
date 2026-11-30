@@ -263,7 +263,7 @@ export default async function ProductPage({ params, searchParams }) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd([
-            ...(!catalogueOnly ? [productGroupSchema(product, orderedSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup)] : []),
+            ...(!catalogueOnly && orderedSkus.length ? [productGroupSchema(product, orderedSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup)] : []),
             { '@context': 'https://schema.org', ...breadcrumb },
           ]) }}
         />

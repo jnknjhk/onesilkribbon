@@ -5,7 +5,7 @@ const path = require('node:path')
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const load = source => import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
-const helper = load(read('lib/product-variants.js'))
+const helper = import('../lib/product-variants.js')
 const product = { id: 'product-1', name: 'Ribbon', slug: 'ribbon', collection: 'fine-silk-ribbons', images: ['https://example.org/ribbon.jpg'] }
 const skus = [
   { id: 'sku-1', sku_code: 'R1', colour: 'Gold', width_mm: 5, length_m: 1, price_gbp: 3, stock_qty: 2 },
@@ -120,7 +120,7 @@ async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null)
   try {
     const source = read('app/api/google-feed/route.js')
       .replace("import { supabaseAdmin } from '@osr/core/lib/supabase'", 'const supabaseAdmin = globalThis.__seoDb')
-      .replace("import { variantUrl, variantImage, merchantVariantAttributes, skuLabel } from '@/lib/product-variants'", 'const { variantUrl, variantImage, merchantVariantAttributes, skuLabel } = globalThis.__seoVariants')
+      .replace("import { variantUrl, variantImage, merchantVariantAttributes, skuLabel, merchantSkuInStock } from '@/lib/product-variants'", 'const { variantUrl, variantImage, merchantVariantAttributes, skuLabel, merchantSkuInStock } = globalThis.__seoVariants')
       .replace("import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'", 'const readFineSilkFamily = async () => globalThis.__seoFamily')
       .replace("import { readWoodSpoolFamily } from '@/lib/wooden-spools'", 'const readWoodSpoolFamily = async () => globalThis.__seoSpoolFamily')
     const { GET } = await load(`${source}\n// isolated fixture ${++feedModuleVersion}`)
@@ -282,4 +282,19 @@ test('representative variant images match the selected colour before falling bac
   assert.equal(variantImage({ ...custom, collection: 'silk-fabric' }, { ...blue, attributes: { Colour: 'Unknown' } }), null)
   assert.equal(variantImage({ images: [] }, { images: [] }), null)
   assert.deepEqual(productGroupSchema(custom, [blue], 'https://example.org/ribbon').hasVariant[0].image, ['https://example.org/blue.jpg'])
+})
+
+
+test('fabric stock below one metre is unavailable in both merchant outputs', async () => {
+  const { productGroupSchema } = await helper
+  const { FABRIC_SPEC_KEYS } = await import('../lib/fabric.js')
+  const fabric = { ...product, collection: 'silk-fabric', specifications: [{ key: FABRIC_SPEC_KEYS.maxCut, value: '10' }] }
+  for (const [stock, expected] of [[0.9, false], [1, true]]) {
+    const sku = { ...skus[0], stock_qty: stock }
+    const offer = productGroupSchema(fabric, [sku], 'https://onesilkribbon.com/fabric').hasVariant[0].offers
+    assert.equal(offer.availability, expected ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock')
+    assert.equal(offer.eligibleQuantity.stepValue, 0.1)
+    const xml = await feedXml(fabric, [sku])
+    assert.ok(xml.includes('<g:availability>' + (expected ? 'in_stock' : 'out_of_stock') + '</g:availability>'))
+  }
 })

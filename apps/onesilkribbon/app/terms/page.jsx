@@ -1,10 +1,11 @@
+import { pageMetadata } from '@/lib/page-metadata'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: 'Terms & Conditions',
   description: 'Terms and conditions for purchasing from One Silk Ribbon.',
-  alternates: { canonical: '/terms' },
-}
+  path: '/terms',
+})
 
 export default function Terms() {
   return (

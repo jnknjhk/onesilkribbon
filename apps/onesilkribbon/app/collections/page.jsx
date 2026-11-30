@@ -1,3 +1,4 @@
+import { pageMetadata } from '@/lib/page-metadata'
 import Link from 'next/link'
 import Image from 'next/image'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
@@ -7,11 +8,11 @@ import Reveal from '@/components/home/Reveal'
 
 export const revalidate = 60
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: 'All Collections',
   description: 'Shop fine and hand-frayed silk ribbons, vintage crinkle ribbon, handcrafted mini bows, brooches and wooden spools. Compare materials and available options.',
-  alternates: { canonical: '/collections' },
-}
+  path: '/collections',
+})
 
 const COLLECTIONS = Object.entries(COLLECTION_META).map(([slug, meta]) => ({ slug, ...meta }))
 

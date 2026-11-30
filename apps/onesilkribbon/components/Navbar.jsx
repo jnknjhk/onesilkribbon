@@ -518,7 +518,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                   return (
                     <button key={product.id} type="button" onClick={() => handleSearchClick(product.collection, product.slug)} className="osr-search-result">
                       <div className="osr-search-result-img">
-                        {image ? <img src={image} alt={product.name} loading="lazy" decoding="async" /> : null}
+                        {image ? <Image src={image} alt="" fill sizes="48px" style={{ objectFit: 'cover' }} /> : null}
                       </div>
                       <div>
                         <p style={{ fontSize: 13, color: 'var(--osr-ink)', marginBottom: 3, textAlign: 'left' }}>{product.name}</p>

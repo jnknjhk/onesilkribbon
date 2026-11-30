@@ -167,10 +167,8 @@ function CheckoutContent() {
     return (
       <div style={{ paddingTop:160, textAlign:'center', minHeight:'70vh' }}>
         {paymentMessage && <p role="alert" style={{ color:'#B91C1C', marginBottom:20 }}>{paymentMessage}</p>}
-        <p style={{ fontFamily:'var(--font-display)', fontSize:32, fontStyle:'italic', color:'var(--taupe)', marginBottom:32 }}>Your basket is empty</p>
-        <Link href="/collections">
-          <button className="btn-primary" style={{ width:'auto', padding:'16px 48px' }}>Continue Shopping</button>
-        </Link>
+        <h1 style={{ fontFamily:'var(--font-display)', fontSize:32, fontStyle:'italic', color:'var(--taupe)', marginBottom:32 }}>Your basket is empty</h1>
+        <Link href="/collections" className="btn-primary" style={{ display:'inline-flex', width:'auto', padding:'16px 48px' }}>Continue Shopping</Link>
       </div>
     )
   }
@@ -362,6 +360,7 @@ function CheckoutContent() {
 
         {/* Left */}
         <div>
+          <h1 className="checkout-title">Checkout</h1>
           {paymentMessage && (
             <div role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', marginBottom:24, fontSize:13, color:'#B91C1C', lineHeight:1.6 }}>
               {paymentMessage}
@@ -446,7 +445,7 @@ function CheckoutContent() {
                 <p>{form.line1}{form.line2 ? `, ${form.line2}` : ''}, {form.city}{form.postcode ? `, ${form.postcode}` : ''}</p>
                 <p>{country.name}</p>
                 <p>{form.email} · {form.dialCode} {form.phone}</p>
-                <button onClick={() => setStep('details')} style={{ background:'none', border:'none', fontSize:11, color:'var(--gold)', letterSpacing:'0.12em', marginTop:8, cursor:'pointer' }}>Edit details</button>
+                <button className="checkout-edit" onClick={() => setStep('details')} style={{ background:'none', border:'none', fontSize:11, color:'var(--gold)', letterSpacing:'0.12em', marginTop:8, cursor:'pointer' }}>Edit details</button>
               </div>
 
               <div style={{ display:'flex', flexDirection:'column', gap:12, marginBottom:36 }}>
@@ -507,7 +506,7 @@ function CheckoutContent() {
 
             <div style={{ marginBottom:20 }}>
               <div style={{ display:'flex', gap:8 }}>
-                <input aria-label="Promo code" name="coupon" value={couponCode}
+                <input type="text" aria-label="Promo code" name="coupon" value={couponCode}
                   onChange={e => { setCouponCode(e.target.value); setCouponError(''); setCoupon(null) }}
                   onKeyDown={e => e.key === 'Enter' && applyCoupon()}
                   placeholder="Promo code"
@@ -549,6 +548,8 @@ function CheckoutContent() {
       <style dangerouslySetInnerHTML={{ __html: `
         .checkout-grid > *, .checkout-fields > * { min-width: 0; }
         .checkout-summary-link { display: none; }
+        .checkout-title { font: 300 clamp(28px, 4vw, 40px) var(--font-display); margin-bottom: 20px; }
+        .checkout-edit { min-height: 44px; }
         .checkout-step-heading { scroll-margin-top: 92px; }
         .checkout-summary { scroll-margin-top: 88px; overflow-wrap: anywhere; }
         .checkout-summary input { overflow-wrap: normal; }
@@ -568,7 +569,7 @@ function CheckoutContent() {
           .checkout-summary > div:first-child { padding: 24px 20px !important; }
         }
         .cart-item-img { position:relative; overflow:hidden; flex-shrink:0; }
-        .cart-badge { position:absolute; top:-6px; right:-6px; background:var(--deep); color:#fff; width:18px; height:18px; border-radius:50%; font-size:10px; display:flex; align-items:center; justify-content:center; z-index:1; }
+        .cart-badge { position:absolute; top:2px; right:2px; background:var(--deep); color:#fff; min-width:18px; padding:0 4px; height:18px; border-radius:50%; font-size:10px; display:flex; align-items:center; justify-content:center; z-index:1; }
       ` }} />
     </div>
   )

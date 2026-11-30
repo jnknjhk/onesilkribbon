@@ -11,6 +11,22 @@ function modified(...values) {
   return Number.isFinite(latest) ? { lastModified: new Date(latest) } : {}
 }
 
+async function readPublishedRows(table, fields, activeField) {
+  const rows = []
+  const pageSize = 500
+  let cursor
+  for (;;) {
+    let query = supabaseAdmin.from(table).select('id, ' + fields)
+      .eq(activeField, true).order('id').limit(pageSize)
+    if (cursor) query = query.gt('id', cursor)
+    const { data, error } = await query
+    if (error) throw new Error('Unable to generate sitemap')
+    rows.push(...data)
+    if (data.length < pageSize) return rows
+    cursor = data.at(-1).id
+  }
+}
+
 export default async function sitemap() {
   const baseUrl = 'https://onesilkribbon.com'
 
@@ -28,14 +44,10 @@ export default async function sitemap() {
   ]
 
   // Product pages
-  const [productResult, postResult] = await Promise.all([
-    supabaseAdmin.from('products').select('slug, collection, updated_at').eq('is_active', true),
-    supabaseAdmin.from('journal_posts').select('slug, updated_at').eq('is_published', true),
+  const [products, posts] = await Promise.all([
+    readPublishedRows('products', 'slug, collection, updated_at', 'is_active'),
+    readPublishedRows('journal_posts', 'slug, updated_at', 'is_published'),
   ])
-  // A database failure must not publish an apparently successful empty sitemap.
-  if (productResult.error || postResult.error) throw new Error('Unable to generate sitemap')
-  const products = productResult.data || []
-  const posts = postResult.data || []
 
   const productPages = (products || []).map(p => ({
     url: `${baseUrl}/collections/${p.collection}/${p.slug}`,

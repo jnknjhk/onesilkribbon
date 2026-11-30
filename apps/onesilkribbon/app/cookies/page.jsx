@@ -1,8 +1,10 @@
-export const metadata = {
+import { pageMetadata } from '@/lib/page-metadata'
+
+export const metadata = pageMetadata({
   title: 'Cookie Policy',
   description: 'How One Silk Ribbon uses cookies on its website.',
-  alternates: { canonical: '/cookies' },
-}
+  path: '/cookies',
+})
 
 export default function CookiePolicy() {
   return (

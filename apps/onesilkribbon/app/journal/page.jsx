@@ -1,3 +1,4 @@
+import { pageMetadata } from '@/lib/page-metadata'
 import { cache } from 'react'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import Link from 'next/link'
@@ -19,9 +20,11 @@ const getPublishedPosts = cache(async () => {
 export async function generateMetadata() {
   const posts = await getPublishedPosts()
   return {
-    title: 'Journal',
-    description: 'Wedding styling ideas, silk ribbon craft guides and behind-the-scenes stories from One Silk Ribbon.',
-    alternates: { canonical: '/journal' },
+    ...pageMetadata({
+      title: 'Journal',
+      description: 'Wedding styling ideas, silk ribbon craft guides and behind-the-scenes stories from One Silk Ribbon.',
+      path: '/journal',
+    }),
     ...(posts.length === 0 ? { robots: { index: false, follow: true } } : {}),
   }
 }

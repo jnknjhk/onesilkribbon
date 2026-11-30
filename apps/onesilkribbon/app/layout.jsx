@@ -14,7 +14,7 @@ import { StorefrontNavbar, StorefrontFooter } from '@/components/StorefrontChrom
 
 const playfairDisplay = Playfair_Display({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: 'variable',
   style: ['normal', 'italic'],
   variable: '--font-display',
   fallback: ['Georgia', 'serif'],
@@ -23,7 +23,8 @@ const playfairDisplay = Playfair_Display({
 
 const lora = Lora({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  weight: 'variable',
+  preload: false,
   style: ['normal', 'italic'],
   variable: '--font-serif-alt',
   fallback: ['Georgia', 'serif'],
@@ -32,7 +33,7 @@ const lora = Lora({
 
 const jost = Jost({
   subsets: ['latin'],
-  weight: ['200', '300', '400', '500'],
+  weight: 'variable',
   variable: '--font-body',
   fallback: ['system-ui', 'sans-serif'],
   display: 'swap',
@@ -83,7 +84,6 @@ export const metadata = {
     'wedding ribbon UK', 'bridal ribbon', 'florist ribbon supplies', 'hand frayed ribbon',
     'silk ribbon for bouquets', 'wedding stationery ribbon',
   ],
-  alternates: { canonical: '/' },
   openGraph: {
     title: 'One Silk Ribbon — Handmade Silk Ribbon UK',
     description: 'Handmade 100% mulberry silk ribbons for weddings, bouquets and gift wrapping. 30+ hand-dyed colourways, shipped to the UK and Europe.',

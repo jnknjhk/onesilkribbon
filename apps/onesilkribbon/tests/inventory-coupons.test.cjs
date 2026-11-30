@@ -245,7 +245,7 @@ function pricing({qty=2,active=true}={}) {
     :[{id:sku,product_id:product,price_gbp:10,stock_qty:qty,is_active:true,width_mm:7,colour:'Blue',length_m:10}]})};return q}}
   const moneySource=fs.readFileSync(path.join(__dirname,'../lib/pricing.js'),'utf8').replace(/^export /gm,'')
   const money=new Function(moneySource+';return {calculateTotals,gbpToPence,penceToGBP,cartSubtotalPence,couponDiscountPence,SHIPPING_RATE,FREE_SHIPPING_THRESHOLD}')()
-  const variantsSource=fs.readFileSync(path.join(__dirname,'../lib/product-variants.js'),'utf8').replace(/^export /gm,'')
+  const variantsSource=fs.readFileSync(path.join(__dirname,'../lib/product-variants.js'),'utf8').replace(/^import .*$/gm,'').replace(/^export /gm,'')
   const skuAttributes=new Function(variantsSource+';return skuAttributes')()
   const fabricSource=fs.readFileSync(path.join(__dirname,'../lib/fabric.js'),'utf8').replace(/^export /gm,'')
   const fabric=new Function(fabricSource+';return {FABRIC_COLLECTION,addFabricLengths,fabricQuantityError,fabricSkuDescription,isFabricLength}')()

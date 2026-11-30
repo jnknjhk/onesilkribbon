@@ -1,14 +1,15 @@
+import { pageMetadata } from '@/lib/page-metadata'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import FAQContent from './FAQContent'
 import { getFaqs } from './faq-data'
 
 export const revalidate = 3600
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: 'FAQ',
   description: 'Answers to common questions about UK orders, delivery, silk ribbon care and our handmade process.',
-  alternates: { canonical: '/faq' },
-}
+  path: '/faq',
+})
 
 export default async function FAQPage() {
   const { data: settings } = await supabaseServer

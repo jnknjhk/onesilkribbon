@@ -1,8 +1,10 @@
-export const metadata = {
+import { pageMetadata } from '@/lib/page-metadata'
+
+export const metadata = pageMetadata({
   title: 'Privacy Policy',
   description: 'How One Silk Ribbon collects, uses and protects your personal data.',
-  alternates: { canonical: '/privacy' },
-}
+  path: '/privacy',
+})
 
 export default function PrivacyPolicy() {
   return (

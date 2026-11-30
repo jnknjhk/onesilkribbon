@@ -24,7 +24,7 @@ test('only the obsolete collection search placeholder redirects to the clean URL
 
 test('sitemap keeps real dates and rejects a database outage instead of silently dropping URLs', async () => {
   let failed = false
-  globalThis.__sitemapDb = { from: table => ({ select: () => ({ eq: async () => failed
+  globalThis.__sitemapDb = { from: table => ({ select: () => ({ eq: () => ({ order: () => ({ limit: async () => failed
     ? { data: null, error: { message: 'private database failure' } }
     : { data: table === 'products'
       ? [
@@ -35,7 +35,7 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
         { slug: 'lotus-pink-hand-frayed-silk-ribbon', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-11-22' },
         { slug: 'burgundy', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-11-18' },
       ]
-      : [{ slug: 'story', updated_at: null }, { slug: 'halloween-silk-ribbon-ideas', updated_at: '2026-10-28T04:05:00.000Z' }] } }) }) }
+      : [{ slug: 'story', updated_at: null }, { slug: 'halloween-silk-ribbon-ideas', updated_at: '2026-10-28T04:05:00.000Z' }] } }) }) }) }) }
   try {
     const notesModule = 'data:text/javascript;base64,' + Buffer.from(read('lib/fine-silk-colour-notes.js')).toString('base64')
     const handFrayedNotesModule = 'data:text/javascript;base64,' + Buffer.from(read('lib/hand-frayed-colour-notes.js')).toString('base64')
@@ -61,6 +61,48 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
     assert.equal(result.filter(row => row.lastModified).length, 9)
     failed = true
     await assert.rejects(sitemap, /Unable to generate sitemap/)
+  } finally { delete globalThis.__sitemapDb }
+})
+
+test('sitemap reads every product and article page with an ID cursor', async () => {
+  const products = Array.from({ length: 1201 }, (_, index) => ({
+    id: `p-${String(index).padStart(4, '0')}`, slug: `product-${index}`, collection: 'silk', updated_at: '2026-01-02',
+  }))
+  const posts = Array.from({ length: 601 }, (_, index) => ({
+    id: `j-${String(index).padStart(4, '0')}`, slug: `post-${index}`, updated_at: '2026-01-03',
+  }))
+  const pages = []
+  globalThis.__sitemapDb = { from: table => {
+    const rows = table === 'products' ? products : posts
+    let cursor = ''
+    const builder = {
+      select() { return builder },
+      eq() { return builder },
+      order() { return builder },
+      limit() { return builder },
+      gt(field, value) { assert.equal(field, 'id'); cursor = value; return builder },
+      then(resolve) {
+        const data = rows.filter(row => row.id > cursor).slice(0, 500)
+        pages.push([table, data.length])
+        resolve({ data, error: null })
+      },
+    }
+    return builder
+  } }
+  try {
+    const notesModule = 'data:text/javascript;base64,' + Buffer.from(read('lib/fine-silk-colour-notes.js')).toString('base64')
+    const handFrayedNotesModule = 'data:text/javascript;base64,' + Buffer.from(read('lib/hand-frayed-colour-notes.js')).toString('base64')
+    const { default: sitemap } = await load(read('app/sitemap.js')
+      .replace("import { supabaseAdmin } from '@osr/core/lib/supabase'", 'const supabaseAdmin = globalThis.__sitemapDb')
+      .replace('@/lib/fine-silk-colour-notes', notesModule)
+      .replace('@/lib/hand-frayed-colour-notes', handFrayedNotesModule)
+      + '\n// cursor pagination fixture')
+    const result = await sitemap()
+    assert.equal(result.filter(row => /\/collections\/silk\/product-\d+$/.test(row.url)).length, 1201)
+    assert.equal(result.filter(row => /\/journal\/post-\d+$/.test(row.url)).length, 601)
+    assert.equal(pages.filter(([table, count]) => table === 'products' && count === 500).length, 2)
+    assert.ok(pages.some(([table, count]) => table === 'products' && count === 201))
+    assert.ok(pages.some(([table, count]) => table === 'journal_posts' && count === 101))
   } finally { delete globalThis.__sitemapDb }
 })
 

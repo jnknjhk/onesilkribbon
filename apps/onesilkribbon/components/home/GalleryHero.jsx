@@ -59,10 +59,14 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
             <source
               media="(max-width: 700px), (max-aspect-ratio: 5/4)"
               srcSet="/images/silk-gallery/hero-atelier-mobile.webp"
+              width={900}
+              height={1599}
             />
             <img
               className="osr-hero-media"
               src="/images/silk-gallery/hero-atelier-desktop.webp"
+              width={1920}
+              height={819}
               alt="Pearl White hand-frayed silk, blush crinkle ribbon and berry-red fine ribbon beside a tied invitation and floral embroidery"
               loading="eager"
               fetchPriority="high"

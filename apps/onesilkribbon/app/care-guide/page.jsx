@@ -1,8 +1,10 @@
-export const metadata = {
+import { pageMetadata } from '@/lib/page-metadata'
+
+export const metadata = pageMetadata({
   title: 'Silk Care Guide',
   description: 'How to wash, iron, store and handle your handmade One Silk Ribbon mulberry silk ribbons.',
-  alternates: { canonical: '/care-guide' },
-}
+  path: '/care-guide',
+})
 
 const sections = [
   {

@@ -5,6 +5,7 @@ import { RIBBON_HOUSES } from '@/lib/storefront-nav'
 import HomeClient from './HomeClient'
 
 export const revalidate = 60
+export const metadata = { alternates: { canonical: '/' } }
 
 const firstImage = product => {
   const images = Array.isArray(product?.images) ? product.images : []

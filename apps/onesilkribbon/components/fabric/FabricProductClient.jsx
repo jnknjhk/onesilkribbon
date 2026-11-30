@@ -11,14 +11,11 @@ import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 
 const COLOUR_THUMBNAIL_SIZE = '30px'
 const MAIN_IMAGE_SIZES = '(max-width: 960px) 100vw, 52vw'
-const MAX_CONCURRENT_COLOUR_PRELOADS = 3
 const EMPTY_COLOURS = []
 
-function preloadColourImage(src, onSettled) {
+function preloadColourImage(src) {
   const { props } = getImageProps({ src, alt: '', fill: true, sizes: MAIN_IMAGE_SIZES })
   const image = new window.Image()
-  image.onload = onSettled
-  image.onerror = onSettled
   image.fetchPriority = 'low'
   image.sizes = props.sizes
   image.srcset = props.srcSet
@@ -102,7 +99,7 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
   const [error, setError] = useState('')
   const addedTimer = useRef(null)
   const preloadIntentTimer = useRef(null)
-  const colourPreloads = useRef(null)
+  const lastWarmedColour = useRef(null)
   const { addItem, items } = useCart()
   const { settings: shippingSettings, error: shippingError } = useShippingSettings(initialShippingSettings)
   const colour = colours.find(item => item.skuId === colourId) || colours[0]
@@ -116,49 +113,22 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
     clearTimeout(preloadIntentTimer.current)
   }, [])
 
-  useEffect(() => {
-    if (!colours.length || (initialImage && !mainImageSettled)) return
-    const connection = navigator.connection
-    if (connection?.saveData || /2g$/.test(connection?.effectiveType || '')) return
-
-    const pending = new Set(colours.map(item => item.image).filter(src => src && src !== initialImage))
-    let prioritySrc = null
-    let inFlight = 0
-    let stopped = false
-    const fillPreloads = () => {
-      while (!stopped && pending.size && inFlight < MAX_CONCURRENT_COLOUR_PRELOADS) {
-        const src = pending.has(prioritySrc) ? prioritySrc : pending.values().next().value
-        pending.delete(src)
-        inFlight += 1
-        preloadColourImage(src, () => {
-          inFlight -= 1
-          fillPreloads()
-        })
-      }
-    }
-    colourPreloads.current = {
-      prioritize: src => { prioritySrc = src },
-      remove: src => pending.delete(src),
-    }
-    const id = setTimeout(fillPreloads, 100)
-    return () => {
-      stopped = true
-      colourPreloads.current = null
-      clearTimeout(id)
-    }
-  }, [colours, initialImage, mainImageSettled])
-
   const cancelColourPreload = () => clearTimeout(preloadIntentTimer.current)
   const queueColourPreload = src => {
     cancelColourPreload()
-    if (src && src !== image) {
-      preloadIntentTimer.current = setTimeout(() => colourPreloads.current?.prioritize(src), 120)
-    }
+    const connection = navigator.connection
+    if (!src || src === image || (initialImage && !mainImageSettled) ||
+        connection?.saveData || /2g$/.test(connection?.effectiveType || '')) return
+
+    preloadIntentTimer.current = setTimeout(() => {
+      if (lastWarmedColour.current === src) return
+      lastWarmedColour.current = src
+      preloadColourImage(src)
+    }, 120)
   }
 
   const selectColour = item => {
     cancelColourPreload()
-    colourPreloads.current?.remove(item.image)
     setColourId(item.skuId)
     setMetres('1')
     setError('')
@@ -167,6 +137,7 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
   if (!colour) {
     return (
       <div className="fabric-detail fabric-detail--empty">
+        <h1>{product.name}</h1>
         <p>This fabric has no available colour at the moment.</p>
         <Link className="osr-textlink" href="/collections/silk-fabric">Back to the fabric library</Link>
       </div>
@@ -283,7 +254,9 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
           <div className="fabric-swatches">
             {colours.map(item => (
               <button key={item.skuId} type="button" className="fabric-swatch" aria-pressed={item.skuId === colour.skuId}
-                onPointerEnter={() => queueColourPreload(item.image)} onPointerLeave={cancelColourPreload}
+                onPointerEnter={event => {
+                  if (event.pointerType !== 'touch') queueColourPreload(item.image)
+                }} onPointerLeave={cancelColourPreload}
                 onFocus={() => queueColourPreload(item.image)} onBlur={cancelColourPreload}
                 onClick={() => selectColour(item)} style={{ '--swatch': item.hex }}>
                 <span className="fabric-swatch-preview" aria-hidden="true">

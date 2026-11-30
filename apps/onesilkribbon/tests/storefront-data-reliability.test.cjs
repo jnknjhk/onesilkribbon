@@ -27,6 +27,7 @@ function journal(result) {
   const prefix = source.split('function formatDate')[0]
   const body = source.split('export default async function JournalPage() {')[1].split('\n  return (')[0]
   return compile(prefix + `\nasync function render() {${body}\nreturn posts;}`, {
+    pageMetadata: compile(read('lib/page-metadata.js'), {}, 'pageMetadata'),
     cache: fn => fn, supabaseServer: database((_table, filters) => {
       assert.equal(filters.is_published, true)
       return result
@@ -46,7 +47,10 @@ test('only a successfully empty journal is noindex; published CMS articles remai
   assert.deepEqual(await empty.render(), [])
   const posts = [{ slug: 'guide', title: 'Real guide' }]
   const published = journal({ data: posts, error: null })
-  assert.equal((await published.generateMetadata()).robots, undefined)
+  const metadata = await published.generateMetadata()
+  assert.equal(metadata.robots, undefined)
+  assert.equal(metadata.openGraph.url, '/journal')
+  assert.equal(metadata.twitter.title, 'Journal | One Silk Ribbon')
   assert.deepEqual(await published.render(), posts)
 })
 

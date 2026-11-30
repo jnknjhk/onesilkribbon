@@ -1,3 +1,4 @@
+import { pageMetadata } from '@/lib/page-metadata'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { shippingSettingsFromApi, shippingDescription } from '@/lib/pricing'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
@@ -5,11 +6,11 @@ import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 export const dynamic = 'force-dynamic'
 export const fetchCache = 'force-no-store'
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: 'Shipping & Returns',
   description: 'Delivery options, timescales and returns policy for One Silk Ribbon.',
-  alternates: { canonical: '/shipping-returns' },
-}
+  path: '/shipping-returns',
+})
 
 export default async function ShippingReturns() {
   const { data: settings, error } = await supabaseServer

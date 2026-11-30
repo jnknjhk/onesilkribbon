@@ -1,3 +1,5 @@
+import { FABRIC_COLLECTION, FABRIC_METRE_STEP, fabricQuantityError } from './fabric.js'
+
 export const variantUrl = (url, sku) => `${url}?sku=${encodeURIComponent(sku.id)}`
 export const validSkus = skus => (skus || []).filter(s => s.is_active !== false && Number.isFinite(Number(s.price_gbp)) && Number(s.price_gbp) > 0)
 export function selectInitialSku(skus, requested) {
@@ -106,6 +108,12 @@ export function structuredSku(sku) {
   const valid = value => typeof value === 'string' && /^[\x21-\x7e]{1,50}$/.test(value)
   return valid(sku.sku_code) ? sku.sku_code : valid(sku.id) ? sku.id : undefined
 }
+export function merchantSkuInStock(product, sku) {
+  return product.collection === FABRIC_COLLECTION
+    ? !fabricQuantityError(product, sku, 1)
+    : Number(sku.stock_qty) > 0
+}
+
 export function productGroupSchema(product, skus, url, shippingDetails, returnPolicy, family) {
   const variants = validSkus(skus)
   const fixedAttributes = { ...(family?.colour ? { color: family.colour } : {}), ...(family?.size ? { size: family.size } : {}) }
@@ -137,12 +145,12 @@ export function productGroupSchema(product, skus, url, shippingDetails, returnPo
         image: image ? [image] : [],
         offers: {
           '@type': 'Offer', url: variantUrl(url, s), priceCurrency: 'GBP', price: Number(s.price_gbp).toFixed(2),
-          availability: Number(s.stock_qty) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+          availability: merchantSkuInStock(product, s) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
           itemCondition: 'https://schema.org/NewCondition',
           seller: { '@type': 'Organization', '@id': 'https://onesilkribbon.com/#organization', name: 'One Silk Ribbon', url: 'https://onesilkribbon.com' },
           shippingDetails, hasMerchantReturnPolicy: returnPolicy,
           ...(product.collection === 'silk-fabric'
-            ? { eligibleQuantity: { '@type': 'QuantitativeValue', unitCode: 'MTR', minValue: 1, stepValue: 1 } }
+            ? { eligibleQuantity: { '@type': 'QuantitativeValue', unitCode: 'MTR', minValue: 1, stepValue: FABRIC_METRE_STEP } }
             : {}),
         },
       }

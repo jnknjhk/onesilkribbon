@@ -1,17 +1,11 @@
+import { pageMetadata } from '@/lib/page-metadata'
 import Link from 'next/link'
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: 'Choosing Silk Ribbon: Width, Edge & Project Length',
   description: 'Choose silk ribbon for embroidery, miniature crafts, bouquets and invitations. Compare widths and finishes, then estimate the length for your project.',
-  alternates: { canonical: '/ribbon-guide' },
-  openGraph: {
-    title: 'Choosing Silk Ribbon | One Silk Ribbon',
-    description: 'A practical guide to ribbon width, edge finish, colour and measuring a sample before you buy.',
-    url: 'https://onesilkribbon.com/ribbon-guide',
-    type: 'website',
-    images: ['/og-image.jpg'],
-  },
-}
+  path: '/ribbon-guide',
+})
 
 const choices = [
   { title: 'Embroidery and miniature clothing', href: '/collections/fine-silk-ribbons', label: 'Browse mulberry silk embroidery ribbon by colour',

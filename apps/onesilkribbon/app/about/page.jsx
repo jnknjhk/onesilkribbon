@@ -1,14 +1,15 @@
+import { pageMetadata } from '@/lib/page-metadata'
 import Link from 'next/link'
 import Image from 'next/image'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 
 export const revalidate = 3600
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: 'Our Story',
   description: 'One Silk Ribbon began with a simple frustration: finding a silk ribbon that felt truly beautiful. Made with carefully chosen materials, with intention.',
-  alternates: { canonical: '/about' },
-}
+  path: '/about',
+})
 
 const IMAGE_KEYS = ['about_hero', 'about_main', 'about_craft', 'about_colour', 'about_wedding', 'about_gifting', 'about_making']
 

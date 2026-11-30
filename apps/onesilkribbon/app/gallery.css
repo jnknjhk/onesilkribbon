@@ -871,6 +871,7 @@
 }
 
 .osr-search-result-img {
+  position: relative;
   width: 48px;
   height: 48px;
   border-radius: 2px;
@@ -2712,6 +2713,10 @@
     justify-content: center;
     gap: 18px;
   }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .osr-hero-media { animation: none; }
 }
 
 @media (max-width: 380px) {

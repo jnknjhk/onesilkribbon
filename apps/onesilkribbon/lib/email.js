@@ -1,6 +1,11 @@
 // ─── Email sender via Resend ──────────────────────────────────────────────────
 import { logEmail } from '@/lib/email-log'
 import { escapeHtml } from '@osr/core/lib/escape-html'
+import { lineSubtotalPence, penceToGBP } from '@/lib/pricing'
+
+function orderLineAmount(item) {
+  try { return `£${penceToGBP(lineSubtotalPence(item))}` } catch { return '—' }
+}
 
 function safeTrackingUrl(value) {
   if (typeof value !== 'string' || !/^https:\/\//i.test(value) || /[\s\\]/.test(value)) return ''
@@ -130,7 +135,7 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
       <span class="item-name">${escapeHtml(i.name)} <span style="color:#9A8878;font-size:12px;">× ${escapeHtml(i.qty)}</span><br>
         <span style="font-size:11px;color:#9A8878;">${escapeHtml(i.skuDesc || '')}</span>
       </span>
-      <span class="item-price">£${escapeHtml((i.price * i.qty).toFixed(2))}</span>
+      <span class="item-price">${escapeHtml(orderLineAmount(i))}</span>
     </div>
   `).join('')
 
@@ -186,7 +191,7 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
 
 // ─── Owner Notification ───────────────────────────────────────────────────────
 export async function sendOwnerNotification({ order, items, form, totals, deliveryKey }) {
-  const itemsText = items.map(i => `${escapeHtml(i.name)}${i.skuDesc ? ' · ' + escapeHtml(i.skuDesc) : ''} × ${escapeHtml(i.qty)} · £${escapeHtml(Number(i.price).toFixed(2))} each — £${escapeHtml((i.price * i.qty).toFixed(2))}`).join('<br>')
+  const itemsText = items.map(i => `${escapeHtml(i.name)}${i.skuDesc ? ' · ' + escapeHtml(i.skuDesc) : ''} × ${escapeHtml(i.qty)} · £${escapeHtml(Number(i.price).toFixed(2))} — ${escapeHtml(orderLineAmount(i))}`).join('<br>')
 
   const html = layout(`
     <p class="greeting">New Order Received 🎉</p>

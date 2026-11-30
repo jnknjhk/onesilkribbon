@@ -28,6 +28,7 @@ const migrations = [
   '2026-11-23-internal-product-names.sql',
   '2026-11-25-payment-disputes.sql',
   '2026-11-25-customer-directory-and-erasure.sql',
+  '20261130074929_fabric_decimal_metres.sql',
 ]
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', 'supabase', file), 'utf8')
@@ -58,6 +59,24 @@ before(async () => {
 after(async () => { await db?.close() })
 
 const rows = async sql => (await db.query(sql)).rows
+
+test('fractional fabric reservations round line prices and restore precisely on cancellation', async () => {
+  const [{ id: product }] = await rows("insert into products(name,slug,collection) values ('Fabric','fraction-test','silk-fabric') returning id")
+  const result = await db.query(`insert into product_skus(product_id,sku_code,colour,colour_hex,price_gbp,stock_qty)
+    values ($1,'fraction-test','Blue','#002244',11.45,999) returning id`, [product])
+  const [{ id: sku }] = result.rows
+  const header = { order_number:'fabric-fraction-test', customer_email:'test@example.test', subtotal_gbp:'12.60',
+    shipping_gbp:0, discount_gbp:0, total_gbp:'12.60', shipping_name:'Test', shipping_line1:'Test',
+    shipping_city:'London', shipping_postcode:'A1', shipping_country:'GB', payment_method:'stripe' }
+  const item = { skuId:sku, productId:product, name:'Fabric', qty:1.1, price:11.45 }
+  await db.query('select prepare_payment_checkout($1::jsonb,$2::jsonb)', [JSON.stringify(header), JSON.stringify([item])])
+  const reserved = await db.query('select stock_qty::text as stock from product_skus where id=$1', [sku])
+  assert.deepEqual(reserved.rows, [{ stock:'997.9' }])
+  assert.deepEqual(await rows("select quantity::text as length, line_total_gbp::text as price from order_items where product_name='Fabric'"), [{ length:'1.1', price:'12.60' }])
+  await db.query('select release_checkout_reservation($1,$2)', [header.order_number,'Cancelled in test'])
+  const stock = await db.query('select stock_qty from product_skus where id=$1', [sku])
+  assert.equal(Number(stock.rows[0].stock_qty),999)
+})
 
 test('new database can be bootstrapped from schema.sql plus migrations', async () => {
   const orderColumns = new Set((await rows(

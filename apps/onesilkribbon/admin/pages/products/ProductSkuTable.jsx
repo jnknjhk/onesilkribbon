@@ -20,7 +20,7 @@ export default function ProductSkuTable({ skus, attrNames, hasAttributes, fabric
             </thead>
             <tbody>
               {skus.map((k, i) => {
-                const stockChanged = k.id && (parseInt(k.stock_qty, 10) || 0) !== (parseInt(k._loaded_stock_qty, 10) || 0)
+                const stockChanged = k.id && (Number(k.stock_qty) || 0) !== (Number(k._loaded_stock_qty) || 0)
                 return (
                   <tr key={k.id || k._temp_id || i} style={k.is_active === false ? { opacity: .6 } : undefined}>
                     {attrNames.map(n => (
@@ -35,7 +35,7 @@ export default function ProductSkuTable({ skus, attrNames, hasAttributes, fabric
                     </td>
                     <td data-label={fabricMode ? '库存（米）' : '库存'}>
                       <div>
-                        <Input size="sm" type="number" min="0" value={k.stock_qty ?? ''} onChange={e => onUpdate(i, { stock_qty: e.target.value })} style={{ width: 80 }} />
+                        <Input size="sm" type="number" min="0" step={fabricMode ? 0.1 : 1} value={k.stock_qty ?? ''} onChange={e => onUpdate(i, { stock_qty: e.target.value })} style={{ width: 80 }} />
                         {stockChanged && <div className={s.cellSub}>原来 {k._loaded_stock_qty ?? 0}</div>}
                       </div>
                     </td>

@@ -185,7 +185,7 @@ export default function ProductEditor({ product, initialSkus, onSaved }) {
     } catch (e) { toast.error('复制失败：' + e.message); setBusy(false); setConfirm(null) }
   }
 
-  const totalStock = useMemo(() => skus.filter(k => k.is_active !== false).reduce((n, k) => n + (parseInt(k.stock_qty) || 0), 0), [skus])
+  const totalStock = useMemo(() => Math.round(skus.filter(k => k.is_active !== false).reduce((n, k) => n + (Number(k.stock_qty) || 0), 0) * 10) / 10, [skus])
   const catalogueOnly = isFabricCatalogueListing({ collection: form.collection, specifications }) &&
     !skus.some(sku => sku.is_active !== false)
 
@@ -209,7 +209,7 @@ export default function ProductEditor({ product, initialSkus, onSaved }) {
       {form.collection === FABRIC_COLLECTION && (
         <Notice style={{ marginBottom: 14 }}>
           {catalogueOnly ? '目录展示只公开面料规格和色号。开放购买前，请补齐销售资料，再启用可售的颜色 SKU。' : <>
-            面料按整米销售。SKU 价格填<strong>每米价</strong>，库存填<strong>可用米数</strong>。开放购买前请填齐面料品类、织法、姆米、门幅、用途和最大连续裁剪长度（正整数米），并启用至少一个填写了每米价的颜色 SKU。
+            面料 1 米起售，每次增加 0.1 米。SKU 价格填<strong>每米价</strong>，库存填<strong>可用米数</strong>。开放购买前请填齐面料品类、姆米、门幅和最大连续裁剪长度，并启用至少一个填写了每米价的颜色 SKU。
           </>}
         </Notice>
       )}
@@ -242,7 +242,7 @@ export default function ProductEditor({ product, initialSkus, onSaved }) {
         <Button variant="primary" icon="check" loading={saving} onClick={trySave} disabled={!isNew && !dirty}>保存</Button>
       </div>
 
-      <BatchSkuModal open={batchOpen} onClose={() => setBatchOpen(false)} skus={skus} attrNames={attrNames}
+      <BatchSkuModal open={batchOpen} onClose={() => setBatchOpen(false)} skus={skus} attrNames={attrNames} fabricMode={form.collection === FABRIC_COLLECTION}
         onApply={(next, msg) => { setSkus(next); toast.success(msg) }} />
 
       <ConfirmDialog open={confirm?.kind === 'regen'} title="重新生成 SKU"

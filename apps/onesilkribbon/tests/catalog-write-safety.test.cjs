@@ -48,13 +48,23 @@ test('stock parser rejects values that previously became zero or truncated integ
 
 test('invalid later stock entries stop the whole batch before any writes', async () => {
   for (const invalid of [null, {}, { id: 'two', stock_qty: 3 }, { id: 'two', stock_qty: '', expected: 1 },
-    { id: 'two', stock_qty: 1.2, expected: 1 }, { id: 'two', stock_qty: 3, expected: false },
+    { id: 'two', stock_qty: 1.21, expected: 1 }, { id: 'two', stock_qty: 3, expected: false },
     { id: 'one', stock_qty: 3, expected: 1 }]) {
     const h = stock(() => { throw Error('Should not write') })
     const response = await h.patch({ updates: [{ id: 'one', stock_qty: 2, expected: 1 }, invalid] })
     assert.equal(response.status, 400)
     assert.equal(h.db.calls.length, 0)
   }
+})
+
+test('fractional stock changes require a fabric SKU and the exact decimal baseline', async () => {
+  const request = { updates: [{ id: 'fabric-1', stock_qty: 997.8, expected: 997.9 }] }
+  const denied = stock(() => ({ data: [] }))
+  assert.equal((await denied.patch(request)).status, 400)
+  assert.ok(denied.db.calls.every(call => call.operation === 'read'))
+  const allowed = stock(call => ({ data: [{ id: 'fabric-1', stock_qty: call.row?.stock_qty }] }))
+  assert.equal((await allowed.patch(request)).status, 200)
+  assert.ok(allowed.db.calls[1].filters.some(([, key, value]) => key === 'stock_qty' && value === 997.9))
 })
 
 test('stock updates require and compare numeric or null baselines', async () => {

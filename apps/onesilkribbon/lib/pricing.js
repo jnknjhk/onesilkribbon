@@ -89,16 +89,16 @@ function roundedRatio(numerator, denominator) {
   return result
 }
 
+export function lineSubtotalPence({ price, qty }) {
+  const unitPrice = decimalRatio(price)
+  const quantity = decimalRatio(qty)
+  return roundedRatio(unitPrice.numerator * quantity.numerator * 100n, unitPrice.denominator * quantity.denominator)
+}
+
 export function cartSubtotalPence(items) {
-  // Sum exact database decimals before rounding, as PostgreSQL numeric does.
-  let numerator = 0n
-  let denominator = 1n
-  for (const item of items) {
-    const price = decimalRatio(item.price)
-    numerator = numerator * price.denominator + price.numerator * BigInt(item.qty) * denominator
-    denominator *= price.denominator
-  }
-  return roundedRatio(numerator * 100n, denominator)
+  const total = items.reduce((sum, item) => sum + lineSubtotalPence(item), 0)
+  if (!Number.isSafeInteger(total)) throw new RangeError('Money out of range')
+  return total
 }
 
 export function couponDiscountPence(coupon, subtotal) {

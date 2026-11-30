@@ -8,6 +8,7 @@ import { createCancelProof } from '@/lib/payment-proof'
 import { releaseFailedPayPalCreation } from '@/lib/paypal-payment'
 import { refreshCheckoutReservations } from '@/lib/stripe-reservations'
 import { claimCheckout, saveCheckoutReply, discardCheckoutClaim } from '@/lib/checkout-requests'
+import { lineSubtotalPence, penceToGBP } from '@/lib/pricing'
 
 const PAYPAL_BASE = process.env.PAYPAL_MODE === 'live'
   ? 'https://api-m.paypal.com'
@@ -93,8 +94,9 @@ export async function POST(req) {
           items: orderLineItems.map(i => ({
             name: i.name,
             description: (i.skuDesc || '').slice(0, 127),
-            quantity: String(i.qty),
-            unit_amount: { currency_code: 'GBP', value: parseFloat(i.price).toFixed(2) },
+            quantity: i.unit === 'm' ? '1' : String(i.qty),
+            unit_amount: { currency_code: 'GBP', value: i.unit === 'm'
+              ? penceToGBP(lineSubtotalPence(i)) : parseFloat(i.price).toFixed(2) },
             category: 'PHYSICAL_GOODS',
           })),
           shipping: {

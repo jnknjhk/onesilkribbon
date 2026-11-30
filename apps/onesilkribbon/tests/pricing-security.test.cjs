@@ -10,7 +10,7 @@ function load(file, bindings, names) {
 }
 const { skuAttributes } = load('lib/product-variants.js', {}, 'skuAttributes')
 const money = load('lib/pricing.js', {}, 'gbpToPence,penceToGBP,calculateTotals,cartSubtotalPence,couponDiscountPence,SHIPPING_RATE,FREE_SHIPPING_THRESHOLD')
-const fabric = load('lib/fabric.js', {}, 'FABRIC_COLLECTION,fabricQuantityError,fabricSkuDescription')
+const fabric = load('lib/fabric.js', {}, 'FABRIC_COLLECTION,addFabricLengths,fabricQuantityError,fabricSkuDescription,isFabricLength')
 function pricingMock(overrides = {}) {
   const rows = {
     product_skus: [{ id: 'sku', product_id: 'product', price_gbp: '1.01', stock_qty: 100, is_active: true }],
@@ -30,6 +30,7 @@ test('currency rounds decimal ties away from zero and sums exact decimals', () =
   assert.equal(money.gbpToPence('1.005'), 101)
   assert.equal(money.gbpToPence('-1.005'), -101)
   assert.equal(money.cartSubtotalPence([{ price: '0.105', qty: 2 }]), 21)
+  assert.equal(money.cartSubtotalPence([{ price: '11.45', qty: 1.1 }, { price: '11.45', qty: 1.1 }]), 2520)
   assert.equal(money.couponDiscountPence({ discount_type: 'percentage', discount_value: '12.5' }, 804), 101)
   assert.equal(money.couponDiscountPence({ discount_type: 'fixed', discount_value: '5' }, 20), 0)
   assert.equal(money.penceToGBP(101), '1.01')
@@ -61,7 +62,7 @@ test('authoritative pricing ignores forged prices and computes exact discount wi
   assert.equal(result.totals.total, '5.46')
   for (const skuId of [null, {}, [], 1]) assert.equal((await pricingMock()({ items: [{ skuId, qty: 1 }] })).ok, false)
 })
-test('fabric checkout enforces whole metres, stock and the continuous cut limit', async () => {
+test('fabric checkout enforces 0.1 metre increments, stock and the continuous cut limit', async () => {
   const fabricProduct = {
     id: 'fabric', name: '16 Momme Silk Crêpe de Chine', is_active: true, collection: 'silk-fabric',
     specifications: [{ key: 'Max continuous cut', value: '6 m' }, { key: 'Width', value: '114 cm' }],
@@ -75,7 +76,10 @@ test('fabric checkout enforces whole metres, stock and the continuous cut limit'
   assert.equal(ok.lineItems[0].unit, 'm')
   assert.match(ok.lineItems[0].skuDesc, /sold by the metre/)
   assert.match(ok.lineItems[0].skuDesc, /continuous cut 5 m/)
-  for (const qty of [0, 1.5, 7, 11]) {
+  const fractional = await price({ items: [{ skuId: 'fabric-sku', qty: 1.1 }, { skuId: 'fabric-sku', qty: 1.2 }] })
+  assert.equal(fractional.lineItems[0].qty, 2.3)
+  assert.equal(fractional.totals.subtotal, '64.40')
+  for (const qty of [0, 0.9, 1.05, 7, 11]) {
     const result = await price({ items: [{ skuId: 'fabric-sku', qty }] })
     assert.equal(result.ok, false, `qty ${qty} must be rejected`)
   }

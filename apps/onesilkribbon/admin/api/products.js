@@ -126,7 +126,7 @@ async function legacyStockList(searchParams, threshold) {
   const filter = searchParams.get('filter') || ''
 
   let query = supabase.from('product_skus')
-    .select('id, product_id, colour, colour_hex, attributes, stock_qty, price_gbp, is_active, sku_code, products!inner(name, is_active)', { count: 'exact' })
+    .select('id, product_id, colour, colour_hex, attributes, stock_qty, price_gbp, is_active, sku_code, products!inner(name, is_active, collection)', { count: 'exact' })
   if (filter === 'low' || filter === 'out') {
     query = query.eq('is_active', true).eq('products.is_active', true)
     query = filter === 'out' ? query.lte('stock_qty', 0) : query.lte('stock_qty', threshold)
@@ -318,12 +318,12 @@ export async function POST(req) {
         const price = Number(sku.price_gbp)
         if (!['number', 'string'].includes(typeof sku.price_gbp) || String(sku.price_gbp).trim() === '' ||
             !Number.isFinite(price) || price < 0 || price > 99999999.99 ||
-            (parseStockQuantity(sku.stock_qty) === null && !(sku.id && sku.stock_qty === null && sku.loaded_stock_qty === null)) ||
-            (Object.hasOwn(sku, 'loaded_stock_qty') && sku.loaded_stock_qty !== null && parseStockQuantity(sku.loaded_stock_qty, { allowNegative: true }) === null)) {
+            (parseStockQuantity(sku.stock_qty, { allowFraction: isFabric }) === null && !(sku.id && sku.stock_qty === null && sku.loaded_stock_qty === null)) ||
+            (Object.hasOwn(sku, 'loaded_stock_qty') && sku.loaded_stock_qty !== null && parseStockQuantity(sku.loaded_stock_qty, { allowNegative: true, allowFraction: isFabric }) === null)) {
           if (isFabric) {
             const label = sku.attributes?.Colour || sku.attributes?.Color || sku.attributes?.颜色 || sku.colour || '未命名'
             return Response.json({
-              error: `面料 SKU「${label}」的每米价或库存无效；请填写有效每米价和 0/正整数库存，或停用该 SKU`,
+              error: `面料 SKU「${label}」的每米价或库存无效。库存须为 0 或按 0.1 米填写。`,
               fields: ['SKU 每米价/库存'],
             }, { status: 400 })
           }

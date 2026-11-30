@@ -7,6 +7,9 @@
 export const FABRIC_COLLECTION = 'silk-fabric'
 export const FABRIC_CATALOGUE_SPEC = { key: 'Catalogue only', value: 'Yes' }
 export const FABRIC_CATALOGUE_PRICE_KEY = 'Catalogue price per metre (GBP)'
+export const FABRIC_METRE_STEP = 0.1
+export const isFabricLength = value => typeof value === 'number' && Number.isSafeInteger(value * 10)
+export const addFabricLengths = (a, b) => (Math.round(a * 10) + Math.round(b * 10)) / 10
 
 export const FABRIC_SPEC_KEYS = {
   type: 'Fabric type',
@@ -492,14 +495,12 @@ export function fabricPublishErrors(product, skus = []) {
     errors.push(`面料品类 Fabric type“${storedType}”无法识别，请选择目录中的标准类型`)
   }
   const catalogueOnly = isFabricCatalogueListing(product) && !(skus || []).some(sku => sku && sku.is_active !== false)
-  if (!catalogueOnly && !fabricWeave(product)) errors.push('织法 Weave')
   if (fabricMomme(product) === null) errors.push('姆米 Weight（例如 19 momme）')
   if (!fabricWidth(product)) errors.push('门幅 Width')
   if (catalogueOnly) {
     if (!fabricColourOptions(product).some(option => cleanText(option?.value ?? option))) errors.push('至少一个目录色号')
     return errors
   }
-  if (!fabricUses(product).length) errors.push('用途 Use')
   if (fabricMaxCutM(product) === null) {
     errors.push('最大连续裁剪 Max continuous cut（正整数米，例如 5 或 5 m）')
   }
@@ -542,7 +543,7 @@ export function fabricView(product, skus = []) {
       rawName,
       hex: colourHex(sku.colour_hex),
       price: Number(sku.price_gbp),
-      stock: Number.isSafeInteger(Number(sku.stock_qty)) ? Number(sku.stock_qty) : 0,
+      stock: isFabricLength(Number(sku.stock_qty)) ? Number(sku.stock_qty) : 0,
       image: skuImage || optionImages.get(key) || null,
     })
   }
@@ -600,7 +601,7 @@ export function fabricView(product, skus = []) {
 
 export function fabricQuantityLimit(stock, maxCutM) {
   const available = Number(stock)
-  if (!Number.isSafeInteger(available) || available < 1) return 0
+  if (!isFabricLength(available) || available < 1) return 0
   if (!Number.isSafeInteger(maxCutM) || maxCutM < 1) return 0
   return Math.min(available, maxCutM)
 }
@@ -608,13 +609,13 @@ export function fabricQuantityLimit(stock, maxCutM) {
 export function fabricQuantityError(product, sku, qty) {
   if (!isFabricCollection(product?.collection)) return null
   const metres = Number(qty)
-  if (!Number.isSafeInteger(metres) || metres < 1) return 'Choose a whole number of metres'
+  if (!isFabricLength(metres) || metres < 1) return 'Choose at least 1 metre in 0.1 m increments'
   const maxCut = fabricMaxCutM(product)
   if (!maxCut) return 'The maximum continuous cut is not configured for this fabric'
   if (metres > maxCut) return `The longest continuous cut is ${maxCut} m`
   const stock = Number(sku?.stock_qty)
-  if (!Number.isSafeInteger(stock) || stock < metres) {
-    return `Only ${Number.isSafeInteger(stock) ? stock : 0} m left in stock`
+  if (!isFabricLength(stock) || stock < metres) {
+    return `Only ${isFabricLength(stock) ? stock : 0} m left in stock`
   }
   return null
 }

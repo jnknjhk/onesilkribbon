@@ -34,9 +34,9 @@ export default function StockView({ data, setData, loading, reload, get, set }) 
   async function save() {
     const updates = dirtyIds.map(id => {
       const k = skus.find(x => x.id === id)
-      return { id, stock_qty: parseStockQuantity(edits[id]), expected: k.stock_qty ?? null }
+      return { id, stock_qty: parseStockQuantity(edits[id], { allowFraction: k.products?.collection === 'silk-fabric' }), expected: k.stock_qty ?? null }
     })
-    if (updates.some(u => u.stock_qty === null)) { toast.error('库存必须是 0 或正整数'); return }
+    if (updates.some(u => u.stock_qty === null)) { toast.error('库存须为非负数。真丝面料可按 0.1 米填写。'); return }
     setSaving(true)
     try {
       const { results } = await api('/api/admin/stock', { method: 'PATCH', body: { updates } })
@@ -103,7 +103,7 @@ export default function StockView({ data, setData, loading, reload, get, set }) 
             } },
             { key: 'qty', header: '库存', align: 'right', render: k => (
               <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-                <Input size="sm" type="number" min={0} step={1} className={s.num}
+                <Input size="sm" type="number" min={0} step={k.products?.collection === 'silk-fabric' ? 0.1 : 1} className={s.num}
                   style={{ width: 96, textAlign: 'right' }}
                   value={edits[k.id] ?? String(k.stock_qty ?? 0)}
                   onChange={e => { setEdits(m => ({ ...m, [k.id]: e.target.value })); setConflicts(c => { const n = { ...c }; delete n[k.id]; return n }) }} />

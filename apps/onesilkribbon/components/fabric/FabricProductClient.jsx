@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image, { getImageProps } from 'next/image'
 import { useCart } from '@/lib/cart'
-import { formatGBP, shippingDescription } from '@/lib/pricing'
-import { fabricSkuDescription, fabricSpecRows } from '@/lib/fabric'
+import { formatGBP, lineSubtotalPence, penceToGBP, shippingDescription } from '@/lib/pricing'
+import { FABRIC_METRE_STEP, addFabricLengths, fabricQuantityLimit, fabricSkuDescription, fabricSpecRows, isFabricLength } from '@/lib/fabric'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 
@@ -174,20 +174,22 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
   }
 
   const inBasket = items?.find(item => item.skuId === colour.skuId)?.qty || 0
-  const availableStock = Math.max(0, colour.stock - inBasket)
+  const availableStock = Math.max(0, addFabricLengths(colour.stock, -inBasket))
   const maxCut = product.fabric.maxCutM
-  const cutRemaining = maxCut ? Math.max(0, maxCut - inBasket) : 0
-  const limit = Math.min(availableStock, cutRemaining)
+  const cutRemaining = maxCut ? Math.max(0, addFabricLengths(maxCut, -inBasket)) : 0
+  const remaining = Math.min(availableStock, cutRemaining)
+  const minimum = 1
+  const limit = remaining >= minimum ? remaining : 0
   const parsed = Number(metres)
-  const valid = Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= limit
-  const total = valid ? colour.price * parsed : 0
+  const valid = isFabricLength(parsed) && parsed >= minimum && parsed <= limit
+  const total = valid ? penceToGBP(lineSubtotalPence({ price: colour.price, qty: parsed })) : '0.00'
   const canBuy = valid && limit > 0
   const specs = fabricSpecRows(product)
 
   const step = delta => {
     if (!limit) return
-    const base = Number.isSafeInteger(parsed) ? parsed : 1
-    const next = Math.min(limit, Math.max(1, base + delta))
+    const base = isFabricLength(parsed) ? parsed : minimum
+    const next = Math.min(limit, Math.max(minimum, addFabricLengths(base, delta)))
     setMetres(String(next))
   }
 
@@ -203,7 +205,7 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
       colourHex: colour.hex,
       price: colour.price,
       qty: parsed,
-      stockQty: Math.min(colour.stock, maxCut || 0),
+      stockQty: fabricQuantityLimit(colour.stock, maxCut),
       image,
       unit: 'm',
     }
@@ -296,16 +298,16 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
         <div className="fabric-option-group">
           <div className="fabric-option-head">
             <strong>Metres</strong>
-            <span>Whole metres only · one continuous cut</span>
+          <span>1 m minimum · 0.1 m increments</span>
           </div>
           <div className="fabric-metres">
-            <button type="button" onClick={() => step(-1)} aria-label="Decrease metres" disabled={!limit || parsed <= 1}>−</button>
-            <input type="number" inputMode="numeric" min="1" max={limit || 1} step="1"
+            <button type="button" onClick={() => step(-FABRIC_METRE_STEP)} aria-label="Decrease metres" disabled={!limit || parsed <= minimum}>−</button>
+            <input type="number" inputMode="decimal" min={minimum} max={limit || minimum} step={FABRIC_METRE_STEP}
               value={metres} onChange={event => setMetres(event.target.value)}
-              onBlur={() => { if (!valid && limit) setMetres(String(Math.min(Math.max(1, parsed || 1), limit))) }}
+              onBlur={() => { if (!valid && limit) setMetres(String(Math.min(Math.max(minimum, Math.round((parsed || minimum) * 10) / 10), limit))) }}
               aria-label="Metres of fabric" aria-invalid={!valid} aria-describedby="fabric-metres-note" disabled={!limit} />
             <span>metres</span>
-            <button type="button" onClick={() => step(1)} aria-label="Increase metres" disabled={!limit || parsed >= limit}>+</button>
+            <button type="button" onClick={() => step(FABRIC_METRE_STEP)} aria-label="Increase metres" disabled={!limit || parsed >= limit}>+</button>
           </div>
           {limit > 0 && (
             <div className="fabric-quick-metres">
@@ -317,7 +319,7 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
             </div>
           )}
           <p className="fabric-metres-note" id="fabric-metres-note">
-            {limit > 0 ? `Choose 1–${limit} whole metres.` : 'Ordering is disabled until a cut length and stock are configured.'}
+            {limit > 0 ? `Choose ${minimum}–${limit} m for one continuous cut.` : 'No additional length is available.'}
           </p>
         </div>
 
@@ -325,7 +327,7 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
           <span>Total</span>
           <div>
             <strong>{valid ? formatGBP(total) : '—'}</strong>
-            <small>{valid ? `${parsed} m × ${formatGBP(colour.price)} per metre` : 'Choose a whole number of metres'}</small>
+            <small>{valid ? `${parsed} m × ${formatGBP(colour.price)} per metre` : 'Choose a length in 0.1 m increments'}</small>
           </div>
         </div>
 

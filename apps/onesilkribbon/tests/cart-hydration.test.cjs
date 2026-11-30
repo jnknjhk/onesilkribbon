@@ -4,8 +4,9 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { create } = require('zustand')
 const { persist } = require('zustand/middleware')
-const source = fs.readFileSync(path.join(__dirname, '../lib/cart.js'), 'utf8')
+const readSource = file => fs.readFileSync(path.join(__dirname, '../lib', file), 'utf8')
   .replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const source = ['fabric.js', 'pricing.js', 'cart.js'].map(readSource).join('\n')
 const makeCart = () => new Function('create', 'persist', source + ';return useCart')(create, persist)
 const item = { skuId: 'test-sku', productId: 'test-product', name: 'Test silk', qty: 2, price: 9 }
 function withStorage(run) {
@@ -32,6 +33,20 @@ test('saved baskets restore after initial render without opening old overlays or
   assert.equal(cart.getState().isOpen, false)
   assert.equal(cart.getState().getItemCount(), 2)
   assert.equal(cart.getState().getSubtotal(), 18)
+}))
+
+test('basket combines and prices fabric lengths in 0.1 m increments', () => withStorage(async () => {
+  const cart = makeCart()
+  const state = cart.getState()
+  const fabric = { ...item, qty: 1.1, price: 11.45, stockQty: 2.3, unit: 'm' }
+  assert.equal(state.addItem({ ...fabric, qty: 0.9 }), false)
+  assert.equal(state.addItem(fabric), true)
+  assert.equal(state.getSubtotal(), 12.60)
+  assert.equal(state.addItem({ ...fabric, qty: 1.2 }), true)
+  assert.equal(cart.getState().items[0].qty, 2.3)
+  state.updateQty(item.skuId, 2.4)
+  assert.equal(cart.getState().items[0].qty, 2.3)
+  assert.equal(state.getItemCount(), 1)
 }))
 
 test('basket changes still persist across reloads while drawer state stays transient', () => withStorage(async values => {

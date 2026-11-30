@@ -6,7 +6,7 @@ import Image from 'next/image'
 import { useCart } from '@/lib/cart'
 import { fabricCartItemDescription } from '@/lib/fabric'
 import { useAuth } from '@osr/core/lib/auth'
-import { formatGBP, calculateTotals, shippingSettingsFromApi } from '@/lib/pricing'
+import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP, shippingSettingsFromApi } from '@/lib/pricing'
 import { accountRequest } from '@/lib/account-request'
 import { mergeCheckoutAutofill } from '@/lib/checkout-autofill'
 import { hasCheckoutTrunkZero, splitCheckoutPhone } from '@/lib/checkout-phone'
@@ -498,7 +498,9 @@ function CheckoutContent() {
                     <p style={{ fontSize:13, color:'var(--ink)', marginBottom:4, fontFamily:'var(--font-display)', fontWeight:400 }}>{item.name}</p>
                     <p style={{ fontSize:11, color:'var(--taupe)' }}>{fabricCartItemDescription(item)}</p>
                   </div>
-                  <p style={{ fontFamily:'var(--font-display)', fontSize:16, color:'var(--deep)' }}>{formatGBP((quote?.lineItems.find(line => line.skuId === item.skuId)?.price ?? item.price) * item.qty)}</p>
+                  <p style={{ fontFamily:'var(--font-display)', fontSize:16, color:'var(--deep)' }}>{formatGBP(penceToGBP(lineSubtotalPence({
+                    price: quote?.lineItems.find(line => line.skuId === item.skuId)?.price ?? item.price, qty: item.qty,
+                  })))}</p>
                 </div>
               ))}
             </div>

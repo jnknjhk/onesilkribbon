@@ -1,7 +1,11 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { addFabricLengths, isFabricLength } from './fabric'
+import { cartSubtotalPence } from './pricing'
 
-export const basketQuantityLimit = stockQty => Number.isSafeInteger(stockQty) && stockQty >= 0 ? stockQty : 99
+export const basketQuantityLimit = (stockQty, unit) =>
+  (unit === 'm' ? isFabricLength(stockQty) : Number.isSafeInteger(stockQty)) && stockQty >= 0 ? stockQty : 99
+export const basketItemCount = items => items.reduce((total, item) => total + (item.unit === 'm' ? 1 : item.qty), 0)
 
 export const useCart = create(
   persist(
@@ -17,8 +21,11 @@ export const useCart = create(
         const items = get().items
         const existing = items.find(i => i.skuId === item.skuId)
         const stockQty = item.stockQty ?? existing?.stockQty
-        const qty = (existing?.qty ?? 0) + item.qty
-        if (!Number.isSafeInteger(item.qty) || item.qty < 1 || qty > basketQuantityLimit(stockQty)) return false
+        const unit = existing?.unit ?? item.unit
+        const fabric = unit === 'm'
+        const qty = fabric ? addFabricLengths(existing?.qty || 0, item.qty) : (existing?.qty ?? 0) + item.qty
+        if (item.qty < 1 || (fabric ? !isFabricLength(item.qty) : !Number.isSafeInteger(item.qty))) return false
+        if (qty < 1 || qty > basketQuantityLimit(stockQty, unit)) return false
         const nextItems = existing
           ? items.map(i => i.skuId === item.skuId ? { ...i, stockQty, qty } : i)
           : [...items, item]
@@ -30,17 +37,23 @@ export const useCart = create(
         set(s => ({ items: s.items.filter(i => i.skuId !== skuId) })),
 
       updateQty: (skuId, qty) => {
-        if (!Number.isSafeInteger(qty)) return
-        if (qty < 1) return get().removeItem(skuId)
+        const item = get().items.find(entry => entry.skuId === skuId)
+        if (!item) return
+        if (item.unit === 'm') {
+          if (!isFabricLength(qty) || qty < 1) return
+        } else {
+          if (!Number.isSafeInteger(qty)) return
+          if (qty < 1) return get().removeItem(skuId)
+        }
         set(s => ({ items: s.items.map(i =>
-          i.skuId === skuId && (qty < i.qty || qty <= basketQuantityLimit(i.stockQty)) ? { ...i, qty } : i
+          i.skuId === skuId && (qty < i.qty || qty <= basketQuantityLimit(i.stockQty, i.unit)) ? { ...i, qty } : i
         )}))
       },
 
       clearCart: () => set({ items: [], isOpen: false }),
 
-      getItemCount: () => get().items.reduce((s, i) => s + i.qty, 0),
-      getSubtotal:  () => get().items.reduce((s, i) => s + i.price * i.qty, 0),
+      getItemCount: () => basketItemCount(get().items),
+      getSubtotal:  () => cartSubtotalPence(get().items) / 100,
     }),
     {
       name: 'osr-cart', version: 1,

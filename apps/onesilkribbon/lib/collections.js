@@ -108,7 +108,7 @@ export const COLLECTIONS = [
     guideTitle: 'Choosing silk fabric by the metre',
     guidance: [
       'Begin with the fabric type you know, the use you have in mind or the weight you want in the hand. Each cloth page shows its weave, width, per-metre price, available colours, stock in metres and the longest continuous cut available.',
-      'Fabric is sold in whole metres and cut in one continuous length up to the maximum shown. Measure a sample or test piece before ordering a larger cut, and compare colour against the paper, lining or flowers it will sit beside.',
+      'Fabric starts at 1 m and is sold in 0.1 m increments, in one continuous length up to the maximum shown. Measure a sample or test piece before ordering a larger cut, and compare colour against the paper, lining or flowers it will sit beside.',
     ],
   },
 ]

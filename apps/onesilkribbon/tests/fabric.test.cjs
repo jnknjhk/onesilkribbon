@@ -109,7 +109,8 @@ test('fabric quantity is whole metres, within stock and within one continuous cu
   assert.equal(fabric.fabricQuantityError(product, skus[0], 1), null)
   assert.equal(fabric.fabricQuantityError(product, { ...skus[0], stock_qty: 20 }, 12), null)
   assert.match(fabric.fabricQuantityError(product, { ...skus[0], stock_qty: 20 }, 13), /longest continuous cut is 12 m/)
-  assert.match(fabric.fabricQuantityError(product, skus[0], 1.5), /whole number/)
+  assert.equal(fabric.fabricQuantityError(product, skus[0], 1.5), null)
+  assert.match(fabric.fabricQuantityError(product, skus[0], 1.05), /0.1 m increments/)
   assert.match(fabric.fabricQuantityError({ ...product, specifications: product.specifications.filter(spec => spec.key !== 'Max continuous cut') }, skus[0], 1), /not configured/)
   assert.match(fabric.fabricQuantityError(product, { ...skus[0], stock_qty: 2 }, 3), /Only 2 m/)
   assert.equal(fabric.fabricQuantityError({ ...product, collection: 'fine-silk-ribbons' }, skus[0], 100), null)
@@ -415,10 +416,8 @@ test('fabric publish validation reports every missing field and sellable SKU fai
   assert.deepEqual(fabric.fabricPublishErrors(product, skus), [])
   assert.deepEqual(fabric.fabricPublishErrors({ ...product, specifications: [] }, skus), [
     '面料品类 Fabric type（请选择目录中的标准类型）',
-    '织法 Weave',
     '姆米 Weight（例如 19 momme）',
     '门幅 Width',
-    '用途 Use',
     '最大连续裁剪 Max continuous cut（正整数米，例如 5 或 5 m）',
   ])
   const withoutType = {

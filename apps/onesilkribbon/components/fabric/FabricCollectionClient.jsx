@@ -269,7 +269,7 @@ export default function FabricCollectionClient({ products = [] }) {
             )}
 
             <p className="osr-note fabric-library-note">
-              Orderable fabrics are sold in whole metres. Catalogue previews show specifications and colours before ordering opens.
+              Fabrics start at 1 m, with additional length in 0.1 m increments.
             </p>
           </div>
       </section>

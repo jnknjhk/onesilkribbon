@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { Modal, Button, Field, Select, Input, Segmented, Notice, styles as s } from '../../ui'
 
-export default function BatchSkuModal({ open, onClose, skus, attrNames, onApply }) {
+export default function BatchSkuModal({ open, onClose, skus, attrNames, onApply, fabricMode }) {
   const [filter, setFilter] = useState({})   // attrName -> value（'' = 不限）
   const [field, setField] = useState('price_gbp')
   const [mode, setMode] = useState('set')    // 'set' | 'add' | 'multiply'
@@ -30,7 +30,10 @@ export default function BatchSkuModal({ open, onClose, skus, attrNames, onApply 
       let next = mode === 'set' ? val
         : mode === 'add' ? Math.max(0, current + val)
           : Math.max(0, parseFloat((current * val).toFixed(2)))
-      if (field === 'stock_qty') next = Math.max(0, Math.round(next))
+      if (field === 'stock_qty') {
+        const scale = fabricMode ? 10 : 1
+        next = Math.max(0, Math.round(next * scale) / scale)
+      }
       if (field === 'price_gbp') next = parseFloat(next.toFixed(2))
       return { ...sku, [field]: String(next) }
     }), `已调整 ${targets.length} 个 SKU 的${field === 'price_gbp' ? '价格' : '库存'}`)

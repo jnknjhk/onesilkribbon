@@ -248,7 +248,7 @@ function pricing({qty=2,active=true}={}) {
   const variantsSource=fs.readFileSync(path.join(__dirname,'../lib/product-variants.js'),'utf8').replace(/^export /gm,'')
   const skuAttributes=new Function(variantsSource+';return skuAttributes')()
   const fabricSource=fs.readFileSync(path.join(__dirname,'../lib/fabric.js'),'utf8').replace(/^export /gm,'')
-  const fabric=new Function(fabricSource+';return {FABRIC_COLLECTION,fabricQuantityError,fabricSkuDescription}')()
+  const fabric=new Function(fabricSource+';return {FABRIC_COLLECTION,addFabricLengths,fabricQuantityError,fabricSkuDescription,isFabricLength}')()
   const bindings={supabaseAdmin:mock,skuAttributes,...money,...fabric}
   return new Function(...Object.keys(bindings),source+';return computeAuthoritativeOrder')(...Object.values(bindings))
 }

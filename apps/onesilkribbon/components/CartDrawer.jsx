@@ -1,8 +1,8 @@
 'use client'
 import React from 'react'
-import { useCart, basketQuantityLimit } from '@/lib/cart'
-import { fabricCartItemDescription } from '@/lib/fabric'
-import { formatGBP, calculateTotals, shippingSettingsFromApi } from '@/lib/pricing'
+import { useCart, basketItemCount, basketQuantityLimit } from '@/lib/cart'
+import { FABRIC_METRE_STEP, addFabricLengths, fabricCartItemDescription } from '@/lib/fabric'
+import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP, shippingSettingsFromApi } from '@/lib/pricing'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
@@ -79,7 +79,7 @@ export function CartDrawer() {
           <div>
             <span className="eyebrow" style={{ marginBottom: 4 }}>Your Basket</span>
             <p style={{ fontSize: 12, color: 'var(--taupe)' }}>
-              {items.length === 0 ? 'Empty' : `${items.reduce((s,i)=>s+i.qty,0)} item${items.reduce((s,i)=>s+i.qty,0)!==1?'s':''}`}
+              {items.length === 0 ? 'Empty' : `${basketItemCount(items)} item${basketItemCount(items)!==1?'s':''}`}
             </p>
           </div>
           <button aria-label="Close basket" onClick={closeCart} style={{
@@ -158,6 +158,8 @@ export function CartDrawer() {
 }
 
 function CartItem({ item, onRemove, onQtyChange }) {
+  const metres = item.unit === 'm'
+  const change = delta => onQtyChange(metres ? addFabricLengths(item.qty, delta * FABRIC_METRE_STEP) : item.qty + delta)
   return (
     <div style={{ display: 'flex', gap: 14 }}>
       <div style={{ width: 64, height: 64, flexShrink: 0, background: item.colourHex || 'var(--sand)', position: 'relative', overflow: 'hidden' }}>
@@ -168,12 +170,12 @@ function CartItem({ item, onRemove, onQtyChange }) {
         <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 10, letterSpacing: '0.04em' }}>{fabricCartItemDescription(item)}</p>
         <div className="cart-item-controls" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div className="cart-quantity" style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--warm)' }}>
-            <button aria-label={`Decrease quantity of ${item.name}`} onClick={() => onQtyChange(item.qty - 1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>
+            <button aria-label={`Decrease quantity of ${item.name}`} disabled={metres && item.qty <= 1} onClick={() => change(-1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>
             <span style={{ minWidth: 32, textAlign: 'center', fontSize: 13, whiteSpace: 'nowrap' }}>{item.qty}{item.unit ? ` ${item.unit}` : ''}</span>
-            <button aria-label={`Increase quantity of ${item.name}`} disabled={item.qty >= basketQuantityLimit(item.stockQty)} onClick={() => onQtyChange(item.qty + 1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+</button>
+            <button aria-label={`Increase quantity of ${item.name}`} disabled={item.qty >= basketQuantityLimit(item.stockQty, item.unit)} onClick={() => change(1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <p style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--ink)' }}>{formatGBP(item.price * item.qty)}</p>
+            <p style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--ink)' }}>{formatGBP(penceToGBP(lineSubtotalPence(item)))}</p>
             <button aria-label={`Remove ${item.name} from basket`} onClick={onRemove} style={{ background: 'none', border: 'none', color: 'var(--taupe)', fontSize: 14, padding: 4, minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
           </div>
         </div>

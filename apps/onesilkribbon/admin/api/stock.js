@@ -25,20 +25,30 @@ export async function PATCH(req) {
     // Validate the entire batch before the first write; a broken later row
     // must not leave earlier rows saved with an overall failure response.
     const ids = new Set()
+    const fractionalIds = []
     for (const u of updates) {
       if (!u || typeof u.id !== 'string' || !u.id.trim() || ids.has(u.id) ||
-          parseStockQuantity(u.stock_qty) === null || !Object.hasOwn(u, 'expected') ||
-          (u.expected !== null && parseStockQuantity(u.expected, { allowNegative: true }) === null)) {
-        return Response.json({ error: '库存必须是 0 或正整数，且必须带上加载时的库存；请刷新后重试' }, { status: 400 })
+          parseStockQuantity(u.stock_qty, { allowFraction: true }) === null || !Object.hasOwn(u, 'expected') ||
+          (u.expected !== null && parseStockQuantity(u.expected, { allowNegative: true, allowFraction: true }) === null)) {
+        return Response.json({ error: '请填写有效库存并带上加载时的库存。' }, { status: 400 })
       }
       ids.add(u.id)
+      if (!Number.isInteger(Number(u.stock_qty)) || (u.expected !== null && !Number.isInteger(Number(u.expected)))) fractionalIds.push(u.id)
+    }
+    if (fractionalIds.length) {
+      const { data, error } = await supabaseAdmin.from('product_skus')
+        .select('id, products!inner(collection)').in('id', fractionalIds).eq('products.collection', 'silk-fabric')
+      if (error) return errorResponse(error, { tag: 'admin-stock-patch-collection' })
+      if (data?.length !== fractionalIds.length) {
+        return Response.json({ error: '仅真丝面料库存可按 0.1 米填写。' }, { status: 400 })
+      }
     }
 
     const results = []
     for (const u of updates) {
-      const qty = parseStockQuantity(u.stock_qty)
+      const qty = parseStockQuantity(u.stock_qty, { allowFraction: true })
       let q = supabaseAdmin.from('product_skus').update({ stock_qty: qty }).eq('id', u.id)
-      q = u.expected === null ? q.is('stock_qty', null) : q.eq('stock_qty', parseStockQuantity(u.expected, { allowNegative: true }))
+      q = u.expected === null ? q.is('stock_qty', null) : q.eq('stock_qty', parseStockQuantity(u.expected, { allowNegative: true, allowFraction: true }))
       const { data, error } = await q.select('id, stock_qty')
       if (error) { results.push({ id: u.id, ok: false, error: '保存失败' }); continue }
       if (data && data.length > 0) { results.push({ id: u.id, ok: true, stock_qty: data[0].stock_qty }); continue }

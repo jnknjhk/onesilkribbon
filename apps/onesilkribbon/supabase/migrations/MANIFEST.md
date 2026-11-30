@@ -29,6 +29,7 @@
 | 20 | `2026-11-23-internal-product-names.sql` | 后台内部商品名和单账号访问配置 |
 | 21 | `2026-11-25-payment-disputes.sql` | 支付争议/拒付记录表 |
 | 22 | `2026-11-25-customer-directory-and-erasure.sql` | 客户目录（含零订单账号）与按 user_id 的 GDPR 删除 |
+| 23 | `20261130074929_fabric_decimal_metres.sql` | 库存、订单和预占支持 0.1 米，保持支付和回补数量一致 |
 
 ## 安全说明
 

@@ -1,7 +1,7 @@
 import { skuAttributes } from '@/lib/product-variants'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { calculateTotals, gbpToPence, penceToGBP, cartSubtotalPence, couponDiscountPence, SHIPPING_RATE, FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
-import { FABRIC_COLLECTION, fabricQuantityError, fabricSkuDescription } from './fabric'
+import { FABRIC_COLLECTION, addFabricLengths, fabricQuantityError, fabricSkuDescription, isFabricLength } from './fabric'
 
 // 服务端权威计价：绝不信任客户端传来的 price / totals，一切以数据库为准。
 // 返回 { ok:true, lineItems, totals } 或 { ok:false, error, unavailable }
@@ -16,12 +16,13 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
   for (const item of items) {
     if (!item || !['string', 'number'].includes(typeof item.qty)) return { ok: false, error: 'Invalid basket quantity' }
     const qty = Number(item?.qty)
-    if (typeof item?.skuId !== 'string' || !item.skuId.trim() || item.skuId.length > 100 || !['string','number'].includes(typeof item.qty) || !Number.isSafeInteger(qty) || qty < 1 || qty > 10000) {
+    if (typeof item.skuId !== 'string' || !item.skuId.trim() || item.skuId.length > 100 || !isFabricLength(qty) || qty < 1 || qty > 10000) {
       return { ok: false, error: 'Invalid basket quantity' }
     }
-    const totalQty = (grouped.get(item.skuId)?.qty || 0) + qty
+    const previous = grouped.get(item.skuId)
+    const totalQty = addFabricLengths(previous?.qty || 0, qty)
     if (totalQty > 10000) return { ok: false, error: 'Invalid basket quantity' }
-    grouped.set(item.skuId, { ...item, qty: totalQty })
+    grouped.set(item.skuId, { qty: totalQty, hadFraction: previous?.hadFraction || !Number.isInteger(qty), name: item.name })
   }
   const skuIds = [...grouped.keys()]
 
@@ -45,8 +46,8 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
   const unavailable = []
   const lineItems = []
 
-  for (const item of grouped.values()) {
-    const sku = item.skuId ? skuMap[item.skuId] : null
+  for (const [skuId, item] of grouped) {
+    const sku = skuMap[skuId]
     const qty = item.qty
     const product = sku && productMap[sku.product_id]
 
@@ -64,6 +65,8 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
         unavailable.push({ name: product.name, reason: fabricError })
         continue
       }
+    } else if (item.hadFraction) {
+      return { ok: false, error: 'Invalid basket quantity' }
     } else if ((sku.stock_qty || 0) < qty) {
       unavailable.push({ name: item.name || 'Item', reason: `only ${sku.stock_qty || 0} left in stock` })
       continue

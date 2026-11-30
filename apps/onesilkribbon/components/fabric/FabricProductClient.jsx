@@ -26,7 +26,7 @@ function preloadColourImage(src, onSettled) {
 }
 
 function FabricCatalogueDetail({ product }) {
-  const { colours, image: cover, width } = product.fabric
+  const { colours, image: cover, width, cataloguePrice } = product.fabric
   const [selected, setSelected] = useState('')
   const colour = colours.find(item => item.rawName === selected)
   const image = colour ? colour.image : cover
@@ -52,6 +52,11 @@ function FabricCatalogueDetail({ product }) {
         <span className="osr-eyebrow">Catalogue preview</span>
         <h1>{product.name}</h1>
         <p className="fabric-detail-desc">Browse the specifications and colour options. Online ordering is not yet open for this fabric.</p>
+        {cataloguePrice > 0 && (
+          <div className="fabric-detail-price">
+            <strong>{formatGBP(cataloguePrice)}</strong><span>per metre</span>
+          </div>
+        )}
         <dl className="fabric-spec-table">
           {fabricSpecRows(product).map(([label, value]) => (
             <div key={label} className="fabric-spec-row"><dt>{label}</dt><dd>{value}</dd></div>

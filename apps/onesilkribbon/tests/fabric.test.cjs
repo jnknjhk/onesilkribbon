@@ -210,12 +210,17 @@ test('legacy and standard fabric type values collapse to one filter type', () =>
 test('catalogue-only fabrics are discoverable by width and colour without a sale SKU', () => {
   const listing = {
     ...product,
-    specifications: [...product.specifications.slice(0, 3), { key: 'Catalogue only', value: 'Yes' }],
+    specifications: [
+      ...product.specifications.slice(0, 3),
+      { key: 'Catalogue only', value: 'Yes' },
+      { key: 'Catalogue price per metre (GBP)', value: '21.99' },
+    ],
     attribute_config: [{ name: 'Colour', options: [{ value: '03#特黑色' }, { value: '1639#' }] }],
   }
   const preparedSku = { id: 'catalogue-black', colour: '03#特黑色', price_gbp: 0, stock_qty: 0, is_active: false }
   const view = fabric.fabricView(listing, [preparedSku])
   assert.equal(view.fabric.catalogueOnly, true)
+  assert.equal(view.fabric.cataloguePrice, 21.99)
   assert.equal(view.fabric.priceFrom, 0)
   assert.deepEqual(view.fabric.colours.map(({ rawName, skuId, hex }) => [rawName, skuId, hex]), [
     ['03#特黑色', undefined, null], ['1639#', undefined, null],
@@ -227,6 +232,9 @@ test('catalogue-only fabrics are discoverable by width and colour without a sale
   assert.deepEqual(fabric.fabricPublishErrors(listing, [preparedSku]), [])
   assert.ok(fabric.fabricPublishErrors(listing, [{ ...preparedSku, is_active: true, price_gbp: 20 }]).some(field => field.includes('最大连续裁剪')))
   assert.equal(fabric.fabricView(product, [preparedSku]).fabric.colours.length, 0)
+  const orderable = fabric.fabricView(listing, [{ ...preparedSku, is_active: true, price_gbp: 28 }])
+  assert.equal(orderable.fabric.cataloguePrice, 0)
+  assert.equal(orderable.fabric.priceFrom, 28)
 })
 
 test('publishing an unrecognised fabric type asks for a standard type', () => {

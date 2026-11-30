@@ -6,6 +6,7 @@
 // keeps the existing product/SKU tables and cart format unchanged.
 export const FABRIC_COLLECTION = 'silk-fabric'
 export const FABRIC_CATALOGUE_SPEC = { key: 'Catalogue only', value: 'Yes' }
+export const FABRIC_CATALOGUE_PRICE_KEY = 'Catalogue price per metre (GBP)'
 
 export const FABRIC_SPEC_KEYS = {
   type: 'Fabric type',
@@ -569,6 +570,8 @@ export function fabricView(product, skus = []) {
   }
 
   const prices = colours.map(colour => colour.price).filter(price => price > 0)
+  const listedPrice = catalogueOnly ? specificationValue(product, [FABRIC_CATALOGUE_PRICE_KEY]) : ''
+  const cataloguePrice = /^\d{1,8}(?:\.\d{1,2})?$/.test(listedPrice) ? Number(listedPrice) : 0
   const stockTotal = colours.reduce((total, colour) => total + (colour.stock || 0), 0)
   const images = Array.isArray(product?.images) ? product.images.filter(Boolean) : []
   const momme = fabricMomme(product)
@@ -585,6 +588,7 @@ export function fabricView(product, skus = []) {
       uses: fabricUses(product),
       maxCutM: fabricMaxCutM(product),
       catalogueOnly,
+      cataloguePrice,
       priceFrom: prices.length ? Math.min(...prices) : 0,
       stockTotal,
       colours,

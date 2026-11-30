@@ -256,7 +256,10 @@ export default function FabricCollectionClient({ products = [] }) {
                       )}
                       <div className="fabric-card-price">
                         {product.fabric.catalogueOnly
-                          ? <span>{product.fabric.colours.length} colour options</span>
+                          ? <>
+                            {product.fabric.cataloguePrice > 0 && <strong>{formatGBP(product.fabric.cataloguePrice)} per metre</strong>}
+                            <span>{product.fabric.colours.length} colour options</span>
+                          </>
                           : <><strong>{product.fabric.priceFrom > 0 ? formatGBP(product.fabric.priceFrom) : '—'}</strong><span>per metre</span></>}
                       </div>
                     </div>

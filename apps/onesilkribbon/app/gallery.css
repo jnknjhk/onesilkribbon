@@ -889,8 +889,9 @@
 /* ── Home hero ──────────────────────────────────────────────────────── */
 .osr-hero {
   --p: 0;
+  --osr-hero-travel: clamp(96px, 15svh, 160px);
   position: relative;
-  height: 192svh;
+  height: calc(100svh + var(--osr-hero-travel));
   background: var(--osr-paper);
 }
 
@@ -2518,10 +2519,6 @@
   .osr-brand-logo {
     width: 25px;
     height: 25px;
-  }
-
-  .osr-hero {
-    height: 145svh;
   }
 
   .osr-hero-frame {

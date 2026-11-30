@@ -12,11 +12,21 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
     if (!section) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
+    const sticky = section.querySelector('.osr-hero-sticky')
+    let pinnedHeight = window.innerHeight
+
+    // Match the sticky release point so mobile browser chrome cannot end the shrink early.
+    const measure = () => {
+      if (!sticky) return
+      const top = parseFloat(window.getComputedStyle(sticky).top) || 0
+      pinnedHeight = sticky.offsetHeight + top
+    }
+
     let frame = 0
     const update = () => {
       frame = 0
       const rect = section.getBoundingClientRect()
-      const travel = section.offsetHeight - window.innerHeight
+      const travel = section.offsetHeight - pinnedHeight
       if (travel <= 0) return
       const progress = Math.min(1, Math.max(0, -rect.top / travel))
       section.style.setProperty('--p', progress.toFixed(4))
@@ -25,13 +35,18 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
       if (frame) return
       frame = window.requestAnimationFrame(update)
     }
+    const onResize = () => {
+      measure()
+      onScroll()
+    }
 
+    measure()
     update()
     window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
+    window.addEventListener('resize', onResize)
     return () => {
       window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
+      window.removeEventListener('resize', onResize)
       window.cancelAnimationFrame(frame)
     }
   }, [])

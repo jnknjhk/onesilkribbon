@@ -85,15 +85,22 @@ export async function GET() {
     if (error) throw error
 
     const productIds = (products || []).map(p => p.id)
-    let skus = []
+    const skus = []
     if (productIds.length > 0) {
-      const { data: skuRows, error: skuError } = await supabaseAdmin
-        .from('product_skus')
-        .select('id, product_id, sku_code, colour, width_mm, length_m, price_gbp, stock_qty, images, attributes')
-        .in('product_id', productIds)
-        .eq('is_active', true)
-      if (skuError) throw skuError
-      skus = skuRows || []
+      const pageSize = 500
+      let lastId = null
+      for (;;) {
+        let query = supabaseAdmin.from('product_skus')
+          .select('id, product_id, sku_code, colour, width_mm, length_m, price_gbp, stock_qty, images, attributes')
+          .in('product_id', productIds).eq('is_active', true)
+          .order('id').limit(pageSize)
+        if (lastId) query = query.gt('id', lastId)
+        const { data, error: skuError } = await query
+        if (skuError) throw skuError
+        skus.push(...(data || []))
+        if (!data || data.length < pageSize) break
+        lastId = data.at(-1).id
+      }
     }
 
     const skusByProduct = {}

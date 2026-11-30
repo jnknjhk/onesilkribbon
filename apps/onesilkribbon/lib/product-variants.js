@@ -87,10 +87,16 @@ export function variantImage(product, sku) {
   const skuImage = firstImage(sku.images)
   if (skuImage) return skuImage
   const attributes = skuAttributes(product, sku)
+  let hasFabricColourPhotos = false
   for (const attribute of product.attribute_config || []) {
-    const option = (attribute.options || []).find(value => value && typeof value === 'object' && value.value === attributes[attribute.name])
+    const options = attribute.options || []
+    const option = options.find(value => value && typeof value === 'object' && value.value === attributes[attribute.name])
     if (typeof option?.image === 'string' && option.image.trim()) return option.image
+    if (product.collection === 'silk-fabric' && /^(colou?r|颜色)$/i.test(String(attribute.name || '').trim())) {
+      hasFabricColourPhotos ||= options.some(value => typeof value?.image === 'string' && value.image.trim())
+    }
   }
+  if (hasFabricColourPhotos) return null
   return firstImage(product.images) || null
 }
 export function structuredSku(sku) {

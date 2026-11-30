@@ -109,9 +109,13 @@ async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null)
   globalThis.__seoVariants = variants
   globalThis.__seoFamily = family
   globalThis.__seoSpoolFamily = spoolFamily
+  const byId = feedSkus.map(s => ({ ...s, product_id: feedProduct.id })).sort((a, b) => a.id.localeCompare(b.id))
   globalThis.__seoDb = { from: table => ({ select: () => ({
     eq: async () => ({ data: [feedProduct] }),
-    in: () => ({ eq: async () => ({ data: feedSkus.map(s => ({ ...s, product_id: feedProduct.id })) }) }),
+    in: () => ({ eq: () => ({ order: () => ({ limit: size => ({
+      then: resolve => resolve({ data: byId.slice(0, size) }),
+      gt: async (_column, cursor) => ({ data: byId.filter(sku => sku.id > cursor).slice(0, size) }),
+    }) }) }) }),
   }) }) }
   try {
     const source = read('app/api/google-feed/route.js')
@@ -141,6 +145,13 @@ test('fabric feed items declare a one-metre unit price', async () => {
   assert.match(xml, /<g:price>28.00 GBP<\/g:price>/)
   assert.match(xml, /<g:unit_pricing_measure>1 m<\/g:unit_pricing_measure>/)
   assert.match(xml, /<g:unit_pricing_base_measure>1 m<\/g:unit_pricing_base_measure>/)
+})
+
+test('feed emits all active SKU pages beyond the REST response cap', async () => {
+  const manySkus = Array.from({ length: 1040 }, (_, index) => ({ ...skus[0], id: `sku-${String(index).padStart(4, '0')}` }))
+  const xml = await feedXml(product, manySkus)
+  assert.equal((xml.match(/<item>/g) || []).length, 1040)
+  assert.match(xml, /\?sku=sku-1039<\/link>/)
 })
 
 test('split colours keep the former merchant group and give each available SKU its new landing page', async () => {
@@ -268,6 +279,7 @@ test('representative variant images match the selected colour before falling bac
   assert.equal(variantImage(custom, blue), 'https://example.org/blue.jpg')
   assert.equal(variantImage(custom, { ...blue, images: ['https://example.org/sku.jpg'] }), 'https://example.org/sku.jpg')
   assert.equal(variantImage(custom, { ...blue, attributes: { Colour: 'Unknown' } }), product.images[0])
+  assert.equal(variantImage({ ...custom, collection: 'silk-fabric' }, { ...blue, attributes: { Colour: 'Unknown' } }), null)
   assert.equal(variantImage({ images: [] }, { images: [] }), null)
   assert.deepEqual(productGroupSchema(custom, [blue], 'https://example.org/ribbon').hasVariant[0].image, ['https://example.org/blue.jpg'])
 })

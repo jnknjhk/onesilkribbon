@@ -132,62 +132,44 @@ export default async function HomePage() {
   }
   const studioTools = studioToolProducts.slice(0, 3).map(productSummary)
 
-  const ribbonCount = ribbonHouses.reduce((total, house) => total + house.count, 0)
   const doors = [
     {
-      number: '01',
       title: 'Silk Ribbons',
       href: '/collections#ribbons',
       image: collectionStats['hand-frayed-silk-ribbons']?.image || ribbonHouses[0]?.image || null,
       alt: 'Pearl White hand-frayed silk ribbon wound on a vintage wooden spool',
-      badge: 'Live collection',
-      copy: `Fine embroidery ribbon, hand-torn crêpe satin and vintage crinkle — ${ribbonCount} live pieces across three ribbon houses.`,
-      cta: 'Enter the ribbon house',
-      links: ribbonHouses.map(house => ({ label: house.label, href: house.href })),
+      copy: 'Fine, hand-frayed and vintage crinkle silk ribbons.',
+      cta: 'Shop Silk Ribbons',
     },
     {
-      number: '02',
-      title: 'Handcrafted Adornments',
+      title: 'Silk Bows & Brooches',
       href: '/collections/handcrafted-adornments',
       image: collectionStats['handcrafted-adornments']?.image || null,
       alt: 'Handcrafted silk mini bows and ribbon-embroidered brooches',
-      badge: 'Live collection',
-      copy: `${collectionStats['handcrafted-adornments']?.count || 0} hand-finished pieces — mulberry silk mini bows and ribbon-embroidered brooches.`,
-      cta: 'Enter the adornment room',
-      links: [],
+      copy: 'Hand-tied mini bows and ribbon-embroidered brooches.',
+      cta: 'Shop Bows & Brooches',
     },
     {
-      number: '03',
       title: 'Studio Tools',
       href: '/collections/studio-tools',
       image: collectionStats['studio-tools']?.image || null,
       alt: 'Beechwood tabletop embroidery stand holding a hoop of silk ribbon flowers',
-      badge: 'Live collection',
-      copy: `${collectionStats['studio-tools']?.count || 0} beechwood tools — ribbon spools, adjustable hoops and a tabletop embroidery stand.`,
-      cta: 'Enter the workbench',
-      links: [],
+      copy: 'Wooden spools, embroidery hoops and stands.',
+      cta: 'Shop Studio Tools',
     },
   ]
 
   const fabricStats = collectionStats['silk-fabric']
   if ((fabricStats?.count || 0) > 0 && fabricStats.minPrice > 0) {
     doors.splice(1, 0, {
-      number: '02',
-      title: 'Silk Fabric by the Metre',
+      title: 'Silk Fabric',
       href: '/collections/silk-fabric',
       image: fabricStats.image || null,
       alt: 'Silk fabric cut to order by the metre',
-      badge: 'Live collection',
-      copy: `${fabricStats.count} ${fabricStats.count === 1 ? 'cloth' : 'cloths'} cut to order by the metre — browse by fabric type, use or weight.`,
-      cta: 'Enter the fabric room',
-      links: [
-        { label: 'By fabric type', href: '/collections/silk-fabric#by-type' },
-        { label: 'By use', href: '/collections/silk-fabric#by-use' },
-        { label: 'By weight', href: '/collections/silk-fabric#by-weight' },
-      ],
+      copy: 'Mulberry silk fabric cut to order by the metre.',
+      cta: 'Shop Silk Fabric',
     })
   }
-  doors.forEach((door, index) => { door.number = String(index + 1).padStart(2, '0') })
 
   const settingsMap = Object.fromEntries((settingsResult.data || []).map(row => [row.key, row.value]))
   const freeThreshold = settingsMap.free_shipping_threshold || FREE_SHIPPING_THRESHOLD

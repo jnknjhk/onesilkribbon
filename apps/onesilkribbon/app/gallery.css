@@ -220,14 +220,6 @@
   color: #f8f2e9;
 }
 
-.osr-label {
-  font-size: 9px;
-  font-weight: 500;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--osr-muted);
-}
-
 .osr-note {
   font-size: 12px;
   line-height: 1.8;
@@ -337,9 +329,9 @@
   background: none;
   color: inherit;
   font-family: var(--osr-body);
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.19em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -1096,26 +1088,29 @@
 }
 
 .osr-doors-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
-  gap: 32px;
-  align-items: end;
   margin-bottom: clamp(32px, 4.5vw, 58px);
 }
 
-.osr-doors-head p {
-  justify-self: end;
-  max-width: 400px;
+.osr-doors-title {
+  margin-top: 16px;
+  font-size: clamp(32px, 3.6vw, 44px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.osr-doors-intro {
+  max-width: 620px;
+  margin-top: 14px;
   font-family: var(--osr-alt);
-  font-size: 15px;
-  line-height: 1.9;
-  color: var(--osr-muted);
+  font-size: clamp(15px, 1.15vw, 16px);
+  line-height: 1.6;
+  color: var(--osr-ink-soft);
 }
 
 .osr-doors-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(16px, 2.4vw, 34px);
+  gap: clamp(24px, 2.4vw, 34px);
 }
 
 .osr-doors-grid--four {
@@ -1202,7 +1197,18 @@
 .osr-door {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+}
+
+.osr-door-link {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  color: inherit;
+}
+
+.osr-door-link:focus-visible {
+  outline: 2px solid var(--osr-berry);
+  outline-offset: 5px;
 }
 
 .osr-door-media {
@@ -1219,71 +1225,61 @@
   transition: transform 0.9s cubic-bezier(0.2, 0.6, 0.2, 1);
 }
 
-.osr-door:hover .osr-door-media img {
+.osr-door:hover .osr-door-media img,
+.osr-door-link:focus-visible .osr-door-media img {
   transform: scale(1.045);
 }
 
-.osr-door-media .osr-badge {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-}
-
-.osr-door-num {
-  position: absolute;
-  right: 16px;
-  bottom: 12px;
-  font-family: var(--osr-serif);
-  font-size: 15px;
-  font-style: italic;
-  color: rgba(251, 247, 240, 0.9);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
-}
-
 .osr-door-body {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 18px;
 }
 
-.osr-door-body h2 {
+.osr-door-body h3 {
   font-family: var(--osr-serif);
-  font-size: clamp(24px, 2.5vw, 33px);
+  font-size: clamp(24px, 2.2vw, 30px);
   font-weight: 400;
-  line-height: 1.12;
-  letter-spacing: -0.015em;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 .osr-door-body p {
-  max-width: 390px;
-  font-size: 12px;
-  line-height: 1.8;
-  color: var(--osr-muted);
+  max-width: 100%;
+  font-size: clamp(15px, 1.1vw, 16px);
+  line-height: 1.5;
+  color: var(--osr-ink-soft);
 }
 
-.osr-door-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-  margin-top: 4px;
-}
-
-.osr-door-links a {
+.osr-door-cta {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
-  font-size: 9px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--osr-ink);
+}
+
+.osr-door-cta::after {
+  content: "→";
+  transition: transform 0.3s ease;
+}
+
+.osr-door:hover .osr-door-cta,
+.osr-door-link:focus-visible .osr-door-cta {
   color: var(--osr-berry);
 }
 
-.osr-door-links a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.osr-door-body .osr-textlink {
-  margin-top: 2px;
+.osr-door:hover .osr-door-cta::after,
+.osr-door-link:focus-visible .osr-door-cta::after {
+  transform: translateX(4px);
 }
 
 /* ── Ribbon houses ──────────────────────────────────────────────────── */
@@ -2402,6 +2398,7 @@
     display: none;
   }
 
+  .osr-doors-grid,
   .osr-doors-grid--four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2435,26 +2432,16 @@
     display: flex;
   }
 
-  .osr-doors-grid,
   .osr-houses-grid {
     grid-template-columns: 1fr;
     gap: 34px;
   }
 
-  .osr-doors-head,
   .osr-houses-head,
   .osr-houses-section-head {
     grid-template-columns: 1fr;
     display: grid;
     gap: 16px;
-  }
-
-  .osr-doors-head p {
-    justify-self: start;
-  }
-
-  .osr-door-media {
-    aspect-ratio: 4 / 3;
   }
 
   .osr-tools-feature-grid,
@@ -2514,6 +2501,12 @@
   .site-nav.osr-nav {
     padding-left: 16px;
     padding-right: 16px;
+  }
+
+  .osr-doors-grid,
+  .osr-doors-grid--four {
+    grid-template-columns: 1fr;
+    gap: 34px;
   }
 
   .osr-brand {

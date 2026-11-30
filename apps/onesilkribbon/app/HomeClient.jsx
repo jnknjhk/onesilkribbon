@@ -33,34 +33,24 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
       <section className="osr-doors" id="rooms">
         <div className="osr-container">
           <Reveal className="osr-doors-head">
-            <div>
-              <span className="osr-eyebrow">The gallery rooms</span>
-              <h2 className="osr-title osr-title--sm" style={{ marginTop: 16 }}>{doors.length > 3 ? 'Four ways' : 'Three ways'} to begin.</h2>
-            </div>
-            <p>{doors.length > 3
-              ? 'Start with ribbon, with cloth cut to order, with a hand-finished adornment, or with the tools that hold the work steady. Every room returns to the same studio.'
-              : 'Start with ribbon, with a hand-finished adornment, or with the tools that hold the work steady. Every room returns to the same studio.'}</p>
+            <span className="osr-eyebrow">The gallery rooms</span>
+            <h2 className="osr-title osr-doors-title">Shop by Collection</h2>
+            <p className="osr-doors-intro">Explore silk ribbons, fabrics, handmade adornments and studio tools.</p>
           </Reveal>
 
           <div className={`osr-doors-grid ${doors.length > 3 ? 'osr-doors-grid--four' : ''}`}>
             {doors.map((door, index) => (
-              <Reveal key={door.number} className="osr-door" delay={index * 90}>
-                <Link href={door.href} className="osr-door-media" aria-label={`${door.title} — ${door.cta}`}>
-                  <ProductImage src={door.image} alt={door.alt} sizes={doors.length > 3 ? '(max-width: 960px) 100vw, 25vw' : '(max-width: 960px) 100vw, 33vw'} />
-                  <span className="osr-badge osr-badge--ink">{door.badge}</span>
-                  <span className="osr-door-num">{door.number}</span>
+              <Reveal key={door.href} className="osr-door" delay={index * 90}>
+                <Link href={door.href} className="osr-door-link">
+                  <div className="osr-door-media">
+                    <ProductImage src={door.image} alt={door.alt} sizes={doors.length > 3 ? '(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 25vw' : '(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw'} />
+                  </div>
+                  <div className="osr-door-body">
+                    <h3>{door.title}</h3>
+                    <p>{door.copy}</p>
+                    <span className="osr-door-cta">{door.cta}</span>
+                  </div>
                 </Link>
-                <div className="osr-door-body">
-                  <span className="osr-label">Room {door.number}</span>
-                  <h2><Link href={door.href}>{door.title}</Link></h2>
-                  <p>{door.copy}</p>
-                  {door.links?.length > 0 && (
-                    <div className="osr-door-links">
-                      {door.links.map(link => <Link key={link.href} href={link.href}>{link.label}</Link>)}
-                    </div>
-                  )}
-                  <Link className="osr-textlink" href={door.href}>{door.cta}</Link>
-                </div>
               </Reveal>
             ))}
           </div>

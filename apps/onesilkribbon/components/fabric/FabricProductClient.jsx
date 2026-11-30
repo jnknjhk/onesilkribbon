@@ -29,14 +29,22 @@ function FabricCatalogueDetail({ product }) {
   const { colours, image: cover, width } = product.fabric
   const [selected, setSelected] = useState('')
   const colour = colours.find(item => item.rawName === selected)
-  const image = colour?.image || cover
+  const image = colour ? colour.image : cover
+  const hasGallery = Boolean(cover) || colours.some(item => item.image)
 
   return (
-    <div className={image ? 'fabric-detail' : 'fabric-detail fabric-detail--catalogue-text'}>
-      {image && <div className="fabric-detail-media">
+    <div className={hasGallery ? 'fabric-detail' : 'fabric-detail fabric-detail--catalogue-text'}>
+      {hasGallery && <div className="fabric-detail-media">
         <div className="fabric-detail-media-frame">
-          <Image src={image} alt={colour?.image ? `${product.name} — ${colour.name}` : product.name}
-            fill sizes={MAIN_IMAGE_SIZES} />
+          {image ? (
+            <Image src={image} alt={colour ? `${product.name} — ${colour.name}` : product.name}
+              fill sizes={MAIN_IMAGE_SIZES} />
+          ) : (
+            <>
+              <div className="fabric-media-fallback" aria-hidden="true" />
+              <div className="fabric-detail-image-status" role="status">Photo unavailable for this colour</div>
+            </>
+          )}
         </div>
       </div>}
       <div className="fabric-detail-panel">
@@ -79,7 +87,9 @@ export default function FabricProductClient(props) {
 function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSettings, related = [] }) {
   const colours = product.fabric?.colours || EMPTY_COLOURS
   const initialColour = colours.find(item => item.skuId === initialSkuId) || colours[0]
-  const initialImage = initialColour?.image || product.images?.[0] || null
+  const hasColourPhotos = colours.some(item => item.image)
+  const fallbackImage = hasColourPhotos ? null : product.images?.[0] || null
+  const initialImage = initialColour?.image || fallbackImage
   const [colourId, setColourId] = useState(() => initialColour?.skuId || '')
   const [imageResult, setImageResult] = useState(null)
   const [metres, setMetres] = useState('1')
@@ -91,7 +101,7 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
   const { addItem, items } = useCart()
   const { settings: shippingSettings, error: shippingError } = useShippingSettings(initialShippingSettings)
   const colour = colours.find(item => item.skuId === colourId) || colours[0]
-  const image = colour?.image || product.images?.[0] || null
+  const image = colour?.image || fallbackImage
   const mainImageSettled = imageResult !== null
   const imageLoading = Boolean(image && imageResult?.src !== image && (mainImageSettled || colourId !== initialColour?.skuId))
   const imageFailed = imageResult?.src === image && imageResult?.failed
@@ -219,6 +229,9 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
             <div className="fabric-detail-image-status" role="status">
               {imageLoading ? 'Loading image…' : 'Image unavailable'}
             </div>
+          )}
+          {!image && hasColourPhotos && (
+            <div className="fabric-detail-image-status" role="status">Photo unavailable for this colour</div>
           )}
           <span className="osr-badge osr-badge--ink">Sold by the metre</span>
         </div>

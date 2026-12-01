@@ -114,6 +114,20 @@ test('upgrade lists orders the old summing rule marked refunded without full evi
   } finally { await db.close() }
 })
 
+test('a zero-total order is never treated as a full refund', async () => {
+  const db = await boot(migrations)
+  try {
+    await db.query(`insert into orders(order_number,customer_email,status,subtotal_gbp,total_gbp,payment_method,
+      shipping_name,shipping_line1,shipping_city,shipping_postcode)
+      values('UP-FREE','upgrade@example.com','paid',0,0,'paypal','Buyer','1 St','London','A1 1AA')`)
+    assert.equal((await rows(db, `select order_has_full_refund('paypal','UP-FREE',0) v`))[0].v, false)
+    assert.equal(Number((await rows(db, `select order_effective_refund_pence('paypal','UP-FREE') v`))[0].v), 0)
+
+    await insertOrder(db, 'UP-PAID-NONE', 'paid')
+    assert.equal((await rows(db, `select order_has_full_refund('paypal','UP-PAID-NONE',20) v`))[0].v, false)
+  } finally { await db.close() }
+})
+
 test('the tracking migration chain preserves different parcels with the same time and message', async () => {
   const db = await boot(before(trackingBase))
   try {

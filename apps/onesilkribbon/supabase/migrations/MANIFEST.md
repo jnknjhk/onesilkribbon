@@ -42,6 +42,7 @@
 | 33 | `2026-12-01-dispute-alert-claim-token.sql` | 争议通知发送领取令牌，隔离迟到的旧发送结果 |
 | 34 | `2026-12-01-refund-evidence-dedup.sql` | 累计退款证据与逐笔退款分开计，避免同一退款重复计入 |
 | 35 | `2026-12-01-tracking-parcel-identity.sql` | 物流归档按承运商+运单号去重，旧包裹不覆盖当前包裹 |
+| 36 | `2026-12-01-refund-zero-total-guard.sql` | 零元订单不得被判为全额退款 |
 
 ## 安全说明
 

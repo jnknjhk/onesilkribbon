@@ -146,33 +146,104 @@ export async function POST(req) {
       if (!Number.isSafeInteger(amountPence) || amountPence <= 0 || currency !== 'GBP') {
         return received()
       }
-      const order = await orderForCapture(captureId)
-      if (!order) return received()
-      const orderTotal = Math.round(Number(order.total_gbp) * 100)
-      const totalRefunded = resource.seller_payable_breakdown?.total_refunded_amount
-      const cumulativePence = Math.round(Number(totalRefunded?.value) * 100)
-      let full = amountPence >= orderTotal
-      if (!full) {
-        if (totalRefunded?.currency_code === currency &&
-            Number.isSafeInteger(cumulativePence) && cumulativePence >= amountPence) {
-          full = cumulativePence >= orderTotal
-        } else {
-          // Some refund callbacks omit the running total. Read the capture before
-          // recording the refund ID, so a transient lookup failure can be retried.
-          const response = await fetch(BASE + '/v2/payments/captures/' + encodeURIComponent(captureId), {
-            headers: { Authorization: 'Bearer ' + token },
+      let captureLookup = null
+      const readCapture = async () => {
+        let response
+        try {
+          response = await fetch(BASE + '/v2/payments/captures/' + encodeURIComponent(captureId), {
+            headers: { Authorization: `Bearer ${token}` },
             signal: AbortSignal.timeout(15000),
           })
-          if (!response.ok) throw new Error('PayPal refund reconciliation lookup failed')
-          const capture = await response.json()
-          if (capture.id !== captureId || capture.amount?.currency_code !== currency ||
-              Math.round(Number(capture.amount.value) * 100) !== orderTotal ||
-              !['COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(capture.status)) {
-            throw new Error('PayPal refund capture identity or status mismatch')
+        } catch {
+          // Timeout/network failure says nothing about ownership. Let PayPal
+          // redeliver instead of acknowledging an unrecorded refund.
+          throw new Error('PayPal refund capture lookup unavailable')
+        }
+        if (response.status === 404) return null
+        if (!response.ok) {
+          throw new Error(`PayPal refund capture lookup failed (${response.status})`)
+        }
+        let body
+        try { body = await response.json() } catch {
+          throw new Error('PayPal refund capture lookup returned invalid JSON')
+        }
+        if (body?.id !== captureId) {
+          throw new Error('PayPal refund capture identity mismatch')
+        }
+        captureLookup = body
+        return body
+      }
+
+      let order = await orderForCapture(captureId)
+      if (!order) {
+        // Refunds can be delivered before PAYMENT.CAPTURE.COMPLETED has been
+        // finalized locally. The related PayPal order id still maps to our
+        // checkout session, so keep the refund evidence instead of dropping it.
+        let paypalOrderId = resource.supplementary_data?.related_ids?.order_id
+        if (!paypalOrderId) {
+          const capture = await readCapture()
+          if (!capture) {
+            // The provider says this capture does not exist in our account.
+            console.warn('[paypal-webhook] refund capture not found; ignoring unrelated event', captureId)
+            return received()
           }
-          full = capture.status === 'REFUNDED'
+          paypalOrderId = capture.supplementary_data?.related_ids?.order_id
+          if (!paypalOrderId) {
+            // The capture is real but cannot be attributed yet. Keep the event
+            // retryable rather than silently dropping refund evidence.
+            throw new Error('PayPal refund capture has no related order id')
+          }
+        }
+        const session = await sessionForPayPalOrder(paypalOrderId)
+        if (session?.order_number) {
+          const { data, error } = await supabaseAdmin.from('orders')
+            .select('order_number,total_gbp,status,payment_method')
+            .eq('order_number', session.order_number).maybeSingle()
+          if (error) throw error
+          if (data?.payment_method === 'paypal') order = data
         }
       }
+      if (!order) {
+        // The capture belongs to a PayPal order that has no local checkout:
+        // this event is confirmed unrelated to the storefront.
+        console.warn('[paypal-webhook] refund for an unrelated PayPal order ignored', captureId)
+        return received()
+      }
+      const orderTotal = Math.round(Number(order.total_gbp) * 100)
+      const totalRefunded = resource.seller_payable_breakdown?.total_refunded_amount
+      let cumulativePence = null
+      if (totalRefunded && String(totalRefunded.currency_code || '').toUpperCase() === currency) {
+        const pence = Math.round(Number(totalRefunded.value) * 100)
+        if (Number.isSafeInteger(pence) && pence >= amountPence) cumulativePence = pence
+      }
+      let capture = captureLookup
+      // A partial event needs the capture only to read the running total or a
+      // full-refund status. An event that already covers the order total is
+      // conclusive on its own.
+      const needsCapture = cumulativePence == null && amountPence < orderTotal
+      if (!capture && needsCapture) capture = await readCapture()
+      if (needsCapture && !capture) {
+        throw new Error('PayPal refund reconciliation lookup failed')
+      }
+      if (capture) {
+        if (String(capture.amount?.currency_code || '').toUpperCase() !== currency ||
+            Math.round(Number(capture.amount?.value) * 100) !== orderTotal ||
+            !['COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(capture.status)) {
+          throw new Error('PayPal refund capture identity or status mismatch')
+        }
+        if (cumulativePence == null) {
+          const captureTotal = capture.seller_receivable_breakdown?.total_refunded_amount
+          if (captureTotal && String(captureTotal.currency_code || '').toUpperCase() === currency) {
+            const pence = Math.round(Number(captureTotal.value) * 100)
+            if (Number.isSafeInteger(pence) && pence >= amountPence) cumulativePence = pence
+          }
+        }
+      }
+
+      let full = amountPence >= orderTotal
+      if (!full && cumulativePence != null) full = cumulativePence >= orderTotal
+      if (!full && capture?.status === 'REFUNDED') full = true
+
       await recordExternalRefund({
         provider: 'paypal',
         refundId: String(resource.id || `${captureId}:${amountPence}`),
@@ -183,6 +254,37 @@ export async function POST(req) {
         full,
         evidence: { event_id: event.id || null, capture_id: captureId, refund_status: resource.status || null },
       })
+
+      // When the provider's running total proves refunds we have no per-refund
+      // callback for (or the capture is fully refunded), store that cumulative
+      // checkpoint under the id the recovery path uses. The database adds
+      // per-refund rows and checkpoints separately, so this never double-counts.
+      let checkpointPence = null
+      if (cumulativePence != null && cumulativePence > amountPence) {
+        checkpointPence = cumulativePence
+      }
+      if (capture?.status === 'REFUNDED') {
+        const floor = Math.max(cumulativePence || 0, orderTotal)
+        if (floor > amountPence) checkpointPence = Math.max(checkpointPence || 0, floor)
+      }
+      if (checkpointPence != null) {
+        await recordExternalRefund({
+          provider: 'paypal',
+          refundId: `${captureId}:recovered:${checkpointPence}`,
+          orderNumber: order.order_number,
+          paymentId: captureId,
+          amountPence: checkpointPence,
+          currency,
+          full: checkpointPence >= orderTotal,
+          evidence: {
+            recovered_from: 'capture',
+            capture_id: captureId,
+            capture_status: capture?.status || null,
+            cumulative_refunded_pence: checkpointPence,
+            source: 'webhook',
+          },
+        })
+      }
       return received()
     }
 

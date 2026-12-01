@@ -7,6 +7,7 @@ const compile = (source, bindings, result) => new Function(...Object.keys(bindin
   source.replace(/^import .*$/gm, '').replace(/^export /gm, '') + `; return ${result}`,
 )(...Object.values(bindings))
 const pricing = compile(read('lib/pricing.js'), {}, '({shippingSettingsFromApi,shippingDescription,calculateTotals})')
+const countries = compile(read('lib/checkout-countries.js'), {}, '({CHECKOUT_COUNTRIES})')
 const flush = () => new Promise(resolve => setImmediate(resolve))
 
 function database(result) {
@@ -90,7 +91,7 @@ test('collection price outages reject rather than fabricating zero prices', asyn
 function policy(result) {
   const body = read('app/shipping-returns/page.jsx').split('export default async function ShippingReturns() {')[1].split('\n  return (')[0]
   return compile(`async function render() {${body}\nreturn shippingDesc;}`, {
-    ...pricing, supabaseServer: database(() => result),
+    ...pricing, ...countries, STANDARD_RETURN_DAYS: 14, supabaseServer: database(() => result),
   }, 'render')()
 }
 

@@ -99,7 +99,16 @@ export async function POST(req) {
         if (!refund?.id?.startsWith('re_') || refund.status !== 'succeeded') continue
         const intent = refund.payment_intent || (isCharge ? object.payment_intent : null)
         const paymentIntent = typeof intent === 'string' ? intent : intent?.id
-        const order = await stripeOrderForPayment(paymentIntent, orderHint)
+        let order = await stripeOrderForPayment(paymentIntent, orderHint)
+        if (!order && paymentIntent) {
+          // A refund can arrive before checkout.session.completed is processed,
+          // when the order still stores the cs_ id rather than the pi_ id.
+          // The PaymentIntent metadata is the durable order association.
+          try {
+            const intentRecord = await stripe.paymentIntents.retrieve(paymentIntent)
+            order = await stripeOrderForPayment(paymentIntent, intentRecord.metadata?.orderNumber)
+          } catch { /* Retry via Stripe's webhook redelivery; no refund is recorded yet. */ }
+        }
         if (!order) continue
         const amountPence = Number(refund.amount)
         if (!Number.isSafeInteger(amountPence) || amountPence <= 0) continue

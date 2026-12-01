@@ -39,17 +39,39 @@ test('mobile search reports failures distinctly and retries the same query succe
   const cleanup = h.effects.find(effect => effect.deps?.[0] === 'silk').callback()
   await h.tick(300)
   assert.equal(h.states[5], false)
-  assert.match(h.states[7], /unavailable/)
-  assert.ok(!h.states[7].includes('private'))
+  assert.match(h.states[8], /unavailable/)
+  assert.ok(!h.states[8].includes('private'))
   assert.deepEqual(h.states[4], [])
   cleanup()
-  h.states[8]++
+  h.states[9]++
   h.render()
   h.effects.find(effect => effect.deps?.[0] === 'silk').callback()
   await h.tick(300)
-  assert.equal(h.states[7], '')
+  assert.equal(h.states[8], '')
   assert.equal(h.states[4][0].id, 'result-1')
   assert.equal(h.timers.size, 0)
+})
+
+test('partial search failures keep readable results and flag missing sources', async () => {
+  const h = navbar({ initial: { 2: true, 3: 'silk' }, fetch: async () =>
+    Response.json({ results: [{ id: 'result-1' }], partial: true }) })
+  h.render()
+  const cleanup = h.effects.find(effect => effect.deps?.[0] === 'silk').callback()
+  await h.tick(300)
+  assert.equal(h.states[5], false)
+  assert.equal(h.states[6], true)
+  assert.deepEqual(h.states[4], [{ id: 'result-1' }])
+  assert.equal(h.states[8], '')
+  cleanup()
+
+  const empty = navbar({ initial: { 2: true, 3: 'silk' }, fetch: async () =>
+    Response.json({ results: [], partial: true }) })
+  empty.render()
+  const stop = empty.effects.find(effect => effect.deps?.[0] === 'silk').callback()
+  await empty.tick(300)
+  assert.match(empty.states[8], /unavailable/)
+  assert.equal(empty.states[6], true)
+  stop()
 })
 
 test('a stalled mobile search times out and cancellation never leaves an obsolete error', async () => {
@@ -62,14 +84,14 @@ test('a stalled mobile search times out and cancellation never leaves an obsolet
   h.tick(10000)
   await pending
   assert.equal(h.states[5], false)
-  assert.match(h.states[7], /try again/)
+  assert.match(h.states[8], /try again/)
   cleanup()
   h.render()
   const cancel = h.effects.find(effect => effect.deps?.[0] === 'silk').callback()
   const obsolete = h.tick(300)
   cancel()
   await obsolete
-  assert.equal(h.states[7], '')
+  assert.equal(h.states[8], '')
   assert.equal(h.timers.size, 0)
 })
 
@@ -87,12 +109,12 @@ test('desktop resizing closes the mobile menu and cleans up the breakpoint liste
 })
 
 test('opening the basket closes navigation panels instead of retaining their scroll locks', () => {
-  const h = navbar({ initial: { 1: true, 2: true, 6: true }, cart: { isOpen: true } })
+  const h = navbar({ initial: { 1: true, 2: true, 7: true }, cart: { isOpen: true } })
   h.render()
   h.effects.find(effect => effect.callback.toString().includes('if (!cartOpen)')).callback()
   assert.equal(h.states[1], false)
   assert.equal(h.states[2], false)
-  assert.equal(h.states[6], false)
+  assert.equal(h.states[7], false)
   const navigationStyle = read('components/Navbar.jsx').split('<nav ref={navRef}')[1].split('</nav>')[0]
   assert.doesNotMatch(navigationStyle, /transition: ['"]all /, 'Overlay z-index must change immediately, rather than animate under the menu')
 })

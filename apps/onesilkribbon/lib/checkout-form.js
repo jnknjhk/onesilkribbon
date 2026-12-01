@@ -1,4 +1,9 @@
-// Validate before reserving stock or contacting a payment provider.
+import { checkoutCountry, isCheckoutCountry, checkoutPostcodeError, CHECKOUT_DIAL_CODES } from '@/lib/checkout-countries'
+import { hasCheckoutTrunkZero, splitCheckoutPhone } from '@/lib/checkout-phone'
+
+// Validate before reserving stock or contacting a payment provider. The rules
+// mirror app/checkout/page.jsx through lib/checkout-countries.js, so a client
+// cannot bypass the destination/postcode checks by posting directly.
 export function checkoutForm(input) {
   const bad = () => { const error = new Error('Please check your contact and delivery details.'); error.code = 'INVALID_CHECKOUT_FORM'; throw error }
   if (!input || typeof input !== 'object' || Array.isArray(input)) return bad()
@@ -14,6 +19,18 @@ export function checkoutForm(input) {
   }
   form.email = form.email.toLowerCase()
   form.country = form.country.toUpperCase()
-  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(form.email) || !/^[A-Z]{2}$/.test(form.country)) return bad()
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(form.email) || !isCheckoutCountry(form.country)) return bad()
+
+  const country = checkoutCountry(form.country)
+  if (checkoutPostcodeError(country.code, form.postcode)) return bad()
+
+  if (form.phone) {
+    const split = splitCheckoutPhone(form.phone, form.dialCode, CHECKOUT_DIAL_CODES.map(c => c.dialCode))
+    const region = country.dialCode === split.dialCode
+      ? country
+      : CHECKOUT_DIAL_CODES.find(c => c.dialCode === split.dialCode)
+    if (!region || !(region.phoneReg.test(split.phone) ||
+        (hasCheckoutTrunkZero(split.dialCode) && region.phoneReg.test('0' + split.phone)))) return bad()
+  }
   return form
 }

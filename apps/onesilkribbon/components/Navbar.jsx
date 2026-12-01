@@ -16,6 +16,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [searching, setSearching] = useState(false)
+  const [searchPartial, setSearchPartial] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [searchError, setSearchError] = useState('')
   const [searchRetry, setSearchRetry] = useState(0)
@@ -150,6 +151,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
     const query = searchQuery.trim()
     setSearchResults([])
     setSearchError('')
+    setSearchPartial(false)
     if (!searchOpen || query.length < 2 || query.length > 100) {
       setSearching(false)
       return
@@ -164,11 +166,21 @@ export function Navbar({ fabricAvailable = false } = {}) {
         const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: controller.signal })
         if (!res.ok) throw new Error('Search unavailable')
         const data = await res.json()
-        if (!Array.isArray(data)) throw new Error('Search unavailable')
-        if (active) setSearchResults(data)
+        const results = Array.isArray(data) ? data : data?.results
+        if (!Array.isArray(results)) throw new Error('Search unavailable')
+        if (!active) return
+        const partial = Boolean(data?.partial)
+        setSearchPartial(partial)
+        if (partial && results.length === 0) {
+          setSearchResults([])
+          setSearchError('Some search sources are unavailable right now. Please try again.')
+          return
+        }
+        setSearchResults(results)
       } catch {
         if (active) {
           setSearchResults([])
+          setSearchPartial(false)
           setSearchError('Search is unavailable right now. Please try again.')
         }
       } finally {
@@ -507,6 +519,14 @@ export function Navbar({ fabricAvailable = false } = {}) {
                       Retry search
                     </button>
                   </div>
+                )}
+                {!searching && !searchError && searchPartial && searchResults.length > 0 && (
+                  <p style={{ padding: '8px 0 12px', fontSize: 12, color: 'var(--osr-muted)', textAlign: 'center' }}>
+                    Some results could not be loaded.{' '}
+                    <button type="button" className="osr-textlink" style={{ border: 0, background: 'none', padding: 0 }} onClick={() => setSearchRetry(value => value + 1)}>
+                      Retry
+                    </button>
+                  </p>
                 )}
                 {!searching && !searchError && searchQuery.trim().length >= 2 && searchResults.length === 0 && (
                   <p style={{ padding: '20px 0', fontSize: 13, color: 'var(--osr-muted)', textAlign: 'center' }}>

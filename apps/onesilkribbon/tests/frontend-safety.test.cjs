@@ -78,7 +78,7 @@ test('status endpoint verifies scoped cookie, reports pending and never leaks cu
 })
 
 test('the Irish checkout accepts Dublin 6W and standard routing keys', () => {
-  const source = fs.readFileSync(path.join(__dirname,'../app/checkout/page.jsx'),'utf8')
+  const source = fs.readFileSync(path.join(__dirname,'../lib/checkout-countries.js'),'utf8')
   const pattern = source.match(/code:'IE'[^\n]+postcodeReg:\/(.*?)\/i/)[1]
   const valid = new RegExp(pattern,'i')
   for (const value of ['D6W A1B2','d6wa1b2','D01 F5P2']) assert.equal(valid.test(value),true)

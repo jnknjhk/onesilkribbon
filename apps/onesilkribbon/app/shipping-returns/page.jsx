@@ -2,6 +2,7 @@ import { pageMetadata } from '@/lib/page-metadata'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { shippingSettingsFromApi, shippingDescription } from '@/lib/pricing'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
+import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
 
 export const dynamic = 'force-dynamic'
 export const fetchCache = 'force-no-store'
@@ -21,18 +22,19 @@ export default async function ShippingReturns() {
 
   const map = Object.fromEntries((settings || []).map(r => [r.key, r.value]))
   const shippingDesc = shippingDescription(shippingSettingsFromApi(map))
+  const destinations = CHECKOUT_COUNTRIES.map(country => country.name).join(', ')
 
   return (
     <>
       <div style={{ paddingTop: 68, background: 'var(--cream)', minHeight: '100vh' }}>
         <div className="policy-wrap">
           <h1>Shipping &amp; Returns</h1>
-          <p className="updated">Last updated: 28 October 2026</p>
+          <p className="updated">Last updated: 1 December 2026</p>
 
           <p>Every order from One Silk Ribbon is carefully prepared by hand — wrapped in tissue, rolled onto a vintage wooden spool, and sealed with our wax stamp. Here is everything you need to know about how it reaches you.</p>
 
           <h2>Shipping</h2>
-          <p>We ship orders from our workshop in China to customers in the United Kingdom, Europe, and worldwide. Shipping is {shippingDesc}.</p>
+          <p>We ship orders from our workshop in China to the destinations available at checkout: {destinations}. This is the complete list of destinations the storefront can currently accept. Shipping is {shippingDesc}.</p>
 
           <h2>Order Processing</h2>
           <p>Orders are usually dispatched within 2 business days after payment has been successfully received.</p>

@@ -1,13 +1,14 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
-import { computeAuthoritativeOrder, checkoutPriceChange } from '@/lib/order-pricing'
+import { computeAuthoritativeOrder, checkoutPriceChange, checkoutPricingFailure } from '@/lib/order-pricing'
 import { getAuthUser } from '@osr/core/lib/get-auth-user'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { newOrderNumber, orderRecord, prepareOrder } from '@/lib/payment-orders'
+import { saveCheckoutDetailsToAccount } from '@/lib/user-records'
 import { checkoutForm } from '@/lib/checkout-form'
 import { createCancelProof } from '@/lib/payment-proof'
-import { releaseFailedPayPalCreation } from '@/lib/paypal-payment'
+import { releaseFailedPayPalCreation, recoverPayPalCheckout } from '@/lib/paypal-payment'
 import { refreshCheckoutReservations } from '@/lib/stripe-reservations'
-import { claimCheckout, saveCheckoutReply, discardCheckoutClaim } from '@/lib/checkout-requests'
+import { claimCheckout, saveCheckoutReply, discardCheckoutClaim, assertCheckoutClaim } from '@/lib/checkout-requests'
 import { lineSubtotalPence, penceToGBP } from '@/lib/pricing'
 
 const PAYPAL_BASE = process.env.PAYPAL_MODE === 'live'
@@ -29,10 +30,23 @@ async function getPayPalToken() {
   return data.access_token
 }
 
+const inProgress = () => Response.json({
+  code: 'checkout_in_progress',
+  error: 'This checkout is still being processed. Wait a moment and retry the same payment method.',
+}, { status: 409 })
+const alreadyCompleted = () => Response.json({
+  code: 'checkout_already_completed',
+  error: 'This checkout is already complete. Check your order confirmation before paying again.',
+}, { status: 409 })
+const checkoutRestarted = () => Response.json({
+  code: 'checkout_restarted',
+  error: 'This checkout was restarted in another tab or request. Refresh the page and try again.',
+}, { status: 409 })
+
 export async function POST(req) {
   let orderNumber
   let prepared = false
-  let claimKey, preparationStarted = false, boundReply = false
+  let claimKey, preparationStarted = false, boundReply = false, recovering = false
   try {
     const { items, form: rawForm, coupon, totals: reviewedTotals, requestKey } = (await req.json()) || {}
     const form = checkoutForm(rawForm)
@@ -43,13 +57,31 @@ export async function POST(req) {
 
     // 服务端重新核算价格与库存，绝不信任客户端传来的 totals/price
     orderNumber = newOrderNumber()
-    const claim = await claimCheckout({ provider: 'paypal', requestKey, form, items, coupon, reviewedTotals, userId, orderNumber })
+    let claim = await claimCheckout({ provider: 'paypal', requestKey, form, items, coupon, reviewedTotals, userId, orderNumber })
     if (claim.response) return claim.response
     claimKey = claim.key
-    const priced = await computeAuthoritativeOrder({ items, couponCode: coupon?.code })
-    if (!priced.ok) {
-      return Response.json({ error: priced.error, unavailable: priced.unavailable }, { status: 409 })
+
+    if (claim.recover) {
+      recovering = true
+      const outcome = await recoverPayPalCheckout(claim.recover.orderNumber)
+      if (outcome.status === 'open') {
+        const reply = { approvalUrl: outcome.approvalUrl, checkoutToken: outcome.checkoutToken }
+        await saveCheckoutReply(claimKey, claim.recover.orderNumber, reply,
+          outcome.expiresAt || new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString())
+        await saveCheckoutDetailsToAccount({ userId, form })
+        return Response.json(reply)
+      }
+      if (['paid', 'shipped', 'delivered', 'refunded'].includes(outcome.status)) return alreadyCompleted()
+      if (outcome.status !== 'restart') return inProgress()
+      orderNumber = newOrderNumber()
+      claim = await claimCheckout({ provider: 'paypal', requestKey, form, items, coupon, reviewedTotals, userId, orderNumber })
+      if (claim.response) return claim.response
+      claimKey = claim.key
+      recovering = false
     }
+
+    const priced = await computeAuthoritativeOrder({ items, couponCode: coupon?.code })
+    if (!priced.ok) return checkoutPricingFailure(priced)
     const { lineItems: orderLineItems, totals } = priced
 
     if (reviewedTotals !== undefined) {
@@ -62,6 +94,7 @@ export async function POST(req) {
     const shippingAmount = parseFloat(totals.shipping) || 0
     const grandTotal     = parseFloat(totals.total)
 
+    if (!await assertCheckoutClaim(claimKey, orderNumber)) return checkoutRestarted()
     // Persist the complete order before creating a payable provider order.
     preparationStarted = true
     await prepareOrder(orderRecord({ orderNumber, form,
@@ -166,10 +199,11 @@ export async function POST(req) {
     }
     if (err?.code === 'INVALID_CHECKOUT_FORM' || err instanceof SyntaxError) return Response.json({ error: 'Please check your contact and delivery details.' }, { status: 400 })
     if (!prepared && err?.code === 'P0001') preparationStarted = false
+    if (err?.code === 'P0001' && recovering) return errorResponse(err, { tag: 'paypal-checkout-recovery' })
     if (err?.code === 'P0001') return Response.json({ error: 'Stock or promo availability changed. Please review your basket and try again.' }, { status: 409 })
     return errorResponse(err, { tag: 'paypal-create-order' })
   } finally {
-    if (claimKey && !preparationStarted) {
+    if (claimKey && !preparationStarted && !recovering) {
       try { await discardCheckoutClaim(claimKey, orderNumber) }
       catch { console.error('Checkout request cleanup failed', orderNumber) }
     }

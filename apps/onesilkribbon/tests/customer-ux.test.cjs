@@ -247,6 +247,7 @@ test('delayed checkout autofill and cancelled requests respect edits made while 
       user: { id: 'test-user', email: 'test@example.test' }, editedFields, prefilledUser,
       accountRequest: () => new Promise(done => { resolve = done }),
       mergeCheckoutAutofill: merge, getCountry: () => ({ dialCode: '+1' }),
+      isCheckoutCountry: code => ['GB', 'US'].includes(code),
       useEffect: callback => { effect = callback }, setForm: update => { form = update(form) },
     }, 'Setup')
     run()

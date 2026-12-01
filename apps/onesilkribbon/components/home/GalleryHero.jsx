@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { formatGBP } from '@/lib/pricing'
+import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
 
 export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) {
   const sectionRef = useRef(null)
@@ -93,7 +94,9 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
           <span>No. 01 — Pearl White</span>
           <strong>Hand-torn silk crêpe satin, 19 momme</strong>
           <small>
-            {freeEnabled ? `Complimentary shipping over ${formatGBP(freeThreshold)}` : 'Worldwide shipping available'}
+            {freeEnabled
+              ? `Complimentary shipping over ${formatGBP(freeThreshold)}`
+              : `International shipping to ${CHECKOUT_COUNTRIES.length} destinations`}
           </small>
         </div>
       </div>

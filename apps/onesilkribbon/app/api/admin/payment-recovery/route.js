@@ -1,14 +1,15 @@
 import { verifyAdmin } from '@/admin/auth'
-import { fetchAll, isMissingRelation } from '@/admin/api/_helpers'
+import { fetchAll, isMissingRelation, isMissingRpc } from '@/admin/api/_helpers'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { completeOrder, deliverNotifications } from '@/lib/payment-orders'
 import { recoverPayPal } from '@/lib/paypal-payment'
 import { reconcileStripeReservation } from '@/lib/stripe-reservations'
+import { retryDisputeAlert, disputeAlertState } from '@/lib/payment-disputes'
 
 export async function GET() {
   if (!await verifyAdmin()) return Response.json({ error: 'Unauthorized' }, { status: 401 })
-  const [receipts, notifications, pendingPayPal, pendingStripe, pendingRefunds, unprocessedRefunds, refundedOrders, refundRequests, paymentRefunds, disputes] = await Promise.all([
+  const [receipts, notifications, pendingPayPal, pendingStripe, pendingRefunds, unprocessedRefunds, refundedOrders, refundRequests, paymentRefunds, disputes, refundMismatches] = await Promise.all([
     supabaseAdmin.from('payment_receipts').select('provider,payment_id,order_number,created_at')
       .is('processed_at', null).order('created_at').limit(100),
     supabaseAdmin.from('payment_notifications').select('order_number,customer_sent_at,owner_sent_at')
@@ -33,12 +34,24 @@ export async function GET() {
     fetchAll(() => supabaseAdmin.from('payment_refunds').select('order_number').order('order_number')),
     // 支付平台拒付/争议：不自动改订单状态，单独列出让店主去支付平台应诉。
     supabaseAdmin.from('payment_disputes')
-      .select('provider, dispute_id, order_number, payment_id, status, reason, amount_pence, currency, evidence_due_by, opened_at, updated_at, resolved_at')
+      .select('provider, dispute_id, order_number, payment_id, status, reason, amount_pence, currency, evidence_due_by, opened_at, updated_at, resolved_at, alert_status, alert_for_status, alert_attempted_at, alert_sent_at, alert_error')
       .order('updated_at', { ascending: false }).limit(100),
+    // 旧版重复计数可能把部分退款订单标成已退款；只列出供人工核对，不改状态。
+    supabaseAdmin.rpc('refund_state_mismatches'),
   ])
-  // 代码可能先于迁移上线：争议表不存在时不影响其它恢复数据。
+  // 代码可能先于迁移上线：争议表不存在时不影响其它恢复数据；新通知列
+  // 还没创建时退回旧字段，页面仍可显示争议。
+  if (disputes.error && ['42703', 'PGRST204'].includes(disputes.error.code)) {
+    const fallback = await supabaseAdmin.from('payment_disputes')
+      .select('provider, dispute_id, order_number, payment_id, status, reason, amount_pence, currency, evidence_due_by, opened_at, updated_at, resolved_at')
+      .order('updated_at', { ascending: false }).limit(100)
+    disputes.data = fallback.data
+    disputes.error = fallback.error
+  }
   if (isMissingRelation(disputes.error)) { disputes.error = null; disputes.data = [] }
-  const failed = [receipts, notifications, pendingPayPal, pendingStripe, pendingRefunds, unprocessedRefunds, refundedOrders, refundRequests, paymentRefunds, disputes].find(r => r.error)
+  // 迁移尚未执行时，对账列表为空，其它恢复数据照常显示。
+  if (isMissingRpc(refundMismatches.error)) { refundMismatches.error = null; refundMismatches.data = [] }
+  const failed = [receipts, notifications, pendingPayPal, pendingStripe, pendingRefunds, unprocessedRefunds, refundedOrders, refundRequests, paymentRefunds, disputes, refundMismatches].find(r => r.error)
   if (failed) return errorResponse(failed.error)
 
   const withRefundRequest = new Set((refundRequests.data || []).map(r => r.order_id))
@@ -46,6 +59,17 @@ export async function GET() {
   const refundedWithoutRecord = (refundedOrders.data || []).filter(o =>
     !withRefundRequest.has(o.id) && !withPaymentRefund.has(o.order_number)
   )
+  // Show the state for the dispute's *current* status, not whatever status the
+  // last successful alert happened to cover.
+  const now = Date.now()
+  const disputeRows = (disputes.data || []).map(row => {
+    const alertState = disputeAlertState(row, now)
+    return {
+      ...row,
+      alert_state: alertState,
+      alert_retryable: ['pending', 'failed', 'timed_out'].includes(alertState),
+    }
+  })
 
   return Response.json({
     receipts: receipts.data,
@@ -55,14 +79,30 @@ export async function GET() {
     pendingRefunds: pendingRefunds.data,
     unprocessedRefunds: unprocessedRefunds.data,
     refundedWithoutRecord,
-    disputes: disputes.data || [],
+    refundStateMismatches: refundMismatches.data || [],
+    disputes: disputeRows,
   })
 }
 
 export async function POST(req) {
   if (!await verifyAdmin()) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   try {
-    const { orderNumber } = await req.json()
+    const body = await req.json()
+    if (body?.provider && body?.disputeId) {
+      const { data: dispute, error } = await supabaseAdmin.from('payment_disputes')
+        .select('provider, dispute_id, order_number, status, reason, amount_pence, currency, evidence_due_by')
+        .eq('provider', body.provider).eq('dispute_id', body.disputeId).maybeSingle()
+      if (error) throw error
+      if (!dispute) return Response.json({ error: 'Dispute not found' }, { status: 404 })
+      const result = await retryDisputeAlert(dispute)
+      return Response.json({
+        success: result.sent === true,
+        sent: result.sent === true,
+        already: result.already === true,
+        error: result.error || null,
+      })
+    }
+    const { orderNumber } = body || {}
     if (typeof orderNumber !== 'string' || !orderNumber) return Response.json({ error: 'Missing order number' }, { status: 400 })
     const { data: order, error: orderError } = await supabaseAdmin.from('orders').select('payment_method,status')
       .eq('order_number',orderNumber).single()

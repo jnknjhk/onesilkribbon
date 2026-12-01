@@ -10,6 +10,10 @@ import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP, shippingSett
 import { accountRequest } from '@/lib/account-request'
 import { mergeCheckoutAutofill } from '@/lib/checkout-autofill'
 import { hasCheckoutTrunkZero, splitCheckoutPhone } from '@/lib/checkout-phone'
+import {
+  CHECKOUT_COUNTRIES as COUNTRIES, CONTINENTS, checkoutCountry as getCountry, isCheckoutCountry,
+  CHECKOUT_DIAL_CODES as DIAL_CODES, checkoutDialCodes as dialCodes, checkoutPostcodeError,
+} from '@/lib/checkout-countries'
 import { checkoutRequestKey, saveCheckoutDraft, takeCheckoutDraft } from '@/lib/checkout-browser'
 
 const PAYMENT_ERROR_MESSAGES = {
@@ -29,33 +33,6 @@ const PAYMENT_ERROR_MESSAGES = {
   cancel_failed: 'We could not confirm the cancellation. Please do not pay again; contact us if you were charged.',
 }
 
-// ─── Country Data ────────────────────────────────────────────────────────────
-const COUNTRIES = [
-  { code:'GB', name:'United Kingdom',  dialCode:'+44',  continent:'Popular',      postcodeReg:/^[A-Z]{1,2}[0-9][0-9A-Z]?\s*[0-9][A-Z]{2}$/i, postcodeTip:'SW1A 2AA',   phoneReg:/^[0-9]{10,11}$/, noPostcode:false },
-  { code:'US', name:'United States',   dialCode:'+1',   continent:'Popular',      postcodeReg:/^[0-9]{5}(-[0-9]{4})?$/,                       postcodeTip:'10001',      phoneReg:/^[0-9]{10}$/,    noPostcode:false },
-  { code:'CA', name:'Canada',          dialCode:'+1',   continent:'Popular',      postcodeReg:/^[A-Z][0-9][A-Z]\s*[0-9][A-Z][0-9]$/i,         postcodeTip:'K1A 0B1',    phoneReg:/^[0-9]{10}$/,    noPostcode:false },
-  { code:'AU', name:'Australia',       dialCode:'+61',  continent:'Popular',      postcodeReg:/^[0-9]{4}$/,                                   postcodeTip:'2000',       phoneReg:/^[0-9]{9,10}$/,  noPostcode:false },
-  { code:'DE', name:'Germany',         dialCode:'+49',  continent:'Europe',       postcodeReg:/^[0-9]{5}$/,                                   postcodeTip:'10115',      phoneReg:/^[0-9]{10,11}$/, noPostcode:false },
-  { code:'FR', name:'France',          dialCode:'+33',  continent:'Europe',       postcodeReg:/^[0-9]{5}$/,                                   postcodeTip:'75001',      phoneReg:/^[0-9]{9,10}$/,  noPostcode:false },
-  { code:'NL', name:'Netherlands',     dialCode:'+31',  continent:'Europe',       postcodeReg:/^[0-9]{4}\s*[A-Z]{2}$/i,                       postcodeTip:'1011 AB',    phoneReg:/^[0-9]{9,10}$/,  noPostcode:false },
-  { code:'IT', name:'Italy',           dialCode:'+39',  continent:'Europe',       postcodeReg:/^[0-9]{5}$/,                                   postcodeTip:'00118',      phoneReg:/^[0-9]{9,11}$/,  noPostcode:false },
-  { code:'ES', name:'Spain',           dialCode:'+34',  continent:'Europe',       postcodeReg:/^[0-9]{5}$/,                                   postcodeTip:'28001',      phoneReg:/^[0-9]{9}$/,     noPostcode:false },
-  { code:'SE', name:'Sweden',          dialCode:'+46',  continent:'Europe',       postcodeReg:/^[0-9]{3}\s*[0-9]{2}$/,                        postcodeTip:'111 22',     phoneReg:/^[0-9]{9,10}$/,  noPostcode:false },
-  { code:'BE', name:'Belgium',         dialCode:'+32',  continent:'Europe',       postcodeReg:/^[0-9]{4}$/,                                   postcodeTip:'1000',       phoneReg:/^[0-9]{8,10}$/,  noPostcode:false },
-  { code:'AT', name:'Austria',         dialCode:'+43',  continent:'Europe',       postcodeReg:/^[0-9]{4}$/,                                   postcodeTip:'1010',       phoneReg:/^[0-9]{7,13}$/,  noPostcode:false },
-  { code:'DK', name:'Denmark',         dialCode:'+45',  continent:'Europe',       postcodeReg:/^[0-9]{4}$/,                                   postcodeTip:'1050',       phoneReg:/^[0-9]{8}$/,     noPostcode:false },
-  { code:'IE', name:'Ireland',         dialCode:'+353', continent:'Europe',       postcodeReg:/^(?:[A-Z][0-9]{2}|D6W)\s*[A-Z0-9]{4}$/i,               postcodeTip:'D01 F5P2',   phoneReg:/^[0-9]{9,10}$/,  noPostcode:false },
-  { code:'CH', name:'Switzerland',     dialCode:'+41',  continent:'Europe',       postcodeReg:/^[0-9]{4}$/,                                   postcodeTip:'8001',       phoneReg:/^[0-9]{9,10}$/,  noPostcode:false },
-  { code:'CN', name:'China',           dialCode:'+86',  continent:'Asia Pacific', postcodeReg:/^[0-9]{6}$/,                                   postcodeTip:'100000',     phoneReg:/^1[3-9][0-9]{9}$/,noPostcode:false },
-  { code:'HK', name:'Hong Kong',       dialCode:'+852', continent:'Asia Pacific', postcodeReg:/^.*$/,                                         postcodeTip:'(none)',     phoneReg:/^[0-9]{8}$/,     noPostcode:true  },
-  { code:'JP', name:'Japan',           dialCode:'+81',  continent:'Asia Pacific', postcodeReg:/^[0-9]{3}-[0-9]{4}$/,                          postcodeTip:'100-0001',   phoneReg:/^0[0-9]{9,10}$/, noPostcode:false },
-  { code:'SG', name:'Singapore',       dialCode:'+65',  continent:'Asia Pacific', postcodeReg:/^[0-9]{6}$/,                                   postcodeTip:'018956',     phoneReg:/^[0-9]{8}$/,     noPostcode:false },
-  { code:'AE', name:'UAE',             dialCode:'+971', continent:'Middle East',  postcodeReg:/^.*$/,                                         postcodeTip:'(none)',     phoneReg:/^0[0-9]{8,9}$/,  noPostcode:true  },
-]
-const CONTINENTS = ['Popular','Europe','Asia Pacific','Middle East']
-const getCountry = code => COUNTRIES.find(c => c.code === code) || COUNTRIES[0]
-const DIAL_CODES = [...new Map(COUNTRIES.map(c => [c.dialCode, c])).values()]
-const dialCodes = DIAL_CODES.map(c => c.dialCode)
 const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim())
 
 function Field({ id, label, type='text', half=false, autoComplete, value, error, touch, onChange, onBlur }) {
@@ -150,12 +127,16 @@ function CheckoutContent() {
         if (controller.signal.aborted) return
         const addrs = data.addresses || []
         const def = addrs.find(a => a.is_default) || addrs[0]
+        // Never prefill a destination that checkout can no longer serve.
+        const savedCountry = def?.country && isCheckoutCountry(String(def.country).toUpperCase())
+          ? String(def.country).toUpperCase() : ''
+        if (!savedCountry) return
         setForm(prev => mergeCheckoutAutofill(prev, {
           email: user.email, firstName: def?.first_name, lastName: def?.last_name,
           line1: def?.line1, line2: def?.line2, city: def?.city,
-          postcode: def?.postcode, country: def?.country,
-          ...(def?.phone ? splitCheckoutPhone(def.phone, getCountry(def.country).dialCode, dialCodes)
-            : { dialCode: def?.country ? getCountry(def.country).dialCode : undefined }),
+          postcode: def?.postcode, country: savedCountry,
+          ...(def?.phone ? splitCheckoutPhone(def.phone, getCountry(savedCountry).dialCode, dialCodes)
+            : { dialCode: getCountry(savedCountry).dialCode }),
         }, editedFields.current))
       })
       .catch(() => {}) // Email is already filled; manual details remain usable.
@@ -197,11 +178,7 @@ function CheckoutContent() {
     if (field === 'lastName' && !value.trim()) err = 'Required'
     if (field === 'line1' && !value.trim()) err = 'Required'
     if (field === 'city' && !value.trim()) err = 'Required'
-    if (field === 'postcode') {
-      if (c.noPostcode) err = ''
-      else if (!value.trim()) err = 'Required'
-      else if (!c.postcodeReg.test(value.trim())) err = `Invalid postcode — e.g. ${c.postcodeTip}`
-    }
+    if (field === 'postcode') err = checkoutPostcodeError(c.code, value)
     if (field === 'phone') {
       const { dialCode, phone } = splitCheckoutPhone(value, form.dialCode, dialCodes)
       const region = c.dialCode === dialCode ? c : DIAL_CODES.find(country => country.dialCode === dialCode)
@@ -266,9 +243,31 @@ function CheckoutContent() {
     setStep('payment')
   }
 
-  const showNewQuote = data => {
-    setUpdatedQuote({ basket: items, couponCode: coupon?.code || '', totals: data.totals, lineItems: data.lineItems })
+  const showNewQuote = (data, couponCode = coupon?.code || '') => {
+    setUpdatedQuote({ basket: items, couponCode, totals: data.totals, lineItems: data.lineItems })
     setPaymentRequestError(data.error)
+  }
+
+  // Removing an applied promo must recalculate discount, shipping threshold and
+  // total locally; the Place Order button then shows the new amount and the
+  // customer has to press it again to confirm.
+  const removeCoupon = () => {
+    setCoupon(null)
+    setCouponCode('')
+    setCouponError('')
+    setUpdatedQuote(null)
+    setPaymentRequestError('')
+  }
+
+  const handlePricingConflict = data => {
+    if (data.code === 'checkout_price_changed') { showNewQuote(data); return true }
+    if (data.code === 'coupon_unavailable') {
+      setCoupon(null)
+      setCouponError(data.error || 'This promo code is no longer valid.')
+      showNewQuote(data, '')
+      return true
+    }
+    return false
   }
 
   const preparePaymentRequest = async () => {
@@ -295,8 +294,8 @@ function CheckoutContent() {
       const res = await fetch('/api/paypal/create-order', { method:'POST', headers, body })
       if (res.status === 400 || res.status === 409) {
         const data = await res.json()
-        if (data.code === 'checkout_price_changed') showNewQuote(data)
-        else if (res.status === 400 || data.code?.startsWith('checkout_')) setPaymentRequestError(data.error)
+        if (handlePricingConflict(data)) { setLoading(false); return }
+        if (res.status === 400 || data.code?.startsWith('checkout_')) setPaymentRequestError(data.error)
         else setStockError(data.error || 'Some items are no longer available.')
         setLoading(false)
         return
@@ -324,8 +323,8 @@ function CheckoutContent() {
       const res = await fetch('/api/stripe/create-checkout-session', { method:'POST', headers, body })
       if (res.status === 400 || res.status === 409) {
         const data = await res.json()
-        if (data.code === 'checkout_price_changed') showNewQuote(data)
-        else if (res.status === 400 || data.code?.startsWith('checkout_')) setPaymentRequestError(data.error)
+        if (handlePricingConflict(data)) { setLoading(false); return }
+        if (res.status === 400 || data.code?.startsWith('checkout_')) setPaymentRequestError(data.error)
         else setStockError(data.error || 'Some items are no longer available.')
         setLoading(false)
         return
@@ -517,7 +516,15 @@ function CheckoutContent() {
                 </button>
               </div>
               {couponError && <p style={{ fontSize:11, color:'#C0392B', marginTop:6 }}>{couponError}</p>}
-              {coupon && <p style={{ fontSize:11, color:'#2E7D32', marginTop:6 }}>✓ {coupon.description || coupon.code} applied</p>}
+              {coupon && (
+                <p style={{ fontSize:11, color:'#2E7D32', marginTop:6 }}>
+                  ✓ {coupon.description || coupon.code} applied{' '}
+                  <button type="button" onClick={removeCoupon}
+                    style={{ background:'none', border:0, padding:0, color:'var(--gold)', fontSize:11, textDecoration:'underline', cursor:'pointer' }}>
+                    Remove
+                  </button>
+                </p>
+              )}
             </div>
 
             <div style={{ display:'flex', flexDirection:'column', gap:10 }}>

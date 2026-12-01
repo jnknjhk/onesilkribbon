@@ -104,7 +104,7 @@ function loadRoute(file, bindings, exported = 'POST') {
 test('Stripe never creates a payable link if order preparation fails', async () => {
   let providerCalls=0
   const POST=loadRoute('app/api/stripe/create-checkout-session/route.js', {
-    claimCheckout: async () => ({ key: "checkout-key" }), saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
+    claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
     Stripe: class { constructor(){providerCalls++} }, getAuthUser:async()=>null,
     checkoutForm:x=>x,refreshCheckoutReservations:async()=>{},
     computeAuthoritativeOrder:async()=>({ok:true,lineItems:items,totals:{total:20}}),
@@ -168,7 +168,7 @@ test('PayPal session save failure never returns approval URL',async()=>{
   const defaults=paypalBindings()
   let released=0
   const POST=loadRoute('app/api/paypal/create-order/route.js',{
-    claimCheckout: async () => ({ key: "checkout-key" }), saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
+    claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
     ...defaults,getAuthUser:async()=>null,newOrderNumber:()=> 'pp-order',orderRecord:()=>({}),prepareOrder:async()=>{},
     checkoutForm:x=>x,refreshCheckoutReservations:async()=>{},createCancelProof:()=> 'cancel-proof',
     releaseFailedPayPalCreation:async()=>{released++},
@@ -200,7 +200,7 @@ test('Stripe binding failure expires the session and never returns its URL',asyn
   let expired=0
   let cancelUrl=''
   const POST=loadRoute('app/api/stripe/create-checkout-session/route.js',{
-    claimCheckout: async () => ({ key: "checkout-key" }), saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
+    claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
     Stripe:class {checkout={sessions:{create:async(params)=>{cancelUrl=params.cancel_url;return {id:'cs1',url:'https://stripe.example/pay'}},expire:async()=>{expired++}}}},
     supabaseAdmin:{from(){const q={insert:async()=>({}),update(){return q},eq(){return q},select(){return q},single:async()=>({error:Error('write failed')})};return q}},
     checkoutForm:x=>x,refreshCheckoutReservations:async()=>{},beginStripeCreation:async()=>{},
@@ -262,7 +262,7 @@ test('PayPal declines only after the bound capture is terminal and the reservati
   }
 })
 
-test('checkout request retries replay one bound link and cancelled orders can be retried', async () => {
+test('checkout request retries replay one bound link, recover interrupted replies and retry cancelled orders', async () => {
   const requests = new Map()
   const orders = new Map()
   const db = {
@@ -270,18 +270,23 @@ test('checkout request retries replay one bound link and cancelled orders can be
       const records = table === 'orders' ? orders : requests
       const filters = {}
       let update
+      const matches = row => Object.entries(filters).every(([column, value]) => {
+        if (column === 'updated_at_lt') return !value || Date.parse(row.updated_at) < Date.parse(value)
+        return row[column] === value
+      })
       const query = {
         insert: async row => {
           if (records.has(row.request_key)) return { error: { code: '23505' } }
-          records.set(row.request_key, row)
+          records.set(row.request_key, { ...row, updated_at: new Date().toISOString() })
           return {}
         },
         select: () => query,
         update: values => { update = values; return query },
         eq: (column, value) => { filters[column] = value; return query },
+        lt: (column, value) => { filters[`${column}_lt`] = value; return query },
         maybeSingle: async () => {
           const row = records.get(filters.request_key || filters.order_number)
-          if (!row || (update && row.order_number !== filters.order_number)) return { data: null }
+          if (!row || !matches(row) || (update && row.order_number !== filters.order_number)) return { data: null }
           if (update) Object.assign(row, update)
           return { data: row }
         },
@@ -301,7 +306,7 @@ test('checkout request retries replay one bound link and cancelled orders can be
     ])
     assert.ok(first.key)
     assert.equal(second.response.status, 409)
-    const order = { status: 'pending' }
+    const order = { order_number: provider + '-1', status: 'pending' }
     orders.set(provider + '-1', order)
     const reply = { url: 'https://example.test/existing' }
     await saveCheckoutReply(first.key, provider + '-1', reply, new Date(Date.now() + 60000).toISOString())
@@ -311,4 +316,93 @@ test('checkout request retries replay one bound link and cancelled orders can be
     order.status = 'cancelled'
     assert.equal((await claimCheckout({ ...request, orderNumber: provider + '-3' })).key, first.key)
   }
+})
+
+test('an interrupted claim without an order recovers only after the lease', async () => {
+  const requests = new Map()
+  const db = {
+    from(table) {
+      assert.equal(table, 'checkout_requests')
+      const filters = {}
+      let update
+      const query = {
+        insert: async row => {
+          if (requests.has(row.request_key)) return { error: { code: '23505' } }
+          requests.set(row.request_key, { ...row, updated_at: new Date().toISOString() })
+          return {}
+        },
+        select: () => query,
+        update: values => { update = values; return query },
+        eq: (column, value) => { filters[column] = value; return query },
+        lt: (column, value) => { filters[`${column}_lt`] = value; return query },
+        maybeSingle: async () => {
+          const row = requests.get(filters.request_key)
+          if (!row) return { data: null }
+          if (filters.updated_at_lt && Date.parse(row.updated_at) >= Date.parse(filters.updated_at_lt)) return { data: null }
+          if (update) Object.assign(row, update)
+          return { data: row }
+        },
+        single: async () => query.maybeSingle(),
+      }
+      return query
+    },
+  }
+  const supabaseAdmin = {
+    ...db,
+    from(table) {
+      if (table === 'orders') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }
+      return db.from(table)
+    },
+  }
+  const { claimCheckout } = loadRoute('lib/checkout-requests.js', {
+    createHmac: require('node:crypto').createHmac, supabaseAdmin, process: { env: { SUPABASE_SERVICE_KEY: 'test-key' } },
+  }, '({ claimCheckout })')
+  const request = { provider: 'stripe', requestKey: require('node:crypto').randomUUID(), form: { email: 'guest@example.test' } }
+  assert.ok((await claimCheckout({ ...request, orderNumber: 'fresh-1' })).key)
+  const blocked = await claimCheckout({ ...request, orderNumber: 'fresh-2' })
+  assert.equal(blocked.response.status, 409, 'a fresh claim may still be preparing')
+  const only = [...requests.values()][0]
+  only.updated_at = new Date(Date.now() - 10 * 60 * 1000).toISOString()
+  const recovered = await claimCheckout({ ...request, orderNumber: 'fresh-3' })
+  assert.equal(recovered.key, only.request_key)
+  assert.equal(only.order_number, 'fresh-3')
+})
+
+test('a pending checkout without a saved reply is offered for provider recovery', async () => {
+  const requests = new Map()
+  const orders = new Map()
+  const db = {
+    from(table) {
+      const records = table === 'orders' ? orders : requests
+      const filters = {}
+      let update
+      const query = {
+        insert: async row => {
+          if (records.has(row.request_key)) return { error: { code: '23505' } }
+          records.set(row.request_key, { ...row, updated_at: new Date().toISOString() })
+          return {}
+        },
+        select: () => query,
+        update: values => { update = values; return query },
+        eq: (column, value) => { filters[column] = value; return query },
+        lt: () => query,
+        maybeSingle: async () => {
+          const row = records.get(filters.request_key || filters.order_number)
+          if (!row) return { data: null }
+          if (update) Object.assign(row, update)
+          return { data: row }
+        },
+        single: async () => query.maybeSingle(),
+      }
+      return query
+    },
+  }
+  const { claimCheckout } = loadRoute('lib/checkout-requests.js', {
+    createHmac: require('node:crypto').createHmac, supabaseAdmin: db, process: { env: { SUPABASE_SERVICE_KEY: 'test-key' } },
+  }, '({ claimCheckout })')
+  const request = { provider: 'stripe', requestKey: require('node:crypto').randomUUID(), form: { email: 'guest@example.test' } }
+  assert.ok((await claimCheckout({ ...request, orderNumber: 'pending-1' })).key)
+  orders.set('pending-1', { order_number: 'pending-1', status: 'pending' })
+  const result = await claimCheckout({ ...request, orderNumber: 'pending-2' })
+  assert.deepEqual(result.recover, { orderNumber: 'pending-1' })
 })

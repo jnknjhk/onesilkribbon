@@ -332,7 +332,15 @@ alter table media enable row level security;
 drop policy if exists "Public read products" on products;
 create policy "Public read products" on products for select using (is_active = true);
 drop policy if exists "Public read skus" on product_skus;
-create policy "Public read skus" on product_skus for select using (is_active = true);
+-- A SKU is only public while it and its parent product are both on sale.
+create policy "Public read skus" on product_skus for select to anon, authenticated
+  using (
+    is_active = true
+    and exists (
+      select 1 from products p
+      where p.id = product_skus.product_id and p.is_active = true
+    )
+  );
 
 -- ── ADMIN CHECK ───────────────────────────
 -- ⚠️ 这里的邮箱必须与 .env 的 ADMIN_EMAILS 保持一致。

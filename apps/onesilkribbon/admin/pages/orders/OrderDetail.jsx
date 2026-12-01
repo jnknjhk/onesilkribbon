@@ -13,6 +13,7 @@ import {
   Notice, EmptyState, SkeletonRows, Segmented, useToast, styles as s, cx,
 } from '../../ui'
 import ShipFields, { initialShipValue, carrierName, shipValueValid } from './ShipFields'
+import { carrierKey } from '../../../lib/tracking-parcels'
 
 const EMAIL_KIND = {
   order_confirmation: '订单确认邮件', owner_notification: '新订单通知（发给你）', shipping: '发货通知',
@@ -218,11 +219,24 @@ function Address({ order }) {
 }
 
 function Timeline({ order, events, emails }) {
+  const parcelKey = (number, carrier) => `${String(number || '').trim()}|${carrierKey(carrier)}`
+  const currentParcel = parcelKey(order.tracking_number, order.tracking_carrier)
   const steps = [
     { at: order.created_at, title: '下单' },
     order.paid_at && { at: order.paid_at, title: '付款成功' },
     order.shipped_at && { at: order.shipped_at, title: `已发货${order.tracking_carrier ? ` · ${order.tracking_carrier}` : ''}` },
-    ...(events || []).filter(e => e.status !== 'Dispatched' && e.status !== 'Delivered').map(e => ({ at: e.event_time, title: e.message || e.status, meta: e.location })),
+    // Only the current parcel's dispatch/delivery checkpoints duplicate the
+    // order-level steps above. Old parcels keep every checkpoint, with carrier
+    // and tracking number in the meta line, so operators can still audit them.
+    ...(events || []).filter(e => {
+      const sameParcel = !String(e.tracking_number || '').trim() ||
+        parcelKey(e.tracking_number, e.carrier) === currentParcel
+      return !sameParcel || (e.status !== 'Dispatched' && e.status !== 'Delivered')
+    }).map(e => ({
+      at: e.event_time,
+      title: e.message || e.status,
+      meta: [e.carrier, e.tracking_number, e.location].filter(Boolean).join(' · '),
+    })),
     order.delivered_at && { at: order.delivered_at, title: '已送达' },
     order.cancelled_at && { at: order.cancelled_at, title: '订单已取消', meta: order.cancel_reason },
     order.status === 'refunded' && { at: null, title: '已退款', meta: order.refund_reason },

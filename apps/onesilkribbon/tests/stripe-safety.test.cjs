@@ -7,8 +7,10 @@ function load(file, bindings, symbol) {
     .replace(/^import .*$/gm,'').replace(/^export /gm,'')
   return new Function(...Object.keys(bindings),source+`;return ${symbol}`)(...Object.values(bindings))
 }
-const form = { email:'buyer@example.org',firstName:'Test',lastName:'Buyer',line1:'1 Street',city:'London',country:'GB' }
-const checkoutForm = load('lib/checkout-form.js', {}, 'checkoutForm')
+const form = { email:'buyer@example.org',firstName:'Test',lastName:'Buyer',line1:'1 Street',city:'London',postcode:'SW1A 2AA',country:'GB' }
+const countries = load('lib/checkout-countries.js', {}, '{checkoutCountry,isCheckoutCountry,checkoutPostcodeError,CHECKOUT_DIAL_CODES,CHECKOUT_COUNTRIES}')
+const phone = load('lib/checkout-phone.js', {}, '{splitCheckoutPhone,hasCheckoutTrunkZero}')
+const checkoutForm = load('lib/checkout-form.js', { ...countries, ...phone }, 'checkoutForm')
 process.env.STRIPE_SECRET_KEY = 'sk_test_unit_tests_only'
 const { createHash } = require('node:crypto')
 const scope = createHash('sha256').update(process.env.STRIPE_SECRET_KEY).digest('hex')
@@ -17,6 +19,24 @@ test('invalid contact data is rejected before checkout; fields are normalized an
     assert.throws(()=>checkoutForm(value),{code:'INVALID_CHECKOUT_FORM'})
   }
   assert.equal(checkoutForm({ ...form,email:' BUYER@EXAMPLE.ORG ',country:'gb' }).email,'buyer@example.org')
+})
+
+test('server-side checkout validation matches the supported destinations and postcode rules', () => {
+  // Unsupported destination, missing postcode and malformed postcode all fail
+  // before stock is reserved or a provider is contacted.
+  for (const value of [
+    { ...form, country: 'ZZ' },
+    { ...form, postcode: '' },
+    { ...form, postcode: 'not a postcode' },
+    { ...form, postcode: 'SW1A 2AA', phone: '12' },
+  ]) {
+    assert.throws(() => checkoutForm(value), { code: 'INVALID_CHECKOUT_FORM' })
+  }
+  // Destinations without postcodes keep working with an empty postcode.
+  assert.equal(checkoutForm({ ...form, country: 'HK', postcode: '' }).country, 'HK')
+  assert.equal(checkoutForm({ ...form, country: 'AE', postcode: '' }).country, 'AE')
+  // A valid international number is accepted with its calling code.
+  assert.equal(checkoutForm({ ...form, dialCode: '+1', phone: '2125551234' }).phone, '2125551234')
 })
 
 function harness({ order = {}, attempt = {}, sessions = [], expireError = false, listError = false, hasMore = false } = {}) {

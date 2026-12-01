@@ -142,7 +142,23 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
         } catch {}
       }
     }
-    if (!appliedCouponCode) return { ok: false, error: 'This promo code is no longer valid. Please review your basket.' }
+    if (!appliedCouponCode) {
+      // A coupon that expired or sold out is a distinct, recoverable state:
+      // return the recalculated basket without the coupon so the customer can
+      // remove/replace it and confirm the new total explicitly.
+      let baseTotals
+      try { baseTotals = calculateTotals(subtotal, resolvedShippingSettings, 0) }
+      catch { return { ok: false, error: 'Could not verify shipping, please try again' } }
+      baseTotals.discount = penceToGBP(0)
+      baseTotals.couponCode = ''
+      return {
+        ok: false,
+        code: 'coupon_unavailable',
+        error: 'This promo code is no longer valid. It has been removed from this order; review the updated total and place your order again.',
+        totals: baseTotals,
+        lineItems,
+      }
+    }
   }
 
   let totals
@@ -152,6 +168,17 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
   totals.couponCode = appliedCouponCode
 
   return { ok: true, lineItems, totals }
+}
+
+export function checkoutPricingFailure(priced) {
+  return Response.json({
+    ...(priced.code ? { code: priced.code } : {}),
+    error: priced.error,
+    ...(priced.unavailable ? { unavailable: priced.unavailable } : {}),
+    ...(priced.totals
+      ? { totals: priced.totals, lineItems: priced.lineItems.map(({ skuId, price }) => ({ skuId, price })) }
+      : {}),
+  }, { status: 409 })
 }
 
 export function checkoutPriceChange(reviewed, { totals, lineItems }) {

@@ -202,7 +202,9 @@ export async function PATCH(req) {
       try {
         const { error: historyError } = await supabaseAdmin.from('tracking_events').insert({
           order_id:        id,
-          tracking_number: data.tracking_number || null,
+          // tracking_events.tracking_number is NOT NULL; manual delivery can
+          // legitimately happen before a carrier number is recorded.
+          tracking_number: data.tracking_number || '',
           carrier:         data.tracking_carrier || null,
           status:          'Delivered',
           message:         '已确认送达（后台手动标记）',

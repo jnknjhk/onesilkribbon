@@ -105,15 +105,14 @@ function OrderConfirmedContent() {
 
       {/* Actions */}
       <div style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
-        <Link href={`/track-order?order=${orderNumber}`}>
-          <button className="btn-primary" style={{ width: 'auto', padding: '16px 40px' }}>
-            Track My Order
-          </button>
+        {/* Each action is one link styled as a button: one element, one tab stop. */}
+        <Link href={`/track-order?order=${orderNumber}`} className="btn-primary"
+          style={{ width: 'auto', padding: '16px 40px' }}>
+          Track My Order
         </Link>
-        <Link href="/collections">
-          <button className="btn-secondary" style={{ width: 'auto', padding: '16px 40px' }}>
-            Continue Shopping
-          </button>
+        <Link href="/collections" className="btn-secondary"
+          style={{ width: 'auto', padding: '16px 40px' }}>
+          Continue Shopping
         </Link>
       </div>
 

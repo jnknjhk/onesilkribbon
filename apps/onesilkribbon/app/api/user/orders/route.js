@@ -2,6 +2,7 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { getAuthUser as getUser } from '@osr/core/lib/get-auth-user'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { claimGuestOrders } from '@/lib/user-records'
+import { currentShipment } from '@/lib/tracking-parcels'
 
 // Customer responses must never include internal notes or payment provider IDs.
 const ORDER_FIELDS = 'id,order_number,status,subtotal_gbp,vat_amount_gbp,shipping_gbp,total_gbp,created_at,shipping_name,shipping_line1,shipping_line2,shipping_city,shipping_postcode,shipping_country,payment_method,tracking_number,tracking_carrier,tracking_url,shipped_at,delivered_at'
@@ -36,11 +37,16 @@ export async function GET(request) {
     if (itemsError) return errorResponse(itemsError, { tag: 'user-order-items' })
 
     const { data: tracking, error: trackingError } = await supabaseAdmin
-      .from('tracking_events').select('id,status,message,location,event_time').eq('order_id', orderId)
+      .from('tracking_events').select('id,status,message,location,event_time,tracking_number,carrier').eq('order_id', orderId)
       .order('event_time', { ascending: false })
     if (trackingError) return errorResponse(trackingError, { tag: 'user-order-tracking' })
 
-    return reply({ order, items: items || [], tracking: tracking || [] })
+    // The account timeline describes the current parcel only; old-carrier
+    // checkpoints stay in the back-office history.
+    const shipment = currentShipment((tracking || []).map(row => ({
+      ...row, trackingNumber: row.tracking_number,
+    })), order.tracking_number, order.tracking_carrier)
+    return reply({ order, items: items || [], tracking: shipment })
   }
 
   const { data: orders, error } = await supabaseAdmin

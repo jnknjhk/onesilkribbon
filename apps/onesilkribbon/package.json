@@ -6,7 +6,7 @@
     "dev": "next dev --webpack",
     "build": "npm run lint && next build --webpack",
     "start": "next start",
-    "test": "node --test tests/*.test.cjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.cjs",
     "test:e2e": "playwright test",
     "backup": "node scripts/backup-export.mjs",
     "restore": "node scripts/restore-import.mjs",

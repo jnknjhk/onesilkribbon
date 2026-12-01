@@ -30,6 +30,18 @@
 | 21 | `2026-11-25-payment-disputes.sql` | 支付争议/拒付记录表 |
 | 22 | `2026-11-25-customer-directory-and-erasure.sql` | 客户目录（含零订单账号）与按 user_id 的 GDPR 删除 |
 | 23 | `20261130074929_fabric_decimal_metres.sql` | 库存、订单和预占支持 0.1 米，保持支付和回补数量一致 |
+| 24 | `2026-11-30-payment-refund-ordering.sql` | 退款先于付款回调时阻止订单进入可履约状态 |
+| 25 | `2026-11-30-checkout-request-recovery.sql` | 结账去重记录增加时间戳，支持中断后的安全恢复 |
+| 26 | `2026-11-30-sku-public-visibility.sql` | 下架商品的 SKU 不再被匿名读取 |
+| 27 | `2026-11-30-sku-code-length.sql` | 新 SKU 编码不超过 Google g:id 的 50 字符 |
+| 28 | `2026-11-30-tracking-archive-integrity.sql` | 物流轨迹去重与归档函数，承运商故障时保留历史 |
+| 29 | `2026-11-30-user-address-defaults.sql` | 每位用户至多一个默认地址，默认切换事务化 |
+| 30 | `2026-11-30-dispute-alert-outbox.sql` | 支付争议通知待发送/失败状态与重试 |
+| 31 | `2026-11-30-admin-stock-batch.sql` | 后台批量库存更新单事务提交 |
+| 32 | `2026-12-01-stripe-checkout-claim-release.sql` | 活跃结账请求持有预占时禁止回收 Stripe 准备 |
+| 33 | `2026-12-01-dispute-alert-claim-token.sql` | 争议通知发送领取令牌，隔离迟到的旧发送结果 |
+| 34 | `2026-12-01-refund-evidence-dedup.sql` | 累计退款证据与逐笔退款分开计，避免同一退款重复计入 |
+| 35 | `2026-12-01-tracking-parcel-identity.sql` | 物流归档按承运商+运单号去重，旧包裹不覆盖当前包裹 |
 
 ## 安全说明
 

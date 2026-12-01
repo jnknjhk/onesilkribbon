@@ -46,7 +46,21 @@ export async function recordPaymentDispute(input) {
   return { dispute: data, created: !existing, previousStatus: existing?.status || null }
 }
 
-export async function sendDisputeAlert(dispute) {
+function alertPayload(dispute) {
+  return {
+    provider: dispute.provider,
+    disputeId: dispute.disputeId || dispute.dispute_id,
+    orderNumber: dispute.orderNumber ?? dispute.order_number ?? null,
+    status: dispute.status,
+    reason: dispute.reason,
+    amountPence: dispute.amountPence ?? dispute.amount_pence ?? null,
+    currency: dispute.currency,
+    evidenceDueBy: dispute.evidenceDueBy ?? dispute.evidence_due_by ?? null,
+  }
+}
+
+export async function sendDisputeAlert(input) {
+  const dispute = alertPayload(input)
   const amount = dispute.amountPence != null
     ? `£${(dispute.amountPence / 100).toFixed(2)} ${dispute.currency || ''}`.trim()
     : 'Amount not provided'
@@ -85,17 +99,105 @@ export async function sendDisputeAlert(dispute) {
   })
 }
 
+export const ALERT_RETRY_MS = 10 * 60 * 1000
+
+// Derive the notification state from the dispute's current status. A row that
+// still says "sent" for an older status has no alert for the new one; a send
+// claim that outlived its lease is retryable rather than "still sending".
+export function disputeAlertState(row, now = Date.now()) {
+  if (!row || row.alert_for_status == null || row.alert_for_status !== row.status) return 'pending'
+  if (row.alert_status === 'sending') {
+    const attempted = row.alert_attempted_at ? Date.parse(row.alert_attempted_at) : NaN
+    return Number.isFinite(attempted) && attempted >= now - ALERT_RETRY_MS ? 'sending' : 'timed_out'
+  }
+  return ['pending', 'sent', 'failed'].includes(row.alert_status) ? row.alert_status : 'pending'
+}
+
+const missingAlertFunction = error =>
+  ['PGRST202', '42883'].includes(error?.code) || /could not find the function/i.test(error?.message || '')
+
+// Atomically claim one alert attempt for this dispute status. The claim id
+// fences late results from an older attempt out of the current row.
+async function claimDisputeAlert(provider, disputeId, status) {
+  const { data, error } = await supabaseAdmin.rpc('claim_dispute_alert_v2', {
+    p_provider: provider, p_dispute_id: disputeId, p_status: status,
+  })
+  if (!error) {
+    if (data?.claimed !== true) return { claimed: false }
+    return { claimed: true, claimId: data.claim_id || null }
+  }
+  if (!missingAlertFunction(error)) throw error
+
+  // Older environments have the boolean claim function only.
+  const legacy = await supabaseAdmin.rpc('claim_dispute_alert', {
+    p_provider: provider, p_dispute_id: disputeId, p_status: status,
+  })
+  if (legacy.error) {
+    if (missingAlertFunction(legacy.error)) return { claimed: true, claimId: null, legacy: true }
+    throw legacy.error
+  }
+  return legacy.data === true ? { claimed: true, claimId: null } : { claimed: false }
+}
+
+async function markDisputeAlert(provider, disputeId, status, patch, claimId) {
+  let query = supabaseAdmin.from('payment_disputes')
+    .update({ ...patch, alert_for_status: status })
+    .eq('provider', provider).eq('dispute_id', disputeId)
+    .eq('alert_for_status', status).eq('alert_status', 'sending')
+  if (claimId) query = query.eq('alert_claim_id', claimId)
+  const { error } = await query
+  if (error) throw error
+}
+
+async function deliverDisputeAlert(input) {
+  const payload = alertPayload(input)
+  const claim = await claimDisputeAlert(payload.provider, payload.disputeId, payload.status)
+  if (!claim.claimed) return { sent: false, already: true }
+  try {
+    await sendDisputeAlert(payload)
+    if (!claim.legacy) {
+      await markDisputeAlert(payload.provider, payload.disputeId, payload.status, {
+        alert_status: 'sent', alert_sent_at: new Date().toISOString(), alert_error: null,
+      }, claim.claimId)
+    }
+    return { sent: true }
+  } catch (err) {
+    if (!claim.legacy) {
+      try {
+        await markDisputeAlert(payload.provider, payload.disputeId, payload.status, {
+          alert_status: 'failed', alert_error: String(err?.message || err).slice(0, 500),
+        }, claim.claimId)
+      } catch (markError) {
+        console.error('[payment-dispute] could not record alert failure', markError?.message)
+      }
+    }
+    return { sent: false, error: err?.message || 'Alert failed' }
+  }
+}
+
 // 记录争议并在新建/状态变化时提醒店主。提醒失败不能影响 webhook 的 2xx：
-// 争议已经落库，后台能看到；让支付平台无限重试反而会放大问题。
+// 争议已经落库，后台能看到失败状态并重试；让支付平台无限重试反而会放大问题。
 export async function recordAndNotifyDispute(input) {
   const result = await recordPaymentDispute(input)
   const changed = !result.ignored && (result.created || (result.previousStatus && result.previousStatus !== input.status))
   if (changed) {
-    try {
-      await sendDisputeAlert({ ...input, orderNumber: input.orderNumber || result.dispute?.order_number || null })
-    } catch (err) {
-      console.error('[payment-dispute] owner alert failed', err?.message)
+    const payload = {
+      ...input,
+      provider: input.provider,
+      disputeId: input.disputeId,
+      orderNumber: input.orderNumber || result.dispute?.order_number || null,
     }
+    const delivery = await deliverDisputeAlert(payload)
+    if (delivery.error) console.error('[payment-dispute] owner alert failed', delivery.error)
   }
   return result
+}
+
+// Back-office retry for a pending/failed alert (or a new status whose delivery
+// failed). Duplicate clicks/webhooks cannot send the same status twice.
+export async function retryDisputeAlert(dispute) {
+  if (!dispute?.provider || !dispute?.dispute_id || !dispute?.status) {
+    throw new Error('Dispute alert identity is incomplete')
+  }
+  return deliverDisputeAlert(dispute)
 }

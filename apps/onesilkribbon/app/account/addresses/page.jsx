@@ -3,18 +3,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import AccountLayout from '@osr/core/components/AccountLayout'
 import { useAuth } from '@osr/core/lib/auth'
 import { accountRequest } from '@/lib/account-request'
-
-const COUNTRIES = [
-  { code: 'GB', name: 'United Kingdom' }, { code: 'US', name: 'United States' },
-  { code: 'CA', name: 'Canada' }, { code: 'AU', name: 'Australia' },
-  { code: 'DE', name: 'Germany' }, { code: 'FR', name: 'France' },
-  { code: 'NL', name: 'Netherlands' }, { code: 'IT', name: 'Italy' },
-  { code: 'ES', name: 'Spain' }, { code: 'SE', name: 'Sweden' },
-  { code: 'BE', name: 'Belgium' }, { code: 'IE', name: 'Ireland' },
-  { code: 'CH', name: 'Switzerland' }, { code: 'CN', name: 'China' },
-  { code: 'HK', name: 'Hong Kong' }, { code: 'JP', name: 'Japan' },
-  { code: 'SG', name: 'Singapore' }, { code: 'AE', name: 'UAE' },
-]
+import { CHECKOUT_COUNTRIES as COUNTRIES } from '@/lib/checkout-countries'
 
 const EMPTY_FORM = { label: 'Home', first_name: '', last_name: '', line1: '', line2: '', city: '', postcode: '', country: 'GB', phone: '', is_default: false }
 

@@ -90,34 +90,26 @@ export async function saveCheckoutDetailsToAccount({ userId, form }) {
 
     if (!form.line1 || !form.city) return
 
-    // 同一个地址重复下单不该越存越多，先看有没有一模一样的
-    const { data: existing } = await supabaseAdmin
-      .from('user_addresses')
-      .select('id')
-      .eq('user_id', userId)
-      .eq('line1', form.line1)
-      .eq('city', form.city)
-      .eq('postcode', form.postcode || '')
-      .maybeSingle()
-    if (existing) return
-
-    // 第一个地址自动设为默认
-    const { count } = await supabaseAdmin
-      .from('user_addresses').select('*', { count: 'exact', head: true }).eq('user_id', userId)
-
-    await supabaseAdmin.from('user_addresses').insert({
-      user_id:    userId,
-      label:      '结账时保存',
-      first_name: form.firstName || null,
-      last_name:  form.lastName || null,
-      line1:      form.line1,
-      line2:      form.line2 || null,
-      city:       form.city,
-      postcode:   form.postcode || '',
-      country:    form.country || 'GB',
-      phone,
-      is_default: (count || 0) === 0,
+    // 去重、插入和“第一个地址自动设为默认”在同一个数据库事务里完成，
+    // 并发结账不会出现零个或多个默认地址。
+    const { error: addressError } = await supabaseAdmin.rpc('save_user_address', {
+      p_user_id: userId,
+      p_id: null,
+      p_address: {
+        label: '结账时保存',
+        first_name: form.firstName || null,
+        last_name: form.lastName || null,
+        line1: form.line1,
+        line2: form.line2 || null,
+        city: form.city,
+        postcode: form.postcode || '',
+        country: form.country || 'GB',
+        phone,
+      },
+      p_default: null,
+      p_dedupe: true,
     })
+    if (addressError) throw addressError
   } catch (e) {
     // 存档失败不影响下单，记下来就好
     console.error('[saveCheckoutDetailsToAccount]', e.message)

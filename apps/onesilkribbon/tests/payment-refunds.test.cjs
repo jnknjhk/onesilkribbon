@@ -24,6 +24,8 @@ before(async () => {
   await db.exec(read('migrations/2026-10-14-inventory-coupons.sql'))
   await db.exec(read('migrations/2026-11-07-customer-identity.sql'))
   await db.exec(read('migrations/2026-11-07-payment-refunds.sql'))
+  await db.exec(read('migrations/2026-11-30-payment-refund-ordering.sql'))
+  await db.exec(read('migrations/2026-12-01-refund-evidence-dedup.sql'))
   await db.exec(`
     insert into orders(order_number,customer_email,status,subtotal_gbp,total_gbp,
       shipping_name,shipping_line1,shipping_city,shipping_postcode) values

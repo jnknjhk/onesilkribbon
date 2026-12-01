@@ -104,9 +104,27 @@ export function variantImage(product, sku) {
 export function structuredSku(sku) {
   // Legacy display codes can be long product slugs or contain spaces. Do not
   // truncate them: two different variants could then get the same identifier.
-  // The existing database ID is a stable fallback; no database/feed IDs change.
+  // The stored sku_code is never rewritten; only the published identifier
+  // falls back to the stable UUID.
   const valid = value => typeof value === 'string' && /^[\x21-\x7e]{1,50}$/.test(value)
   return valid(sku.sku_code) ? sku.sku_code : valid(sku.id) ? sku.id : undefined
+}
+
+// Feed-level identifiers must be unique as well as compliant. SKU codes are
+// unique in the database, but an old code could equal another row's UUID. Keep
+// compliant codes, otherwise use the UUID; skip only if neither is available.
+export function merchantFeedIds(skus) {
+  const ids = new Map()
+  const reservedUuids = new Set((skus || []).map(sku => sku?.id).filter(Boolean))
+  const used = new Set()
+  for (const sku of skus || []) {
+    if (!sku || !sku.id) continue
+    const code = structuredSku({ sku_code: sku.sku_code, id: sku.id })
+    let id = code === sku.sku_code && !reservedUuids.has(sku.sku_code) && !used.has(code) ? code : null
+    if (!id && !used.has(sku.id)) id = sku.id
+    if (id) { used.add(id); ids.set(sku.id, id) }
+  }
+  return ids
 }
 export function merchantSkuInStock(product, sku) {
   return product.collection === FABRIC_COLLECTION

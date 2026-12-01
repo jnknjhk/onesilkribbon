@@ -40,6 +40,25 @@ export default function PaymentRecovery() {
     finally { setBusy(false) }
   }
 
+  async function retryAlert(row) {
+    setBusy(true); setFailed(false); setMessage('正在重发争议通知…')
+    try {
+      const result = await api('/api/admin/payment-recovery', {
+        method: 'POST',
+        body: { provider: row.provider, disputeId: row.dispute_id },
+      })
+      if (result.sent) setMessage('争议通知已发送：' + row.dispute_id)
+      else if (result.already) setMessage('这条争议状态的通知已经发送过：' + row.dispute_id)
+      else { setFailed(true); setMessage(result.error || '争议通知仍未发送成功') }
+      await load()
+    } catch (err) {
+      setFailed(true)
+      setMessage(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function retryRefund(row) {
     setBusy(true); setFailed(false); setMessage('正在处理退款…')
     try {
@@ -76,6 +95,7 @@ export default function PaymentRecovery() {
   const pendingRefunds = data?.pendingRefunds || []
   const unprocessedRefunds = data?.unprocessedRefunds || []
   const refundedWithoutRecord = data?.refundedWithoutRecord || []
+  const refundStateMismatches = data?.refundStateMismatches || []
   const disputes = data?.disputes || []
 
   return <div className="payment-recovery">
@@ -145,6 +165,21 @@ export default function PaymentRecovery() {
       </div>)}
     </Card>
 
+    <Card title="退款金额与订单状态不一致" subtitle="订单已标记退款，但本地退款证据未达到订单金额；请到支付平台核对，不要直接改回已付款" style={{ marginTop: 20 }}>
+      {!data && !message && <SkeletonRows rows={2} />}
+      {data && refundStateMismatches.length === 0 && <EmptyState icon="check" title="退款记录与订单状态一致" />}
+      {refundStateMismatches.map(row => <div key={row.order_number} style={ROW}>
+        <div style={{ minWidth: 0 }}>
+          <Link className={s.mono} href={`/admin/orders/${encodeURIComponent(row.order_number)}`}>{row.order_number}</Link>
+          <div style={{ color: 'var(--text-2)', fontSize: 13, marginTop: 4 }}>
+            {money(row.total_gbp)} · {row.payment_method}
+            {` · 已记录退款 ${money((Number(row.effective_refund_pence) || 0) / 100)}`}
+            {row.refund_reason ? ` · ${row.refund_reason}` : ''} · {date(row.created_at)}
+          </div>
+        </div>
+      </div>)}
+    </Card>
+
     <Card title="支付争议 / 拒付" subtitle="支付平台已发起争议；资金可能已被划走，请到支付平台提交证据" style={{ marginTop: 20 }}>
       {!data && !message && <SkeletonRows rows={2} />}
       {data && disputes.length === 0 && <EmptyState icon="check" title="没有支付争议" />}
@@ -160,7 +195,21 @@ export default function PaymentRecovery() {
             {row.resolved_at && ` · 已结案 ${date(row.resolved_at)}`}
           </div>
           {row.reason && <div style={{ color: 'var(--text-3)', fontSize: 12, marginTop: 2 }}>{row.reason}</div>}
+          <div style={{ fontSize: 12, marginTop: 2, color: row.alert_state === 'failed' ? '#B91C1C' : 'var(--text-3)' }}>
+            {row.alert_state === 'failed'
+              ? `店主通知发送失败${row.alert_error ? `：${row.alert_error}` : ''}`
+              : row.alert_state === 'sent'
+                ? `店主通知已发送${row.alert_sent_at ? ` · ${date(row.alert_sent_at)}` : ''}`
+                : row.alert_state === 'sending'
+                  ? '店主通知发送中'
+                  : row.alert_state === 'timed_out'
+                    ? '店主通知发送超时，可重试'
+                    : '店主通知待发送'}
+          </div>
         </div>
+        {row.alert_retryable && (
+          <Button disabled={busy || refreshing} onClick={() => retryAlert(row)}>重试通知</Button>
+        )}
       </div>)}
     </Card>
 

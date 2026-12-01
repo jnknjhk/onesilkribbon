@@ -11,6 +11,7 @@ import { money, date, ago } from '../../lib/format'
 import { ORDER_STATUS } from '../../lib/status'
 import { useUrlState } from '../../lib/url-state'
 import { useListRequest } from '../../lib/use-list-request'
+import { useCustomerDetail } from '../../lib/use-customer-detail'
 import {
   PageHeader, Card, Tabs, SearchInput, Select, Segmented, DataTable, Pager, Badge, Button, ButtonLink,
   EmptyState, Notice, Stat, SkeletonRows, Modal, Field, Input, useToast, styles as s,
@@ -21,7 +22,7 @@ const DEFAULTS = { tab: 'customers', q: '', type: 'all', source: '', page: '1', 
 export default function CustomersPage() {
   const [get, set] = useUrlState(DEFAULTS)
   const email = get('email')
-  if (email) return <CustomerDetail email={email} onBack={() => set({ email: '' })} />
+  if (email) return <CustomerDetail key={email} email={email} onBack={() => set({ email: '' })} />
 
   const tab = get('tab') === 'subscribers' ? 'subscribers' : 'customers'
   return (
@@ -108,14 +109,9 @@ function CustomerList({ get, set }) {
 function CustomerDetail({ email, onBack }) {
   const router = useRouter()
   const toast = useToast()
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
+  const { data, error } = useCustomerDetail(email)
   const [eraseOpen, setEraseOpen] = useState(false)
-
-  useEffect(() => {
-    setData(null); setError('')
-    api(`/api/admin/customers?email=${encodeURIComponent(email)}`).then(setData).catch(e => setError(e.message))
-  }, [email])
+  useEffect(() => { setEraseOpen(false) }, [email])
 
   const back = { onClick: onBack, label: '客户列表' }
   if (error) return <div><PageHeader back={back} title={email} /><Notice tone="danger">{error}</Notice></div>

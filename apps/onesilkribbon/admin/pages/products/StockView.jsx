@@ -75,7 +75,7 @@ export default function StockView({ data, setData, loading, reload, get, set }) 
         </Button>
       </div>
       <Notice tone="info" style={{ marginBottom: 14 }}>
-        这里只改库存数字。保存时如果某个 SKU 的库存在你打开页面之后被订单改过，那一行不会被覆盖，会显示最新数字让你确认。
+        这里只改库存数字，整批修改在同一个数据库事务里提交。保存时如果某个 SKU 的库存在你打开页面之后被订单改过，那一行不会写入，会显示最新数字让你确认；其余行照常保存。请求超时后重试是安全的：已经写入的条目会按成功返回。
       </Notice>
       <Card padded={false}>
         <DataTable

@@ -55,7 +55,7 @@ before(async()=>{
   }
   const security=fs.readFileSync(path.join(__dirname,'../supabase/migrations/2026-10-16-audit-security.sql'),'utf8')
   await db.exec(security);await db.exec(security)
-  for (const name of ['2026-11-07-payment-refunds.sql','2026-11-20-payment-recovery-fixes.sql']) {
+  for (const name of ['2026-11-07-payment-refunds.sql','2026-11-20-payment-recovery-fixes.sql','2026-12-01-refund-evidence-dedup.sql']) {
     await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations',name),'utf8'))
   }
 })

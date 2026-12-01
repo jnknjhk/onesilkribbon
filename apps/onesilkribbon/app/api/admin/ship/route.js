@@ -45,13 +45,20 @@ export async function POST(req) {
 
     const eventTime = new Date().toISOString()
 
-    let update = supabaseAdmin.from('orders').update({
+    // A different parcel replaces the previous one. Its delivery timestamp (and
+    // in-flight legacy state) must not make the new parcel look delivered.
+    const parcelChanged = (order.tracking_number || '') !== trackingNumber ||
+      (order.tracking_carrier || '') !== carrier
+    const values = {
       status:           'shipped',
       tracking_number:  trackingNumber,
       tracking_carrier: carrier,
       tracking_url:     trackingUrl,
       shipped_at:       order.shipped_at || eventTime,
-    }).eq('id', order.id).eq('status', order.status)
+    }
+    if (parcelChanged) values.delivered_at = null
+
+    let update = supabaseAdmin.from('orders').update(values).eq('id', order.id).eq('status', order.status)
     // A refund/delivery or another operator's tracking edit must not be overwritten.
     for (const key of ['tracking_number', 'tracking_carrier', 'tracking_url', 'shipped_at']) {
       update = order[key] == null ? update.is(key, null) : update.eq(key, order[key])

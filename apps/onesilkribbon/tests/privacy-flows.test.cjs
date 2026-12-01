@@ -9,6 +9,7 @@ process.env.SUPABASE_SERVICE_KEY='unit-test-confirmation-secret'
 const proofs=load(read('lib/payment-proof.js'),{...crypto},'createPaymentProof,paymentProofDetails,verifyPaymentProof,confirmationCookieName,readConfirmationCookie,checkoutReference')
 const {NextResponse}=require('next/server')
 const {confirmationResponse}=load(read('lib/confirmation-response.js'),{NextResponse,...proofs},'confirmationResponse')
+const trackingParcels=load(read('lib/tracking-parcels.js'),{},'carrierKey,currentShipment')
 
 test('normalized redirect bypasses, encoded separators and unsafe fallbacks cannot escape origin',()=>{
   const source=fs.readFileSync(path.join(__dirname,'../../../packages/core/lib/safe-next.js'),'utf8')
@@ -130,8 +131,10 @@ test('status requires the matching cookie; URL credentials alone are rejected',a
 
 test('tracking uses POST, validates input and never accepts an email URL lookup',async()=>{
   let reads=0
-  const supabaseAdmin={from(){reads++;const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:{order_number:'OSR-TEST',customer_email:'buyer@example.org',status:'paid',shipping_name:'Test Buyer',created_at:'2026-01-01',shipping_city:'London',shipping_country:'GB'}})};return q}}
-  const {GET,POST}=load(read('app/api/tracking/route.js'),{supabaseAdmin},'GET,POST')
+  const supabaseAdmin={from(table){reads++;const q={select(){return q},eq(){return q},order(){return q},
+    maybeSingle:async()=>({data:table==='orders'?{order_number:'OSR-TEST',customer_email:'buyer@example.org',status:'paid',shipping_name:'Test Buyer',created_at:'2026-01-01',shipping_city:'London',shipping_country:'GB'}:null}),
+    then:(resolve,reject)=>Promise.resolve({data:table==='tracking_events'?[]:null,error:null}).then(resolve,reject)};return q}}
+  const {GET,POST}=load(read('app/api/tracking/route.js'),{supabaseAdmin,...trackingParcels},'GET,POST')
   assert.equal((await GET(new Request('https://example.org/api/tracking?order=OSR-TEST&email=buyer@example.org'))).status,405)
   assert.equal(reads,0)
   assert.equal((await POST({json:async()=>({order:[],email:{}})})).status,400)

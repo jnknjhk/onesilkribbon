@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
-import { variantUrl, variantImage, merchantVariantAttributes, skuLabel, merchantSkuInStock } from '@/lib/product-variants'
+import { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } from '@/lib/product-variants'
 import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'
 import { readWoodSpoolFamily } from '@/lib/wooden-spools'
 
@@ -30,7 +30,8 @@ function stripHtml(html) {
   return String(html ?? '').replace(/<[^>]+>/g, '').trim()
 }
 
-function buildItemXml({ product, sku, family }) {
+function buildItemXml({ product, sku, family, feedId }) {
+  if (!feedId) return ''
   if (!Number.isFinite(Number(sku.price_gbp)) || Number(sku.price_gbp) <= 0) return ''
   const image = variantImage(product, sku)
   if (!image) return '' // 没有图片的变体，Google 一定会拒收，不如干脆不提交这一条
@@ -45,7 +46,9 @@ function buildItemXml({ product, sku, family }) {
   const price = `${Number(sku.price_gbp || 0).toFixed(2)} ${CURRENCY}`
 
   const fields = [
-    ['g:id', sku.sku_code || sku.id],
+    // Google g:id is limited to 50 ASCII characters. structuredSku keeps any
+    // already-compliant code stable and falls back to the SKU UUID otherwise.
+    ['g:id', feedId],
     ['g:item_group_id', family?.id || product.id],
     ['title', title],
     ['g:description', description],
@@ -55,7 +58,10 @@ function buildItemXml({ product, sku, family }) {
     ['g:price', price],
     ['g:brand', BRAND],
     ['g:condition', 'new'],
-    ...(sku.sku_code ? [['g:mpn', sku.sku_code]] : []),
+    // MPN is optional; Merchant Center limits it to 70 characters.
+    ...(typeof sku.sku_code === 'string' && sku.sku_code.length <= 70 && /^[\x21-\x7e]+$/.test(sku.sku_code)
+      ? [['g:mpn', sku.sku_code]]
+      : []),
   ]
   const colour = family?.colours?.[product.id] || color
   if (colour) fields.push(['g:color', colour])
@@ -109,9 +115,11 @@ export async function GET() {
       skusByProduct[sku.product_id].push(sku)
     }
 
+    const feedIds = merchantFeedIds(skus)
     const itemsXml = (products || [])
       .flatMap(product => (skusByProduct[product.id] || []).map(sku => buildItemXml({
-        product, sku, family: family?.colours[product.id] ? family : (spoolFamily?.sizes[product.id] ? spoolFamily : null),
+        product, sku, feedId: feedIds.get(sku.id),
+        family: family?.colours[product.id] ? family : (spoolFamily?.sizes[product.id] ? spoolFamily : null),
       })))
       .filter(Boolean)
       .join('\n')

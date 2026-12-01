@@ -28,8 +28,10 @@ test('MANIFEST lists every migration exactly once, in a runnable order list', ()
 
 test('bootstrap test runs the same migrations as MANIFEST', () => {
   const source = read('tests/database-bootstrap.test.cjs')
+  // The bootstrap test reads the manifest itself; a duplicated list would drift.
+  assert.match(source, /read\('migrations\/MANIFEST\.md'\)/)
   const listed = [...source.matchAll(/'([0-9][^']*\.sql)'/g)].map(m => m[1])
-  assert.deepEqual(listed, manifestMigrations())
+  assert.deepEqual(listed, [])
 })
 
 test('backup and restore share one table list and include money/audit tables', async () => {

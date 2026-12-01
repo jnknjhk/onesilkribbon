@@ -36,6 +36,7 @@ const shipment = { orderNumber: order.order_number, trackingNumber: 'TEST123', c
 const shipFile = 'apps/onesilkribbon/app/api/admin/ship/route.js'
 const ordersFile = 'apps/onesilkribbon/admin/api/orders.js'
 const customerOrdersFile = 'apps/onesilkribbon/app/api/user/orders/route.js'
+const trackingParcels = load('apps/onesilkribbon/lib/tracking-parcels.js', {}, '({ currentShipment })')
 function shipping(respond, authorized = true, mailFails = false) {
   const db = database(respond), sent = []
   const POST = load(shipFile, { supabaseAdmin: db, verifyAdmin: async () => authorized,
@@ -121,6 +122,29 @@ test('editing a shipment preserves original dispatch time and uses saved data in
   assert.notEqual(history.row.event_time, firstDispatch)
 })
 
+test('changing the parcel clears a stale delivered timestamp', async () => {
+  const existing = {
+    ...order, status: 'shipped', tracking_number: 'OLD1', tracking_carrier: 'Royal Mail',
+    tracking_url: 'https://example.test/old', shipped_at: '2026-01-02T10:00:00.000Z',
+    delivered_at: '2026-01-05T10:00:00.000Z',
+  }
+  const h = shipping(call => ({ data: call.operation === 'update' ? { ...existing, ...call.row } : existing }))
+  assert.equal((await h.post({ ...shipment, trackingNumber: 'OLD1', carrier: 'DHL' })).status, 200)
+  const update = h.db.calls.find(call => call.operation === 'update')
+  assert.equal(update.row.delivered_at, null)
+})
+
+test('re-saving the same parcel keeps its delivered timestamp', async () => {
+  const existing = {
+    ...order, status: 'shipped', tracking_number: 'TEST123', tracking_carrier: 'Royal Mail',
+    shipped_at: '2026-01-02T10:00:00.000Z', delivered_at: '2026-01-05T10:00:00.000Z',
+  }
+  const h = shipping(call => ({ data: call.operation === 'update' ? { ...existing, ...call.row } : existing }))
+  assert.equal((await h.post(shipment)).status, 200)
+  const update = h.db.calls.find(call => call.operation === 'update')
+  assert.equal(Object.hasOwn(update.row, 'delivered_at'), false)
+})
+
 test('history failure reports partial success without inviting repeat shipment', async () => {
   for (const throws of [false, true]) {
     const h = shipping(call => {
@@ -190,7 +214,7 @@ test('customer order responses retain ownership filtering and omit internal fiel
   const stored = { ...order, user_id: 'customer-1', notes: 'PRIVATE STAFF NOTE', payment_intent_id: 'pi_private' }
   const db = database(call => ({ data: call.table === 'orders'
     ? Object.fromEntries(call.columns.split(',').map(key => [key, stored[key]])) : [] }))
-  const GET = load(customerOrdersFile, { supabaseAdmin: db, getUser: async () => ({ id: 'customer-1' }), claimGuestOrders: async () => 0, errorResponse: safeError }, 'GET')
+  const GET = load(customerOrdersFile, { supabaseAdmin: db, getUser: async () => ({ id: 'customer-1' }), claimGuestOrders: async () => 0, errorResponse: safeError, currentShipment: trackingParcels.currentShipment }, 'GET')
   const response = await GET({ url: 'https://example.test/api/user/orders?id=order-1' })
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('cache-control'), 'private, no-store')
@@ -202,20 +226,49 @@ test('customer order responses retain ownership filtering and omit internal fiel
   assert.ok(db.calls.every(call => call.columns !== '*'))
 })
 
+test('customer order timeline only shows the current parcel’s checkpoints', async () => {
+  const stored = { ...order, user_id: 'customer-1', tracking_number: 'TRACK1', tracking_carrier: 'DHL' }
+  const events = [
+    { id: 'e1', status: 'Delivered', message: 'Delivered by Royal Mail', location: 'London', event_time: '2026-11-02T09:00:00Z', tracking_number: 'TRACK1', carrier: 'Royal Mail' },
+    { id: 'e2', status: 'InTransit', message: 'Collected by DHL', location: 'London', event_time: '2026-11-01T10:00:00Z', tracking_number: 'TRACK1', carrier: 'DHL' },
+    { id: 'e3', status: 'Delivered', message: 'Delivered (carrier unknown)', location: 'London', event_time: '2026-11-03T09:00:00Z', tracking_number: 'TRACK1', carrier: null },
+    { id: 'e4', status: 'Delivered', message: 'Manual delivery note', location: 'London', event_time: '2026-11-04T09:00:00Z', tracking_number: '', carrier: null },
+  ]
+  const db = database(call => {
+    if (call.table === 'orders') {
+      return { data: Object.fromEntries(call.columns.split(',').map(key => [key, stored[key]])) }
+    }
+    if (call.table === 'tracking_events') return { data: events }
+    return { data: [] }
+  })
+  const GET = load(customerOrdersFile, {
+    supabaseAdmin: db, getUser: async () => ({ id: 'customer-1' }), claimGuestOrders: async () => 0,
+    errorResponse: safeError, currentShipment: trackingParcels.currentShipment,
+  }, 'GET')
+  const response = await GET({ url: 'https://example.test/api/user/orders?id=order-1' })
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.deepEqual(body.tracking.map(event => event.message).sort(),
+    ['Collected by DHL', 'Manual delivery note'])
+  const trackingCall = db.calls.find(call => call.table === 'tracking_events')
+  assert.match(trackingCall.columns, /tracking_number/)
+  assert.match(trackingCall.columns, /carrier/)
+})
+
 test('customer order failures are distinct from a missing order and never yield partial data', async () => {
   for (const table of ['orders', 'order_items', 'tracking_events']) {
     const db = database(call => call.table === table ? { error: true } : { data: order })
-    const GET = load(customerOrdersFile, { supabaseAdmin: db, getUser: async () => ({ id: 'customer-1' }), claimGuestOrders: async () => 0, errorResponse: safeError }, 'GET')
+    const GET = load(customerOrdersFile, { supabaseAdmin: db, getUser: async () => ({ id: 'customer-1' }), claimGuestOrders: async () => 0, errorResponse: safeError, currentShipment: trackingParcels.currentShipment }, 'GET')
     assert.equal((await GET({ url: 'https://example.test/api/user/orders?id=order-1' })).status, 500)
   }
   const db = database(() => ({ data: null }))
-  const GET = load(customerOrdersFile, { supabaseAdmin: db, getUser: async () => ({ id: 'customer-1' }), claimGuestOrders: async () => 0, errorResponse: safeError }, 'GET')
+  const GET = load(customerOrdersFile, { supabaseAdmin: db, getUser: async () => ({ id: 'customer-1' }), claimGuestOrders: async () => 0, errorResponse: safeError, currentShipment: trackingParcels.currentShipment }, 'GET')
   assert.equal((await GET({ url: 'https://example.test/api/user/orders?id=not-owned' })).status, 404)
 })
 
 test('anonymous customer order requests never query private tables', async () => {
   const db = database(() => { throw Error('Unauthorized query') })
-  const GET = load(customerOrdersFile, { supabaseAdmin: db, getUser: async () => null, claimGuestOrders: async () => 0, errorResponse: safeError }, 'GET')
+  const GET = load(customerOrdersFile, { supabaseAdmin: db, getUser: async () => null, claimGuestOrders: async () => 0, errorResponse: safeError, currentShipment: trackingParcels.currentShipment }, 'GET')
   assert.equal((await GET({ url: 'https://example.test/api/user/orders?id=order-1' })).status, 401)
   assert.equal(db.calls.length, 0)
 })

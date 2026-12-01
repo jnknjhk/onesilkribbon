@@ -5,33 +5,11 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 let db
-const migrations = [
-  '2026-09-02-customer-summary.sql',
-  '2026-09-02-email-log.sql',
-  '2026-09-30-security-and-atomicity.sql',
-  '2026-10-14-payment-reliability.sql',
-  '2026-10-14-inventory-coupons.sql',
-  '2026-10-14-subscription-safety.sql',
-  '2026-10-16-audit-security.sql',
-  '2026-11-06-baseline-completion.sql',
-  '2026-11-06-product-save-atomic.sql',
-  '2026-11-06-admin-performance-indexes.sql',
-  '2026-11-06-pii-erasure-and-order-closing.sql',
-  '2026-11-07-customer-identity.sql',
-  '2026-11-07-payment-refunds.sql',
-  '2026-11-07-admin-dashboard.sql',
-  '2026-11-08-admin-backoffice.sql',
-  '2026-11-08-admin-audit-log.sql',
-  '2026-11-20-payment-recovery-fixes.sql',
-  '2026-11-21-checkout-requests.sql',
-  '2026-11-21-product-image-column-types.sql',
-  '2026-11-23-internal-product-names.sql',
-  '2026-11-25-payment-disputes.sql',
-  '2026-11-25-customer-directory-and-erasure.sql',
-  '20261130074929_fabric_decimal_metres.sql',
-]
-
 const read = file => fs.readFileSync(path.join(__dirname, '..', 'supabase', file), 'utf8')
+// The manifest is the single source of execution order; keep this test in step
+// with it instead of duplicating the list here.
+const migrations = [...read('migrations/MANIFEST.md')
+  .matchAll(/^\|\s*\d+\s*\|\s*`([^`]+\.sql)`\s*\|/gm)].map(match => match[1])
 
 before(async () => {
   db = new PGlite()

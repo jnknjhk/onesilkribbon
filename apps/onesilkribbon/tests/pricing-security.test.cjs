@@ -134,15 +134,17 @@ test('cart quantities merge before stock checks and malformed values fail closed
   }
   assert.equal((await run({ items: [{ skuId: 'sku', qty: 60 }, { skuId: 'sku', qty: 60 }] })).ok, false)
 })
-function searchMock({ error = false, reject = false } = {}) {
+function searchMock({ fail = {} } = {}) {
   const calls = []
   const supabase = { from(table) {
     assert.equal(table, 'products')
-    const query = { select(fields) { calls.push({ fields }); return query },
+    let column = ''
+    const call = {}
+    const query = { select(fields) { Object.assign(call, { fields }); calls.push(call); return query },
       eq(key, value) { assert.equal(key, 'is_active'); assert.equal(value, true); return query },
-      ilike(column, pattern) { Object.assign(calls.at(-1), { column, pattern }); return query },
-      async limit(n) { assert.equal(n, 8); if (reject) throw Error('private error')
-        return { error: error ? Error('private error') : null,
+      ilike(name, pattern) { column = name; Object.assign(call, { column, pattern }); return query },
+      async limit(n) { assert.equal(n, 8); if (fail[column] === 'reject') throw Error('private error')
+        return { error: fail[column] === 'error' ? Error('private error') : null,
           data: Array.from({ length: 8 }, (_, id) => ({ id, name: 'Silk', slug: 'silk', images: [], collection: 'ribbon', description: 'private', secret: 'hidden' })) } },
     }
     return query
@@ -151,21 +153,35 @@ function searchMock({ error = false, reject = false } = {}) {
 }
 test('search uses three escaped filters, deduplicates and allowlists eight public results', async () => {
   const { GET, calls } = searchMock()
-  const rows = await (await GET({ url: 'https://example.test/?q=' + encodeURIComponent('a\\%_,x)') })).json()
+  const body = await (await GET({ url: 'https://example.test/?q=' + encodeURIComponent('a\\%_,x)') })).json()
   assert.deepEqual(calls.map(c => c.column), ['name', 'description', 'collection'])
   assert.equal(calls[0].pattern, '%a\\\\\\%\\_,x)%')
-  assert.equal(rows.length, 8)
-  assert.deepEqual(Object.keys(rows[0]), ['id', 'name', 'slug', 'images', 'collection'])
+  assert.equal(body.partial, false)
+  assert.equal(body.results.length, 8)
+  assert.deepEqual(Object.keys(body.results[0]), ['id', 'name', 'slug', 'images', 'collection'])
 })
-test('search alias cannot broaden literal matches; long queries and database failures are safe', async () => {
+test('search alias cannot broaden literal matches; long queries return an empty list', async () => {
   const { GET, calls } = searchMock()
-  assert.deepEqual(await (await GET({ url: 'https://example.test/?q=a*b' })).json(), [])
+  assert.deepEqual((await (await GET({ url: 'https://example.test/?q=a*b' })).json()).results, [])
   assert.equal(calls[0].pattern, '%a_b%')
   const empty = searchMock()
-  assert.deepEqual(await (await empty.GET({ url: 'https://example.test/?q=' + 'x'.repeat(101) })).json(), [])
+  assert.deepEqual(await (await empty.GET({ url: 'https://example.test/?q=' + 'x'.repeat(101) })).json(), { results: [], partial: false })
   assert.equal(empty.calls.length, 0)
-  for (const options of [{ error: true }, { reject: true }]) {
-    assert.deepEqual(await (await searchMock(options).GET({ url: 'https://example.test/?q=silk' })).json(), [])
+})
+test('search distinguishes partial and total database failure from no matches', async () => {
+  const partial = searchMock({ fail: { description: 'error', collection: 'reject' } })
+  const partialBody = await (await partial.GET({ url: 'https://example.test/?q=silk' })).json()
+  assert.equal(partialBody.partial, true)
+  assert.equal(partialBody.results.length, 8)
+  for (const fail of [
+    { name: 'error', description: 'reject', collection: 'error' },
+    { name: 'reject', description: 'reject', collection: 'reject' },
+  ]) {
+    const response = await searchMock({ fail }).GET({ url: 'https://example.test/?q=silk' })
+    assert.equal(response.status, 503)
+    const body = await response.json()
+    assert.equal(body.code, 'search_unavailable')
+    assert.deepEqual(body.results, [])
   }
 })
 
@@ -188,7 +204,7 @@ test('both checkout providers return a quote without reserving stock when the di
   for (const file of ['app/api/paypal/create-order/route.js','app/api/stripe/create-checkout-session/route.js']) {
     let prepared = 0
     const { POST } = load(file, {
-      claimCheckout: async () => ({ key: "checkout-key" }), saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
+      claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
       newOrderNumber: () => 'quote-test',
       checkoutForm: form => form,
       refreshCheckoutReservations: async () => {},

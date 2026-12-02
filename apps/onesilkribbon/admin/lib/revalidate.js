@@ -6,6 +6,7 @@ export function revalidateCatalog() {
   revalidatePath('/collections')
   revalidatePath('/collections/[slug]', 'page')
   revalidatePath('/collections/[slug]/[productSlug]', 'page')
+  revalidatePath('/collections/silk-fabric/types/[type]', 'page')
   revalidatePath('/sitemap.xml')
   revalidatePath('/api/google-feed')
 }

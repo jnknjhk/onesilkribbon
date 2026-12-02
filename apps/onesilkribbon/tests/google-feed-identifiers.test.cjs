@@ -2,6 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { decodeXML } = require('entities')
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 function load(file, bindings, exported) {
   const source = read(file).replace(/^import .*$/gm, '').replace(/^export (?=const |function |async function)/gm, '')
@@ -9,7 +10,7 @@ function load(file, bindings, exported) {
 }
 
 const variants = load('lib/product-variants.js', {
-  FABRIC_COLLECTION: 'silk-fabric', FABRIC_METRE_STEP: 0.1, fabricQuantityError: () => null,
+  FABRIC_COLLECTION: 'silk-fabric', FABRIC_METRE_STEP: 0.1, fabricQuantityError: () => null, toPlainParagraphs: text => [text],
 }, '({ structuredSku, merchantFeedIds, productGroupSchema, variantImage })')
 const uuidA = '70000000-0000-4000-8000-000000000001'
 const uuidB = '70000000-0000-4000-8000-000000000002'
@@ -69,6 +70,7 @@ function feed({ products, skus }) {
     merchantSkuInStock: () => true,
     readFineSilkFamily: async () => null,
     readWoodSpoolFamily: async () => null,
+    toPlainParagraphs: text => [text],
   }, 'GET')
   return GET()
 }
@@ -83,13 +85,16 @@ test('feed g:id keeps compliant codes, replaces over-long ones, stays unique and
     { id: uuidA, product_id: products[0].id, sku_code: 'ribbon-7mm-10m', colour: 'Pink', price_gbp: 10, stock_qty: 2, images: [], attributes: {}, is_active: true },
     { id: uuidB, product_id: products[0].id, sku_code: 'x'.repeat(105), colour: 'Pink', price_gbp: 10, stock_qty: 2, images: [], attributes: {}, is_active: true },
   ]
+  const quotedId = 'r'.repeat(47) + '"'
+  skus.push({ ...skus[0], id: uuidC, sku_code: quotedId })
   const xml = await (await feed({ products, skus })).text()
-  const ids = [...xml.matchAll(/<g:id>(.*?)<\/g:id>/g)].map(match => match[1])
-  assert.deepEqual(ids, ['ribbon-7mm-10m', uuidB])
-  assert.equal(new Set(ids).size, 2)
+  const ids = [...xml.matchAll(/<g:id>(.*?)<\/g:id>/g)].map(match => decodeXML(match[1]))
+  assert.deepEqual(ids, ['ribbon-7mm-10m', uuidB, quotedId])
+  assert.ok(xml.includes('<g:id>' + 'r'.repeat(47) + '&quot;</g:id>'))
+  assert.equal(new Set(ids).size, 3)
   for (const id of ids) assert.ok(id.length >= 1 && id.length <= 50)
   // A 105-character MPN is omitted rather than publishing an invalid value.
-  assert.equal((xml.match(/<g:mpn>/g) || []).length, 1)
+  assert.equal((xml.match(/<g:mpn>/g) || []).length, 2)
   assert.match(xml, /<g:mpn>ribbon-7mm-10m<\/g:mpn>/)
 
   // Structured data uses the same identifier for the already-compliant SKU.

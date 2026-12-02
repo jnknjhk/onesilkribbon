@@ -1182,3 +1182,18 @@
     transform: none;
   }
 }
+
+
+.fabric-type-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 0 0 24px;
+}
+
+.fabric-type-product-title {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.25;
+}

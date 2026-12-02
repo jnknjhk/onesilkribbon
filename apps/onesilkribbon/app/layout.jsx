@@ -77,7 +77,7 @@ export const metadata = {
     default: 'One Silk Ribbon — Handmade Mulberry Silk Ribbons UK',
     template: '%s | One Silk Ribbon'
   },
-  description: 'Handmade 100% mulberry silk ribbons for weddings, bouquets and gift wrapping. 30+ hand-dyed colourways, priced in GBP, tracked delivery to the UK and Europe.',
+  description: 'Shop handmade mulberry silk ribbons for embroidery, bridal bouquets and gifts, plus silk fabric by the metre. Prices in GBP, with tracked UK delivery.',
   keywords: [
     'silk ribbon UK', 'mulberry silk ribbon', 'hand-dyed silk ribbon', 'handmade silk ribbon',
     'wedding ribbon UK', 'bridal ribbon', 'florist ribbon supplies', 'hand frayed ribbon',
@@ -85,7 +85,7 @@ export const metadata = {
   ],
   openGraph: {
     title: 'One Silk Ribbon — Handmade Silk Ribbon UK',
-    description: 'Handmade 100% mulberry silk ribbons for weddings, bouquets and gift wrapping. 30+ hand-dyed colourways, shipped to the UK and Europe.',
+    description: 'Handmade mulberry silk ribbons for embroidery and bouquets, plus silk fabric by the metre.',
     url: 'https://onesilkribbon.com',
     siteName: 'One Silk Ribbon',
     locale: 'en_GB',
@@ -97,7 +97,7 @@ export const metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'One Silk Ribbon — Handmade Silk Ribbon UK',
-    description: 'Handmade 100% mulberry silk ribbons for weddings, bouquets and gift wrapping. 30+ hand-dyed colourways, shipped to the UK and Europe.',
+    description: 'Handmade mulberry silk ribbons for embroidery and bouquets, plus silk fabric by the metre.',
     images: ['/og-image.jpg'],
   },
   robots: { index: true, follow: true },

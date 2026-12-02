@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { FINE_SILK_CONTENT_UPDATED_AT, fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
 import { handFrayedColourNoteUpdatedAt } from '@/lib/hand-frayed-colour-notes'
+import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 
 // Vercel continued serving the old sitemap after a direct catalogue cutover.
 // Generate this small metadata route from the live catalogue on request.
@@ -45,7 +46,7 @@ export default async function sitemap() {
 
   // Product pages
   const [products, posts] = await Promise.all([
-    readPublishedRows('products', 'slug, collection, updated_at', 'is_active'),
+    readPublishedRows('products', 'slug, collection, specifications, updated_at', 'is_active'),
     readPublishedRows('journal_posts', 'slug, updated_at', 'is_published'),
   ])
 
@@ -76,8 +77,12 @@ export default async function sitemap() {
     priority: 0.8,
   }))
 
-  // Journal/blog pages — 字段是 is_published，不是 published（之前打错字段名，
-  // 查询会报错、悄悄退化成空数组，导致 Journal 文章从未真正进过 sitemap）
+  const fabricPages = fabricTypePages.flatMap(page => {
+    const matching = products.filter(product => matchesFabricType(product, page.id))
+    if (matching.length === 0) return []
+    return [{ url: baseUrl + page.path, ...modified(...matching.map(product => product.updated_at)) }]
+  })
+
   const journalPages = (posts || []).map(p => ({
     url: `${baseUrl}/journal/${p.slug}`,
     ...modified(p.updated_at),
@@ -91,5 +96,5 @@ export default async function sitemap() {
     ? [{ url: `${baseUrl}/journal`, changeFrequency: 'weekly', priority: 0.7 }]
     : []
 
-  return [...staticPages, ...journalIndex, ...collectionPages, ...productPages, ...journalPages]
+  return [...staticPages, ...journalIndex, ...collectionPages, ...fabricPages, ...productPages, ...journalPages]
 }

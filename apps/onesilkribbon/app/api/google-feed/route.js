@@ -2,6 +2,7 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } from '@/lib/product-variants'
 import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'
 import { readWoodSpoolFamily } from '@/lib/wooden-spools'
+import { toPlainParagraphs } from '@/lib/seo-meta'
 
 // Google Merchant Center 商品数据源（RSS 2.0 / Google Shopping XML）。
 // Match the collection cache so external catalog changes reach the feed promptly.
@@ -26,10 +27,6 @@ function xmlEscape(value) {
     .replace(/'/g, '&apos;')
 }
 
-function stripHtml(html) {
-  return String(html ?? '').replace(/<[^>]+>/g, '').trim()
-}
-
 function buildItemXml({ product, sku, family, feedId }) {
   if (!feedId) return ''
   if (!Number.isFinite(Number(sku.price_gbp)) || Number(sku.price_gbp) <= 0) return ''
@@ -41,7 +38,7 @@ function buildItemXml({ product, sku, family, feedId }) {
   const fixedSize = family?.sizes?.[product.id]
   const label = family ? (fixedSize ? color : size) : skuLabel(sku, product)
   const title = [product.name, label].filter(Boolean).join(' - ')
-  const description = stripHtml(product.description).slice(0, 5000)
+  const description = Array.from(toPlainParagraphs(product.description).join(' ')).slice(0, 5000).join('')
   const availability = merchantSkuInStock(product, sku) ? 'in_stock' : 'out_of_stock'
   const price = `${Number(sku.price_gbp || 0).toFixed(2)} ${CURRENCY}`
 

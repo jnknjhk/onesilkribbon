@@ -200,8 +200,8 @@ export default async function JournalPost({ params }) {
 
           {relatedCollection && relatedProducts?.length > 0 && (
             <section className="post-shopping" aria-labelledby="post-shopping-title">
-              <h2 id="post-shopping-title">Find ribbon for your project</h2>
-              <p>Compare colours and available sizes in our {relatedCollection[1].name.toLowerCase()} collection. Check the selected option and delivery information before ordering.</p>
+              <h2 id="post-shopping-title">Find materials for your project</h2>
+              <p>Compare colours and specifications in our {relatedCollection[1].name.toLowerCase()} collection. Check the selected option and delivery information before ordering.</p>
               <Link href={`/collections/${relatedCollection[0]}`}>Browse {relatedCollection[1].name.toLowerCase()} →</Link>
               <ul>
                 {relatedProducts.map(product => (
@@ -212,7 +212,7 @@ export default async function JournalPost({ params }) {
                   </li>
                 ))}
               </ul>
-              <Link href="/ribbon-guide">How to choose ribbon width and length →</Link>
+              {relatedCollection[0] !== 'silk-fabric' && <Link href="/ribbon-guide">How to choose ribbon width and length →</Link>}
             </section>
           )}
 

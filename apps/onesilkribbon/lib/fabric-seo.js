@@ -39,6 +39,24 @@ export const fabricTypePages = [
       'Check the composition and usable width on each fabric page. For a scarf or unlined piece, hold a sample up to the light and try a narrow hem on an offcut before cutting.',
     ],
   },
+  {
+    id: 'crepe-de-chine',
+    title: 'Silk Crêpe de Chine by the Metre',
+    description: 'Compare silk crêpe de Chine by weight and width for soft blouses, draped dresses and scarves.',
+    guidance: [
+      'Crêpe de Chine has a lightly textured surface and a soft drape. Try it in a blouse, gathered sleeve or loose dress where the cloth can move. Hold a sample against the light to decide whether your project needs a lining.',
+      'Compare lighter and heavier options by momme. Pin a sample on the bias and hang it before cutting a bias-cut piece. Use the listed cloth width to check that your pattern pieces fit.',
+    ],
+  },
+  {
+    id: 'georgette',
+    title: 'Silk Georgette by the Metre',
+    description: 'Compare georgette by weight, width and finish for draped sleeves, layered dresses and textured skirts.',
+    guidance: [
+      'Georgette has a grainy surface and a fluid drape. A lighter cloth can work well in a sleeve or overlay. Compare a heavier or double georgette if you want more weight and coverage in a draped skirt.',
+      'Check the composition and stretch of the particular cloth. Test a seam on an offcut and try the sample over your lining to see how the colour and texture read together.',
+    ],
+  },
 ].map(page => ({ ...page, path: collectionPath + '/types/' + page.id }))
 
 export function matchesFabricType(product, id) {

@@ -1,4 +1,5 @@
-import { FABRIC_COLLECTION, FABRIC_METRE_STEP, fabricQuantityError } from './fabric.js'
+import { FABRIC_COLLECTION, FABRIC_METRE_STEP, fabricColourDisplayName, fabricQuantityError, fabricSkuColour } from './fabric.js'
+import { toPlainParagraphs } from './seo-meta.js'
 
 export const variantUrl = (url, sku) => `${url}?sku=${encodeURIComponent(sku.id)}`
 export const validSkus = skus => (skus || []).filter(s => s.is_active !== false && Number.isFinite(Number(s.price_gbp)) && Number(s.price_gbp) > 0)
@@ -75,7 +76,9 @@ export function merchantVariantAttributes(product, sku) {
   const legacyColourIsDimension = attributes.some(([name, value]) =>
     ['width', 'length', 'size', '宽度', '长度', '尺寸'].includes(name.trim().toLowerCase()) && clean(value) === legacyColour,
   )
-  const color = valueFor(['color', 'colour', '颜色']) || (legacyColourIsDimension ? '' : legacyColour)
+  const color = product.collection === FABRIC_COLLECTION
+    ? fabricColourDisplayName(fabricSkuColour(sku) || 'Natural')
+    : valueFor(['color', 'colour', '颜色']) || (legacyColourIsDimension ? '' : legacyColour)
   const width = valueFor(['width', '宽度']) || (Number(sku.width_mm) > 0 ? `${sku.width_mm}mm` : '')
   const length = valueFor(['length', '长度']) || (Number(sku.length_m) > 0 ? `${sku.length_m}m` : '')
   const size = valueFor(['size', '尺寸', '尺码']) || [width, length].filter(Boolean).join(' × ')
@@ -121,7 +124,7 @@ export function merchantFeedIds(skus) {
     if (!sku || !sku.id) continue
     const code = structuredSku({ sku_code: sku.sku_code, id: sku.id })
     let id = code === sku.sku_code && !reservedUuids.has(sku.sku_code) && !used.has(code) ? code : null
-    if (!id && !used.has(sku.id)) id = sku.id
+    if (!id && !used.has(sku.id)) id = structuredSku({ id: sku.id })
     if (id) { used.add(id); ids.set(sku.id, id) }
   }
   return ids
@@ -136,7 +139,7 @@ export function productGroupSchema(product, skus, url, shippingDetails, returnPo
   const variants = validSkus(skus)
   const fixedAttributes = { ...(family?.colour ? { color: family.colour } : {}), ...(family?.size ? { size: family.size } : {}) }
   const attributes = variants.map(sku => ({ ...merchantVariantAttributes(product, sku), ...fixedAttributes }))
-  const description = String(product.description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+  const description = toPlainParagraphs(product.description).join(' ')
   const excerpt = description.length > 240 ? description.slice(0, 240).replace(/\s+\S*$/, '').trim() : description
   const variesBy = ['color', 'size'].filter(key =>
     fixedAttributes[key] || (attributes.length > 1 && attributes.every(value => value[key]) && new Set(attributes.map(value => value[key])).size > 1)

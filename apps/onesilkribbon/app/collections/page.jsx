@@ -10,7 +10,7 @@ export const revalidate = 60
 
 export const metadata = pageMetadata({
   title: 'All Collections',
-  description: 'Shop fine and hand-frayed silk ribbons, vintage crinkle ribbon, handcrafted mini bows, brooches and wooden spools. Compare materials and available options.',
+  description: 'Shop mulberry silk ribbons, silk fabric by the metre, handmade bows, brooches and studio tools. Compare fabrics, ribbon finishes and sizes.',
   path: '/collections',
 })
 

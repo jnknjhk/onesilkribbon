@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { formatGBP } from '@/lib/pricing'
 import { buildFabricFilters, filterFabricProducts } from '@/lib/fabric'
 import Reveal from '@/components/home/Reveal'
+import { fabricTypePages } from '@/lib/fabric-seo'
 
 const EMPTY = { type: '', use: '', weight: '', width: '', colour: '' }
 
@@ -76,6 +77,7 @@ export default function FabricCollectionClient({ products = [] }) {
     })
   }
 
+  const typePages = fabricTypePages.filter(page => options.types.some(type => type.id === page.id && type.count > 0))
   const active = [
     filters.type && { key: 'type', label: options.types.find(item => item.id === filters.type)?.label || filters.type },
     filters.use && { key: 'use', label: options.uses.find(item => item.id === filters.use)?.label || filters.use },
@@ -99,6 +101,11 @@ export default function FabricCollectionClient({ products = [] }) {
 
   return (
     <div className="fabric-page">
+      {typePages.length > 0 && (
+        <nav className="fabric-type-links" aria-label="Shop silk by fabric type">
+          {typePages.map(page => <Link className="osr-textlink" key={page.id} href={page.path}>{page.title}</Link>)}
+        </nav>
+      )}
       <section className="fabric-ways" aria-labelledby="fabric-ways-title">
           <span className="osr-eyebrow">Three ways in</span>
           <h2 className="osr-title osr-title--sm" id="fabric-ways-title">Begin with the cloth, the use, or the weight.</h2>

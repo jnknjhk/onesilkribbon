@@ -6,7 +6,7 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').r
 const compile = (source, bindings, result) => new Function(...Object.keys(bindings),
   source.replace(/^import .*$/gm, '').replace(/^export /gm, '') + `; return ${result}`,
 )(...Object.values(bindings))
-const variants = compile(read('lib/product-variants.js'), {}, '({skuAttributes,matchSku,merchantVariantAttributes})')
+const variants = compile(read('lib/product-variants.js'), { FABRIC_COLLECTION: 'silk-fabric' }, '({skuAttributes,matchSku,merchantVariantAttributes})')
 const pricing = compile(read('lib/pricing.js'), {}, '({gbpToPence})')
 const selection = compile(read('lib/product-selection.js'), variants, '({productOptionGroups,selectionIsComplete,selectedOptionRows})')
 const product = { id: 'product-1', name: 'Fine silk ribbon', collection: 'fine-silk-ribbons', attribute_config: [

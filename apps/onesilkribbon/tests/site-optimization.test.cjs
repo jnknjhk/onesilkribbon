@@ -29,6 +29,7 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
     : { data: table === 'products'
       ? [
         { slug: 'ribbon', collection: 'silk', updated_at: '2026-01-02' },
+        { slug: 'sheer-fabric', collection: 'silk-fabric', specifications: { 'Fabric type': 'Chiffon' }, updated_at: '2026-12-01' },
         { slug: 'bow', collection: 'silk', updated_at: 'invalid' },
         { slug: 'mulberry-silk-ribbon-cloud-white', collection: 'fine-silk-ribbons', updated_at: '2026-10-01' },
         { slug: 'pearl-white-hand-frayed-silk-ribbon', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-10-01' },
@@ -42,7 +43,8 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
     const { default: sitemap } = await load(read('app/sitemap.js')
       .replace("import { supabaseAdmin } from '@osr/core/lib/supabase'", 'const supabaseAdmin = globalThis.__sitemapDb')
       .replace('@/lib/fine-silk-colour-notes', notesModule)
-      .replace('@/lib/hand-frayed-colour-notes', handFrayedNotesModule))
+      .replace('@/lib/hand-frayed-colour-notes', handFrayedNotesModule)
+      .replace('@/lib/fabric-seo', require('node:url').pathToFileURL(path.join(root, 'lib/fabric-seo.js')).href))
     const result = await sitemap()
     assert.equal(result.find(row => row.url.endsWith('/silk/ribbon')).lastModified.toISOString(), '2026-01-02T00:00:00.000Z')
     assert.equal(result.find(row => row.url.endsWith('/collections/silk')).lastModified.toISOString(), '2026-01-02T00:00:00.000Z')
@@ -58,7 +60,9 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
     const halloween = result.filter(row => row.url.endsWith('/journal/halloween-silk-ribbon-ideas'))
     assert.equal(halloween.length, 1)
     assert.equal(halloween[0].lastModified.toISOString(), '2026-10-28T04:05:00.000Z')
-    assert.equal(result.filter(row => row.lastModified).length, 9)
+    assert.equal(result.find(row => row.url.endsWith('/silk-fabric/types/chiffon')).lastModified.toISOString(), '2026-12-01T00:00:00.000Z')
+    assert.ok(!result.some(row => row.url.endsWith('/silk-fabric/types/satin')))
+    assert.equal(result.filter(row => row.lastModified).length, 12)
     failed = true
     await assert.rejects(sitemap, /Unable to generate sitemap/)
   } finally { delete globalThis.__sitemapDb }
@@ -96,6 +100,7 @@ test('sitemap reads every product and article page with an ID cursor', async () 
       .replace("import { supabaseAdmin } from '@osr/core/lib/supabase'", 'const supabaseAdmin = globalThis.__sitemapDb')
       .replace('@/lib/fine-silk-colour-notes', notesModule)
       .replace('@/lib/hand-frayed-colour-notes', handFrayedNotesModule)
+      .replace('@/lib/fabric-seo', require('node:url').pathToFileURL(path.join(root, 'lib/fabric-seo.js')).href)
       + '\n// cursor pagination fixture')
     const result = await sitemap()
     assert.equal(result.filter(row => /\/collections\/silk\/product-\d+$/.test(row.url)).length, 1201)

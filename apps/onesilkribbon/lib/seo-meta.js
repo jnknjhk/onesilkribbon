@@ -6,38 +6,20 @@
 //   3. 富文本里的换行原样进了 meta 标签，SERP 摘要里会出现突兀的断行
 // 这里改成：按段落拆开 → 跳过与标题重复的首行 → 在句子或词边界收尾。
 
-const NAMED_ENTITIES = {
-  '&nbsp;': ' ',
-  '&amp;': '&',
-  '&quot;': '"',
-  '&apos;': "'",
-  '&#39;': "'",
-  '&rsquo;': '’',
-  '&lsquo;': '‘',
-  '&ldquo;': '“',
-  '&rdquo;': '”',
-  '&mdash;': '—',
-  '&ndash;': '–',
-  '&hellip;': '…',
-}
-
-function decodeEntities(text) {
-  return text
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
-    .replace(/&[a-z]+;/gi, entity => NAMED_ENTITIES[entity.toLowerCase()] ?? ' ')
-}
+import { decodeHTMLStrict } from 'entities'
+import { FABRIC_COLLECTION, fabricType, fabricTypeFilterIds, fabricUses, fabricWeight, fabricWidth } from './fabric.js'
 
 // 富文本 → 段落数组。块级标签和 <br> 都当换行处理，行内标签当空格，
 // 这样 "Material：</span>100% silk" 不会粘成 "Material：100% silk" 之外的东西。
 // 最后一步清掉标签替换后残留的「标点前空格」——<strong>x</strong>. 会变成 "x ."
 export function toPlainParagraphs(raw) {
   if (!raw) return []
-  return decodeEntities(
-    String(raw)
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/(p|div|li|h[1-6]|blockquote|tr)>/gi, '\n')
-      .replace(/<[^>]+>/g, ' ')
-  )
+  // Some imported supplier descriptions contain an extra layer of entity escaping.
+  const text = String(raw)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6]|blockquote|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+  return decodeHTMLStrict(decodeHTMLStrict(text))
     .split('\n')
     .map(line => line.replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim())
     .filter(Boolean)
@@ -92,3 +74,23 @@ export function buildMetaDescription(raw, { fallback = '', max = 155, productNam
   return truncateAtBoundary(source, max) || fallback
 }
 
+
+export function fabricProductMetaDescription(product) {
+  if (product.collection !== FABRIC_COLLECTION) return ''
+  const existing = toPlainParagraphs(product.description).join(' ')
+  if (existing && !/\bBrowse its catalogue colour options\.?$/i.test(existing)) return ''
+
+  const type = fabricType(product)
+  const spec = [fabricWeight(product), fabricWidth(product)].filter(Boolean).join(', ')
+  const details = spec ? type + ' fabric (' + spec + ')' : product.name
+  const uses = fabricUses(product).slice(0, 3)
+  const usage = uses.length ? ' Consider it for ' + new Intl.ListFormat('en-GB').format(uses.map(use => use.toLowerCase())) + '.' : ''
+  const comparison = {
+    chiffon: 'Compare colours and see how its sheer finish suits layered pieces.',
+    satin: 'Compare colours for a smooth finish that catches the light.',
+    organza: 'Compare colours for crisp, sheer layers and structured details.',
+    habotai: 'Compare colours for fine, smooth layers and linings.',
+  }[fabricTypeFilterIds(type)[0]]
+  const summary = usage || (comparison ? ' ' + comparison : ' Compare colours and check the cloth specifications.')
+  return details + '.' + summary
+}

@@ -13,7 +13,7 @@ import { handFrayedColourNote } from '@/lib/hand-frayed-colour-notes'
 import { WOOD_SPOOL_SPLIT, splitLegacyTarget } from '@/lib/product-splits'
 import { readWoodSpoolFamily, woodSpoolSizeChoices } from '@/lib/wooden-spools'
 import { safeJsonLd } from '@/lib/safe-json-ld'
-import { buildMetaDescription } from '@/lib/seo-meta'
+import { buildMetaDescription, fabricProductMetaDescription } from '@/lib/seo-meta'
 import { shippingSettingsFromApi } from '@/lib/pricing'
 import { productReturnPolicy } from '@/lib/merchant-return-policy'
 
@@ -67,7 +67,7 @@ export async function generateMetadata({ params }) {
   // 白白吃掉 40 多个字符的摘要空间。buildMetaDescription 会跳过标题回声、
   // 归一化换行，并在句子或词边界收尾。
   const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug)
-  const description = buildMetaDescription(colourNote || product.description, {
+  const description = buildMetaDescription(colourNote || fabricProductMetaDescription(product) || product.description, {
     productName: product.name,
     fallback: `Explore ${product.name} from One Silk Ribbon. Check available options, prices and delivery information on the product page.`,
   })

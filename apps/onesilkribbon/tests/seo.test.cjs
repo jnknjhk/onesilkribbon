@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const load = source => import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 const helper = import('../lib/product-variants.js')
+const seoMeta = import('../lib/seo-meta.js')
 const product = { id: 'product-1', name: 'Ribbon', slug: 'ribbon', collection: 'fine-silk-ribbons', images: ['https://example.org/ribbon.jpg'] }
 const skus = [
   { id: 'sku-1', sku_code: 'R1', colour: 'Gold', width_mm: 5, length_m: 1, price_gbp: 3, stock_qty: 2 },
@@ -107,6 +108,7 @@ let feedModuleVersion = 0
 async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null) {
   const variants = await helper
   globalThis.__seoVariants = variants
+  globalThis.__seoMeta = await seoMeta
   globalThis.__seoFamily = family
   globalThis.__seoSpoolFamily = spoolFamily
   const byId = feedSkus.map(s => ({ ...s, product_id: feedProduct.id })).sort((a, b) => a.id.localeCompare(b.id))
@@ -119,6 +121,7 @@ async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null)
   }) }) }
   try {
     const source = read('app/api/google-feed/route.js')
+      .replace("import { toPlainParagraphs } from '@/lib/seo-meta'", 'const { toPlainParagraphs } = globalThis.__seoMeta')
       .replace("import { supabaseAdmin } from '@osr/core/lib/supabase'", 'const supabaseAdmin = globalThis.__seoDb')
       .replace("import { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } from '@/lib/product-variants'", 'const { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } = globalThis.__seoVariants')
       .replace("import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'", 'const readFineSilkFamily = async () => globalThis.__seoFamily')
@@ -127,7 +130,7 @@ async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null)
     const response = await GET()
     assert.equal(response.status, 200)
     return await response.text()
-  } finally { delete globalThis.__seoDb; delete globalThis.__seoVariants; delete globalThis.__seoFamily; delete globalThis.__seoSpoolFamily }
+  } finally { delete globalThis.__seoDb; delete globalThis.__seoVariants; delete globalThis.__seoMeta; delete globalThis.__seoFamily; delete globalThis.__seoSpoolFamily }
 }
 
 test('feed advertises matching variant URLs, sizes and prices', async () => {
@@ -139,12 +142,26 @@ test('feed advertises matching variant URLs, sizes and prices', async () => {
 })
 
 test('fabric feed items declare a one-metre unit price', async () => {
-  const fabricProduct = { ...product, id: 'fabric-1', name: 'Silk Crêpe de Chine', slug: 'silk-crepe-de-chine', collection: 'silk-fabric' }
-  const fabricSku = { ...skus[0], id: 'fabric-sku', sku_code: 'F1', colour: 'Oyster', width_mm: null, length_m: null, price_gbp: 28, stock_qty: 10 }
+  const fabricProduct = { ...product, id: 'fabric-1', name: 'Silk Crêpe de Chine', description: '<p>Soft &amp; lustrous.</p><p>Light &amp;nbsp; drape &eacute;cru.</p>', slug: 'silk-crepe-de-chine', collection: 'silk-fabric' }
+  const fabricSku = { ...skus[0], id: 'fabric-sku', sku_code: 'F1', colour: '03#特黑色', width_mm: null, length_m: null, price_gbp: 28, stock_qty: 10 }
   const xml = await feedXml(fabricProduct, [fabricSku])
   assert.match(xml, /<g:price>28.00 GBP<\/g:price>/)
   assert.match(xml, /<g:unit_pricing_measure>1 m<\/g:unit_pricing_measure>/)
   assert.match(xml, /<g:unit_pricing_base_measure>1 m<\/g:unit_pricing_base_measure>/)
+  assert.ok(xml.includes('<g:color>Jet Black</g:color>'))
+  assert.ok(xml.includes('<g:description>Soft &amp; lustrous. Light drape écru.</g:description>'))
+  const { productGroupSchema } = await helper
+  const group = productGroupSchema(fabricProduct, [fabricSku], 'https://example.org/fabric')
+  assert.equal(group.hasVariant[0].color, 'Jet Black')
+  assert.equal(group.description, 'Soft & lustrous. Light drape écru.')
+})
+
+test('imported fabric summaries use real specifications and keep original merchant copy', async () => {
+  const { fabricProductMetaDescription } = await seoMeta
+  const chiffon = { collection: 'silk-fabric', name: 'Chiffon', description: 'Chiffon fabric. Browse its catalogue colour options.', specifications: { 'Fabric type': 'Chiffon', Weight: '5 momme', Width: '114 cm' } }
+  assert.match(fabricProductMetaDescription(chiffon), /5 momme, 114 cm.*sheer finish/)
+  assert.equal(fabricProductMetaDescription({ ...chiffon, description: 'Silk chiffon with a fine grain.' }), '')
+  assert.equal(fabricProductMetaDescription({ ...chiffon, collection: 'fine-silk-ribbons' }), '')
 })
 
 test('feed emits all active SKU pages beyond the REST response cap', async () => {

@@ -94,7 +94,7 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
           <p className="osr-hero-kicker">One Silk Ribbon · The studio collection</p>
           <h1 className="osr-hero-title" id="osr-hero-title">The quiet theatre of <em>silk.</em></h1>
           <p className="osr-hero-sub">
-            Explore hand-torn silk ribbon, fine ribbon for embroidery and the small tools of the atelier.
+            Shop handmade mulberry silk ribbons for embroidery and bouquets, and explore silk fabric by the metre.
           </p>
           <div className="osr-hero-actions">
             <a className="osr-btn osr-btn--light" href="#rooms">Enter the gallery</a>

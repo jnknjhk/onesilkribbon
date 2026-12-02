@@ -27,7 +27,7 @@ const getActiveProducts = cache(async (slug) => {
     .from('products')
     .select(slug === 'silk-fabric'
       ? 'id, name, slug, images, collection, description, specifications, attribute_config'
-      : 'id, name, slug, images, collection, description, specifications')
+      : 'id, name, slug, images, collection, description, specifications, is_featured')
     .eq('collection', slug)
     .eq('is_active', true)
     .order('sort_order', { ascending: true, nullsFirst: false })
@@ -92,7 +92,10 @@ export default async function CollectionPage({ params }) {
   const hero = heroImage || (Array.isArray(rawProducts[0]?.images) ? rawProducts[0].images[0] : null)
 
   // Fetch SKU prices server-side to avoid N+1 on client
-  let products = rawProducts || []
+  // Keep the catalogue order within each group, including older unmarked products.
+  let products = slug === 'silk-fabric' ? rawProducts : rawProducts.toSorted(
+    (a, b) => Number(b.is_featured === true) - Number(a.is_featured === true),
+  )
   if (products.length > 0) {
     const productIds = products.map(p => p.id)
     const skuQuery = () => supabaseServer

@@ -27,11 +27,10 @@ export default function CollectionClient({ initialProducts, slug: initialSlug, i
 
   const meta = COLLECTION_META[slug] || { name: slug, desc: '', bg: 'var(--osr-paper-2)' }
 
-  const sorted = [...products].sort((a, b) => {
+  const sorted = sort === 'default' ? products : [...products].sort((a, b) => {
     if (sort === 'price-asc') return a.lowestPrice - b.lowestPrice
     if (sort === 'price-desc') return b.lowestPrice - a.lowestPrice
-    if (sort === 'name') return safe(a.name).localeCompare(safe(b.name))
-    return (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0)
+    return safe(a.name).localeCompare(safe(b.name))
   })
 
   return (
@@ -121,7 +120,6 @@ export default function CollectionClient({ initialProducts, slug: initialSlug, i
                     ) : (
                       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(170deg,#E8DDD0,#C4A882)' }} />
                     )}
-                    <span className="osr-badge osr-badge--ink">Live product</span>
                   </div>
                   <div className="coll-card-body">
                     <h3>{name}</h3>

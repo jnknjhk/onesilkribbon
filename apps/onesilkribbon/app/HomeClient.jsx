@@ -62,29 +62,30 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
 
             <div className="osr-houses-grid">
               {ribbonHouses.map((house, index) => (
-                <Reveal key={house.slug} className="osr-house-card" delay={index * 80}>
-                  <Link href={house.href} className="osr-house-media" aria-label={house.label}>
-                    <ProductImage src={house.image} alt={house.label} sizes="(max-width: 960px) 100vw, 33vw" />
-                  </Link>
-                  <div className="osr-house-body">
-                    <h3><Link href={house.href}>{house.label}</Link></h3>
-                    <p>{house.blurb}</p>
-                    <div className="osr-house-meta">
-                      {house.slug === 'vintage-inspired-ribbons' ? (
-                        <>
-                          <span>{house.count} ribbon</span>
-                          <span>{house.skuCount} colourways</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>{house.count} colourways</span>
-                          <span>{house.note}</span>
-                        </>
-                      )}
-                      {house.minPrice > 0 && <span>From {formatGBP(house.minPrice)}</span>}
+                <Reveal key={house.slug} delay={index * 80}>
+                  <Link href={house.href} className="osr-house-card" aria-labelledby={`house-title-${house.slug}`}>
+                    <div className="osr-house-media">
+                      <ProductImage src={house.image} alt="" sizes="(max-width: 960px) 100vw, 33vw" />
                     </div>
-                    <Link className="osr-textlink" href={house.href}>Browse {house.label}</Link>
-                  </div>
+                    <div className="osr-house-body">
+                      <h3 id={`house-title-${house.slug}`}>{house.label}</h3>
+                      <p>{house.blurb}</p>
+                      <div className="osr-house-meta">
+                        {house.slug === 'vintage-inspired-ribbons' ? (
+                          <>
+                            <span>{house.count} ribbon</span>
+                            <span>{house.skuCount} colourways</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>{house.count} colourways</span>
+                            <span>{house.note}</span>
+                          </>
+                        )}
+                        {house.minPrice > 0 && <span>From {formatGBP(house.minPrice)}</span>}
+                      </div>
+                    </div>
+                  </Link>
                 </Reveal>
               ))}
             </div>

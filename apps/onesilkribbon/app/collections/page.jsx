@@ -68,23 +68,24 @@ export default async function CollectionsPage() {
 
           <div className="osr-houses-grid">
             {ribbonHouseItems().map((house, index) => (
-              <Reveal key={house.slug} className="osr-house-card" delay={index * 80}>
-                <Link href={house.href} className="osr-house-media" aria-label={house.label}>
-                  {house.image ? (
-                    <Image src={house.image} alt={house.label} fill sizes="(max-width: 960px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
-                  ) : (
-                    <div style={{ position: 'absolute', inset: 0, background: house.bg }} />
-                  )}
-                </Link>
-                <div className="osr-house-body">
-                  <h3><Link href={house.href}>{house.label}</Link></h3>
-                  <p>{house.blurb}</p>
-                  <div className="osr-house-meta">
-                    <span>{house.count} {house.slug === 'vintage-inspired-ribbons' ? (house.count === 1 ? 'ribbon' : 'ribbons') : 'colourways'}</span>
-                    <span>{house.note}</span>
+              <Reveal key={house.slug} delay={index * 80}>
+                <Link href={house.href} className="osr-house-card" aria-labelledby={`house-title-${house.slug}`}>
+                  <div className="osr-house-media">
+                    {house.image ? (
+                      <Image src={house.image} alt="" fill sizes="(max-width: 960px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
+                    ) : (
+                      <div style={{ position: 'absolute', inset: 0, background: house.bg }} />
+                    )}
                   </div>
-                  <Link className="osr-textlink" href={house.href}>Browse {house.label}</Link>
-                </div>
+                  <div className="osr-house-body">
+                    <h3 id={`house-title-${house.slug}`}>{house.label}</h3>
+                    <p>{house.blurb}</p>
+                    <div className="osr-house-meta">
+                      <span>{house.count} {house.slug === 'vintage-inspired-ribbons' ? (house.count === 1 ? 'ribbon' : 'ribbons') : 'colourways'}</span>
+                      <span>{house.note}</span>
+                    </div>
+                  </div>
+                </Link>
               </Reveal>
             ))}
           </div>

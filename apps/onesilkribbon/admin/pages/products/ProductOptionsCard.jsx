@@ -52,9 +52,10 @@ function OptionImage({ image, onChange }) {
     <>
       {image ? (
         <span style={{ position: 'relative', flexShrink: 0 }}>
-          <img src={image} alt="" className={s.thumb} style={{ width: 38, height: 38, cursor: 'pointer' }} onClick={() => setOpen(true)} title="点击更换" />
-          <button type="button" onClick={() => onChange('')} aria-label="移除配图"
-            style={{ position: 'absolute', top: -5, right: -5, width: 16, height: 16, borderRadius: '50%', border: 0, background: 'var(--danger)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}>
+          <button type="button" className={s.imgBtn} onClick={() => setOpen(true)} title="点击更换" aria-label="点击更换">
+            <img src={image} alt="" className={s.thumb} style={{ width: 38, height: 38 }} />
+          </button>
+          <button type="button" className={s.imgRemove} onClick={() => onChange('')} aria-label="移除配图">
             <Icon name="x" size={10} strokeWidth={3} />
           </button>
         </span>

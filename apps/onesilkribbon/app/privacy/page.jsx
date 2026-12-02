@@ -93,7 +93,7 @@ export default function PrivacyPolicy() {
           font-size: 10px;
           letter-spacing: .14em;
           text-transform: uppercase;
-          color: var(--taupe);
+          color: var(--osr-muted);
           margin-bottom: 56px;
           padding-bottom: 32px;
           border-bottom: 1px solid var(--sand);
@@ -109,15 +109,15 @@ export default function PrivacyPolicy() {
           font-size: 15px;
           font-weight: 400;
           line-height: 2.1;
-          color: var(--taupe);
+          color: var(--osr-muted);
           margin-bottom: 12px;
         }
         .policy-wrap ul {
           padding-left: 20px;
           margin-bottom: 12px;
         }
-        .policy-wrap a { color: var(--gold); text-decoration: none; }
-        .policy-wrap a:hover { text-decoration: underline; }
+        .policy-wrap a { color: var(--osr-gold); text-decoration: underline; text-underline-offset: 2px; }
+        .policy-wrap a:hover { color: var(--deep); }
         @media(max-width: 768px) {
           .policy-wrap { padding: 48px 24px 80px; }
           .policy-wrap h1 { font-size: 28px; }

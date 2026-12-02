@@ -5,6 +5,19 @@ import Link from 'next/link'
 import { useCart } from '@/lib/cart'
 import { CHECKOUT_DRAFT_KEY } from '@/lib/checkout-browser'
 
+const STATUS_ANNOUNCEMENTS = {
+  checking: 'Checking your payment…',
+  pending: 'Payment confirmation pending',
+  unavailable: 'Payment confirmation pending',
+  invalid: 'Order not confirmed',
+  'not-confirmed': 'Order not confirmed',
+  confirmed: 'Thank you for your order',
+}
+
+function StatusLive({ status }) {
+  return <span className="osr-sr-only" role="status" aria-live="polite" aria-atomic="true">{STATUS_ANNOUNCEMENTS[status] || ''}</span>
+}
+
 function OrderConfirmedContent() {
   const params = useSearchParams()
   const orderNumber = params.get('order') || ''
@@ -58,6 +71,7 @@ function OrderConfirmedContent() {
 
   if (status !== 'confirmed') return (
     <div style={{ padding: '160px 24px 100px', textAlign: 'center', minHeight: '70vh' }}>
+      <StatusLive status={status} />
       <h1>{status === 'checking' ? 'Checking your payment…' : status === 'pending' || status === 'unavailable' ? 'Payment confirmation pending' : 'Order not confirmed'}</h1>
       <p style={{ margin: '24px auto', maxWidth: 520 }}>
         {status === 'invalid' || status === 'not-confirmed'
@@ -70,12 +84,13 @@ function OrderConfirmedContent() {
   )
 
   return (
-    <div style={{ paddingTop: 140, minHeight: '80vh', textAlign: 'center', padding: '140px 40px 100px' }}>
+    <div className="order-confirmed-wrap" style={{ minHeight: '80vh', textAlign: 'center' }}>
+      <StatusLive status={status} />
       {/* Animated ribbon SVG */}
       <div style={{ width: 80, height: 80, margin: '0 auto 36px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <svg width="60" height="60" viewBox="0 0 60 60" fill="none">
           <circle cx="30" cy="30" r="28" stroke="var(--gold)" strokeWidth="1"/>
-          <path d="M 10 30 Q 20 15 30 30 Q 40 45 50 30" stroke="var(--gold)" strokeWidth="1.5" fill="none" style={{ animation: 'drawCheck 1s 0.3s ease forwards', strokeDasharray: 60, strokeDashoffset: 60 }}/>
+          <path d="M 10 30 Q 20 15 30 30 Q 40 45 50 30" stroke="var(--gold)" strokeWidth="1.5" fill="none" className="order-confirmed-ribbon"/>
         </svg>
       </div>
 
@@ -88,7 +103,7 @@ function OrderConfirmedContent() {
       </p>
 
       {/* Order details card */}
-      <div style={{ maxWidth: 480, margin: '0 auto 48px', background: 'var(--sand)', padding: '36px 40px', textAlign: 'left' }}>
+      <div className="order-confirmed-card" style={{ maxWidth: 480, margin: '0 auto 48px', background: 'var(--sand)', textAlign: 'left' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Row label="Order number" value={orderNumber} />
           <Row label="Estimated dispatch" value="Within 2 business days" />
@@ -98,7 +113,7 @@ function OrderConfirmedContent() {
             Please check your inbox for your confirmation email. You&apos;ll receive a shipping notification with your tracking number once your order is dispatched.
           </p>
           <p style={{ fontSize: 11, color: 'var(--taupe)', marginTop: 8 }}>
-            Need help? <a href="mailto:song@onesilkribbon.com" style={{ color: 'var(--gold)' }}>song@onesilkribbon.com</a>
+            Need help? <a href="mailto:song@onesilkribbon.com" className="checkout-text-link">song@onesilkribbon.com</a>
           </p>
         </div>
       </div>
@@ -116,16 +131,30 @@ function OrderConfirmedContent() {
         </Link>
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `@keyframes drawCheck{to{stroke-dashoffset:0}}` }} />
+      <style dangerouslySetInnerHTML={{ __html: `
+        .order-confirmed-wrap { padding: 140px 40px 100px; }
+        .order-confirmed-card { padding: 28px; border-radius: 0; box-shadow: none; }
+        .checkout-text-link { color: var(--deep); text-decoration: underline; text-underline-offset: 3px; }
+        .order-confirmed-ribbon { animation: drawCheck 1s 0.3s ease forwards; stroke-dasharray: 60; stroke-dashoffset: 60; }
+        @keyframes drawCheck{to{stroke-dashoffset:0}}
+        @media (max-width: 600px) { .order-confirmed-card { padding: 20px; } }
+        @media (max-width: 400px) {
+          .order-confirmed-wrap { padding: 140px 20px 100px; }
+          .order-confirmed-card { padding: 24px 20px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .order-confirmed-ribbon { animation: none; stroke-dashoffset: 0; }
+        }
+      ` }} />
     </div>
   )
 }
 
 function Row({ label, value }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 20 }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
       <span style={{ fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--taupe)' }}>{label}</span>
-      <span style={{ fontSize: 13, color: 'var(--ink)', textAlign: 'right' }}>{value}</span>
+      <span style={{ fontSize: 13, color: 'var(--ink)', textAlign: 'right', overflowWrap: 'anywhere' }}>{value}</span>
     </div>
   )
 }

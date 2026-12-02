@@ -1,7 +1,7 @@
 'use client'
 // 写文章 / 改文章。保存提交的数据和旧编辑页完全一样（包括 was_published，
 // 后端靠它判断"第一次发布"时记发布时间），只是换了布局，并且删除前会先确认。
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
 import { slugify } from '../../lib/format'
@@ -78,7 +78,7 @@ function Form({ post, cfg, onBack, onSaved }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  const snapshot = JSON.stringify(form)
+  const snapshot = useMemo(() => JSON.stringify(form), [form])
   const baseline = useRef(snapshot)
   const dirty = snapshot !== baseline.current
   useUnsavedWarning(dirty && !saving)

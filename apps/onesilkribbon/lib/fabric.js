@@ -772,14 +772,20 @@ export function fabricDraftTemplate() {
   }
 }
 
-export function fabricSpecRows(product) {
+export function fabricSpecRows(product, view) {
+  const type = view?.type || fabricType(product)
+  const weight = view?.weight || fabricWeight(product)
+  const width = view?.width || fabricWidth(product)
+  const weave = view?.weave || fabricWeave(product)
+  const uses = Array.isArray(view?.uses) && view.uses.length ? view.uses : fabricUses(product)
+  const maxCutM = view?.maxCutM ?? fabricMaxCutM(product)
   const rows = [
-    ['Fabric type', fabricType(product)],
-    ['Weight', fabricWeight(product)],
-    ['Width', fabricWidth(product)],
-    ['Weave', fabricWeave(product)],
-    ['Use', fabricUses(product).join(' · ')],
-    ['Max continuous cut', fabricMaxCutM(product) ? `${fabricMaxCutM(product)} m` : ''],
+    ['Fabric type', type],
+    ['Weight', weight],
+    ['Width', width],
+    ['Weave', weave],
+    ['Use', uses.join(' · ')],
+    ['Max continuous cut', maxCutM ? `${maxCutM} m` : ''],
   ]
   return rows.filter(([, value]) => value)
 }

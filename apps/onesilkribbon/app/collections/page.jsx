@@ -96,7 +96,7 @@ export default async function CollectionsPage() {
           <div className="osr-fabric-entry-grid">
             <Link href="/collections/silk-fabric" className="osr-fabric-entry-media" aria-label={fabricItem.name}>
               {fabricItem.image ? (
-                <Image src={fabricItem.image} alt={fabricItem.name} fill sizes="(max-width: 960px) 100vw, 50vw" style={{ objectFit: 'cover' }} />
+                <Image src={fabricItem.image} alt={fabricItem.name} fill sizes="(max-width: 1100px) 100vw, 50vw" style={{ objectFit: 'cover' }} />
               ) : (
                 <div style={{ position: 'absolute', inset: 0, background: fabricItem.bg }} />
               )}

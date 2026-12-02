@@ -1,6 +1,6 @@
 'use client'
 // 后台外框：左侧 7 个入口（按你每天做的事分，而不是按数据库表分）、顶栏、手机端抽屉菜单、轻提示。
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createSupabaseBrowserClient } from '@osr/core/lib/supabase-browser'
@@ -40,16 +40,47 @@ function ShellBody({ config, children }) {
   const router = useRouter()
   const { counts } = useAdminCounts()
   const [navOpen, setNavOpen] = useState(false)
+  const menuBtnRef = useRef(null)
+  const navRef = useRef(null)
+  const pathnameRef = useRef(pathname)
   const toShip = counts?.to_ship ?? null
 
   useBodyScrollLock(navOpen)
 
+  useEffect(() => { pathnameRef.current = pathname }, [pathname])
   useEffect(() => { setNavOpen(false) }, [pathname])
+  // 手机菜单：打开时把焦点送进菜单，Tab 在菜单内循环；关闭后回到菜单按钮。
+  // 如果是点菜单里的链接跳转导致的关闭，就不抢焦点，交给新页面。
   useEffect(() => {
     if (!navOpen) return
-    const onKey = e => { if (e.key === 'Escape') setNavOpen(false) }
+    const openedPath = pathnameRef.current
+    const menuBtn = menuBtnRef.current
+    const nav = navRef.current
+    const focusables = () => [...(nav?.querySelectorAll('a[href], button:not([disabled])') || [])]
+      .filter(el => el.offsetParent !== null)
+    ;(focusables()[0] || nav)?.focus()
+    const onKey = e => {
+      if (e.key === 'Escape') { setNavOpen(false); return }
+      if (e.key !== 'Tab') return
+      const items = focusables()
+      if (!items.length) { e.preventDefault(); nav?.focus(); return }
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      if (!nav?.contains(active)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault(); last.focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault(); first.focus()
+      }
+    }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      if (pathnameRef.current === openedPath && menuBtn) menuBtn.focus()
+    }
   }, [navOpen])
 
   async function signOut() {
@@ -62,9 +93,10 @@ function ShellBody({ config, children }) {
 
   return (
     <div className={s.root}>
+      <style dangerouslySetInnerHTML={{ __html: 'html:has(#admin-main){scroll-padding-bottom:120px}' }} />
       <a href="#admin-main" className={s.skipLink}>跳到主要内容</a>
       {navOpen && <div className={s.overlay} onClick={() => setNavOpen(false)} aria-hidden="true" />}
-      <aside id="admin-nav" aria-label="后台导航" className={cx(s.sidebar, navOpen && s.sidebarOpen)}>
+      <aside id="admin-nav" aria-label="后台导航" ref={navRef} tabIndex={-1} className={cx(s.sidebar, navOpen && s.sidebarOpen)}>
         <div className={s.brand}>
           <div className={s.brandName}>{config.brand}</div>
           <div className={s.brandSub}>店铺后台</div>
@@ -94,7 +126,7 @@ function ShellBody({ config, children }) {
 
       <div className={s.main}>
         <header className={s.topbar}>
-          <Button variant="ghost" iconOnly icon="menu" className={s.menuBtn} onClick={() => setNavOpen(true)}
+          <Button ref={menuBtnRef} variant="ghost" iconOnly icon="menu" className={s.menuBtn} onClick={() => setNavOpen(true)}
             aria-label="打开菜单" aria-expanded={navOpen} aria-controls="admin-nav" />
           <span className={s.topbarTitle}>{current?.label || '后台'}</span>
         </header>

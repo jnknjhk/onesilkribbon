@@ -65,8 +65,11 @@ export default function ProductEditor({ product, initialSkus, onSaved }) {
   const [confirm, setConfirm] = useState(null) // { kind: 'delete'|'regen'|'price'|'duplicate', ... }
   const [busy, setBusy] = useState(false)
 
-  // 有没有没保存的修改：和打开时的快照比
-  const snapshot = JSON.stringify([form, images, specifications, attrConfig, skus, deletedSkuIds])
+  // 有没有没保存的修改：和打开时的快照比。只在草稿数据变化时重算，输入过程中的其它渲染不重复序列化
+  const snapshot = useMemo(
+    () => JSON.stringify([form, images, specifications, attrConfig, skus, deletedSkuIds]),
+    [form, images, specifications, attrConfig, skus, deletedSkuIds],
+  )
   const baseline = useRef(snapshot)
   const dirty = snapshot !== baseline.current
   useUnsavedWarning(dirty && !saving)

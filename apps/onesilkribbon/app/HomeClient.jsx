@@ -279,7 +279,7 @@ function JournalSection({ posts }) {
               <Link href={`/journal/${post.slug}`} className="osr-journal-card">
                 <div className="osr-journal-media">
                   {post.cover_image ? (
-                    <Image src={post.cover_image} alt={post.title} fill sizes="(max-width: 900px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
+                    <Image src={post.cover_image} alt={post.title} fill sizes="(max-width: 700px) 100vw, (max-width: 1440px) 29vw, 411px" style={{ objectFit: 'cover' }} />
                   ) : (
                     <div style={{ position: 'absolute', inset: 0, background: fallbackBackgrounds[posts.indexOf(post) % 3] }} />
                   )}

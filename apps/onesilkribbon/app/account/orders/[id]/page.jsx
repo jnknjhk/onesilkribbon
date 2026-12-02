@@ -14,31 +14,36 @@ const STEP_LABEL = { pending: 'Order Placed', paid: 'Payment Confirmed', shipped
 function OrderProgress({ status }) {
   const currentIdx = STEPS.indexOf(status)
   if (currentIdx === -1) return null
+  const inset = 50 / STEPS.length
+  const span = 100 - inset * 2
   return (
     <div style={{ padding: '24px 0 8px' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', position: 'relative' }}>
+      <div role="list" style={{ display: 'flex', alignItems: 'flex-start', position: 'relative' }}>
         {/* 连接线 */}
-        <div style={{ position: 'absolute', top: 10, left: '12.5%', right: '12.5%', height: 1, background: 'var(--sand)' }} />
-        <div style={{ position: 'absolute', top: 10, left: '12.5%', width: `${(currentIdx / (STEPS.length - 1)) * 75}%`, height: 1, background: 'var(--gold)', transition: 'width 0.6s ease' }} />
+        <div className="account-progress-line" aria-hidden="true" style={{ position: 'absolute', top: 10, left: `${inset}%`, right: `${inset}%`, height: 1, background: 'var(--sand)' }} />
+        <div className="account-progress-line" aria-hidden="true" style={{ position: 'absolute', top: 10, left: `${inset}%`, width: `${(currentIdx / (STEPS.length - 1)) * span}%`, height: 1, background: 'var(--gold)', transition: 'width 0.6s ease' }} />
 
         {STEPS.map((step, i) => {
-          const done = i <= currentIdx
+          const done = i < currentIdx
+          const current = i === currentIdx
           return (
-            <div key={step} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, position: 'relative', zIndex: 1 }}>
-              <div style={{
+            <div key={step} role="listitem" aria-current={current ? 'step' : undefined} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, position: 'relative', zIndex: 1 }}>
+              <div className="account-progress-dot" style={{
                 width: 20, height: 20, borderRadius: '50%',
                 background: done ? 'var(--gold)' : '#fff',
-                border: `1.5px solid ${done ? 'var(--gold)' : 'var(--sand)'}`,
+                border: `1.5px solid ${done || current ? 'var(--gold)' : 'var(--sand)'}`,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 transition: 'all 0.4s ease',
               }}>
-                {done && (
+                {done ? (
                   <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
                     <polyline points="2,6 5,9 10,3" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                   </svg>
-                )}
+                ) : current ? (
+                  <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--gold)' }} />
+                ) : null}
               </div>
-              <p style={{ fontSize: 9, letterSpacing: '.08em', textTransform: 'uppercase', color: done ? 'var(--gold)' : 'var(--taupe)', textAlign: 'center', lineHeight: 1.4 }}>
+              <p style={{ fontSize: 9, letterSpacing: '.08em', textTransform: 'uppercase', color: done || current ? 'var(--gold)' : 'var(--taupe)', textAlign: 'center', lineHeight: 1.4 }}>
                 {STEP_LABEL[step]}
               </p>
             </div>
@@ -93,15 +98,15 @@ export default function OrderDetailPage() {
   return (
     <AccountLayout>
       {/* 面包屑 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 24, flexWrap: 'wrap', minWidth: 0 }}>
         <Link href="/account/orders" style={{ fontSize: 11, color: 'var(--taupe)', textDecoration: 'none', letterSpacing: '.06em' }}>My Orders</Link>
         <span style={{ color: 'var(--warm)', fontSize: 11 }}>›</span>
-        <span style={{ fontSize: 11, color: 'var(--ink)' }}>{order?.order_number || '…'}</span>
+        <span style={{ fontSize: 11, color: 'var(--ink)', minWidth: 0, overflowWrap: 'anywhere' }}>{order?.order_number || '…'}</span>
       </div>
 
       {loading ? (
         <div style={{ padding: '80px 0', textAlign: 'center' }}>
-          <div style={{ width: 22, height: 22, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
+          <div className="account-spinner" style={{ width: 22, height: 22, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
         </div>
       ) : error ? (
         <div role="alert" style={{ padding: '60px 0', textAlign: 'center' }}>
@@ -118,9 +123,9 @@ export default function OrderDetailPage() {
 
           {/* 标题 + 状态 */}
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <p style={{ fontSize: 10, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--gold)', marginBottom: 6 }}>Order</p>
-              <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 300, color: 'var(--ink)' }}>{order.order_number}</h1>
+              <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 300, color: 'var(--ink)', minWidth: 0, overflowWrap: 'anywhere' }}>{order.order_number}</h1>
               <p style={{ fontSize: 12, color: 'var(--taupe)', marginTop: 4 }}>Placed {fmtDate(order.created_at)}</p>
             </div>
             <OrderStatusBadge status={order.status} large />
@@ -177,7 +182,7 @@ export default function OrderDetailPage() {
               <p style={{ padding: '20px 24px', fontSize: 12, color: 'var(--taupe)' }}>Item details not available.</p>
             ) : items.map((item, i) => (
               <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '14px 24px', borderBottom: i < items.length - 1 ? '1px solid var(--mist)' : 'none', gap: 12 }}>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                   <p style={{ fontSize: 13, color: 'var(--ink)', marginBottom: 3 }}>{item.product_name}</p>
                   {item.sku_description && <p style={{ fontSize: 11, color: 'var(--taupe)' }}>{item.sku_description}</p>}
                   <p style={{ fontSize: 11, color: 'var(--taupe)', marginTop: 2 }}>Qty: {item.quantity}</p>
@@ -208,7 +213,7 @@ export default function OrderDetailPage() {
           {/* 收货地址 */}
           <div style={{ background: '#fff', border: '1px solid var(--sand)', padding: '20px 24px' }}>
             <p style={{ fontSize: 9, letterSpacing: '.22em', textTransform: 'uppercase', color: 'var(--taupe)', marginBottom: 14 }}>Delivery Address</p>
-            <p style={{ fontSize: 13, color: 'var(--ink)', lineHeight: 1.8 }}>
+            <p style={{ fontSize: 13, color: 'var(--ink)', lineHeight: 1.8, minWidth: 0, overflowWrap: 'anywhere' }}>
               {order.shipping_name}<br />
               {order.shipping_line1}<br />
               {order.shipping_line2 && <>{order.shipping_line2}<br /></>}

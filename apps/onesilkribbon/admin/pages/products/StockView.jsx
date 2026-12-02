@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../lib/api'
 import { parseStockQuantity } from '../../lib/stock-quantity'
 import { money } from '../../lib/format'
@@ -23,17 +23,19 @@ export default function StockView({ data, setData, loading, reload, get, set }) 
     return () => clearTimeout(t)
   }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const skus = data?.skus || []
+  const skus = useMemo(() => data?.skus || [], [data])
+  const skuById = useMemo(() => new Map(skus.map(k => [k.id, k])), [skus])
   const threshold = data?.lowStockThreshold ?? 3
 
-  const dirtyIds = Object.keys(edits).filter(id => {
-    const k = skus.find(x => x.id === id)
+  const dirtyIds = useMemo(() => Object.keys(edits).filter(id => {
+    const k = skuById.get(id)
     return k && String(edits[id]) !== String(k.stock_qty ?? 0)
-  })
+  }), [edits, skuById])
+  const dirtySet = useMemo(() => new Set(dirtyIds), [dirtyIds])
 
   async function save() {
     const updates = dirtyIds.map(id => {
-      const k = skus.find(x => x.id === id)
+      const k = skuById.get(id)
       return { id, stock_qty: parseStockQuantity(edits[id], { allowFraction: k.products?.collection === 'silk-fabric' }), expected: k.stock_qty ?? null }
     })
     if (updates.some(u => u.stock_qty === null)) { toast.error('库存须为非负数。真丝面料可按 0.1 米填写。'); return }
@@ -81,7 +83,7 @@ export default function StockView({ data, setData, loading, reload, get, set }) 
         <DataTable
           loading={loading && !data}
           rows={skus}
-          rowClassName={k => dirtyIds.includes(k.id) && s.rowSelected}
+          rowClassName={k => dirtySet.has(k.id) && s.rowSelected}
           empty={<EmptyState icon="layers" title={filter || q ? '没有符合条件的 SKU' : '没有 SKU'} />}
           columns={[
             { key: 'name', header: '商品 / 规格', primary: true, render: k => {
@@ -105,9 +107,12 @@ export default function StockView({ data, setData, loading, reload, get, set }) 
               <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
                 <Input size="sm" type="number" min={0} step={k.products?.collection === 'silk-fabric' ? 0.1 : 1} className={s.num}
                   style={{ width: 96, textAlign: 'right' }}
+                  aria-label={['库存', k.products?.name, skuLabel(k)].filter(Boolean).join(' ')}
+                  aria-invalid={!!conflicts[k.id]}
+                  aria-describedby={conflicts[k.id] ? `stock-conflict-${k.id}` : undefined}
                   value={edits[k.id] ?? String(k.stock_qty ?? 0)}
                   onChange={e => { setEdits(m => ({ ...m, [k.id]: e.target.value })); setConflicts(c => { const n = { ...c }; delete n[k.id]; return n }) }} />
-                {conflicts[k.id] && <span className={s.textDanger} style={{ fontSize: 12, maxWidth: 220, textAlign: 'right' }}>{conflicts[k.id]}</span>}
+                {conflicts[k.id] && <span id={`stock-conflict-${k.id}`} className={s.textDanger} style={{ fontSize: 12, maxWidth: 220, textAlign: 'right', overflowWrap: 'anywhere' }}>{conflicts[k.id]}</span>}
               </span>
             ) },
             { key: 'open', header: '', align: 'right', render: k => (

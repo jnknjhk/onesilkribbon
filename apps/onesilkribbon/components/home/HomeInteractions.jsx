@@ -51,6 +51,8 @@ export function NewsletterSection() {
               <div className="osr-newsletter-form">
                 <input
                   aria-label="Email address for newsletter"
+                  aria-invalid={status === 'error'}
+                  aria-describedby={status === 'error' ? 'newsletter-error' : undefined}
                   name="email"
                   autoComplete="email"
                   type="email"
@@ -59,13 +61,14 @@ export function NewsletterSection() {
                   onKeyDown={event => event.key === 'Enter' && handleSubscribe()}
                   placeholder="Email address"
                 />
-                <button type="button" onClick={handleSubscribe} disabled={status === 'loading'}>
+                <button type="button" onClick={handleSubscribe} disabled={status === 'loading'} aria-busy={status === 'loading'}>
                   {status === 'loading' ? '…' : 'Subscribe'}
                 </button>
               </div>
-              {status === 'error' && <p className="osr-newsletter-error" role="alert">{msg}</p>}
+              {status === 'error' && <p id="newsletter-error" className="osr-newsletter-error" role="alert">{msg}</p>}
             </>
           )}
+          <span className="osr-sr-only" role="status" aria-live="polite">{status === 'success' ? msg : ''}</span>
         </Reveal>
       </div>
     </section>

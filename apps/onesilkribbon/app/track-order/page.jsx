@@ -70,14 +70,14 @@ function TrackOrderContent() {
               placeholder="you@example.com"
               style={{ flex: 1, borderRight: 'none', minWidth: 0 }}
             />
-            <button type="submit" className="btn-primary" style={{ width: 'auto', padding: '0 32px', whiteSpace: 'nowrap' }} disabled={loading}>
+            <button type="submit" className="btn-primary" style={{ width: 'auto', minWidth: 120, padding: '0 32px', whiteSpace: 'nowrap' }} disabled={loading}>
               {loading ? '…' : 'Track'}
             </button>
           </div>
         </form>
 
         {error && (
-          <div role="alert" style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', padding: '16px 20px', marginBottom: 32, fontSize: 13, color: '#991B1B' }}>
+          <div role="alert" style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', padding: '14px 16px', marginBottom: 32, fontSize: 13, color: '#B91C1C', lineHeight: 1.6 }}>
             {error}
           </div>
         )}
@@ -144,18 +144,22 @@ function TrackOrderContent() {
         {/* Help */}
         <div style={{ marginTop: 48, textAlign: 'center', padding: '28px', background: 'var(--mist)', borderTop: '1px solid var(--sand)' }}>
           <p style={{ fontSize: 14, fontWeight: 400, color: 'var(--taupe)', lineHeight: 1.9 }}>
-            Can&apos;t find your order? <a href="mailto:orders@onesilkribbon.com" style={{ color: 'var(--gold)' }}>Contact us</a> and we&apos;ll help you track it down.
+            Can&apos;t find your order? <a href="mailto:orders@onesilkribbon.com" className="checkout-text-link">Contact us</a> and we&apos;ll help you track it down.
           </p>
         </div>
       </div>
       <style dangerouslySetInnerHTML={{ __html: `
-        .tracking-result { overflow-wrap: anywhere; scroll-margin-top: 92px; }
+        .tracking-result { overflow-wrap: anywhere; scroll-margin-top: calc(var(--osr-nav-h) + 24px); }
         .tracking-result > div { min-width: 0; }
         .tracking-steps { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
         .tracking-steps li { display: flex; flex-direction: column; align-items: center; gap: 16px; font-size: 10px; text-align: center; }
         .tracking-dot { flex-shrink: 0; }
+        .checkout-text-link { color: var(--deep); text-decoration: underline; text-underline-offset: 3px; }
+        @media (prefers-reduced-motion: reduce) {
+          .tracking-dot { transition: none !important; }
+        }
         @media (max-width: 600px) {
-          .tracking-page { padding-top: 68px !important; }
+          .tracking-page { padding-top: calc(var(--osr-nav-h) + 8px) !important; }
           .tracking-content { padding: 40px 20px 64px !important; }
           .tracking-header { margin-bottom: 32px !important; }
           .tracking-search { flex-direction: column; gap: 12px !important; }

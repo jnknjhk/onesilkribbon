@@ -64,7 +64,7 @@ export default function ResetPasswordPage() {
     setTimeout(() => router.replace('/account'), 2000)
   }
 
-  const C = { gold: '#B89B6A', ink: '#1C1714', taupe: '#A8A4A0', border: '#E8E4DF', cream: '#F5F3F0' }
+  const C = { gold: 'var(--osr-gold)', ink: '#1C1714', taupe: 'var(--osr-muted)', border: '#E8E4DF', cream: '#F5F3F0' }
 
   return (
     <div style={{ minHeight: '100vh', background: C.cream, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '80px 24px' }}>
@@ -76,29 +76,29 @@ export default function ResetPasswordPage() {
 
         <div style={{ background: '#fff', border: `1px solid ${C.border}`, padding: '32px 28px' }}>
           {success ? (
-            <p style={{ fontSize: 13, color: '#166534', textAlign: 'center', lineHeight: 1.7 }}>
+            <p role="status" style={{ fontSize: 13, color: '#166534', textAlign: 'center', lineHeight: 1.7 }}>
               ✓ Password updated successfully. Redirecting…
             </p>
           ) : !ready ? (
-            <p style={{ fontSize: 13, color: C.taupe, textAlign: 'center', lineHeight: 1.7 }}>
+            <p role={error ? 'alert' : 'status'} style={{ fontSize: 13, color: C.taupe, textAlign: 'center', lineHeight: 1.7 }}>
               {error || 'Verifying your reset link…'}
               {error && <><br /><a href="/login" style={{ color: C.gold }}>Request a new reset link</a></>}
             </p>
           ) : (
             <>
-              {error && <p style={{ fontSize: 12, color: '#991b1b', marginBottom: 16 }}>{error}</p>}
+              {error && <p role="alert" style={{ fontSize: 12, color: '#991b1b', marginBottom: 16 }}>{error}</p>}
               <div style={{ marginBottom: 14 }}>
-                <label style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}>New Password</label>
-                <input type="password" value={password} onChange={e => setPassword(e.target.value)}
+                <label htmlFor="reset-password" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}>New Password</label>
+                <input id="reset-password" type="password" value={password} onChange={e => setPassword(e.target.value)}
                   placeholder="Minimum 8 characters" className="input" style={{ width: '100%', boxSizing: 'border-box' }} />
               </div>
               <div style={{ marginBottom: 24 }}>
-                <label style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}>Confirm Password</label>
-                <input type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
+                <label htmlFor="reset-password-confirm" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}>Confirm Password</label>
+                <input id="reset-password-confirm" type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleReset()}
                   placeholder="Repeat new password" className="input" style={{ width: '100%', boxSizing: 'border-box' }} />
               </div>
-              <button onClick={handleReset} disabled={loading} className="btn-primary" style={{ width: '100%' }}>
+              <button onClick={handleReset} disabled={loading} aria-busy={loading} className="btn-primary" style={{ width: '100%' }}>
                 {loading ? 'Updating…' : 'Update Password'}
               </button>
             </>

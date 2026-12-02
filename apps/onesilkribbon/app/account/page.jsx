@@ -44,14 +44,10 @@ export default function AccountPage() {
           { href: '/account/orders',    label: 'Active Orders',  value: orders.filter(o => ACTIVE_ORDER_STATUSES.includes(o.status)).length, sub: 'in progress' },
           { href: '/account/addresses', label: 'Saved Addresses', value: '—', sub: 'manage' },
         ].map(card => (
-          <Link key={card.href} href={card.href} style={{
-            display: 'block', background: '#fff',
-            border: '1px solid var(--sand)', padding: '20px 20px 18px',
+          <Link key={card.href} href={card.href} className="account-card-link" style={{
+            display: 'block', padding: '20px 20px 18px',
             textDecoration: 'none',
-            transition: 'border-color 0.2s',
           }}
-            onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--gold)'}
-            onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--sand)'}
           >
             <p style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--taupe)', marginBottom: 10 }}>{card.label}</p>
             <p style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 300, color: 'var(--ink)', lineHeight: 1, marginBottom: 6 }}>{card.value}</p>
@@ -73,7 +69,7 @@ export default function AccountPage() {
 
         {loading ? (
           <div style={{ padding: '40px 24px', textAlign: 'center' }}>
-            <div style={{ width: 20, height: 20, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
+            <div className="account-spinner" style={{ width: 20, height: 20, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
           </div>
         ) : recentOrders.length === 0 ? (
           <div style={{ padding: '48px 24px', textAlign: 'center' }}>
@@ -96,12 +92,12 @@ export default function AccountPage() {
                 borderBottom: i < recentOrders.length - 1 ? '1px solid var(--mist)' : 'none',
                 textDecoration: 'none',
                 transition: 'background 0.15s',
+                minWidth: 0,
               }}
-                onMouseEnter={e => e.currentTarget.style.background = 'var(--mist)'}
-                onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                className="account-order-link"
               >
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ fontSize: 13, color: 'var(--ink)', marginBottom: 3, fontWeight: 400 }}>{order.order_number}</p>
+                  <p style={{ fontSize: 13, color: 'var(--ink)', marginBottom: 3, fontWeight: 400, overflowWrap: 'anywhere' }}>{order.order_number}</p>
                   <p style={{ fontSize: 11, color: 'var(--taupe)' }}>{fmtDate(order.created_at)}</p>
                 </div>
                 <OrderStatusBadge status={order.status} />

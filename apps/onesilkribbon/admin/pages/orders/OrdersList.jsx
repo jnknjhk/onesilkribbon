@@ -182,8 +182,8 @@ function BatchShip({ open, orders, onClose, onDone }) {
           {orders.map(o => {
             const r = results[o.order_number]
             return (
-              <div key={o.order_number} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 220px', gap: 10, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-                <div style={{ minWidth: 0 }}>
+              <div key={o.order_number} className={s.batchRow}>
+                <div className={s.batchOrder}>
                   <div className={s.mono}>{o.order_number}</div>
                   <div className={s.cellSub}>{o.shipping_name} · {o.shipping_city}</div>
                   {r && <div style={{ fontSize: 12, marginTop: 2 }} className={r.ok ? s.textSuccess : s.textDanger}>

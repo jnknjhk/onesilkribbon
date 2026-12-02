@@ -31,9 +31,9 @@ export function Button({ variant = 'secondary', size, icon, loading, block, icon
   )
 }
 
-export function ButtonLink({ href, variant = 'secondary', size, icon, children, className, ...rest }) {
+export function ButtonLink({ href, variant = 'secondary', size, icon, block, iconOnly, children, className, ...rest }) {
   return (
-    <Link href={href} className={cx(s.btn, s['btn_' + variant], size === 'sm' && s.btnSm, className)} {...rest}>
+    <Link href={href} className={cx(s.btn, s['btn_' + variant], size === 'sm' && s.btnSm, block && s.btnBlock, iconOnly && s.iconBtn, className)} {...rest}>
       {icon && <Icon name={icon} size={size === 'sm' ? 15 : 16} />}
       {children != null && <span>{children}</span>}
     </Link>
@@ -405,7 +405,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastCtx.Provider value={api.current}>
       {children}
-      <div className={s.toastHost} aria-live="polite">
+      <div className={s.toastHost}>
         {items.map(t => (
           <div key={t.id} role={t.kind === 'error' ? 'alert' : 'status'}
             className={cx(s.toast, t.kind === 'error' && s.toastError)}>

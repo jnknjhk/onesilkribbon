@@ -139,7 +139,7 @@ export default function FabricCollectionClient({ products = [] }) {
                 <Reveal key={type.id} className="fabric-type-card" delay={index * 60}>
                   <Link href={filterHref('type', type.id)} onClick={event => { event.preventDefault(); choose('type', type.id) }}>
                     <div className="fabric-type-media">
-                      <FabricMedia src={type.image} alt={`${type.label} silk fabric`} sizes="(max-width: 960px) 100vw, 33vw" />
+                      <FabricMedia src={type.image} alt={`${type.label} silk fabric`} sizes="(max-width: 700px) 100vw, (max-width: 1100px) 45vw, (max-width: 1440px) 29vw, 414px" />
                       <span className="osr-badge">{type.count} {type.count === 1 ? 'cloth' : 'cloths'}</span>
                     </div>
                     <h3>{type.label}</h3>
@@ -189,7 +189,7 @@ export default function FabricCollectionClient({ products = [] }) {
               {options.weights.map(weight => (
                 <Link key={weight.id} className="fabric-weight-row" href={filterHref('weight', weight.id)} onClick={event => { event.preventDefault(); choose('weight', weight.id) }}>
                   <div className="fabric-weight-media">
-                    <FabricMedia src={weight.image} alt={`${weight.label} silk fabric`} sizes="120px" />
+                    <FabricMedia src={weight.image} alt={`${weight.label} silk fabric`} sizes="86px" />
                   </div>
                   <h3>{weight.label}</h3>
                   <strong>{weight.range}</strong>
@@ -202,7 +202,7 @@ export default function FabricCollectionClient({ products = [] }) {
         )}
 
         <section className="fabric-library" id="fabric-library" aria-labelledby="fabric-library-title">
-          <div className="fabric-filter-panel" aria-label="Filter fabrics">
+          <div className="fabric-filter-panel" role="group" aria-label="Filter fabrics">
             <div className="fabric-filter-head">
               <strong>Refine</strong>
               {active.length > 0 && <button type="button" onClick={clear}>Clear all</button>}
@@ -227,7 +227,7 @@ export default function FabricCollectionClient({ products = [] }) {
             </div>
 
             <div className="fabric-results-head">
-              <h2 id="fabric-library-title">{filtered.length} {filtered.length === 1 ? 'cloth' : 'cloths'}</h2>
+              <h2 id="fabric-library-title" aria-live="polite" aria-atomic="true">{filtered.length} {filtered.length === 1 ? 'cloth' : 'cloths'}</h2>
               <p>{active.length > 0 ? `${active.length} filter${active.length === 1 ? '' : 's'} applied` : 'No filters applied'}</p>
             </div>
 
@@ -241,7 +241,7 @@ export default function FabricCollectionClient({ products = [] }) {
                 {filtered.map(product => (
                   <Link key={product.slug} className="fabric-card" href={productHref(product.slug)}>
                     <div className="fabric-card-media">
-                      <FabricMedia src={product.fabric.image || product.images?.[0]} alt={product.name} sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw" />
+                      <FabricMedia src={product.fabric.image || product.images?.[0]} alt={product.name} sizes="(max-width: 700px) 100vw, (max-width: 960px) 45vw, (max-width: 1100px) 30vw, (max-width: 1440px) 22vw, 312px" />
                       <span className="osr-badge osr-badge--ink">{product.fabric.catalogueOnly ? 'Catalogue preview' : 'Sold by the metre'}</span>
                     </div>
                     <div className="fabric-card-body">
@@ -280,7 +280,7 @@ export default function FabricCollectionClient({ products = [] }) {
 function FilterGroup({ label, options, value, colour = false, onToggle }) {
   if (options.length === 0) return null
   return (
-    <div className="fabric-filter-group">
+    <div className="fabric-filter-group" role="group" aria-label={label}>
       <p>{label}</p>
       <div className="fabric-filter-options">
         {options.map(option => (

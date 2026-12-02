@@ -98,7 +98,7 @@ function LoginContent() {
 
   if (loading || user) return null
 
-  const C = { gold: 'var(--gold)', ink: 'var(--ink)', taupe: 'var(--taupe)', muted: 'var(--taupe)', cream: 'var(--cream)', warm: 'var(--warm)', sand: 'var(--sand)' }
+  const C = { gold: 'var(--osr-gold)', ink: 'var(--ink)', taupe: 'var(--osr-muted)', muted: 'var(--osr-muted)', cream: 'var(--cream)', warm: 'var(--warm)', sand: 'var(--sand)' }
 
   return (
     <div style={{ minHeight: '100vh', background: C.cream, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '80px 24px 40px' }}>
@@ -112,8 +112,8 @@ function LoginContent() {
           </h1>
         </div>
 
-        {error && <div style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', padding: '12px 16px', marginBottom: 20, borderRadius: 4, fontSize: 13, color: '#B91C1C', textAlign: 'center' }}>{error}</div>}
-        {success && <div style={{ background: '#F0FDF4', border: '1px solid #86EFAC', padding: '12px 16px', marginBottom: 20, borderRadius: 4, fontSize: 13, color: '#15803D', textAlign: 'center' }}>{success}</div>}
+        {error && <div role="alert" style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', padding: '12px 16px', marginBottom: 20, borderRadius: 4, fontSize: 13, color: '#B91C1C', textAlign: 'center' }}>{error}</div>}
+        {success && <div role="status" style={{ background: '#F0FDF4', border: '1px solid #86EFAC', padding: '12px 16px', marginBottom: 20, borderRadius: 4, fontSize: 13, color: '#15803D', textAlign: 'center' }}>{success}</div>}
 
         {!success && (
           <div style={{ background: '#fff', border: '1px solid var(--warm)', padding: '32px 28px', marginBottom: 16 }}>
@@ -135,13 +135,14 @@ function LoginContent() {
             {mode === 'login' && (
               <div style={{ textAlign: 'right', marginBottom: 16, marginTop: -8 }}>
                 <button onClick={() => { setShowForgot(true); setForgotMsg(''); setForgotEmail(email) }}
-                  style={{ background: 'none', border: 'none', color: C.muted, cursor: 'pointer', fontSize: 11, letterSpacing: '.04em', minHeight:44, padding:'0 8px' }}>
+                  className="account-text-link"
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, letterSpacing: '.04em', minHeight:44, padding:'0 8px' }}>
                   Forgot password?
                 </button>
               </div>
             )}
 
-            <button onClick={handleEmailSubmit} disabled={submitting} className="btn-primary" style={{ width: '100%' }}>
+            <button onClick={handleEmailSubmit} disabled={submitting} aria-busy={submitting} className="btn-primary" style={{ width: '100%' }}>
               {submitting ? 'Please wait…' : mode === 'login' ? 'Sign In' : 'Create Account'}
             </button>
 
@@ -151,9 +152,9 @@ function LoginContent() {
               <div style={{ flex: 1, height: 1, background: 'var(--warm)' }} />
             </div>
 
-            <button onClick={() => signInWithGoogle(next)} style={{
+            <button onClick={() => signInWithGoogle(next)} className="account-oauth-btn" style={{
               width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-              padding: '12px', background: '#fff', border: '1px solid var(--warm)', cursor: 'pointer',
+              padding: '12px', cursor: 'pointer',
               fontFamily: 'var(--font-body)', fontSize: 13, color: C.ink, letterSpacing: '.04em',
             }}>
               <svg width="18" height="18" viewBox="0 0 18 18">
@@ -172,17 +173,17 @@ function LoginContent() {
             <div ref={forgotRef} className="forgot-dialog" role="dialog" aria-modal="true" aria-labelledby="forgot-title" style={{ background: '#fff', padding: 32, width: '100%', maxWidth: 380, borderRadius: 4 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
                 <p id="forgot-title" style={{ fontSize: 15, color: C.ink }}>Reset Password</p>
-                <button aria-label="Close password reset" onClick={() => { setShowForgot(false); setForgotMsg('') }} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: C.muted, minWidth:44, minHeight:44 }}>×</button>
+                <button aria-label="Close password reset" className="account-icon-btn" onClick={() => { setShowForgot(false); setForgotMsg('') }} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', minWidth:44, minHeight:44 }}>×</button>
               </div>
               <p style={{ fontSize: 13, color: C.muted, marginBottom: 20, lineHeight: 1.7 }}>Enter your email address and we&apos;ll send you a link to reset your password.</p>
               {forgotMsg ? (
-                <p role="status" style={{ fontSize: 13, color: forgotMsg.includes('sent') ? '#166534' : '#991b1b', lineHeight: 1.7 }}>{forgotMsg}</p>
+                <p role={forgotMsg.includes('sent') ? 'status' : 'alert'} style={{ fontSize: 13, color: forgotMsg.includes('sent') ? '#166534' : '#991b1b', lineHeight: 1.7 }}>{forgotMsg}</p>
               ) : (
                 <>
                   <input aria-label="Email for password reset" autoComplete="email" type="email" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleForgotPassword()}
                     placeholder="your@email.com" className="input" style={{ width: '100%', boxSizing: 'border-box', marginBottom: 16 }} />
-                  <button onClick={handleForgotPassword} disabled={forgotLoading} className="btn-primary" style={{ width: '100%' }}>
+                  <button onClick={handleForgotPassword} disabled={forgotLoading} aria-busy={forgotLoading} className="btn-primary" style={{ width: '100%' }}>
                     {forgotLoading ? 'Sending…' : 'Send Reset Link'}
                   </button>
                 </>
@@ -194,7 +195,8 @@ function LoginContent() {
         <p style={{ textAlign: 'center', fontSize: 13, color: C.taupe }}>
           {mode === 'login' ? "Don't have an account? " : "Already have an account? "}
           <button onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setSuccess('') }}
-            style={{ background: 'none', border: 'none', color: C.gold, cursor: 'pointer', fontSize: 13, textDecoration: 'underline' }}>
+            className="account-link-btn"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, textDecoration: 'underline' }}>
             {mode === 'login' ? 'Create one' : 'Sign in'}
           </button>
         </p>

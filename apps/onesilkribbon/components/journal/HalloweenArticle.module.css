@@ -135,4 +135,7 @@
   .shopHeading > a { display: inline-block; margin-top: 22px; }
   .productGrid { grid-template-columns: 1fr; gap: 34px; }
 }
-@media (prefers-reduced-motion: reduce) { .productImage img { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .productImage img { transition: none; }
+  .product:hover img { transform: none; }
+}

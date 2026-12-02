@@ -1,10 +1,11 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { CONSENT_KEY, setConsent } from '@/lib/consent'
 
 export default function CookieBanner() {
   const [visible, setVisible] = useState(false)
+  const bannerRef = useRef(null)
 
   useEffect(() => {
     try {
@@ -14,6 +15,27 @@ export default function CookieBanner() {
       // Analytics 那边同样读不到同意状态，默认不会加载 GA。
     }
   }, [])
+
+  // Reserve the banner's real height at the end of the page and in scroll
+  // offsets, so it never covers the policy links or focused controls.
+  useEffect(() => {
+    if (!visible) return
+    const root = document.documentElement
+    const banner = bannerRef.current
+    const apply = () => {
+      if (!banner) return
+      root.style.setProperty('--cookie-banner-height', `${banner.offsetHeight}px`)
+    }
+    apply()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null
+    if (banner && observer) observer.observe(banner)
+    window.addEventListener('resize', apply)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', apply)
+      root.style.removeProperty('--cookie-banner-height')
+    }
+  }, [visible])
 
   // 选择要经过 setConsent()，它会派发事件让 Analytics 立即响应，
   // 不用刷新页面 GA 就能开始/继续保持关闭
@@ -31,7 +53,7 @@ export default function CookieBanner() {
 
   return (
     <>
-      <div className="cookie-banner">
+      <div ref={bannerRef} className="cookie-banner">
         <p style={{
           fontSize: 12, color: 'rgba(255,255,255,0.75)', lineHeight: 1.8,
           flex: 1, minWidth: 0,
@@ -52,11 +74,13 @@ export default function CookieBanner() {
       </div>
 
       <style dangerouslySetInnerHTML={{ __html: `
+        body { padding-bottom: var(--cookie-banner-height, 0px); }
+        html { scroll-padding-bottom: var(--cookie-banner-height, 0px); }
         .cookie-banner {
           position: fixed; bottom: 0; left: 0; right: 0; z-index: 150;
           background: var(--ink);
           border-top: 1px solid rgba(255,255,255,0.08);
-          padding: 16px var(--page-padding, 24px);
+          padding: 16px var(--page-padding, 24px) max(16px, env(safe-area-inset-bottom));
           display: flex; align-items: center; justify-content: space-between;
           gap: 20px; flex-wrap: wrap;
         }

@@ -42,7 +42,8 @@ export default function CollectionClient({ initialProducts, slug: initialSlug, i
             src={heroImg}
             alt={meta.name}
             fill
-            priority
+            loading="eager"
+            fetchPriority="high"
             sizes="100vw"
             style={{ objectFit: 'cover' }}
           />
@@ -114,7 +115,7 @@ export default function CollectionClient({ initialProducts, slug: initialSlug, i
                         src={image}
                         alt={name}
                         fill
-                        sizes="(max-width: 700px) 50vw, (max-width: 1100px) 33vw, 25vw"
+                        sizes="(max-width: 700px) 47vw, (max-width: 960px) 45vw, (max-width: 1100px) 29vw, (max-width: 1440px) 22vw, 307px"
                         style={{ objectFit: 'cover' }}
                       />
                     ) : (

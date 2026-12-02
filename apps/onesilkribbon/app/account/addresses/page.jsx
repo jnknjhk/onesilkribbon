@@ -17,10 +17,8 @@ function Field({ label, id, children }) {
 }
 
 const inputStyle = {
-  width: '100%', padding: '11px 14px', border: '1px solid var(--sand)',
-  background: '#fff', fontSize: 13, color: 'var(--ink)',
-  fontFamily: 'var(--font-body)', outline: 'none', boxSizing: 'border-box',
-  transition: 'border-color 0.2s',
+  width: '100%', padding: '11px 14px',
+  fontSize: 13, fontFamily: 'var(--font-body)', boxSizing: 'border-box',
 }
 
 function AddressForm({ initial, onSave, onCancel, saving }) {
@@ -29,9 +27,8 @@ function AddressForm({ initial, onSave, onCancel, saving }) {
   const inp = (k, label, opts = {}) => (
     <Field label={label} id={`address-${k}`}>
       <input {...opts} id={`address-${k}`} name={k} value={form[k]} onChange={e => set(k, e.target.value)}
+        className="account-input"
         style={inputStyle}
-        onFocus={e => e.target.style.borderColor = 'var(--gold)'}
-        onBlur={e => e.target.style.borderColor = 'var(--sand)'}
       />
     </Field>
   )
@@ -39,7 +36,7 @@ function AddressForm({ initial, onSave, onCancel, saving }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Field label="Label" id="address-label">
-        <select id="address-label" value={form.label} onChange={e => set('label', e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
+        <select id="address-label" value={form.label} onChange={e => set('label', e.target.value)} className="account-input" style={{ ...inputStyle, cursor: 'pointer' }}>
           {['Home', 'Work', 'Other'].map(l => <option key={l} value={l}>{l}</option>)}
         </select>
       </Field>
@@ -54,7 +51,7 @@ function AddressForm({ initial, onSave, onCancel, saving }) {
         {inp('postcode', 'Postcode')}
       </div>
       <Field label="Country" id="address-country">
-        <select id="address-country" value={form.country} onChange={e => set('country', e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
+        <select id="address-country" value={form.country} onChange={e => set('country', e.target.value)} className="account-input" style={{ ...inputStyle, cursor: 'pointer' }}>
           {COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
         </select>
       </Field>
@@ -63,18 +60,18 @@ function AddressForm({ initial, onSave, onCancel, saving }) {
         <input type="checkbox" checked={form.is_default} onChange={e => set('is_default', e.target.checked)} />
         Set as default address
       </label>
-      <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
-        <button onClick={() => onSave(form)} disabled={saving} style={{
-          padding: '11px 24px', background: saving ? 'var(--warm)' : 'var(--gold)',
-          border: 'none', color: '#fff', fontSize: 10, letterSpacing: '.2em',
-          textTransform: 'uppercase', cursor: saving ? 'default' : 'pointer', fontFamily: 'var(--font-body)',
+      <div style={{ display: 'flex', gap: 10, paddingTop: 4, flexWrap: 'wrap' }}>
+        <button onClick={() => onSave(form)} disabled={saving} className="account-btn account-btn--primary" aria-busy={saving} style={{
+          padding: '11px 24px',
+          fontSize: 10, letterSpacing: '.2em',
+          textTransform: 'uppercase', fontFamily: 'var(--font-body)',
         }}>
           {saving ? 'Saving…' : 'Save Address'}
         </button>
-        <button onClick={onCancel} disabled={saving} style={{
-          padding: '11px 20px', background: 'none', border: '1px solid var(--sand)',
+        <button onClick={onCancel} disabled={saving} className="account-btn account-btn--ghost" style={{
+          padding: '11px 20px',
           fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase',
-          cursor: 'pointer', fontFamily: 'var(--font-body)', color: 'var(--taupe)',
+          fontFamily: 'var(--font-body)',
         }}>
           Cancel
         </button>
@@ -146,10 +143,10 @@ export default function AddressesPage() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
         <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 300, color: 'var(--ink)' }}>Addresses</h1>
         {!mode && (
-          <button onClick={() => setMode('add')} style={{
-            padding: '9px 20px', background: 'var(--gold)', border: 'none',
-            color: '#fff', fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase',
-            cursor: 'pointer', fontFamily: 'var(--font-body)',
+          <button onClick={() => setMode('add')} className="account-btn account-btn--primary" style={{
+            padding: '9px 20px',
+            fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase',
+            fontFamily: 'var(--font-body)',
           }}>
             + Add New
           </button>
@@ -170,7 +167,7 @@ export default function AddressesPage() {
 
       {loading ? (
         <div style={{ padding: '60px 0', textAlign: 'center' }}>
-          <div style={{ width: 20, height: 20, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
+          <div className="account-spinner" style={{ width: 20, height: 20, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
         </div>
       ) : !error && addresses.length === 0 && mode !== 'add' ? (
         <div style={{ background: '#fff', border: '1px solid var(--sand)', padding: '48px 24px', textAlign: 'center' }}>
@@ -178,7 +175,7 @@ export default function AddressesPage() {
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/>
           </svg>
           <p style={{ fontSize: 13, color: 'var(--taupe)', marginBottom: 18 }}>No saved addresses yet.</p>
-          <button onClick={() => setMode('add')} style={{ padding: '10px 24px', background: 'var(--gold)', border: 'none', color: '#fff', fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', cursor: 'pointer', fontFamily: 'var(--font-body)' }}>
+          <button onClick={() => setMode('add')} className="account-btn account-btn--primary" style={{ padding: '10px 24px', fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', fontFamily: 'var(--font-body)' }}>
             Add an Address
           </button>
         </div>
@@ -193,31 +190,27 @@ export default function AddressesPage() {
                   <AddressForm initial={addr} onSave={saveAddress} onCancel={() => setMode(null)} saving={saving} />
                 </div>
               ) : (
-                <div style={{ padding: '18px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
-                  <div>
+                <div className="address-card-head" style={{ padding: '18px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+                  <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                       <p style={{ fontSize: 10, letterSpacing: '.18em', textTransform: 'uppercase', color: 'var(--taupe)' }}>{addr.label}</p>
                       {addr.is_default && (
                         <span style={{ fontSize: 9, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--gold)', border: '1px solid var(--gold)', padding: '2px 7px', borderRadius: 2 }}>Default</span>
                       )}
                     </div>
-                    <p style={{ fontSize: 13, color: 'var(--ink)', lineHeight: 1.8 }}>
+                    <p style={{ fontSize: 13, color: 'var(--ink)', lineHeight: 1.8, overflowWrap: 'anywhere' }}>
                       {addr.first_name} {addr.last_name}<br />
                       {addr.line1}{addr.line2 ? `, ${addr.line2}` : ''}<br />
                       {addr.city}{addr.postcode ? `, ${addr.postcode}` : ''}<br />
                       {COUNTRIES.find(c => c.code === addr.country)?.name || addr.country}
                     </p>
-                    {addr.phone && <p style={{ fontSize: 11, color: 'var(--taupe)', marginTop: 6 }}>{addr.phone}</p>}
+                    {addr.phone && <p style={{ fontSize: 11, color: 'var(--taupe)', marginTop: 6, overflowWrap: 'anywhere' }}>{addr.phone}</p>}
                   </div>
-                  <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                    <button onClick={() => setMode({ edit: addr })} style={{ background: 'none', border: '1px solid var(--sand)', padding: '6px 14px', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', cursor: 'pointer', fontFamily: 'var(--font-body)', color: 'var(--deep)', transition: 'border-color 0.2s' }}
-                      onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--warm)'}
-                      onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--sand)'}>
+                  <div className="address-actions" style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                    <button onClick={() => setMode({ edit: addr })} className="account-action" style={{ minHeight: 44, padding: '10px 16px', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'var(--font-body)', color: 'var(--deep)' }}>
                       Edit
                     </button>
-                    <button onClick={() => remove(addr.id)} disabled={deleteId === addr.id} style={{ background: 'none', border: '1px solid var(--sand)', padding: '6px 14px', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', cursor: 'pointer', fontFamily: 'var(--font-body)', color: '#B91C1C', transition: 'border-color 0.2s' }}
-                      onMouseEnter={e => e.currentTarget.style.borderColor = '#FCA5A5'}
-                      onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--sand)'}>
+                    <button onClick={() => remove(addr.id)} disabled={deleteId === addr.id} className="account-action account-action--danger" style={{ minHeight: 44, padding: '10px 16px', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'var(--font-body)', color: '#B91C1C' }}>
                       {deleteId === addr.id ? '…' : 'Remove'}
                     </button>
                   </div>

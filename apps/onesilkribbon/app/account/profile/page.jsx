@@ -55,9 +55,8 @@ export default function ProfilePage() {
       <input
         id={`profile-${field}`} name={field} type={type} value={form[field]} disabled={!loaded}
         onChange={e => setForm(f => ({ ...f, [field]: e.target.value }))}
-        style={{ width: '100%', padding: '12px 14px', border: '1px solid var(--sand)', background: '#fff', fontSize: 13, color: 'var(--ink)', fontFamily: 'var(--font-body)', outline: 'none', transition: 'border-color 0.2s', boxSizing: 'border-box' }}
-        onFocus={e => e.target.style.borderColor = 'var(--gold)'}
-        onBlur={e => e.target.style.borderColor = 'var(--sand)'}
+        className="account-input"
+        style={{ width: '100%', padding: '12px 14px', fontSize: 13, fontFamily: 'var(--font-body)', boxSizing: 'border-box' }}
       />
     </div>
   )
@@ -82,7 +81,7 @@ export default function ProfilePage() {
 
         {loading ? (
           <div style={{ padding: '40px 0', textAlign: 'center' }}>
-            <div style={{ width: 20, height: 20, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
+            <div className="account-spinner" style={{ width: 20, height: 20, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -94,11 +93,11 @@ export default function ProfilePage() {
             {!loaded && <button onClick={() => setRetry(value => value + 1)} className="btn-text">Retry loading profile</button>}
             {success && <p role="status" style={{ fontSize: 12, color: '#15803D' }}>✓ Profile saved successfully.</p>}
 
-            <button onClick={save} disabled={saving || !loaded} style={{
-              padding: '12px 28px', background: saving ? 'var(--warm)' : 'var(--gold)',
-              border: 'none', color: '#fff', fontSize: 10, letterSpacing: '.22em',
-              textTransform: 'uppercase', cursor: saving ? 'default' : 'pointer',
-              fontFamily: 'var(--font-body)', transition: 'background 0.2s', alignSelf: 'flex-start',
+            <button onClick={save} disabled={saving || !loaded} className="account-btn account-btn--primary" aria-busy={saving} style={{
+              padding: '12px 28px',
+              fontSize: 10, letterSpacing: '.22em',
+              textTransform: 'uppercase',
+              fontFamily: 'var(--font-body)', alignSelf: 'flex-start',
             }}>
               {saving ? 'Saving…' : 'Save Changes'}
             </button>

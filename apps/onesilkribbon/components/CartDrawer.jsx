@@ -7,10 +7,6 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
 
-export function CartProvider({ children }) {
-  return <>{children}</>
-}
-
 export function CartDrawer() {
     const { items, isOpen, closeCart, removeItem, updateQty, getSubtotal } = useCart()
     const drawerRef = React.useRef(null)
@@ -143,9 +139,18 @@ export function CartDrawer() {
       </div>
 
       <style dangerouslySetInnerHTML={{ __html: `
-        .cart-drawer { width: min(480px, 100vw); height: 100%; height: 100dvh; }
+        .cart-drawer {
+          width: min(480px, 100vw); height: 100%; height: 100dvh;
+          border-left: 1px solid var(--osr-line);
+          box-shadow: -12px 0 32px rgba(28,23,20,.10);
+        }
         .cart-items { overscroll-behavior: contain; }
         .cart-item-controls { gap: 8px; flex-wrap: wrap; }
+        .cart-quantity button:disabled { opacity: .35; cursor: not-allowed; }
+        .cart-quantity button:not(:disabled):active { opacity: .6; }
+        @media (hover: hover) {
+          .cart-quantity button:not(:disabled):hover { opacity: .7; }
+        }
         @media (max-width: 520px) {
           .cart-drawer { width: 100%; }
           .cart-actions { padding: 16px 20px max(20px, env(safe-area-inset-bottom)) !important; }
@@ -159,7 +164,26 @@ export function CartDrawer() {
 
 function CartItem({ item, onRemove, onQtyChange }) {
   const metres = item.unit === 'm'
-  const change = delta => onQtyChange(metres ? addFabricLengths(item.qty, delta * FABRIC_METRE_STEP) : item.qty + delta)
+  const decRef = React.useRef(null)
+  const incRef = React.useRef(null)
+  const removeRef = React.useRef(null)
+  const change = delta => {
+    const next = metres ? addFabricLengths(item.qty, delta * FABRIC_METRE_STEP) : item.qty + delta
+    if (delta > 0 && next >= basketQuantityLimit(item.stockQty, item.unit)) {
+      // The increase button disables at the stock limit; keep focus on a
+      // control that is still usable in the same row.
+      window.requestAnimationFrame(() => {
+        const target = decRef.current && !decRef.current.disabled ? decRef.current : removeRef.current
+        target?.focus({ preventScroll: true })
+      })
+    } else if (delta < 0 && metres && next <= 1) {
+      window.requestAnimationFrame(() => {
+        const target = incRef.current && !incRef.current.disabled ? incRef.current : removeRef.current
+        target?.focus({ preventScroll: true })
+      })
+    }
+    onQtyChange(next)
+  }
   return (
     <div style={{ display: 'flex', gap: 14 }}>
       <div style={{ width: 64, height: 64, flexShrink: 0, background: item.colourHex || 'var(--sand)', position: 'relative', overflow: 'hidden' }}>
@@ -170,13 +194,13 @@ function CartItem({ item, onRemove, onQtyChange }) {
         <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 10, letterSpacing: '0.04em' }}>{fabricCartItemDescription(item)}</p>
         <div className="cart-item-controls" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div className="cart-quantity" style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--warm)' }}>
-            <button aria-label={`Decrease quantity of ${item.name}`} disabled={metres && item.qty <= 1} onClick={() => change(-1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>
+            <button ref={decRef} aria-label={`Decrease quantity of ${item.name}`} disabled={metres && item.qty <= 1} onClick={() => change(-1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>
             <span style={{ minWidth: 32, textAlign: 'center', fontSize: 13, whiteSpace: 'nowrap' }}>{item.qty}{item.unit ? ` ${item.unit}` : ''}</span>
-            <button aria-label={`Increase quantity of ${item.name}`} disabled={item.qty >= basketQuantityLimit(item.stockQty, item.unit)} onClick={() => change(1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+</button>
+            <button ref={incRef} aria-label={`Increase quantity of ${item.name}`} disabled={item.qty >= basketQuantityLimit(item.stockQty, item.unit)} onClick={() => change(1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <p style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--ink)' }}>{formatGBP(penceToGBP(lineSubtotalPence(item)))}</p>
-            <button aria-label={`Remove ${item.name} from basket`} onClick={onRemove} style={{ background: 'none', border: 'none', color: 'var(--taupe)', fontSize: 14, padding: 4, minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
+            <button ref={removeRef} aria-label={`Remove ${item.name} from basket`} onClick={onRemove} style={{ background: 'none', border: 'none', color: 'var(--taupe)', fontSize: 14, padding: 4, minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
           </div>
         </div>
       </div>

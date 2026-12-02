@@ -14,8 +14,8 @@ export default function ProductSkuTable({ skus, attrNames, hasAttributes, fabric
           <table className={s.table}>
             <thead>
               <tr>
-                {attrNames.map(n => <th key={n}>{n}</th>)}
-                <th>图片</th><th style={{ width: 120 }}>{fabricMode ? '价格 (£/米)' : '价格 (£)'}</th><th style={{ width: 100 }}>{fabricMode ? '库存（米）' : '库存'}</th>{fabricMode && <th style={{ width: 150 }}>色值</th>}<th>状态</th><th style={{ width: 44 }} />
+                {attrNames.map(n => <th key={n} scope="col">{n}</th>)}
+                <th scope="col">图片</th><th scope="col" style={{ width: 120 }}>{fabricMode ? '价格 (£/米)' : '价格 (£)'}</th><th scope="col" style={{ width: 100 }}>{fabricMode ? '库存（米）' : '库存'}</th>{fabricMode && <th scope="col" style={{ width: 150 }}>色值</th>}<th scope="col">状态</th><th scope="col" style={{ width: 44 }} />
               </tr>
             </thead>
             <tbody>
@@ -25,25 +25,29 @@ export default function ProductSkuTable({ skus, attrNames, hasAttributes, fabric
                   <tr key={k.id || k._temp_id || i} style={k.is_active === false ? { opacity: .6 } : undefined}>
                     {attrNames.map(n => (
                       <td key={n} data-label={n}>
-                        <Input size="sm" value={k.attributes?.[n] || ''} onChange={e => onUpdateAttr(i, n, e.target.value)} style={{ minWidth: 90 }} />
+                        <Input size="sm" aria-label={n} value={k.attributes?.[n] || ''} onChange={e => onUpdateAttr(i, n, e.target.value)} style={{ minWidth: 90 }} />
                       </td>
                     ))}
                     <td data-label="图片"><SkuImages images={k.images || []} onChange={imgs => onUpdate(i, { images: imgs })} /></td>
                     <td data-label={fabricMode ? '价格 (£/米)' : '价格 (£)'}>
                       <Input size="sm" type="number" step="0.01" min="0" value={k.price_gbp ?? ''} placeholder="0.00"
+                        aria-label={fabricMode ? '价格 (£/米)' : '价格 (£)'}
                         onChange={e => onUpdate(i, { price_gbp: e.target.value })} style={{ width: 96 }} />
                     </td>
                     <td data-label={fabricMode ? '库存（米）' : '库存'}>
                       <div>
-                        <Input size="sm" type="number" min="0" step={fabricMode ? 0.1 : 1} value={k.stock_qty ?? ''} onChange={e => onUpdate(i, { stock_qty: e.target.value })} style={{ width: 80 }} />
-                        {stockChanged && <div className={s.cellSub}>原来 {k._loaded_stock_qty ?? 0}</div>}
+                        <Input size="sm" type="number" min="0" step={fabricMode ? 0.1 : 1} value={k.stock_qty ?? ''} onChange={e => onUpdate(i, { stock_qty: e.target.value })}
+                          aria-label={fabricMode ? '库存（米）' : '库存'}
+                          aria-describedby={stockChanged ? `sku-stock-orig-${k.id || i}` : undefined}
+                          style={{ width: 80 }} />
+                        {stockChanged && <div id={`sku-stock-orig-${k.id || i}`} className={s.cellSub}>原来 {k._loaded_stock_qty ?? 0}</div>}
                       </div>
                     </td>
                     {fabricMode && (
                       <td data-label="色值">
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span aria-hidden="true" style={{ width: 18, height: 18, borderRadius: '50%', flexShrink: 0, background: k.colour_hex || '#D4C5B0', border: '1px solid var(--border)' }} />
-                          <Input size="sm" value={k.colour_hex || ''} placeholder="#D4C5B0"
+                          <Input size="sm" value={k.colour_hex || ''} placeholder="#D4C5B0" aria-label="色值"
                             onChange={e => onUpdate(i, { colour_hex: e.target.value })} style={{ width: 86 }} />
                         </div>
                       </td>
@@ -78,8 +82,7 @@ function SkuImages({ images, onChange }) {
       {images.map((url, i) => (
         <span key={`${i}-${url}`} style={{ position: 'relative' }}>
           <img src={url} alt="" className={s.thumb} style={{ width: 36, height: 36 }} />
-          <button type="button" onClick={() => onChange(images.filter((_, j) => j !== i))} aria-label="移除图片"
-            style={{ position: 'absolute', top: -5, right: -5, width: 16, height: 16, borderRadius: '50%', border: 0, background: 'var(--danger)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}>
+          <button type="button" className={s.imgRemove} onClick={() => onChange(images.filter((_, j) => j !== i))} aria-label="移除图片">
             <Icon name="x" size={10} strokeWidth={3} />
           </button>
         </span>

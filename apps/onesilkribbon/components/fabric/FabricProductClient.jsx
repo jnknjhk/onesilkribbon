@@ -10,7 +10,7 @@ import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 
 const COLOUR_THUMBNAIL_SIZE = '30px'
-const MAIN_IMAGE_SIZES = '(max-width: 960px) 100vw, 52vw'
+const MAIN_IMAGE_SIZES = '(max-width: 960px) 100vw, (max-width: 1440px) 47vw, 666px'
 const EMPTY_COLOURS = []
 
 function preloadColourImage(src) {
@@ -35,7 +35,7 @@ function FabricCatalogueDetail({ product }) {
         <div className="fabric-detail-media-frame">
           {image ? (
             <Image src={image} alt={colour ? `${product.name} — ${colour.name}` : product.name}
-              fill sizes={MAIN_IMAGE_SIZES} />
+              fill loading="eager" fetchPriority={selected ? 'auto' : 'high'} sizes={MAIN_IMAGE_SIZES} />
           ) : (
             <>
               <div className="fabric-media-fallback" aria-hidden="true" />
@@ -55,7 +55,7 @@ function FabricCatalogueDetail({ product }) {
           </div>
         )}
         <dl className="fabric-spec-table">
-          {fabricSpecRows(product).map(([label, value]) => (
+          {fabricSpecRows(product, product.fabric).map(([label, value]) => (
             <div key={label} className="fabric-spec-row"><dt>{label}</dt><dd>{value}</dd></div>
           ))}
         </dl>
@@ -100,7 +100,8 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
   const addedTimer = useRef(null)
   const preloadIntentTimer = useRef(null)
   const lastWarmedColour = useRef(null)
-  const { addItem, items } = useCart()
+  const addItem = useCart(state => state.addItem)
+  const items = useCart(state => state.items)
   const { settings: shippingSettings, error: shippingError } = useShippingSettings(initialShippingSettings)
   const colour = colours.find(item => item.skuId === colourId) || colours[0]
   const image = colour?.image || fallbackImage
@@ -155,7 +156,7 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
   const valid = isFabricLength(parsed) && parsed >= minimum && parsed <= limit
   const total = valid ? penceToGBP(lineSubtotalPence({ price: colour.price, qty: parsed })) : '0.00'
   const canBuy = valid && limit > 0
-  const specs = fabricSpecRows(product)
+  const specs = fabricSpecRows(product, product.fabric)
 
   const step = delta => {
     if (!limit) return
@@ -196,7 +197,7 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
         <div className="fabric-detail-media-frame">
           {image ? (
             <Image key={image} src={image} alt={colour.image ? `${product.name} — ${colour.name}` : product.name}
-              fill loading="eager" fetchPriority="high" sizes={MAIN_IMAGE_SIZES}
+              fill loading="eager" fetchPriority={colourId === initialColour?.skuId ? 'high' : 'auto'} sizes={MAIN_IMAGE_SIZES}
               className={imageLoading || imageFailed ? 'fabric-detail-image--hidden' : undefined}
               onLoad={() => setImageResult({ src: image, failed: false })}
               onError={() => setImageResult({ src: image, failed: true })} />
@@ -345,7 +346,7 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
                 <Link key={item.id} className="fabric-related-card" href={`/collections/silk-fabric/${item.slug}`}>
                   <div className="fabric-related-media">
                     {Array.isArray(item.images) && item.images[0] ? (
-                      <Image src={item.images[0]} alt={item.name} fill sizes="160px" style={{ objectFit: 'cover' }} />
+                      <Image src={item.images[0]} alt={item.name} fill sizes="72px" style={{ objectFit: 'cover' }} />
                     ) : <div className="fabric-media-fallback" aria-hidden="true" />}
                   </div>
                   <div>

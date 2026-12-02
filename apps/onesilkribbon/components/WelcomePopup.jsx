@@ -172,7 +172,7 @@ export default function WelcomePopup() {
         )}
 
         {/* Right / Main panel */}
-        <div style={{padding:'40px 28px',position:'relative',textAlign: step !== 'form' ? 'center' : 'left', display:'flex', flexDirection:'column', justifyContent:'center'}}>
+        <div aria-live={step !== 'form' ? 'polite' : undefined} style={{padding:'40px 28px',position:'relative',textAlign: step !== 'form' ? 'center' : 'left', display:'flex', flexDirection:'column', justifyContent:'center'}}>
           <button aria-label="Close welcome offer" onClick={handleClose} style={{
             position:'absolute',top:12,right:12,
             background:'none',border:'none',color:'var(--taupe)',
@@ -198,7 +198,7 @@ export default function WelcomePopup() {
                 onChange={e => { setEmail(e.target.value); setError('') }}
                 onKeyDown={e => e.key === 'Enter' && handleSubmit()}
                 placeholder="your@email.com"
-                style={{width:'100%',padding:'14px',boxSizing:'border-box',background:'#fff',border:'1px solid var(--warm)',fontFamily:'var(--font-body)',fontSize:16,color:'var(--ink)',outline:'none',borderRadius:0,WebkitAppearance:'none'}}
+                style={{width:'100%',padding:'14px',boxSizing:'border-box',background:'#fff',border:'1px solid var(--warm)',fontFamily:'var(--font-body)',fontSize:16,color:'var(--ink)',borderRadius:0,WebkitAppearance:'none'}}
               />
               {error && <p id="welcome-email-error" role="alert" style={{fontSize:11,color:'#C0392B',marginTop:6}}>{error}</p>}
             </div>
@@ -206,7 +206,7 @@ export default function WelcomePopup() {
               width:'100%',padding:'16px',background:'var(--ink)',border:'none',
               color:'var(--cream)',fontFamily:'var(--font-body)',fontSize:11,
               letterSpacing:'0.2em',textTransform:'uppercase',
-              cursor:loading?'default':'pointer',marginBottom:16,opacity:loading?0.7:1,
+              cursor:loading?'not-allowed':'pointer',marginBottom:16,opacity:loading?0.7:1,
               minHeight:48,
             }}>{loading ? 'Sending…' : 'Get My 10% Off'}</button>
             <button onClick={handleClose} style={{
@@ -317,7 +317,16 @@ export default function WelcomePopup() {
           max-height: 90vh;
           max-height: 90dvh;
           overflow-y: auto;
+          border: 1px solid var(--osr-line);
+          box-shadow: var(--osr-shadow-float);
         }
+        .welcome-popup input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+        .welcome-popup input[aria-invalid='true'] { box-shadow: 0 0 0 1px #C0392B; }
+        @media (hover: hover) {
+          .welcome-popup button:hover { filter: brightness(.92); }
+        }
+        .welcome-popup button:active { filter: brightness(.85); }
+        .welcome-popup button:disabled { cursor: not-allowed; }
         .popup-mobile-badge { display: none; }
 
         @media (max-width: 560px) {

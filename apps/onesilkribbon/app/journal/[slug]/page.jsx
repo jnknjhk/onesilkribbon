@@ -123,16 +123,16 @@ export default async function JournalPost({ params }) {
 
         {/* Header */}
         <div style={{ borderBottom: '1px solid var(--sand)', padding: '72px 60px 56px', maxWidth: 1360, margin: '0 auto' }} className="post-header-pad">
-          <Link href="/journal" style={{ fontSize: 9, letterSpacing: '.22em', textTransform: 'uppercase', color: 'var(--taupe)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 32 }}>
+          <Link href="/journal" style={{ fontSize: 9, letterSpacing: '.22em', textTransform: 'uppercase', color: 'var(--osr-muted)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 32 }}>
             ← Journal
           </Link>
           <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 20, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 9, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--gold)' }}>{post.category}</span>
+            <span style={{ fontSize: 9, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)' }}>{post.category}</span>
             <span style={{ width: 3, height: 3, borderRadius: '50%', background: 'var(--warm)', display: 'inline-block' }} />
-            <span style={{ fontSize: 9, letterSpacing: '.14em', color: 'var(--taupe)' }}>{formatDate(post.published_at)}</span>
+            <span style={{ fontSize: 9, letterSpacing: '.14em', color: 'var(--osr-muted)' }}>{formatDate(post.published_at)}</span>
             {post.read_time && <>
               <span style={{ width: 3, height: 3, borderRadius: '50%', background: 'var(--warm)', display: 'inline-block' }} />
-              <span style={{ fontSize: 9, letterSpacing: '.14em', color: 'var(--taupe)' }}>{post.read_time}</span>
+              <span style={{ fontSize: 9, letterSpacing: '.14em', color: 'var(--osr-muted)' }}>{post.read_time}</span>
             </>}
           </div>
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 48, fontWeight: 300, lineHeight: 1.1, color: 'var(--ink)', maxWidth: 700 }} className="post-h1">
@@ -144,7 +144,7 @@ export default async function JournalPost({ params }) {
         {post.cover_image && (
           <div style={{ maxWidth: 1360, margin: '0 auto', padding: '0 60px' }} className="post-cover-pad">
             <div style={{ width: '100%', aspectRatio: '16/6', overflow: 'hidden', background: 'var(--sand)', marginTop: 48, position: 'relative' }}>
-              <Image src={post.cover_image} alt={post.title} fill priority sizes="(max-width: 1360px) 100vw, 1360px" style={{ objectFit: 'cover' }} />
+              <Image src={post.cover_image} alt={post.title} fill loading="eager" fetchPriority="high" sizes="(max-width: 1360px) 100vw, 1360px" style={{ objectFit: 'cover' }} />
             </div>
           </div>
         )}
@@ -170,7 +170,7 @@ export default async function JournalPost({ params }) {
                     <Image src={s.url} alt={s.caption || post.title} fill loading="lazy" sizes="(max-width: 700px) 100vw, 700px" style={{ objectFit: 'cover' }} />
                   </div>
                   {s.caption && (
-                    <figcaption style={{ fontSize: 11, letterSpacing: '.04em', color: 'var(--taupe)', textAlign: 'center', marginTop: 14, padding: '0 60px' }} className="post-figcaption">
+                    <figcaption style={{ fontSize: 11, letterSpacing: '.04em', color: 'var(--osr-muted)', textAlign: 'center', marginTop: 14, padding: '0 60px' }} className="post-figcaption">
                       {s.caption}
                     </figcaption>
                   )}
@@ -218,7 +218,7 @@ export default async function JournalPost({ params }) {
 
           {/* Back link */}
           <div style={{ marginTop: 72 }}>
-            <Link href="/journal" style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--taupe)', textDecoration: 'none', borderBottom: '1px solid var(--warm)', paddingBottom: 4 }} className="back-link">
+            <Link href="/journal" style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--osr-muted)', textDecoration: 'none', borderBottom: '1px solid var(--warm)', paddingBottom: 4 }} className="back-link">
               ← Back to Journal
             </Link>
           </div>
@@ -226,7 +226,7 @@ export default async function JournalPost({ params }) {
       </div>
 
       <style dangerouslySetInnerHTML={{ __html: `
-        .back-link:hover { color: var(--gold) !important; border-bottom-color: var(--gold) !important; }
+        .back-link:hover { color: var(--osr-gold) !important; border-bottom-color: var(--osr-gold) !important; }
         .post-shopping { border-top: 1px solid var(--sand); margin-top: 56px; padding-top: 40px; }
         .post-shopping h2 { font-size: 28px; line-height: 1.2; margin-bottom: 20px; scroll-margin-top: 100px; }
         .post-shopping p { font-size: 15px; line-height: 1.9; color: var(--deep); margin-bottom: 12px; }

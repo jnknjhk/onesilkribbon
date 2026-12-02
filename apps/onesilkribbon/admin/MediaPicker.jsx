@@ -88,7 +88,8 @@ export default function MediaPicker({ open, onClose, multiple = false, namespace
                 {items.map(item => {
                   const on = picked.some(p => p.id === item.id)
                   return (
-                    <button key={item.id} type="button" className={cx(s.pickTile, on && s.pickTileOn)} onClick={() => toggle(item)} title={item.filename || ''}>
+                    <button key={item.id} type="button" className={cx(s.pickTile, on && s.pickTileOn)} onClick={() => toggle(item)} title={item.filename || ''}
+                      aria-pressed={multiple ? on : undefined}>
                       <img src={item.url} alt={item.filename || ''} loading="lazy" />
                       {on && <span className={s.pickCheck}><Icon name="check" size={14} strokeWidth={3} /></span>}
                     </button>

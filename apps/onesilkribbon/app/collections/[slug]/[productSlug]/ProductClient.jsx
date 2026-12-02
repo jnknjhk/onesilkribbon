@@ -1,6 +1,6 @@
 'use client'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import NextImage from 'next/image'
 import { useRouter } from 'next/navigation'
@@ -48,13 +48,55 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
   // Derive immediately: an effect leaves a render where the chosen option and
   // the SKU sent to the basket disagree.
   const selectedSku = matchSku(product, skus, selectedAttrs, initialSku)
-  const attributeOptions = productOptionGroups(product, skus)
+  const attributeOptions = useMemo(() => productOptionGroups(product, skus), [product, skus])
   const selectionComplete = selectionIsComplete(attributeOptions, selectedAttrs)
   useProductAnalytics(product, selectionComplete ? selectedSku : null)
   const addedTimer = useRef(null)
   const thumbnailStrip = useRef(null)
+  const [galleryTouched, setGalleryTouched] = useState(false)
   useEffect(() => () => clearTimeout(addedTimer.current), [])
-  const { addItem, items: basketItems } = useCart()
+  const addItem = useCart(state => state.addItem)
+  const basketItems = useCart(state => state.items)
+
+  // ── 图片优先级：SKU图片 > 属性选项图片 > 产品主图 ──────────────────────
+  // 注意：直接用 selectedAttrs 计算，不依赖异步更新的 selectedSku
+  const images = useMemo(() => {
+    const productImages = Array.isArray(product?.images) ? product.images : []
+    const attrConfig = product?.attribute_config || []
+    let next = productImages
+
+    // 按顺序找 attribute_config 里当前选中值有图的属性
+    let attrImage = null
+    for (const attr of attrConfig) {
+      const selectedVal = selectedAttrs[attr.name]
+      if (!selectedVal) continue
+      const opt = (attr.options || []).find(o => {
+        const val = typeof o === 'object' ? o.value : o
+        return val === selectedVal
+      })
+      if (opt && typeof opt === 'object' && opt.image && opt.image.trim()) {
+        attrImage = opt.image
+        break
+      }
+    }
+
+    if (attrImage) {
+      next = [attrImage, ...productImages.filter(img => img !== attrImage)]
+    }
+    if (Array.isArray(selectedSku?.images) && selectedSku.images.length) next = selectedSku.images
+    return next
+  }, [product, selectedAttrs, selectedSku])
+  const minPrice = useMemo(
+    () => (skus.length > 0 ? Math.min(...skus.map(s => safeNum(s.price_gbp)).filter(p => p > 0)) : 0),
+    [skus],
+  )
+  const optionRows = useMemo(() => selectedOptionRows(product, selectedSku), [product, selectedSku])
+  const specificationRows = useMemo(
+    () => (Array.isArray(product?.specifications)
+      ? product.specifications.filter(s => s.key?.trim() && s.value?.toString().trim())
+      : []),
+    [product],
+  )
 
   // Move only the thumbnail strip; scrolling the document here would pull a
   // mobile customer away from the photo or the selected product options.
@@ -101,36 +143,9 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
     </div>
   )
 
-  const productImages = Array.isArray(product.images) ? product.images : []
-  const attrConfig = product.attribute_config || []
-
-  // ── 图片优先级：SKU图片 > 属性选项图片 > 产品主图 ──────────────────────
-  // 注意：直接用 selectedAttrs 计算，不依赖异步更新的 selectedSku
-  let images = productImages
-
-  // 按顺序找 attribute_config 里当前选中值有图的属性
-  let attrImage = null
-  for (const attr of attrConfig) {
-    const selectedVal = selectedAttrs[attr.name]
-    if (!selectedVal) continue
-    const opt = (attr.options || []).find(o => {
-      const val = typeof o === 'object' ? o.value : o
-      return val === selectedVal
-    })
-    if (opt && typeof opt === 'object' && opt.image && opt.image.trim()) {
-      attrImage = opt.image
-      break
-    }
-  }
-
-  if (attrImage) {
-    images = [attrImage, ...productImages.filter(img => img !== attrImage)]
-  }
-  if (Array.isArray(selectedSku?.images) && selectedSku.images.length) images = selectedSku.images
   const collectionSlug = safe(product.collection)
   const collectionName = collectionSlug.replace(/-/g, ' ')
   const price = selectedSku ? safeNum(selectedSku.price_gbp) : 0
-  const minPrice = skus.length > 0 ? Math.min(...skus.map(s => safeNum(s.price_gbp)).filter(p => p > 0)) : 0
   const stockQty = selectedSku ? safeNum(selectedSku.stock_qty) : 0
   const inStock = stockQty > 0
   const inBasket = basketItems?.find(item => item.skuId === selectedSku?.id)?.qty || 0
@@ -138,7 +153,6 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
   const orderQty = Math.min(qty, Math.max(1, availableQty))
   const hasSelected = !!selectedSku
 
-  const optionRows = selectedOptionRows(product, selectedSku)
   const canPurchase = hasSelected && selectionComplete && availableQty > 0
   const ribbonProduct = ['fine-silk-ribbons', 'hand-frayed-silk-ribbons', 'vintage-inspired-ribbons'].includes(collectionSlug)
   const activeColour = colours.find(colour => colour.id === product.id)
@@ -147,6 +161,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
   const selectedFinish = activeSpoolSize && selectionComplete && selectedSku ? merchantVariantAttributes(product, selectedSku).color : undefined
 
   const handleAttrChange = (attrName, value) => {
+    setGalleryTouched(true)
     setSelectedAttrs(prev => ({ ...prev, [attrName]: value }))
     setImgIdx(0)  // 切换颜色时重置到第一张图
   }
@@ -189,7 +204,10 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
     router.push('/checkout')
   }
 
-  const navImg = (d) => setImgIdx(i => (i + d + images.length) % images.length)
+  const navImg = (d) => {
+    setGalleryTouched(true)
+    setImgIdx(i => (i + d + images.length) % images.length)
+  }
 
   return (
     <>
@@ -213,14 +231,15 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
           {/* LEFT: gallery */}
           <div>
-            <div style={{ position: 'relative', width: '100%', aspectRatio: '1/1', overflow: 'hidden', background: 'var(--sand)', cursor: 'zoom-in' }} className="main-wrap">
+            <div style={{ position: 'relative', width: '100%', aspectRatio: '1/1', overflow: 'hidden', background: 'var(--sand)', cursor: 'default' }} className="main-wrap">
               {(images.length > 0) ? (
                 <NextImage
                   src={images[imgIdx]} alt={imageAlt(product, imgIdx, images.length)} fill
-                  sizes="(max-width: 960px) 100vw, 50vw"
+                  sizes="(max-width: 960px) 100vw, (max-width: 1360px) 44vw, 588px"
                   style={{ objectFit: 'cover', transition: 'transform .8s cubic-bezier(.25,.46,.45,.94)' }}
                   className="main-img-hover"
-                  priority={true}
+                  preload={!galleryTouched}
+                  fetchPriority={!galleryTouched ? 'high' : 'auto'}
                 />
               ) : (
                 <div style={{ width: '100%', height: '100%', background: 'linear-gradient(160deg,#E8DDD0,#C4A882)' }} />
@@ -238,13 +257,11 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             {images.length > 1 && (
               <div ref={thumbnailStrip} className="product-thumbnails" style={{ display: 'flex', gap: 8, marginTop: 12, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                 {images.map((img, i) => (
-                  <button key={i} aria-label={`Show product photo ${i + 1}`} aria-pressed={imgIdx === i} onClick={() => setImgIdx(i)} style={{
+                  <button key={i} aria-label={`Show product photo ${i + 1}`} aria-pressed={imgIdx === i} onClick={() => { setGalleryTouched(true); setImgIdx(i) }} className="product-thumbnail" style={{
                     width: 60, height: 60, flexShrink: 0, padding: 0, border: 'none',
                     cursor: 'pointer', overflow: 'hidden', position: 'relative',
-                    opacity: imgIdx === i ? 1 : 0.38, transition: 'opacity .3s',
-                    outline: imgIdx === i ? '2px solid var(--gold)' : 'none', outlineOffset: -2,
                   }}>
-                    <NextImage src={img} alt={imageAlt(product, i, images.length)} fill sizes="80px" style={{ objectFit: 'cover' }} loading="lazy" />
+                    <NextImage src={img} alt={imageAlt(product, i, images.length)} fill sizes="60px" style={{ objectFit: 'cover' }} loading="lazy" />
                   </button>
                 ))}
               </div>
@@ -319,9 +336,9 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                     onChange={e => handleAttrChange(attr.name, e.target.value === '__placeholder__' ? '' : e.target.value)}
                     style={{
                       width: '100%', padding: '14px 40px 14px 16px',
-                      border: '1px solid var(--warm)', background: 'var(--cream)',
+                      background: 'var(--cream)',
                       fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--ink)',
-                      outline: 'none', cursor: 'pointer', appearance: 'none',
+                      cursor: 'pointer', appearance: 'none',
                       WebkitAppearance: 'none', borderRadius: 0,
                     }}
                   >
@@ -364,27 +381,27 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             {/* Qty + Add to Basket */}
             <div className="product-buy-controls" style={{ display: 'flex', height: 50 }}>
               <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--warm)', borderRight: 'none' }}>
-                <button aria-label="Decrease quantity" disabled={orderQty <= 1} onClick={() => setQty(orderQty - 1)} style={{ width: 44, height: '100%', background: 'none', border: 'none', fontSize: 18, color: 'var(--ink)', cursor: 'pointer' }}>−</button>
+                <button aria-label="Decrease quantity" disabled={orderQty <= 1} onClick={() => setQty(orderQty - 1)} className="qty-step" style={{ width: 44, height: '100%', border: 'none', fontSize: 18, color: 'var(--ink)' }}>−</button>
                 <span style={{ width: 32, textAlign: 'center', fontSize: 13 }}>{orderQty}</span>
-                <button aria-label="Increase quantity" disabled={!canPurchase || orderQty >= availableQty} onClick={() => setQty(orderQty + 1)} style={{ width: 44, height: '100%', background: 'none', border: 'none', fontSize: 18, color: 'var(--ink)', cursor: 'pointer' }}>+</button>
+                <button aria-label="Increase quantity" disabled={!canPurchase || orderQty >= availableQty} onClick={() => setQty(orderQty + 1)} className="qty-step" style={{ width: 44, height: '100%', border: 'none', fontSize: 18, color: 'var(--ink)' }}>+</button>
               </div>
-              <button onClick={handleAdd} disabled={!canPurchase} style={{
-                flex: 1, background: added ? 'var(--gold)' : 'var(--ink)', color: '#fff', border: 'none',
+              <button onClick={handleAdd} disabled={!canPurchase} className="product-add" style={{
+                flex: 1, background: added ? 'var(--osr-gold)' : 'var(--ink)', color: '#fff', border: 'none',
                 fontFamily: 'var(--font-body)', fontSize: 9, letterSpacing: '.3em', textTransform: 'uppercase',
                 cursor: canPurchase ? 'pointer' : 'not-allowed',
-                opacity: !canPurchase ? 0.5 : 1, transition: 'background .28s',
+                opacity: !canPurchase ? 0.5 : 1,
               }}>
                 {added ? '✓  Added to Basket' : !hasSelected || !selectionComplete ? 'Please Select Options' : !inStock ? 'Sold Out' : !availableQty ? 'All Available Stock in Basket' : 'Add to Basket'}
               </button>
             </div>
 
             {/* Buy Now 按钮 */}
-            <button onClick={handleBuyNow} disabled={!canPurchase || buyingNow} style={{
+            <button onClick={handleBuyNow} disabled={!canPurchase || buyingNow} className="product-buy" style={{
               width: '100%', height: 50, marginTop: 10,
-              background: 'var(--gold)', color: '#fff', border: 'none',
+              background: 'var(--osr-gold)', color: '#fff', border: 'none',
               fontFamily: 'var(--font-body)', fontSize: 9, letterSpacing: '.3em', textTransform: 'uppercase',
               cursor: canPurchase && !buyingNow ? 'pointer' : 'not-allowed',
-              opacity: !canPurchase ? 0.5 : 1, transition: 'background .28s',
+              opacity: !canPurchase ? 0.5 : 1,
             }}>
               {buyingNow ? 'Redirecting…' : !hasSelected || !selectionComplete ? 'Please Select Options' : 'Buy Now'}
             </button>
@@ -413,7 +430,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
           <div style={{ maxWidth: 860, margin: '0 auto' }}>
             <div className="product-detail-tabs" style={{ display: 'flex', justifyContent: 'center', borderBottom: '1px solid var(--sand)', marginBottom: 56 }}>
               {[['description', 'Description'], ['care', 'Care'], ['shipping', 'Delivery']].map(([id, label]) => (
-                <button key={id} onClick={() => setTab(id)} style={{
+                <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id} style={{
                   background: 'none', border: 'none', padding: '18px 0', margin: '0 24px',
                   fontFamily: 'var(--font-body)', fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase',
                   color: tab === id ? 'var(--ink)' : 'var(--taupe)', cursor: 'pointer',
@@ -434,16 +451,13 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                   )}
                 </div>
                 <div>
-                  {(Array.isArray(product.specifications)
-                    ? product.specifications.filter(s => s.key?.trim() && s.value?.toString().trim())
-                    : []
-                  ).map((spec, i) => (
+                  {specificationRows.map((spec, i) => (
                     <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '13px 0', borderBottom: '1px solid var(--sand)', fontSize: 12 }}>
                       <span style={{ fontSize: 9, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--taupe)' }}>{spec.key}</span>
                       <span style={{ color: 'var(--ink)', textAlign: 'right', maxWidth: 200, lineHeight: 1.6 }}>{spec.value}</span>
                     </div>
                   ))}
-                  {(!Array.isArray(product.specifications) || product.specifications.filter(s => s.key?.trim() && s.value?.toString().trim()).length === 0) && (
+                  {specificationRows.length === 0 && (
                     <p style={{ fontSize: 12, color: 'var(--warm)', fontStyle: 'italic' }}>No specifications listed.</p>
                   )}
                 </div>
@@ -502,7 +516,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             <div style={{ aspectRatio: '1/1', overflow: 'hidden', position: 'relative' }}>
               {images.length > 0 && (
                 <NextImage src={images[images.length > 1 ? 1 : 0]} alt={imageAlt(product, images.length > 1 ? 1 : 0, images.length)}
-                  fill sizes="(max-width: 600px) 50vw, 25vw"
+                  fill sizes="(max-width: 960px) 100vw, (max-width: 1360px) 42vw, 570px"
                   style={{ objectFit: 'cover' }} loading="lazy" />
               )}
             </div>
@@ -535,7 +549,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                   <Link key={p.id} href={`/collections/${collectionSlug}/${p.slug}`} style={{ textDecoration: 'none' }}>
                     <div style={{ aspectRatio: '1/1', background: 'var(--sand)', marginBottom: 14, overflow: 'hidden', position: 'relative' }}>
                       {Array.isArray(p.images) && p.images[0] && (
-                        <NextImage src={p.images[0]} alt={imageAlt(p)} fill sizes="(max-width: 768px) 50vw, 25vw" style={{ objectFit: 'cover' }} loading="lazy" />
+                        <NextImage src={p.images[0]} alt={imageAlt(p)} fill sizes="(max-width: 768px) 50vw, (max-width: 1120px) 25vw, 280px" style={{ objectFit: 'cover' }} loading="lazy" />
                       )}
                     </div>
                     <p style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 400, color: 'var(--ink)', marginBottom: 4 }}>{safe(p.name)}</p>
@@ -574,6 +588,24 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
         .purchase-delivery h2 { font-family: var(--font-body); font-size: 12px; font-weight: 500; letter-spacing: .08em; margin-bottom: 12px; }
         .purchase-delivery p { font-size: 13px; font-weight: 400; line-height: 1.8; color: var(--deep); margin-top: 8px; }
         .purchase-delivery button { min-height: 44px; padding: 8px 12px; margin-top: 8px; cursor: pointer; }
+        .zone1 select { border: 1px solid var(--warm); }
+        .zone1 select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+        .qty-step { background: none; cursor: pointer; transition: background .2s, opacity .2s; }
+        .qty-step:active:not(:disabled) { background: var(--sand); }
+        .qty-step:disabled { opacity: .4; cursor: not-allowed; }
+        .product-add, .product-buy { transition: background .28s, filter .2s, transform .1s; }
+        .product-add:focus-visible, .product-buy:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+        .product-add:active:not(:disabled), .product-buy:active:not(:disabled) { transform: translateY(1px); }
+        .product-thumbnail { opacity: .38; transition: opacity .3s, box-shadow .3s; }
+        .product-thumbnail[aria-pressed="true"] { opacity: 1; }
+        .product-thumbnail[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--gold); pointer-events: none; }
+        .product-thumbnail:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; opacity: 1; }
+        @media (hover: hover) {
+          .zone1 select:hover { border-color: var(--ink); }
+          .qty-step:hover:not(:disabled) { background: var(--sand); }
+          .product-add:hover:not(:disabled), .product-buy:hover:not(:disabled) { filter: brightness(.92); }
+          .product-thumbnail:hover { opacity: 1; filter: brightness(.96); }
+        }
         .main-wrap:hover .main-img-hover { transform: scale(1.04); }
         .product-guide-links { max-width: 980px; margin: 0 auto; padding: 32px var(--page-padding); display: flex; flex-wrap: wrap; gap: 8px 28px; }
         .product-guide-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--deep); font-size: 14px; line-height: 1.6; text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
@@ -591,6 +623,11 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
         .product-title { overflow-wrap: anywhere; }
         .product-thumbnails { position: relative; overscroll-behavior-x: contain; }
         @media (hover: none) { .main-wrap:hover .main-img-hover { transform: none; } }
+        @media (prefers-reduced-motion: reduce) {
+          .main-wrap .main-img-hover { transition: none !important; }
+          .main-wrap:hover .main-img-hover { transform: none; }
+          .product-thumbnail, .qty-step, .product-add, .product-buy { transition: none; }
+        }
         @media (max-width: 600px) {
           .zone1 { padding: 24px 20px 40px !important; gap: 28px !important; }
           .product-title { font-size: 28px !important; line-height: 1.2 !important; margin-bottom: 20px !important; }

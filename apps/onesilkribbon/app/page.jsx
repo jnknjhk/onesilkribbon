@@ -75,20 +75,21 @@ export default async function HomePage() {
     }
   }
 
+  const summaryById = new Map(products.map(product => [product.id, productSummary(product)]))
   const bySlug = new Map(products.map(product => [product.slug, product]))
 
   const collectionStats = {}
   for (const slug of COLLECTION_SLUGS) {
     const items = products.filter(product => product.collection === slug)
     const prices = items
-      .map(product => productSummary(product).minPrice)
+      .map(product => summaryById.get(product.id).minPrice)
       .filter(price => price > 0)
     collectionStats[slug] = {
       slug,
       count: items.length,
       image: imgMap[`home_col_${slug}`] || firstImage(items[0]) || null,
       minPrice: prices.length ? Math.min(...prices) : 0,
-      skuCount: items.reduce((total, product) => total + (skusByProduct.get(product.id)?.length || 0), 0),
+      skuCount: items.reduce((total, product) => total + summaryById.get(product.id).skuCount, 0),
     }
   }
 
@@ -109,7 +110,7 @@ export default async function HomePage() {
     if (cabinetProducts.length >= 4) break
     if (!cabinetProducts.includes(product)) cabinetProducts.push(product)
   }
-  const ribbonCabinet = cabinetProducts.slice(0, 4).map(productSummary)
+  const ribbonCabinet = cabinetProducts.slice(0, 4).map(product => summaryById.get(product.id))
 
   const ribbonHouses = RIBBON_HOUSES.map(house => {
     const stats = collectionStats[house.slug]
@@ -131,7 +132,7 @@ export default async function HomePage() {
     if (studioToolProducts.length >= 3) break
     if (!studioToolProducts.includes(product)) studioToolProducts.push(product)
   }
-  const studioTools = studioToolProducts.slice(0, 3).map(productSummary)
+  const studioTools = studioToolProducts.slice(0, 3).map(product => summaryById.get(product.id))
 
   const doors = [
     {

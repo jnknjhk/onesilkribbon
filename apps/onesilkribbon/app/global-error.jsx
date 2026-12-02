@@ -14,11 +14,11 @@ export default function GlobalError({ error, reset }) {
   return (
     <html lang="en-GB">
       <body style={{ margin: 0, fontFamily: 'Georgia, serif', background: '#F7F3EE' }}>
-        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 24px' }}>
+        <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 24px' }}>
           <div style={{ textAlign: 'center', maxWidth: 420 }}>
-            <p style={{ fontSize: 22, fontStyle: 'italic', fontWeight: 300, color: '#1C1714', marginBottom: 16 }}>
+            <h1 style={{ fontSize: 22, fontStyle: 'italic', fontWeight: 300, color: '#1C1714', margin: '0 0 16px' }}>
               Something went wrong
-            </p>
+            </h1>
             <p style={{ fontSize: 14, color: '#6B6460', lineHeight: 1.8, marginBottom: 32 }}>
               We&apos;re sorry for the inconvenience. Please try again, or contact us if the problem persists.
             </p>
@@ -35,7 +35,7 @@ export default function GlobalError({ error, reset }) {
               </a>
             </div>
           </div>
-        </div>
+        </main>
       </body>
     </html>
   )

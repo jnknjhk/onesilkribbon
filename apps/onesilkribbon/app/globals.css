@@ -122,9 +122,13 @@ input, textarea, select {
   min-height: 48px;
   -webkit-tap-highlight-color: transparent;
 }
-.btn-primary:hover { background: var(--gold); }
+@media (hover: hover) {
+  .btn-primary:hover { background: #8A6A3F; }
+}
+.btn-primary:active { background: var(--deep); }
 .btn-primary:disabled {
   background: var(--warm);
+  color: var(--deep);
   cursor: not-allowed;
 }
 
@@ -144,7 +148,10 @@ input, textarea, select {
   min-height: 48px;
   -webkit-tap-highlight-color: transparent;
 }
-.btn-secondary:hover { border-color: var(--ink); }
+@media (hover: hover) {
+  .btn-secondary:hover { border-color: var(--ink); }
+}
+.btn-secondary:active { background: var(--mist); }
 
 .btn-text {
   display: inline-flex;
@@ -164,7 +171,9 @@ input, textarea, select {
   background: var(--gold);
   transition: width var(--transition);
 }
-.btn-text:hover .line { width: 60px; }
+@media (hover: hover) {
+  .btn-text:hover .line { width: 60px; }
+}
 
 /* ── FORM INPUTS ── */
 .input {
@@ -181,6 +190,10 @@ input, textarea, select {
   min-height: 48px;
 }
 .input:focus { border-color: var(--gold); }
+@media (hover: hover) {
+  .input:hover:not(:focus) { border-color: var(--taupe); }
+}
+.input:disabled { opacity: .5; cursor: not-allowed; }
 .input::placeholder { color: var(--taupe); }
 
 @media (min-width: 768px) {
@@ -287,11 +300,160 @@ input, textarea, select {
 }
 
 :where(a, button, input, select, textarea):focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--osr-gold);
   outline-offset: 3px;
+}
+
+.osr-footer :where(a, button):focus-visible,
+.cookie-banner :where(a, button):focus-visible {
+  outline-color: #fbf7f0;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .cart-drawer, .hero-slide, .hero-anim, .hero-in { transition-duration: .01ms !important; animation: none !important; }
+}
+
+/* ═══════════════════════════════════
+   ACCOUNT & LOGIN
+   ═══════════════════════════════════ */
+
+.account-input {
+  border: 1px solid var(--sand);
+  background: #fff;
+  color: var(--ink);
+  min-width: 0;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+.account-input:focus { border-color: var(--gold); }
+.account-input:focus-visible { border-color: var(--gold); outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (hover: hover) {
+  .account-input:hover:not(:disabled):not(:focus) { border-color: var(--warm); }
+}
+.account-input:disabled {
+  background: var(--mist);
+  color: var(--taupe);
+  cursor: not-allowed;
+}
+
+.account-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.account-btn--primary { background: var(--osr-gold); color: #fff; }
+@media (hover: hover) {
+  .account-btn--primary:hover:not(:disabled) { background: var(--deep); }
+}
+.account-btn--primary:active:not(:disabled) { background: var(--ink); }
+.account-btn--primary:disabled { background: var(--warm); color: var(--deep); cursor: not-allowed; }
+.account-btn--ghost { background: none; border: 1px solid var(--sand); color: var(--osr-muted); }
+@media (hover: hover) {
+  .account-btn--ghost:hover:not(:disabled) { border-color: var(--warm); color: var(--ink); }
+}
+.account-btn--ghost:active:not(:disabled) { background: var(--mist); }
+.account-btn--ghost:disabled { opacity: .55; cursor: not-allowed; }
+
+.account-action {
+  background: none;
+  border: 1px solid var(--sand);
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+@media (hover: hover) {
+  .account-action:hover:not(:disabled) { border-color: var(--warm); background: var(--mist); }
+  .account-action--danger:hover:not(:disabled) { border-color: #FCA5A5; background: #FEF2F2; }
+}
+.account-action:active:not(:disabled) { background: var(--mist); }
+.account-action--danger:active:not(:disabled) { background: #FEF2F2; }
+.account-action:disabled { opacity: .55; cursor: not-allowed; }
+
+.account-nav-link { background: transparent; color: var(--deep); }
+.account-nav-link.is-active { background: rgba(184, 155, 106, 0.08); color: var(--osr-gold); }
+@media (hover: hover) {
+  .account-nav-link:not(.is-active):hover { background: var(--mist); color: var(--ink); }
+}
+.account-nav-link:not(.is-active):active { background: var(--sand); color: var(--ink); }
+
+.account-signout {
+  background: none;
+  border: 1px solid var(--sand);
+  color: var(--osr-muted);
+}
+@media (hover: hover) {
+  .account-signout:hover { border-color: var(--warm); color: var(--ink); }
+}
+.account-signout:active { border-color: var(--warm); color: var(--ink); background: var(--mist); }
+
+.account-card-link {
+  background: #fff;
+  border: 1px solid var(--sand);
+  transition: border-color 0.2s, background 0.2s;
+}
+@media (hover: hover) {
+  .account-card-link:hover { border-color: var(--gold); }
+}
+.account-card-link:active { background: var(--mist); }
+
+.account-order-link { transition: background 0.15s; }
+@media (hover: hover) {
+  .account-order-link:hover { background: var(--mist); }
+}
+.account-order-link:active { background: var(--mist); }
+
+.account-filter {
+  border: 1px solid var(--sand);
+  background: transparent;
+  color: var(--osr-muted);
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.account-filter.is-active { border-color: var(--osr-gold); background: var(--osr-gold); color: #fff; }
+@media (hover: hover) {
+  .account-filter:not(.is-active):hover { border-color: var(--gold); background: var(--mist); color: var(--ink); }
+}
+.account-filter:active { border-color: var(--gold); background: var(--sand); color: var(--ink); }
+.account-filter.is-active:active { background: var(--osr-gold); color: #fff; }
+
+.account-oauth-btn {
+  background: #fff;
+  border: 1px solid var(--warm);
+  transition: background 0.2s, border-color 0.2s;
+}
+@media (hover: hover) {
+  .account-oauth-btn:hover { border-color: var(--gold); background: var(--mist); }
+}
+.account-oauth-btn:active { border-color: var(--gold); background: var(--sand); }
+
+.account-text-link { color: var(--osr-muted); transition: color 0.2s; }
+@media (hover: hover) {
+  .account-text-link:hover { color: var(--ink); }
+}
+.account-text-link:active { color: var(--ink); }
+
+.account-link-btn { color: var(--osr-gold); transition: color 0.2s; }
+@media (hover: hover) {
+  .account-link-btn:hover { color: #8A6A3F; }
+}
+.account-link-btn:active { color: var(--ink); }
+
+.account-icon-btn { color: var(--taupe); transition: color 0.2s; }
+@media (hover: hover) {
+  .account-icon-btn:hover { color: var(--ink); }
+}
+.account-icon-btn:active { color: var(--ink); }
+
+.account-spinner { flex-shrink: 0; }
+
+.account-progress-line { transition: width 0.6s ease; }
+
+@media (max-width: 480px) {
+  .address-actions { width: 100%; }
+  .address-actions .account-action { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-spinner { animation: none !important; }
+  .account-progress-line, .account-progress-dot { transition: none !important; }
 }

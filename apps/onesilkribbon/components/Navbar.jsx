@@ -29,6 +29,8 @@ export function Navbar({ fabricAvailable = false } = {}) {
   const megaRef = useRef(null)
   const shopTriggerRef = useRef(null)
   const shopWasOpen = useRef(false)
+  const shopRestoreFocus = useRef(true)
+  const shopOpenRef = useRef(false)
   const pathname = usePathname()
   const router = useRouter()
 
@@ -110,10 +112,12 @@ export function Navbar({ fabricAvailable = false } = {}) {
   }, [menuOpen, searchOpen, cartOpen])
 
   useEffect(() => {
+    shopOpenRef.current = shopOpen
     if (!shopOpen) {
       if (!shopWasOpen.current) return
       shopWasOpen.current = false
-      shopTriggerRef.current?.focus({ preventScroll: true })
+      if (shopRestoreFocus.current) shopTriggerRef.current?.focus({ preventScroll: true })
+      shopRestoreFocus.current = true
       return
     }
     shopWasOpen.current = true
@@ -137,10 +141,6 @@ export function Navbar({ fabricAvailable = false } = {}) {
   }, [closeAll])
 
   useEffect(() => {
-    if (searchOpen && searchInputRef.current) {
-      const timer = setTimeout(() => searchInputRef.current?.focus(), 100)
-      return () => clearTimeout(timer)
-    }
     if (!searchOpen) {
       setSearchQuery('')
       setSearchResults([])
@@ -207,6 +207,22 @@ export function Navbar({ fabricAvailable = false } = {}) {
   const handleSearchClick = (collection, slug) => {
     setSearchOpen(false)
     router.push(`/collections/${collection}/${slug}`)
+  }
+
+  // Close the desktop Shop menu when focus leaves the header overlay.
+  // The deferral lets Escape and link-click closes finish first, so their
+  // existing focus-return behaviour is preserved.
+  const handleMegaBlur = event => {
+    const next = event.relatedTarget
+    if (next && (megaRef.current?.contains(next) || navRef.current?.contains(next))) return
+    window.setTimeout(() => {
+      if (!megaRef.current?.classList.contains('is-open')) return
+      if (!shopOpenRef.current) return
+      const active = document.activeElement
+      if (active && (megaRef.current?.contains(active) || navRef.current?.contains(active))) return
+      shopRestoreFocus.current = false
+      setShopOpen(false)
+    }, 0)
   }
 
   const handleSignOut = async () => {
@@ -405,6 +421,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
         aria-label="Shop menu"
         inert={!shopOpen}
         aria-hidden={!shopOpen}
+        onBlur={handleMegaBlur}
       >
         <div className={`osr-mega-inner ${groups.length > 3 ? 'has-fabric' : ''}`}>
           {groups.map(group => (

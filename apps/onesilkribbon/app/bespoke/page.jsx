@@ -40,8 +40,8 @@ export default function Bespoke() {
 
         {/* Hero */}
         <div style={{ borderBottom: '1px solid var(--sand)', padding: '80px 60px 48px', maxWidth: 1360, margin: '0 auto' }}>
-          <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--gold)', marginBottom: 16 }}>Trade & Custom</p>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 56, fontWeight: 300, lineHeight: 1.08, color: 'var(--ink)' }}>
+          <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>Trade & Custom</p>
+          <h1 className="bespoke-h1" style={{ fontFamily: 'var(--font-display)', fontSize: 56, fontWeight: 300, lineHeight: 1.08, color: 'var(--ink)' }}>
             Bespoke &amp; <em>Wholesale.</em>
           </h1>
         </div>
@@ -51,16 +51,16 @@ export default function Bespoke() {
 
           {/* Left — info */}
           <div>
-            <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--taupe)', marginBottom: 20 }}>
+            <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 20 }}>
               We welcome enquiries for bespoke commissions — weddings, special occasions, editorial shoots and gifting — as well as wholesale and trade accounts for florists, stylists, boutiques and brands.
             </p>
-            <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--taupe)', marginBottom: 40 }}>
+            <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 40 }}>
               Tell us what you&apos;re looking for and we will be in touch within a few working days with pricing and timeline.
             </p>
 
             {specs.map(({ label, value }) => (
               <div key={label} style={{ display: 'flex', justifyContent: 'space-between', padding: '14px 0', borderBottom: '1px solid var(--sand)', fontSize: 12 }}>
-                <span style={{ fontSize: 9, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--taupe)' }}>{label}</span>
+                <span style={{ fontSize: 9, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}>{label}</span>
                 <span style={{ color: 'var(--ink)', textAlign: 'right', maxWidth: 260, lineHeight: 1.7 }}>{value}</span>
               </div>
             ))}
@@ -68,7 +68,7 @@ export default function Bespoke() {
 
           {/* Right — form */}
           <div>
-            <p style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--taupe)', marginBottom: 28 }}>
+            <p style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--osr-muted)', marginBottom: 28 }}>
               Enquiry
             </p>
 
@@ -77,15 +77,15 @@ export default function Bespoke() {
               { name: 'email', label: 'Email Address', placeholder: 'jane@example.com' },
             ].map(({ name, label, placeholder }) => (
               <div key={name} style={{ marginBottom: 18 }}>
-                <label className="input-label">{label}</label>
-                <input name={name} value={form[name]} onChange={handleChange} placeholder={placeholder}
+                <label className="input-label" htmlFor={`bespoke-${name}`}>{label}</label>
+                <input id={`bespoke-${name}`} name={name} value={form[name]} onChange={handleChange} placeholder={placeholder}
                   className="input" style={{ fontFamily: 'var(--font-body)' }} />
               </div>
             ))}
 
             <div style={{ marginBottom: 28 }}>
-              <label className="input-label">Your Requirements</label>
-              <textarea name="message" value={form.message} onChange={handleChange}
+              <label className="input-label" htmlFor="bespoke-message">Your Requirements</label>
+              <textarea id="bespoke-message" name="message" value={form.message} onChange={handleChange}
                 placeholder="Tell us what you're looking for"
                 className="input" style={{ minHeight: 100, fontFamily: 'var(--font-body)', resize: 'vertical' }} />
             </div>
@@ -103,9 +103,9 @@ export default function Bespoke() {
             </button>
 
             {sent === 'done' && (
-              <p style={{ fontSize: 11, color: 'var(--taupe)', marginTop: 12, lineHeight: 1.8 }}>
+              <p role="status" style={{ fontSize: 11, color: 'var(--osr-muted)', marginTop: 12, lineHeight: 1.8 }}>
                 We&apos;ve received your enquiry and sent a confirmation to your email. If you don&apos;t see it, feel free to reach us directly at{' '}
-                <a href="mailto:song@onesilkribbon.com" style={{ color: 'var(--gold)' }}>song@onesilkribbon.com</a>.
+                <a href="mailto:song@onesilkribbon.com" style={{ color: 'var(--osr-gold)' }}>song@onesilkribbon.com</a>.
               </p>
             )}
           </div>
@@ -115,7 +115,7 @@ export default function Bespoke() {
       <style dangerouslySetInnerHTML={{ __html: `
         @media(max-width: 900px) {
           .bespoke-grid { grid-template-columns: 1fr !important; padding: 48px 24px 80px !important; gap: 48px !important; }
-          h1 { font-size: 36px !important; }
+          .bespoke-h1 { font-size: 36px !important; }
         }
       ` }} />
     </>

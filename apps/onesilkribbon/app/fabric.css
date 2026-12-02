@@ -43,9 +43,11 @@
   transition: background 0.3s ease, border-color 0.3s ease;
 }
 
-.fabric-way-card:hover {
-  background: var(--osr-paper-3);
-  border-color: var(--osr-berry);
+@media (hover: hover) {
+  .fabric-way-card:hover {
+    background: var(--osr-paper-3);
+    border-color: var(--osr-berry);
+  }
 }
 
 .fabric-way-card span {
@@ -120,8 +122,10 @@
   transition: transform 0.8s ease;
 }
 
-.fabric-type-card:hover .fabric-type-media img {
-  transform: scale(1.04);
+@media (hover: hover) {
+  .fabric-type-card:hover .fabric-type-media img {
+    transform: scale(1.04);
+  }
 }
 
 .fabric-type-media .osr-badge {
@@ -161,8 +165,10 @@
   transition: background 0.3s ease;
 }
 
-.fabric-use-card:hover {
-  background: rgba(255, 255, 255, 0.35);
+@media (hover: hover) {
+  .fabric-use-card:hover {
+    background: rgba(255, 255, 255, 0.35);
+  }
 }
 
 .fabric-use-card > span {
@@ -306,8 +312,18 @@
   letter-spacing: 0.02em;
 }
 
-.fabric-chip:hover {
-  border-color: var(--osr-ink);
+@media (hover: hover) {
+  .fabric-chip:hover {
+    border-color: var(--osr-ink);
+  }
+}
+
+.fabric-chip:active {
+  background: var(--osr-paper-3);
+}
+
+.fabric-chip[aria-pressed="true"]:active {
+  background: var(--osr-berry);
 }
 
 .fabric-chip[aria-pressed="true"] {
@@ -424,8 +440,10 @@
   transition: transform 0.8s ease;
 }
 
-.fabric-card:hover .fabric-card-media img {
-  transform: scale(1.04);
+@media (hover: hover) {
+  .fabric-card:hover .fabric-card-media img {
+    transform: scale(1.04);
+  }
 }
 
 .fabric-card-media .osr-badge {
@@ -729,8 +747,14 @@
   object-fit: cover;
 }
 
-.fabric-swatch:hover {
-  border-color: var(--osr-ink);
+@media (hover: hover) {
+  .fabric-swatch:hover {
+    border-color: var(--osr-ink);
+  }
+}
+
+.fabric-swatch:active {
+  background: var(--osr-paper-2);
 }
 
 .fabric-swatch[aria-pressed="true"] {
@@ -745,6 +769,12 @@
   max-width: 340px;
   height: 50px;
   border: 1px solid var(--osr-line);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.fabric-metres:has(input[aria-invalid="true"]) {
+  border-color: var(--osr-berry);
+  box-shadow: inset 0 0 0 1px var(--osr-berry);
 }
 
 .fabric-metres button {
@@ -752,6 +782,17 @@
   border: 0;
   background: transparent;
   font-size: 18px;
+  cursor: pointer;
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+
+.fabric-metres button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.fabric-metres button:active:not(:disabled) {
+  background: var(--osr-paper-3);
 }
 
 .fabric-metres input {
@@ -763,6 +804,22 @@
   background: transparent;
   text-align: center;
   font-size: 15px;
+  transition: background 0.2s ease;
+}
+
+.fabric-metres input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .fabric-metres button:hover:not(:disabled) {
+    background: var(--osr-paper-3);
+  }
+
+  .fabric-metres input:hover:not(:disabled) {
+    background: var(--osr-paper-2);
+  }
 }
 
 .fabric-metres > span {
@@ -787,12 +844,33 @@
   border: 1px solid var(--osr-line);
   background: transparent;
   font-size: 11px;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.fabric-quick-metre:active:not(:disabled) {
+  background: var(--osr-paper-3);
+}
+
+.fabric-quick-metre:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .fabric-quick-metre:hover:not(:disabled):not([aria-pressed="true"]) {
+    border-color: var(--osr-ink);
+  }
 }
 
 .fabric-quick-metre[aria-pressed="true"] {
   border-color: var(--osr-ink);
   background: var(--osr-ink);
   color: #fbf7f0;
+}
+
+.fabric-quick-metre[aria-pressed="true"]:active:not(:disabled) {
+  background: var(--osr-ink);
 }
 
 .fabric-metres-note {
@@ -1047,17 +1125,29 @@
   .fabric-filter-options {
     flex-wrap: nowrap;
     overflow-x: auto;
-    padding-bottom: 4px;
-    scrollbar-width: none;
+    padding-bottom: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--osr-berry) transparent;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
   }
 
   .fabric-filter-options::-webkit-scrollbar {
-    display: none;
+    height: 4px;
+  }
+
+  .fabric-filter-options::-webkit-scrollbar-thumb {
+    background: var(--osr-berry);
+  }
+
+  .fabric-filter-options::-webkit-scrollbar-track {
+    background: transparent;
   }
 
   .fabric-chip {
     flex: none;
     min-height: 44px;
+    scroll-snap-align: start;
   }
 
   .fabric-active-chip,
@@ -1085,5 +1175,10 @@
   .fabric-card-media img,
   .fabric-add {
     transition: none;
+  }
+
+  .fabric-type-card:hover .fabric-type-media img,
+  .fabric-card:hover .fabric-card-media img {
+    transform: none;
   }
 }

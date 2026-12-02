@@ -37,7 +37,7 @@ export default function HalloweenArticle({ post, preview = false }) {
   const editionDate = date && Number.isFinite(date.getTime()) ? date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : ''
 
   return (
-    <main className={styles.page} id="article-top">
+    <div className={styles.page} id="article-top">
       {preview && <div className={styles.preview}>Article preview <span>·</span> One Silk Ribbon Journal</div>}
       <div className={styles.breadcrumb}><Link href="/journal">The Journal</Link><span>/</span><span>{post.category}</span></div>
       <header className={`${styles.hero} ${!post.cover_image ? styles.heroNoImage : ''}`}>
@@ -49,7 +49,7 @@ export default function HalloweenArticle({ post, preview = false }) {
           <a className={styles.readLink} href="#story">Explore the ideas <span aria-hidden="true">↓</span></a>
         </div>
         {post.cover_image && <figure className={styles.heroFigure}>
-          <div className={styles.heroImage}><Image src={post.cover_image} alt={post.title} fill priority sizes="(max-width: 760px) 100vw, 52vw" /></div>
+          <div className={styles.heroImage}><Image src={post.cover_image} alt={post.title} fill loading="eager" fetchPriority="high" sizes="(max-width: 760px) 100vw, (max-width: 1360px) 45vw, 596px" /></div>
           <figcaption><span>{post.category}</span><span>ONE SILK RIBBON JOURNAL</span></figcaption>
         </figure>}
       </header>
@@ -68,7 +68,7 @@ export default function HalloweenArticle({ post, preview = false }) {
               {section.heading && <h2>{section.heading}</h2>}
               <TextBlocks text={section.body || ''} tip={section.id === 'palette'} />
               {section.id === 'palette' && <div className={styles.swatches}>{palette.map(item => <a key={item.slug} href={`${collection}/${item.slug}`}><span style={{ background: item.colour }} /><span>{item.name}</span><span aria-hidden="true">↗</span></a>)}</div>}
-              {section.id === 'wear' && <a className={styles.broochCard} href={brooch}><div><Image src="/images/journal/halloween/pumpkin-brooch.jpg" alt="Gold silk pumpkin brooch with ribbon embroidery" fill sizes="(max-width: 500px) 100vw, 180px" /></div><span><small>HANDCRAFTED ADORNMENTS</small><strong>A little pumpkin, to keep.</strong><span>Discover the brooch <span aria-hidden="true">↗</span></span></span></a>}
+              {section.id === 'wear' && <a className={styles.broochCard} href={brooch}><div><Image src="/images/journal/halloween/pumpkin-brooch.jpg" alt="Gold silk pumpkin brooch with ribbon embroidery" fill sizes="(max-width: 760px) 120px, 180px" /></div><span><small>HANDCRAFTED ADORNMENTS</small><strong>A little pumpkin, to keep.</strong><span>Discover the brooch <span aria-hidden="true">↗</span></span></span></a>}
             </section>)}
           {post.closing && <div className={styles.closing}><TextBlocks text={post.closing} /></div>}
           <div className={styles.articleEnd}><span>ONE SILK RIBBON</span><a href="#article-top">Back to top ↑</a></div>
@@ -77,8 +77,8 @@ export default function HalloweenArticle({ post, preview = false }) {
 
       <section className={styles.shop} aria-labelledby="palette-heading">
         <div className={styles.shopHeading}><div><p className={styles.eyebrow}>BRING THE PALETTE HOME</p><h2 id="palette-heading">Three shades of <em>autumn.</em></h2></div><a href={collection}>Explore all silk ribbons <span aria-hidden="true">↗</span></a></div>
-        <div className={styles.productGrid}>{palette.map(item => <a className={styles.product} key={item.slug} href={`${collection}/${item.slug}`}><div className={styles.productImage}><Image src={`/images/journal/halloween/${item.image}.jpg`} alt={`${item.name} hand-frayed silk ribbon on a wooden spool`} fill sizes="(max-width: 600px) 100vw, 33vw" /></div><div className={styles.productTitle}><h3>{item.name}</h3><span aria-hidden="true">↗</span></div><p>{item.note}</p></a>)}</div>
+        <div className={styles.productGrid}>{palette.map(item => <a className={styles.product} key={item.slug} href={`${collection}/${item.slug}`}><div className={styles.productImage}><Image src={`/images/journal/halloween/${item.image}.jpg`} alt={`${item.name} hand-frayed silk ribbon on a wooden spool`} fill sizes="(max-width: 760px) 100vw, (max-width: 1360px) 29vw, 396px" /></div><div className={styles.productTitle}><h3>{item.name}</h3><span aria-hidden="true">↗</span></div><p>{item.note}</p></a>)}</div>
       </section>
-    </main>
+    </div>
   )
 }

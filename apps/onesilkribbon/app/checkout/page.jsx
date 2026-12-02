@@ -55,7 +55,9 @@ function CheckoutContent() {
   const paymentError = searchParams.get('payment_error')
   const paymentMessage = paymentError && (Object.hasOwn(PAYMENT_ERROR_MESSAGES, paymentError)
     ? PAYMENT_ERROR_MESSAGES[paymentError] : PAYMENT_ERROR_MESSAGES.exception)
-  const { items, getSubtotal, clearCart } = useCart()
+  const items = useCart(state => state.items)
+  const getSubtotal = useCart(state => state.getSubtotal)
+  const clearCart = useCart(state => state.clearCart)
   const { user } = useAuth()
   const subtotalValue = getSubtotal ? getSubtotal() : 0
 
@@ -147,7 +149,7 @@ function CheckoutContent() {
   if (items.length === 0) {
     return (
       <div style={{ paddingTop:160, textAlign:'center', minHeight:'70vh' }}>
-        {paymentMessage && <p role="alert" style={{ color:'#B91C1C', marginBottom:20 }}>{paymentMessage}</p>}
+        {paymentMessage && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', maxWidth:520, margin:'0 auto 20px', color:'#B91C1C', fontSize:13, lineHeight:1.6 }}>{paymentMessage}</p>}
         <h1 style={{ fontFamily:'var(--font-display)', fontSize:32, fontStyle:'italic', color:'var(--taupe)', marginBottom:32 }}>Your basket is empty</h1>
         <Link href="/collections" className="btn-primary" style={{ display:'inline-flex', width:'auto', padding:'16px 48px' }}>Continue Shopping</Link>
       </div>
@@ -369,7 +371,7 @@ function CheckoutContent() {
           <div className="checkout-steps" style={{ display:'flex', gap:32, marginBottom:48, borderBottom:'1px solid var(--sand)', paddingBottom:24 }}>
             {[['details','1. Your Details'],['payment','2. Payment']].map(([id, label]) => (
               <button type="button" key={id} disabled={step!=='payment' || id!=='details'} aria-current={step===id ? 'step' : undefined} onClick={() => { if (step==='payment' && id==='details') setStep('details') }}
-                style={{ background:'none', border:0, padding:0, minHeight:44, textAlign:'left', fontSize:11, letterSpacing:'0.2em', textTransform:'uppercase', color: step===id ? 'var(--ink)' : 'var(--taupe)', cursor: step==='payment' && id==='details' ? 'pointer' : 'default' }}>
+                style={{ background:'none', border:0, borderBottom: step===id ? '1px solid currentColor' : '1px solid transparent', padding:0, minHeight:44, textAlign:'left', fontSize:11, letterSpacing:'0.2em', textTransform:'uppercase', color: step===id ? 'var(--ink)' : 'var(--deep)', cursor: step==='payment' && id==='details' ? 'pointer' : 'default' }}>
                 {label}
               </button>
             ))}
@@ -383,7 +385,7 @@ function CheckoutContent() {
               {!user && (
                 <div className="checkout-signin" style={{ background:'var(--mist)', padding:'14px 18px', marginBottom:24, fontSize:12, color:'var(--taupe)', display:'flex', justifyContent:'space-between', alignItems:'center', gap:12, flexWrap:'wrap' }}>
                   <span>Have an account? Sign in to auto-fill your details.</span>
-                  <Link href={`/login?next=/checkout`} style={{ color:'var(--gold)', fontSize:12, letterSpacing:'.06em' }}>Sign In</Link>
+                  <Link href={`/login?next=/checkout`} className="checkout-text-link" style={{ fontSize:12, letterSpacing:'.06em' }}>Sign In</Link>
                 </div>
               )}
 
@@ -419,7 +421,7 @@ function CheckoutContent() {
                   <label htmlFor="checkout-phone" className="input-label">Phone Number</label>
                   <div style={{ display:'flex', gap:8 }}>
                     <select aria-label="Telephone country calling code" name="dialCode" autoComplete="tel-country-code" value={form.dialCode} onChange={e => handleChange('dialCode', e.target.value)}
-                      style={{ width:120, padding:'12px 10px', background:'var(--cream)', border:'1px solid var(--warm)', fontFamily:'var(--font-body)', fontSize:13, color:'var(--ink)', outline:'none', flexShrink:0 }}>
+                      style={{ width:120, padding:'12px 10px', background:'var(--cream)', border:'1px solid var(--warm)', fontFamily:'var(--font-body)', fontSize:13, color:'var(--ink)', minHeight:48, flexShrink:0 }}>
                       {DIAL_CODES.map(c => <option key={c.dialCode} value={c.dialCode}>{c.dialCode} {c.name}</option>)}
                     </select>
                     <div style={{ flex:1, minWidth:0 }}>
@@ -431,14 +433,14 @@ function CheckoutContent() {
                   </div>
                 </div>
               </div>
-              <button className="btn-primary" onClick={handleContinue} disabled={continuing || !shippingSettings}>{continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : 'Continue to Payment'}</button>
+              <button className="btn-primary" onClick={handleContinue} disabled={continuing || !shippingSettings} aria-busy={continuing}>{continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : 'Continue to Payment'}</button>
             </>
           )}
 
           {step === 'payment' && (
             <>
               <h2 ref={stepHeading} tabIndex={-1} className="checkout-step-heading" style={{ fontFamily:'var(--font-display)', fontSize:28, fontWeight:300, marginBottom:32, color:'var(--ink)' }}>Payment Method</h2>
-              <div style={{ background:'var(--mist)', padding:24, marginBottom:36, fontSize:13, color:'var(--deep)', lineHeight:1.7 }}>
+              <div className="checkout-delivery-summary" style={{ background:'var(--mist)', padding:28, marginBottom:36, fontSize:13, color:'var(--deep)', lineHeight:1.7, borderRadius:0, boxShadow:'none' }}>
                 <p style={{ fontSize:10, letterSpacing:'0.2em', textTransform:'uppercase', color:'var(--taupe)', marginBottom:8 }}>Delivering to</p>
                 <p><strong style={{ fontWeight:400 }}>{form.firstName} {form.lastName}</strong></p>
                 <p>{form.line1}{form.line2 ? `, ${form.line2}` : ''}, {form.city}{form.postcode ? `, ${form.postcode}` : ''}</p>
@@ -452,7 +454,7 @@ function CheckoutContent() {
                   { id:'paypal', label:'PayPal', sub:'Pay with your PayPal account or card', icon:'🅿' },
                   { id:'stripe', label:'Pay by Card', sub:'Visa, Mastercard, Amex, Apple Pay, Google Pay', icon:'💳' },
                 ].map(opt => (
-                  <label key={opt.id} style={{ display:'flex', alignItems:'center', gap:16, padding:20, border:`1px solid ${paymentMethod===opt.id ? 'var(--gold)' : 'var(--warm)'}`, background: paymentMethod===opt.id ? 'var(--mist)' : 'transparent', cursor:'pointer' }}>
+                  <label key={opt.id} className="checkout-payment-option" style={{ display:'flex', alignItems:'center', gap:16, border:`1px solid ${paymentMethod===opt.id ? 'var(--gold)' : 'var(--warm)'}`, background: paymentMethod===opt.id ? 'var(--mist)' : 'transparent', cursor:'pointer' }}>
                     <input type="radio" name="payment" value={opt.id} checked={paymentMethod===opt.id} onChange={() => setPaymentMethod(opt.id)} style={{ accentColor:'var(--gold)' }} />
                     <span style={{ fontSize:20 }}>{opt.icon}</span>
                     <div>
@@ -464,18 +466,18 @@ function CheckoutContent() {
               </div>
 
               {stockError && (
-                <div style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', marginBottom:20, fontSize:13, color:'#B91C1C', lineHeight:1.6 }}>
+                <div role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', marginBottom:20, fontSize:13, color:'#B91C1C', lineHeight:1.6 }}>
                   {stockError} Please return to your basket and adjust before continuing.
                 </div>
               )}
-              {paymentRequestError && <p role="alert" style={{ color: '#C0392B', fontSize: 13, marginBottom: 16 }}>{paymentRequestError}</p>}
-              <button className="btn-primary" onClick={handleSubmit} disabled={loading || !shippingSettings}>
+              {paymentRequestError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:13, lineHeight:1.6, marginBottom:16 }}>{paymentRequestError}</p>}
+              <button className="btn-primary" onClick={handleSubmit} disabled={loading || !shippingSettings} aria-busy={loading}>
                 {loading ? 'Processing…' : !shippingSettings ? 'Loading delivery charges…' : `Place Order · ${formatGBP(totals.total)}`}
               </button>
               <p style={{ fontSize:11, color:'var(--taupe)', textAlign:'center', marginTop:16, lineHeight:1.8 }}>
                 By placing your order you agree to our{' '}
-                <Link href="/terms" style={{ color:'var(--gold)' }}>Terms of Service</Link>{' '}and{' '}
-                <Link href="/privacy" style={{ color:'var(--gold)' }}>Privacy Policy</Link>.
+                <Link href="/terms" className="checkout-text-link">Terms of Service</Link>{' '}and{' '}
+                <Link href="/privacy" className="checkout-text-link">Privacy Policy</Link>.
               </p>
             </>
           )}
@@ -483,9 +485,9 @@ function CheckoutContent() {
 
         {/* Right: Order Summary */}
         <div id="checkout-summary" className="checkout-summary" style={{ position:'sticky', top:120 }}>
-          <div style={{ background:'var(--sand)', padding:36 }}>
-            <h3 style={{ fontFamily:'var(--font-display)', fontSize:22, fontWeight:300, marginBottom:28, color:'var(--ink)' }}>Order Summary</h3>
-            <div style={{ display:'flex', flexDirection:'column', gap:16, marginBottom:28, paddingBottom:28, borderBottom:'1px solid var(--warm)' }}>
+          <div style={{ background:'var(--sand)', padding:28, borderRadius:0, boxShadow:'none' }}>
+            <h3 style={{ fontFamily:'var(--font-display)', fontSize:22, fontWeight:300, marginBottom:24, color:'var(--ink)' }}>Order Summary</h3>
+            <div style={{ display:'flex', flexDirection:'column', gap:16, marginBottom:24, paddingBottom:24, borderBottom:'1px solid var(--warm)' }}>
               {items.map(item => (
                 <div key={item.skuId} style={{ display:'flex', gap:14 }}>
                   <div className="cart-item-img" style={{ width:52, height:52, background: item.colourHex || 'var(--warm)', position: 'relative' }}>
@@ -494,30 +496,31 @@ function CheckoutContent() {
                   </div>
                   <div style={{ flex:1 }}>
                     <p style={{ fontSize:13, color:'var(--ink)', marginBottom:4, fontFamily:'var(--font-display)', fontWeight:400 }}>{item.name}</p>
-                    <p style={{ fontSize:11, color:'var(--taupe)' }}>{fabricCartItemDescription(item)}</p>
+                    <p style={{ fontSize:11, color:'var(--deep)' }}>{fabricCartItemDescription(item)}</p>
                   </div>
-                  <p style={{ fontFamily:'var(--font-display)', fontSize:16, color:'var(--deep)' }}>{formatGBP(penceToGBP(lineSubtotalPence({
+                  <p style={{ fontFamily:'var(--font-display)', fontSize:16, color:'var(--deep)', flexShrink:0, whiteSpace:'nowrap' }}>{formatGBP(penceToGBP(lineSubtotalPence({
                     price: quote?.lineItems.find(line => line.skuId === item.skuId)?.price ?? item.price, qty: item.qty,
                   })))}</p>
                 </div>
               ))}
             </div>
 
-            <div style={{ marginBottom:20 }}>
+            <div style={{ marginBottom:24 }}>
               <div style={{ display:'flex', gap:8 }}>
-                <input type="text" aria-label="Promo code" name="coupon" value={couponCode}
+                <input type="text" id="checkout-coupon" aria-label="Promo code" name="coupon" value={couponCode}
+                  aria-invalid={!!couponError} aria-describedby={couponError ? 'checkout-coupon-error' : undefined}
                   onChange={e => { setCouponCode(e.target.value); setCouponError(''); setCoupon(null) }}
                   onKeyDown={e => e.key === 'Enter' && applyCoupon()}
                   placeholder="Promo code"
-                  style={{ flex:1, minWidth:0, minHeight:44, padding:'10px 12px', background:'var(--cream)', border:'1px solid var(--warm)', fontSize:12, fontFamily:'var(--font-body)', color:'var(--ink)', outline:'none' }} />
-                <button onClick={applyCoupon} disabled={couponLoading}
-                  style={{ minHeight:44, padding:'10px 16px', background:'var(--ink)', border:'none', color:'#fff', fontSize:11, letterSpacing:'.1em', cursor:'pointer', whiteSpace:'nowrap' }}>
+                  style={{ flex:1, minWidth:0, minHeight:48, padding:'10px 12px', background:'var(--cream)', border:'1px solid var(--warm)', borderColor: couponError ? '#C0392B' : 'var(--warm)', fontSize:12, fontFamily:'var(--font-body)', color:'var(--ink)' }} />
+                <button onClick={applyCoupon} disabled={couponLoading} className="checkout-coupon-apply" aria-busy={couponLoading}
+                  style={{ minHeight:48, minWidth:76, padding:'10px 16px', background:'var(--ink)', border:'none', color:'#fff', fontSize:11, letterSpacing:'.1em', cursor:'pointer', whiteSpace:'nowrap' }}>
                   {couponLoading ? '…' : 'Apply'}
                 </button>
               </div>
-              {couponError && <p style={{ fontSize:11, color:'#C0392B', marginTop:6 }}>{couponError}</p>}
+              {couponError && <p id="checkout-coupon-error" role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', fontSize:11, color:'#B91C1C', marginTop:8, lineHeight:1.6 }}>{couponError}</p>}
               {coupon && (
-                <p style={{ fontSize:11, color:'#2E7D32', marginTop:6 }}>
+                <p style={{ fontSize:11, color:'#1B5E20', marginTop:6 }}>
                   ✓ {coupon.description || coupon.code} applied{' '}
                   <button type="button" onClick={removeCoupon}
                     style={{ background:'none', border:0, padding:0, color:'var(--gold)', fontSize:11, textDecoration:'underline', cursor:'pointer' }}>
@@ -527,7 +530,7 @@ function CheckoutContent() {
               )}
             </div>
 
-            <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
+            <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
               <SummaryRow label="Subtotal (tax included)" value={formatGBP(totals.subtotal)} />
               {coupon && <SummaryRow label={`Promo: ${coupon.code}`} value={`-${formatGBP(totals.discount)}`} highlight />}
               <SummaryRow
@@ -536,18 +539,18 @@ function CheckoutContent() {
               />
               <div style={{ height:1, background:'var(--warm)', margin:'8px 0' }} />
               <SummaryRow label="Total" value={!shippingSettings ? 'Calculating…' : formatGBP(totals.total)} bold />
-              {shippingError && <p role="alert" style={{ color: '#C0392B', fontSize: 12, lineHeight: 1.6 }}>{shippingError}</p>}
+              {shippingError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:12, lineHeight:1.6 }}>{shippingError}</p>}
             </div>
 
             {!totals.freeShipping && shippingSettings?.freeShippingEnabled && (
-              <div style={{ marginTop:20, padding:'12px 16px', background:'var(--cream)', fontSize:11, color:'var(--taupe)' }}>
+              <div style={{ marginTop:20, padding:'12px 16px', background:'var(--cream)', fontSize:11, color:'var(--deep)' }}>
                 Add {formatGBP(totals.amountToFreeShipping)} more for free shipping
               </div>
             )}
           </div>
           <div style={{ display:'flex', justifyContent:'center', gap:32, marginTop:20 }}>
             {['🔒 Secure','↩ Returns policy applies'].map(t => (
-              <span key={t} style={{ fontSize:10, color:'var(--taupe)', letterSpacing:'0.08em' }}>{t}</span>
+              <span key={t} style={{ fontSize:10, color:'var(--deep)', letterSpacing:'0.08em' }}>{t}</span>
             ))}
           </div>
         </div>
@@ -556,24 +559,39 @@ function CheckoutContent() {
         .checkout-grid > *, .checkout-fields > * { min-width: 0; }
         .checkout-summary-link { display: none; }
         .checkout-title { font: 300 clamp(28px, 4vw, 40px) var(--font-display); margin-bottom: 20px; }
-        .checkout-edit { min-height: 44px; }
-        .checkout-step-heading { scroll-margin-top: 92px; }
-        .checkout-summary { scroll-margin-top: 88px; overflow-wrap: anywhere; }
+        .checkout-edit { min-height: 44px; transition: color .15s ease; }
+        .checkout-text-link { color: var(--deep); text-decoration: underline; text-underline-offset: 3px; }
+        .checkout-delivery-summary { min-width: 0; overflow-wrap: anywhere; }
+        .checkout-payment-option { padding: 28px; border-radius: 0; box-shadow: none; }
+        .checkout-coupon-apply { min-width: 76px; transition: background-color .2s ease, opacity .2s ease; }
+        @media (hover: hover) {
+          .checkout-edit:hover { text-decoration: underline; text-underline-offset: 3px; }
+          .checkout-coupon-apply:hover:not(:disabled) { background: var(--deep) !important; }
+        }
+        .checkout-coupon-apply:active:not(:disabled) { background: var(--ink) !important; }
+        .checkout-coupon-apply:disabled { opacity: .7; cursor: progress !important; }
+        .checkout-step-heading { scroll-margin-top: calc(var(--osr-nav-h) + 24px); }
+        .checkout-summary { scroll-margin-top: calc(var(--osr-nav-h) + 20px); overflow-wrap: anywhere; }
         .checkout-summary input { overflow-wrap: normal; }
+        @media (min-width:961px) and (max-width:1100px){
+          .checkout-grid{ padding-left:32px !important; padding-right:32px !important; gap:40px !important; grid-template-columns:minmax(0,1fr) 340px !important; }
+        }
         @media(max-width:960px){
           .checkout-grid{grid-template-columns:minmax(0,1fr) !important;gap:40px !important}
           .checkout-summary { position: static !important; }
           .checkout-summary-link { display: flex; align-items: center; min-height: 44px; margin-bottom: 20px; font-size: 13px; color: var(--deep); text-decoration: underline; text-underline-offset: 4px; }
         }
         @media(max-width:600px){
-          .checkout-page { padding-top: 76px !important; }
+          .checkout-page { padding-top: calc(var(--osr-nav-h) + 8px) !important; }
           .checkout-grid{padding:16px 20px 48px !important}
           .checkout-fields { grid-template-columns: minmax(0,1fr) !important; gap: 20px !important; }
           .checkout-fields > * { grid-column: 1 / -1 !important; }
           .checkout-steps { gap: 20px !important; margin-bottom: 28px !important; }
           .checkout-steps button { font-size: 10px !important; letter-spacing: .12em !important; }
           .checkout-signin a { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
-          .checkout-summary > div:first-child { padding: 24px 20px !important; }
+          .checkout-summary > div:first-child { padding: 20px !important; }
+          .checkout-delivery-summary { padding: 20px !important; }
+          .checkout-payment-option { padding: 20px; }
         }
         .cart-item-img { position:relative; overflow:hidden; flex-shrink:0; }
         .cart-badge { position:absolute; top:2px; right:2px; background:var(--deep); color:#fff; min-width:18px; padding:0 4px; height:18px; border-radius:50%; font-size:10px; display:flex; align-items:center; justify-content:center; z-index:1; }

@@ -66,7 +66,7 @@ export default function AccountLayout({ children }) {
         minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: 'var(--cream)',
       }}>
-        <div style={{ width: 24, height: 24, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+        <div className="account-spinner" style={{ width: 24, height: 24, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
         <style dangerouslySetInnerHTML={{ __html: `@keyframes spin { to { transform: rotate(360deg) } }` }} />
       </div>
     )
@@ -90,14 +90,14 @@ export default function AccountLayout({ children }) {
         margin: '0 auto',
         padding: '40px clamp(20px, 5vw, 48px)',
         display: 'grid',
-        gridTemplateColumns: '220px 1fr',
+        gridTemplateColumns: '220px minmax(0, 1fr)',
         gap: 40,
         alignItems: 'start',
       }}
         className="account-grid"
       >
         {/* ── 侧边栏 ── */}
-        <aside>
+        <aside style={{ minWidth: 0 }}>
           {/* 用户卡片 */}
           <div style={{
             background: '#fff',
@@ -128,19 +128,15 @@ export default function AccountLayout({ children }) {
               {NAV.map(({ href, label, icon }) => {
                 const active = pathname === href
                 return (
-                  <Link key={href} href={href} style={{
+                  <Link key={href} href={href} className={`account-nav-link${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined} style={{
                     display: 'flex', alignItems: 'center', gap: 10,
                     padding: '9px 10px',
                     borderRadius: 4,
-                    background: active ? 'rgba(184,155,106,0.08)' : 'transparent',
-                    color: active ? 'var(--gold)' : 'var(--deep)',
                     fontSize: 12, letterSpacing: '.03em',
                     textDecoration: 'none',
                     transition: 'background 0.15s, color 0.15s',
                     fontWeight: active ? 400 : 300,
                   }}
-                    onMouseEnter={e => { if (!active) { e.currentTarget.style.background = 'var(--mist)'; e.currentTarget.style.color = 'var(--ink)' } }}
-                    onMouseLeave={e => { if (!active) { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--deep)' } }}
                   >
                     <span style={{ opacity: active ? 1 : 0.6 }}>{icon}</span>
                     {label}
@@ -154,24 +150,23 @@ export default function AccountLayout({ children }) {
           {/* 退出 */}
           <button
             onClick={signOut}
+            className="account-signout"
             style={{
-              width: '100%', background: 'none', border: '1px solid var(--sand)',
+              width: '100%',
               padding: '10px 16px', cursor: 'pointer',
-              fontSize: 11, color: 'var(--taupe)', letterSpacing: '.12em',
+              fontSize: 11, letterSpacing: '.12em',
               textTransform: 'uppercase', fontFamily: 'var(--font-body)',
               transition: 'border-color 0.2s, color 0.2s',
             }}
-            onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--warm)'; e.currentTarget.style.color = 'var(--ink)' }}
-            onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--sand)'; e.currentTarget.style.color = 'var(--taupe)' }}
           >
             Sign out
           </button>
         </aside>
 
         {/* ── 主内容 ── */}
-        <main style={{ minWidth: 0 }}>
+        <div style={{ minWidth: 0 }}>
           {children}
-        </main>
+        </div>
       </div>
 
       <style dangerouslySetInnerHTML={{ __html: `

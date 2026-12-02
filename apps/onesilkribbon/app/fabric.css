@@ -622,6 +622,7 @@
 .fabric-crumb {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-bottom: 18px;
   font-size: 9px;
@@ -1189,6 +1190,14 @@
   flex-wrap: wrap;
   gap: 12px 24px;
   margin: 0 0 24px;
+}
+
+.osr-collections-head .fabric-crumb {
+  justify-content: center;
+}
+
+.osr-collections-head .fabric-crumb .osr-textlink {
+  margin-top: 0;
 }
 
 .fabric-type-product-title {

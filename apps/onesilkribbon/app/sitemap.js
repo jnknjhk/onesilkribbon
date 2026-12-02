@@ -12,6 +12,23 @@ function modified(...values) {
   return Number.isFinite(latest) ? { lastModified: new Date(latest) } : {}
 }
 
+function sitemapImages(sources, origin) {
+  if (!Array.isArray(sources)) return {}
+  const urls = new Set()
+  for (const source of sources) {
+    if (typeof source !== 'string') continue
+    const value = source.trim()
+    if (!/^https?:\/\/|^\/(?!\/)/i.test(value) || /[\u0000-\u001f\u007f\\]/.test(value)) continue
+    const url = URL.parse(value, origin)
+    if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) continue
+    url.hash = ''
+    // The Next.js sitemap serializer writes image locations as raw XML text.
+    urls.add(url.href.replace(/&/g, '&amp;'))
+    if (urls.size === 1000) break
+  }
+  return urls.size ? { images: [...urls] } : {}
+}
+
 async function readPublishedRows(table, fields, activeField) {
   const rows = []
   const pageSize = 500
@@ -46,12 +63,13 @@ export default async function sitemap() {
 
   // Product pages
   const [products, posts] = await Promise.all([
-    readPublishedRows('products', 'slug, collection, specifications, updated_at', 'is_active'),
-    readPublishedRows('journal_posts', 'slug, updated_at', 'is_published'),
+    readPublishedRows('products', 'slug, collection, specifications, images, updated_at', 'is_active'),
+    readPublishedRows('journal_posts', 'slug, cover_image, sections, updated_at', 'is_published'),
   ])
 
   const productPages = (products || []).map(p => ({
     url: `${baseUrl}/collections/${p.collection}/${p.slug}`,
+    ...sitemapImages(p.images, baseUrl),
     ...modified(
       p.updated_at,
       fineSilkColourNote(p.collection, p.slug) && FINE_SILK_CONTENT_UPDATED_AT,
@@ -86,6 +104,10 @@ export default async function sitemap() {
   const journalPages = (posts || []).map(p => ({
     url: `${baseUrl}/journal/${p.slug}`,
     ...modified(p.updated_at),
+    ...sitemapImages([
+      p.cover_image,
+      ...(Array.isArray(p.sections) ? p.sections : []).filter(section => section?.type === 'image').map(section => section.url),
+    ], baseUrl),
     changeFrequency: 'monthly',
     priority: 0.6,
   }))

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
+const { resolveSitemap } = require('next/dist/build/webpack/loaders/metadata/resolve-route-data')
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const load = source => import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
@@ -28,7 +29,10 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
     ? { data: null, error: { message: 'private database failure' } }
     : { data: table === 'products'
       ? [
-        { slug: 'ribbon', collection: 'silk', updated_at: '2026-01-02' },
+        { slug: 'ribbon', collection: 'silk', updated_at: '2026-01-02', images: [
+          '/images/ribbon.jpg#detail', '/images/ribbon.jpg', 'https://cdn.example/ribbon.jpg?width=640&format=webp',
+          'data:image/png;base64,invalid', '//private.example/ribbon.jpg', '/\\private.example/ribbon.jpg', null,
+        ] },
         { slug: 'sheer-fabric', collection: 'silk-fabric', specifications: { 'Fabric type': 'Chiffon' }, updated_at: '2026-12-01' },
         { slug: 'bow', collection: 'silk', updated_at: 'invalid' },
         { slug: 'mulberry-silk-ribbon-cloud-white', collection: 'fine-silk-ribbons', updated_at: '2026-10-01' },
@@ -36,7 +40,9 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
         { slug: 'lotus-pink-hand-frayed-silk-ribbon', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-11-22' },
         { slug: 'burgundy', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-11-18' },
       ]
-      : [{ slug: 'story', updated_at: null }, { slug: 'halloween-silk-ribbon-ideas', updated_at: '2026-10-28T04:05:00.000Z' }] } }) }) }) }) }
+      : [{ slug: 'story', updated_at: null, cover_image: '/images/cover.jpg', sections: [
+        { type: 'image', url: 'https://cdn.example/story.jpg' }, { type: 'text', url: '/images/ignored.jpg' }, null,
+      ] }, { slug: 'halloween-silk-ribbon-ideas', updated_at: '2026-10-28T04:05:00.000Z' }] } }) }) }) }) }
   try {
     const notesModule = 'data:text/javascript;base64,' + Buffer.from(read('lib/fine-silk-colour-notes.js')).toString('base64')
     const handFrayedNotesModule = 'data:text/javascript;base64,' + Buffer.from(read('lib/hand-frayed-colour-notes.js')).toString('base64')
@@ -55,7 +61,14 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
     assert.equal(result.find(row => row.url.endsWith('/pearl-white-hand-frayed-silk-ribbon')).lastModified.toISOString().slice(0, 10), '2026-11-21')
     assert.equal(result.find(row => row.url.endsWith('/lotus-pink-hand-frayed-silk-ribbon')).lastModified.toISOString().slice(0, 10), '2026-11-22')
     assert.equal(result.find(row => row.url.endsWith('/hand-frayed-silk-ribbons/burgundy')).lastModified.toISOString().slice(0, 10), '2026-11-26')
-    assert.ok(result.some(row => row.url.endsWith('/journal/story')))
+    assert.deepEqual(result.find(row => row.url.endsWith('/silk/ribbon')).images, [
+      'https://onesilkribbon.com/images/ribbon.jpg', 'https://cdn.example/ribbon.jpg?width=640&amp;format=webp',
+    ])
+    assert.deepEqual(result.find(row => row.url.endsWith('/journal/story')).images, [
+      'https://onesilkribbon.com/images/cover.jpg', 'https://cdn.example/story.jpg',
+    ])
+    assert.equal(result.find(row => row.url.endsWith('/silk/bow')).images, undefined)
+    assert.match(resolveSitemap(result), /<image:loc>https:\/\/cdn\.example\/ribbon\.jpg\?width=640&amp;format=webp<\/image:loc>/)
     assert.equal(result.filter(row => row.url.endsWith('/collections/silk')).length, 1)
     const halloween = result.filter(row => row.url.endsWith('/journal/halloween-silk-ribbon-ideas'))
     assert.equal(halloween.length, 1)

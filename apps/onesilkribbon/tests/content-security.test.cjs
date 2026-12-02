@@ -96,7 +96,7 @@ test('shipping email escapes text and accepts only HTTPS tracking links without 
 
 test('safeJsonLd prevents script termination and escapes Unicode separators without data loss', () => {
   const context = vm.createContext({})
-  vm.runInContext(read('lib/safe-json-ld.js').replace('export function', 'function'), context)
+  vm.runInContext(read('lib/safe-json-ld.js').replace(/^export /gm, ''), context)
   const value = { title: '</script><script>alert("x")</script>', nested: ['<>&', '\u2028\u2029', null, 42] }
   const json = context.safeJsonLd(value)
   assert.doesNotMatch(json, /[<\u2028\u2029]/)

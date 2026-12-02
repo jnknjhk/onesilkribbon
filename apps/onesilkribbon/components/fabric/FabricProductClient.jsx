@@ -23,7 +23,21 @@ function preloadColourImage(src) {
   image.src = props.src
 }
 
-function FabricCatalogueDetail({ product }) {
+function FabricBreadcrumb({ typePage }) {
+  return (
+    <nav className="fabric-crumb" aria-label="Breadcrumb">
+      <Link href="/collections">Collections</Link>
+      <span aria-hidden="true">—</span>
+      <Link href="/collections/silk-fabric">Silk Fabric by the Metre</Link>
+      {typePage && <>
+        <span aria-hidden="true">—</span>
+        <Link href={typePage.path}>{typePage.title}</Link>
+      </>}
+    </nav>
+  )
+}
+
+function FabricCatalogueDetail({ product, typePage }) {
   const { colours, image: cover, width, cataloguePrice } = product.fabric
   const [selected, setSelected] = useState('')
   const colour = colours.find(item => item.rawName === selected)
@@ -46,7 +60,7 @@ function FabricCatalogueDetail({ product }) {
         </div>
       </div>}
       <div className="fabric-detail-panel">
-        <p className="fabric-crumb"><Link href="/collections/silk-fabric">Silk Fabric by the Metre</Link></p>
+        <FabricBreadcrumb typePage={typePage} />
         <span className="osr-eyebrow">Catalogue preview</span>
         <h1>{product.name}</h1>
         <p className="fabric-detail-desc">Browse the specifications and colour options. Online ordering is not yet open for this fabric.</p>
@@ -83,11 +97,11 @@ function FabricCatalogueDetail({ product }) {
 }
 
 export default function FabricProductClient(props) {
-  if (props.product.fabric?.catalogueOnly) return <FabricCatalogueDetail product={props.product} />
+  if (props.product.fabric?.catalogueOnly) return <FabricCatalogueDetail product={props.product} typePage={props.typePage} />
   return <OrderableFabricProduct {...props} />
 }
 
-function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSettings, related = [] }) {
+function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialShippingSettings, related = [] }) {
   const colours = product.fabric?.colours || EMPTY_COLOURS
   const initialColour = colours.find(item => item.skuId === initialSkuId) || colours[0]
   const hasColourPhotos = colours.some(item => item.image)
@@ -139,6 +153,7 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
   if (!colour) {
     return (
       <div className="fabric-detail fabric-detail--empty">
+        <FabricBreadcrumb typePage={typePage} />
         <h1>{product.name}</h1>
         <p>This fabric has no available colour at the moment.</p>
         <Link className="osr-textlink" href="/collections/silk-fabric">Back to the fabric library</Link>
@@ -222,11 +237,7 @@ function OrderableFabricProduct({ product, initialSkuId = '', initialShippingSet
       </div>
 
       <div className="fabric-detail-panel">
-        <p className="fabric-crumb">
-          <Link href="/collections">Collections</Link>
-          <span aria-hidden="true">—</span>
-          <Link href="/collections/silk-fabric">Silk Fabric by the Metre</Link>
-        </p>
+        <FabricBreadcrumb typePage={typePage} />
         <span className="osr-eyebrow">Silk Fabric by the Metre</span>
         <h1>{product.name}</h1>
         {product.descriptionHtml ? (

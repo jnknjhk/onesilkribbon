@@ -122,6 +122,57 @@ const FABRIC_TYPE_ALIASES = {
 // Crêpe Satin specification; do not merge it automatically.
 export const FABRIC_TYPE_UNCERTAIN = ['Charmeuse', 'Silk Charmeuse', '真丝缎面', '缎面']
 
+// Buyer-facing families for the collection-page filter only. Admin type
+// options, stored specifications, product cards and product pages keep the
+// specific type (for example Double Georgette); the filter groups them under
+// the family label and id (Georgette / georgette). Chiffon and Crêpe de Chine
+// deliberately stay on their own, as does any type not listed here.
+export const FABRIC_TYPE_GROUPS = [
+  {
+    id: 'georgette',
+    label: 'Georgette',
+    types: [
+      'Georgette',
+      'Double Georgette',
+      'Heavy Georgette',
+      'Crinkled Georgette',
+      'Stretch Double Georgette',
+      'Silk-Wool Heavy Georgette',
+    ],
+  },
+  {
+    id: 'satin',
+    label: 'Satin',
+    types: [
+      'Crêpe Satin',
+      'Snag-Resistant Crêpe Satin',
+      'Double-Faced Satin',
+      'Pearl Satin',
+      'Stretch Satin',
+      'Silk-Wool Satin',
+    ],
+  },
+  {
+    id: 'organza',
+    label: 'Organza',
+    types: ['Organza', 'Phoenix & Peony Jacquard Organza'],
+  },
+  {
+    id: 'habotai',
+    label: 'Habotai',
+    types: ['Habotai', 'Silk-Cotton Habotai'],
+  },
+  {
+    id: 'twill',
+    label: 'Twill',
+    types: ['Silk Twill', 'Silk-Wool Twill'],
+  },
+]
+
+const FABRIC_TYPE_GROUP_BY_TYPE = new Map(
+  FABRIC_TYPE_GROUPS.flatMap(group => group.types.map(type => [type, group])),
+)
+
 const FABRIC_TYPE_LOOKUP = new Map()
 for (const option of FABRIC_TYPE_OPTIONS) {
   for (const alias of FABRIC_TYPE_ALIASES[option.value] || [option.value, option.label.split(' — ')[0]]) {
@@ -131,6 +182,11 @@ for (const option of FABRIC_TYPE_OPTIONS) {
 
 export function canonicalFabricType(value) {
   return FABRIC_TYPE_LOOKUP.get(normalizeKey(value)) || ''
+}
+
+export function fabricTypeGroup(value) {
+  const canonical = canonicalFabricType(value)
+  return canonical ? FABRIC_TYPE_GROUP_BY_TYPE.get(canonical) || null : null
 }
 
 export function fabricTypeDisplay(value) {
@@ -650,14 +706,22 @@ export function fabricFilterSlug(value) {
   return slug || 'other'
 }
 
+// Filter ids for one stored type. A grouped type leads with its family id so
+// new links share one entry, and carries every member's old slug as a legacy
+// alias so existing ?type= links still open the whole family. Ungrouped types
+// keep their own slug exactly as before.
 export function fabricTypeFilterIds(value) {
   const text = cleanText(value)
   if (!text) return []
   const canonical = canonicalFabricType(text)
-  const ids = [fabricFilterSlug(canonical || text)]
-  for (const alias of canonical ? FABRIC_TYPE_ALIASES[canonical] || [] : []) {
-    const id = fabricFilterSlug(alias)
-    if (!ids.includes(id)) ids.push(id)
+  const group = canonical ? FABRIC_TYPE_GROUP_BY_TYPE.get(canonical) : null
+  const ids = [group ? group.id : fabricFilterSlug(canonical || text)]
+  const members = group ? group.types : canonical ? [canonical] : []
+  for (const type of members) {
+    for (const alias of FABRIC_TYPE_ALIASES[type] || [type]) {
+      const id = fabricFilterSlug(alias)
+      if (!ids.includes(id)) ids.push(id)
+    }
   }
   return ids
 }
@@ -682,9 +746,12 @@ export function buildFabricFilters(products = []) {
 
     const typeIds = fabricTypeFilterIds(fabric.type)
     const typeId = typeIds[0]
+    const group = fabricTypeGroup(fabric.type)
     const type = types.get(typeId) || {
       id: typeId,
-      label: fabricTypeDisplay(fabric.type),
+      // The filter entry names the family; the product card below keeps
+      // fabric.type, so buyers still see the specific cloth.
+      label: group ? group.label : fabricTypeDisplay(fabric.type),
       legacyIds: typeIds.slice(1),
       count: 0,
       image: fabric.image,
@@ -741,10 +808,13 @@ export function buildFabricFilters(products = []) {
 }
 
 export function filterFabricProducts(products = [], filters = {}) {
+  // Resolve an old ?type= slug to its current entry before filtering, so a
+  // saved link such as double-georgette selects the whole Georgette family.
+  const typeFilter = filters.type ? fabricTypeFilterIds(filters.type)[0] : ''
   return products.filter(product => {
     const fabric = product.fabric
     if (!fabric) return false
-    if (filters.type && !fabricTypeFilterIds(fabric.type).includes(filters.type)) return false
+    if (typeFilter && !fabricTypeFilterIds(fabric.type).includes(typeFilter)) return false
     if (filters.use && !fabric.uses.some(use => fabricFilterSlug(use) === filters.use)) return false
     if (filters.weight && fabric.weightGroup?.id !== filters.weight) return false
     if (filters.width && (!fabric.width || fabricFilterSlug(fabric.width) !== filters.width)) return false

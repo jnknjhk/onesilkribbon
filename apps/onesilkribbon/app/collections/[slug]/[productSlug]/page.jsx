@@ -12,7 +12,9 @@ import { fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
 import { handFrayedColourNote } from '@/lib/hand-frayed-colour-notes'
 import { WOOD_SPOOL_SPLIT, splitLegacyTarget } from '@/lib/product-splits'
 import { readWoodSpoolFamily, woodSpoolSizeChoices } from '@/lib/wooden-spools'
-import { safeJsonLd } from '@/lib/safe-json-ld'
+import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
+import { COLLECTION_META } from '@/lib/collection-content'
+import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { buildMetaDescription, fabricProductMetaDescription } from '@/lib/seo-meta'
 import { shippingSettingsFromApi } from '@/lib/pricing'
 import { productReturnPolicy } from '@/lib/merchant-return-policy'
@@ -235,14 +237,13 @@ export default async function ProductPage({ params, searchParams }) {
   // 14-day window for current fixed catalogue goods, including standard ribbon
   // options. Bespoke enquiries are separate from these catalogue offers.
   const returnPolicy = productReturnPolicy()
-  const breadcrumb = {
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Collections', item: 'https://onesilkribbon.com/collections' },
-        { '@type': 'ListItem', position: 2, name: product.collection?.replace(/-/g, ' ') || 'Products', item: `https://onesilkribbon.com/collections/${product.collection}` },
-        { '@type': 'ListItem', position: 3, name: product.name, item: productUrl },
-      ],
-  }
+  const typePage = fabricProduct && fabricTypePages.find(page => matchesFabricType(product, page.id))
+  const breadcrumb = breadcrumbList([
+    { title: 'Collections', path: '/collections' },
+    { title: COLLECTION_META[product.collection]?.name || 'Products', path: '/collections/' + product.collection },
+    ...(typePage ? [typePage] : []),
+    { title: product.name, path: productUrl },
+  ], SITE_ORIGIN)
 
   return (
     <>
@@ -271,6 +272,7 @@ export default async function ProductPage({ params, searchParams }) {
       {fabricProduct ? (
         <FabricProductClient
           product={{ ...fabricProduct, descriptionHtml: safeProductHtml(product.description) }}
+          typePage={typePage ? { title: typePage.title, path: typePage.path } : undefined}
           initialSkuId={initialSku?.id || ''}
           initialShippingSettings={settings}
           related={related}

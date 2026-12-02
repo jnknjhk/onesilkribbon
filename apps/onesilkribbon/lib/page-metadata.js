@@ -1,7 +1,7 @@
 const brand = 'One Silk Ribbon'
-const image = { url: '/og-image.jpg', width: 1200, height: 630, alt: brand }
+const defaultImage = { url: '/og-image.jpg', width: 1200, height: 630, alt: brand }
 
-export function pageMetadata({ title, description, path }) {
+export function pageMetadata({ title, description, path, image = defaultImage }) {
   const shareTitle = title + ' | ' + brand
   return {
     title,

@@ -6,9 +6,15 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { FABRIC_COLLECTION, fabricType, fabricWeight, fabricWidth } from '@/lib/fabric'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { pageMetadata } from '@/lib/page-metadata'
+import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import '../../../../fabric.css'
 
 export const revalidate = 60
+
+const SITE_ORIGIN = 'https://onesilkribbon.com'
+const COLLECTIONS = { title: 'Collections', path: '/collections' }
+const FABRIC_LIBRARY = { title: 'Silk Fabric by the Metre', path: '/collections/silk-fabric' }
+const CARD_IMAGE_SIZES = '(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 44vw, (max-width: 1440px) 29vw, 418px'
 
 const getTypePage = cache(async (type) => {
   const page = fabricTypePages.find(item => item.id === type)
@@ -23,14 +29,17 @@ const getTypePage = cache(async (type) => {
   if (error) throw new Error('Unable to load silk fabrics by type.')
 
   const products = (data || []).filter(product => matchesFabricType(product, type))
-  return products.length > 0 ? { ...page, products } : null
+  if (products.length === 0) return null
+  const featured = products.find(product => product.first_image)
+  return { ...page, products, featured }
 })
 
 export async function generateMetadata({ params }) {
   const { type } = await params
   const page = await getTypePage(type)
   if (!page) notFound()
-  return pageMetadata({ title: page.title, description: page.description, path: page.path })
+  const image = page.featured ? { url: page.featured.first_image, alt: page.featured.name } : undefined
+  return pageMetadata({ title: page.title, description: page.description, path: page.path, image })
 }
 
 export default async function SilkFabricTypePage({ params }) {
@@ -38,20 +47,44 @@ export default async function SilkFabricTypePage({ params }) {
   const page = await getTypePage(type)
   if (!page) notFound()
 
+  const productPath = product => FABRIC_LIBRARY.path + '/' + product.slug
+  const breadcrumbs = [COLLECTIONS, FABRIC_LIBRARY, page]
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: page.title,
+    description: page.description,
+    url: SITE_ORIGIN + page.path,
+    breadcrumb: breadcrumbList(breadcrumbs, SITE_ORIGIN),
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: page.products.map((product, index) => ({
+        '@type': 'ListItem', position: index + 1, name: product.name, url: SITE_ORIGIN + productPath(product),
+      })),
+    },
+  }
+
   return (
     <div className="fabric-page osr-container">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />
       <header className="osr-collections-head">
-        <Link className="osr-textlink" href="/collections/silk-fabric">All silk fabric by the metre</Link>
+        <nav className="fabric-crumb" aria-label="Breadcrumb">
+          <Link className="osr-textlink" href={COLLECTIONS.path}>{COLLECTIONS.title}</Link>
+          <span aria-hidden="true">—</span>
+          <Link className="osr-textlink" href={FABRIC_LIBRARY.path}>{FABRIC_LIBRARY.title}</Link>
+        </nav>
         <h1 className="osr-title" style={{ marginTop: 20 }}>{page.title}</h1>
         <p>{page.description}</p>
       </header>
       <section aria-label={page.title}>
         <div className="fabric-grid">
           {page.products.map(product => (
-            <Link key={product.slug} className="fabric-card" href={'/collections/silk-fabric/' + product.slug}>
+            <Link key={product.slug} className="fabric-card" href={productPath(product)}>
               <div className="fabric-card-media">
                 {product.first_image && (
-                  <Image src={product.first_image} alt={product.name} fill sizes="(max-width: 700px) 100vw, (max-width: 1050px) 50vw, 25vw" />
+                  <Image src={product.first_image} alt={product.name} fill sizes={CARD_IMAGE_SIZES}
+                    loading={product === page.featured ? 'eager' : 'lazy'}
+                    fetchPriority={product === page.featured ? 'high' : undefined} />
                 )}
               </div>
               <div className="fabric-card-body">

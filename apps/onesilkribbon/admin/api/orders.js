@@ -71,7 +71,7 @@ async function orderDetail(number, admin) {
   if (error) return errorResponse(error, { tag: 'admin-order-detail' })
   if (!order) return Response.json({ error: '找不到这个订单' }, { status: 404 })
 
-  const [itemsRes, eventsRes, emailsRes, disputesRes] = await Promise.all([
+  const [itemsRes, eventsRes, emailsRes, disputesRes, includeInternalNames] = await Promise.all([
     supabaseAdmin.from('order_items').select('*').eq('order_id', order.id),
     supabaseAdmin.from('tracking_events').select('*').eq('order_id', order.id).order('event_time', { ascending: true }),
     supabaseAdmin.from('email_log').select('id, kind, to_email, subject, status, error, created_at, provider_id')
@@ -79,6 +79,7 @@ async function orderDetail(number, admin) {
     supabaseAdmin.from('payment_disputes')
       .select('provider, dispute_id, status, reason, amount_pence, currency, evidence_due_by, opened_at, resolved_at')
       .eq('order_number', order.order_number).order('opened_at', { ascending: false }),
+    canAccessInternalProductNames(supabaseAdmin, admin),
   ])
   if (itemsRes.error) return errorResponse(itemsRes.error, { tag: 'admin-order-items' })
   if (eventsRes.error) return errorResponse(eventsRes.error, { tag: 'admin-order-events' })
@@ -90,7 +91,7 @@ async function orderDetail(number, admin) {
   const items = itemsRes.data || []
   return Response.json({
     order,
-    items: await canAccessInternalProductNames(supabaseAdmin, admin) ? await attachInternalPackingNames(supabaseAdmin, items) : items,
+    items: includeInternalNames ? await attachInternalPackingNames(supabaseAdmin, items) : items,
     events: eventsRes.data || [],
     emails: emailsRes.data || [],
     disputes: disputesRes.error ? [] : (disputesRes.data || []),

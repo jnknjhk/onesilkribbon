@@ -160,13 +160,14 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url)
     const id = searchParams.get('id')
     if (id) {
-      const [{ data: product, error }, { data: skus, error: skuError }] = await Promise.all([
+      const [{ data: product, error }, { data: skus, error: skuError }, includeInternalNames] = await Promise.all([
         supabase.from('products').select('*').eq('id', id).maybeSingle(),
         supabase.from('product_skus').select('*').eq('product_id', id).order('created_at').order('id'),
+        canAccessInternalProductNames(supabase, admin),
       ])
       if (error || skuError) return errorResponse(error || skuError, { tag: 'admin-products-get-one' })
       if (!product) return Response.json({ error: '找不到这个商品，可能已经被删除' }, { status: 404 })
-      if (await canAccessInternalProductNames(supabase, admin)) {
+      if (includeInternalNames) {
         const { data: alias, error: aliasError } = await supabase.from('product_internal_names')
           .select('internal_name').eq('product_id', id).maybeSingle()
         if (aliasError) return errorResponse(aliasError, { tag: 'admin-product-name-read' })
@@ -175,10 +176,13 @@ export async function GET(req) {
       return Response.json({ product, skus: skus || [] })
     }
 
-    const threshold = await lowStockThreshold()
-    return searchParams.get('view') === 'stock'
-      ? await stockList(searchParams, threshold)
-      : await productList(searchParams, threshold, await canAccessInternalProductNames(supabase, admin))
+    if (searchParams.get('view') === 'stock') {
+      return await stockList(searchParams, await lowStockThreshold())
+    }
+    const [threshold, includeInternalNames] = await Promise.all([
+      lowStockThreshold(), canAccessInternalProductNames(supabase, admin),
+    ])
+    return await productList(searchParams, threshold, includeInternalNames)
   } catch (err) {
     return errorResponse(err, { tag: 'admin-products-get' })
   }

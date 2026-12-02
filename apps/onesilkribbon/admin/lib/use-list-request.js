@@ -1,34 +1,39 @@
 'use client'
 // 列表页统一的请求状态：加载中、错误、取消旧请求、手动刷新。
 // url 变化会重新请求；reload() 用于保存/删除后重新取当前页。
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from './api'
 
-export function useListRequest(url) {
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+export function useListRequest(url, { keepDataOnReload = false } = {}) {
+  const [result, setResult] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const resource = useMemo(() => ({ url }), [url])
+  const request = useMemo(() => ({ resource, reloadKey }), [resource, reloadKey])
+  const current = result?.request === request ? result : null
+  const retained = keepDataOnReload && result?.request.resource === resource ? result.data : null
 
   useEffect(() => {
-    if (!url) {
-      setData(null)
-      setLoading(false)
-      return
-    }
+    if (!resource.url) return
     const controller = new AbortController()
-    setData(null)
-    setLoading(true)
-    setError('')
-    api(url, { signal: controller.signal })
-      .then(result => { if (!controller.signal.aborted) setData(result) })
-      .catch(err => {
-        if (!controller.signal.aborted && err.name !== 'AbortError') setError(err.message)
+    api(resource.url, { signal: controller.signal })
+      .then(data => {
+        if (!controller.signal.aborted) setResult({ request, data, error: '' })
       })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+      .catch(err => {
+        if (!controller.signal.aborted) setResult(previous => ({
+          request,
+          data: keepDataOnReload && previous?.request.resource === resource ? previous.data : null,
+          error: err.message,
+        }))
+      })
     return () => controller.abort()
-  }, [url, reloadKey])
+  }, [request, resource, keepDataOnReload])
 
+  // 只更新发起操作时的列表，避免库存保存返回时误改已切换的商品列表。
+  const setData = useCallback(update => setResult(previous => {
+    if (previous?.request !== request) return previous
+    return { ...previous, data: typeof update === 'function' ? update(previous.data) : update }
+  }), [request])
   const reload = useCallback(() => setReloadKey(key => key + 1), [])
-  return { data, setData, loading, error, reload }
+  return { data: current?.data ?? retained, setData, loading: Boolean(url && !current), error: current?.error ?? '', reload }
 }

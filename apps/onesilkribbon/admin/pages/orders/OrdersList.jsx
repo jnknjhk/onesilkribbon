@@ -1,10 +1,11 @@
 'use client'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '../../lib/api'
 import { money, ago, daysSince, date } from '../../lib/format'
 import { ORDER_STATUS, ORDER_TABS, DEFAULT_ORDER_TAB } from '../../lib/status'
 import { useUrlState } from '../../lib/url-state'
+import { useListRequest } from '../../lib/use-list-request'
 import {
   PageHeader, Card, Tabs, SearchInput, DataTable, Pager, Badge, Button, Checkbox, EmptyState,
   Notice, Modal, Field, Input, useToast, styles as s,
@@ -26,8 +27,6 @@ export default function OrdersList() {
   const q = get('q')
 
   const [search, setSearch] = useState(q)
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState([])
   const [batchOpen, setBatchOpen] = useState(false)
 
@@ -39,19 +38,10 @@ export default function OrdersList() {
     return () => clearTimeout(t)
   }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams({ tab, page: String(page) })
-      if (q) params.set('q', q)
-      setData(await api(`/api/admin/orders?${params}`))
-    } catch (e) {
-      toast.error('订单加载失败：' + e.message)
-    }
-    setLoading(false)
-  }, [tab, page, q]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => { load() }, [load])
+  const params = new URLSearchParams({ tab, page: String(page) })
+  if (q) params.set('q', q)
+  const { data, loading, error, reload } = useListRequest(`/api/admin/orders?${params}`, { keepDataOnReload: true })
+  useEffect(() => { if (error) toast.error('订单加载失败：' + error) }, [error, toast])
   useEffect(() => { setSelected([]) }, [tab, page, q])
 
   const orders = useMemo(() => data?.orders || [], [data])
@@ -107,7 +97,7 @@ export default function OrdersList() {
 
       <div className={s.toolbar}>
         <SearchInput value={search} onChange={setSearch} placeholder="搜索订单号、顾客姓名或邮箱" style={{ flex: 1, minWidth: 220 }} />
-        <Button icon="refresh" onClick={load} loading={loading && !!data}>刷新</Button>
+        <Button icon="refresh" onClick={reload} loading={loading && !!data}>刷新</Button>
       </div>
 
       <Card padded={false}>
@@ -126,7 +116,7 @@ export default function OrdersList() {
       </Card>
 
       <BatchShip open={batchOpen} orders={selectedOrders} onClose={() => setBatchOpen(false)}
-        onDone={() => { setBatchOpen(false); setSelected([]); load(); refreshCounts() }} />
+        onDone={() => { setBatchOpen(false); setSelected([]); reload(); refreshCounts() }} />
     </div>
   )
 }

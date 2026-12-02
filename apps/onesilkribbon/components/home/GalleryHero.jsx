@@ -14,23 +14,26 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const sticky = section.querySelector('.osr-hero-sticky')
-    let pinnedHeight = window.innerHeight
+    if (!sticky) return
+
+    let start = 0
+    let travel = 0
 
     // Match the sticky release point so mobile browser chrome cannot end the shrink early.
     const measure = () => {
-      if (!sticky) return
       const top = parseFloat(window.getComputedStyle(sticky).top) || 0
-      pinnedHeight = sticky.offsetHeight + top
+      start = section.getBoundingClientRect().top + window.scrollY
+      travel = section.offsetHeight - sticky.offsetHeight - top
     }
 
     let frame = 0
+    let progress = '0.0000'
     const update = () => {
       frame = 0
-      const rect = section.getBoundingClientRect()
-      const travel = section.offsetHeight - pinnedHeight
-      if (travel <= 0) return
-      const progress = Math.min(1, Math.max(0, -rect.top / travel))
-      section.style.setProperty('--p', progress.toFixed(4))
+      const next = (travel > 0 ? Math.min(1, Math.max(0, (window.scrollY - start) / travel)) : 0).toFixed(4)
+      if (next === progress) return
+      progress = next
+      section.style.setProperty('--p', progress)
     }
     const onScroll = () => {
       if (frame) return
@@ -43,9 +46,19 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
 
     measure()
     update()
-    window.addEventListener('scroll', onScroll, { passive: true })
+    const observer = 'IntersectionObserver' in window ? new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        window.addEventListener('scroll', onScroll, { passive: true })
+      } else {
+        window.removeEventListener('scroll', onScroll)
+      }
+      onScroll()
+    }) : null
+    if (observer) observer.observe(section)
+    else window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onResize)
     return () => {
+      observer?.disconnect()
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onResize)
       window.cancelAnimationFrame(frame)

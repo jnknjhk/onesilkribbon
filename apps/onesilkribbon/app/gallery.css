@@ -1257,7 +1257,8 @@
   color: inherit;
 }
 
-.osr-door-link:focus-visible {
+.osr-door-link:focus-visible,
+.osr-house-card:focus-visible {
   outline: 2px solid var(--osr-berry);
   outline-offset: 5px;
 }
@@ -2212,8 +2213,8 @@
 
 .coll-card {
   display: grid;
+  grid-template-rows: auto 1fr;
   gap: 12px;
-  align-content: start;
 }
 
 .coll-card-media {
@@ -2236,14 +2237,9 @@
   }
 }
 
-.coll-card-media .osr-badge {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-}
-
 .coll-card-body {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 5px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--osr-line-soft);
@@ -2272,6 +2268,7 @@
 }
 
 .coll-card-body p {
+  margin-top: auto;
   font-family: var(--osr-serif);
   font-size: 15px;
   font-weight: 400;

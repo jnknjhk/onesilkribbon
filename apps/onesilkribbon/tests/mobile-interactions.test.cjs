@@ -21,11 +21,14 @@ function hooks(initial = {}) {
     tick(delay) { const [id, timer] = [...timers].find(([, value]) => value.delay === delay); timers.delete(id); return timer.callback() },
   }
 }
-function navbar({ initial = {}, fetch = async () => Response.json([]), window = {}, document = {}, cart = {} } = {}) {
+function navbar({ initial = {}, fetch = async () => Response.json([]), window = {}, document = {}, cart: cartOverrides = {} } = {}) {
   const h = hooks(initial)
+  const cart = { isOpen: false, toggleCart() {}, getItemCount: () => 0, ...cartOverrides }
   const source = read('components/Navbar.jsx').split('\n  return (')[0] + '\n}'
   const render = compile(source, { ...h.bindings, fetch, window, document, AbortController,
-    useBodyScrollLock() {}, usePathname: () => '/', useRouter: () => ({}), useCart: () => cart, useAuth: () => ({}),
+    useBodyScrollLock() {}, usePathname: () => '/', useRouter: () => ({}),
+    useCart: selector => (typeof selector === 'function' ? selector(cart) : cart),
+    useAuth: () => ({}),
     shopGroupsFor: () => [],
   }, 'Navbar')
   return { ...h, render() { h.begin(); render() } }

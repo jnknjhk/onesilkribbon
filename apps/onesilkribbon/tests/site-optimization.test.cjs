@@ -138,11 +138,13 @@ test('search cancels timers and ignores late results from an obsolete query', as
   const timers = new Map()
   const pending = []
   let index = 0
+  const cart = { isOpen: false, toggleCart() {}, getItemCount: () => 0 }
   const context = vm.createContext({
     useState: () => { const slot = index++; return [state[slot], value => { state[slot] = value }] },
     useRef: () => ({ current: null }), useCallback: fn => fn, useEffect: (callback, deps) => { effects.push({ callback, deps }) },
     useBodyScrollLock() {}, usePathname: () => '/', useRouter: () => ({}),
-    useCart: () => ({}), useAuth: () => ({}), shopGroupsFor: () => [], AbortController, encodeURIComponent,
+    useCart: selector => (typeof selector === 'function' ? selector(cart) : cart),
+    useAuth: () => ({}), shopGroupsFor: () => [], AbortController, encodeURIComponent,
     setTimeout: callback => { const id = {}; timers.set(id, callback); return id }, clearTimeout: id => timers.delete(id),
     fetch: (url, options) => new Promise(resolve => pending.push({ url, options, resolve })),
   })

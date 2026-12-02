@@ -34,9 +34,10 @@ export function Navbar({ fabricAvailable = false } = {}) {
   const pathname = usePathname()
   const router = useRouter()
 
-  const { toggleCart, getItemCount, isOpen: cartOpen } = useCart()
+  const toggleCart = useCart(state => state.toggleCart)
+  const cartOpen = useCart(state => state.isOpen)
+  const itemCount = useCart(state => state.getItemCount())
   const { user, loading, signOut } = useAuth()
-  const itemCount = getItemCount ? getItemCount() : 0
 
   const isShopActive = pathname.startsWith('/collections')
   const groups = shopGroupsFor(fabricAvailable)

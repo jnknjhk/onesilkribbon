@@ -8,9 +8,24 @@ import Image from 'next/image'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
 
 export function CartDrawer() {
-    const { items, isOpen, closeCart, removeItem, updateQty, getSubtotal } = useCart()
+    const items = useCart(state => state.items)
+    const isOpen = useCart(state => state.isOpen)
+    const closeCart = useCart(state => state.closeCart)
+    const removeItem = useCart(state => state.removeItem)
+    const updateQty = useCart(state => state.updateQty)
+    const subtotal = useCart(state => state.getSubtotal())
     const drawerRef = React.useRef(null)
     const [shippingSettings, setShippingSettings] = React.useState(null)
+    const [imagesReady, setImagesReady] = React.useState(false)
+
+    // Only mount line-item thumbnails once the drawer has been opened. The
+    // 64px colour block reserves the space, so the first open does not shift
+    // the layout; images stay mounted for every later open.
+    React.useEffect(() => {
+      if (!isOpen) return
+      const frame = window.requestAnimationFrame(() => setImagesReady(true))
+      return () => window.cancelAnimationFrame(frame)
+    }, [isOpen])
 
     React.useEffect(() => {
       if (!isOpen) return
@@ -48,7 +63,7 @@ export function CartDrawer() {
       }
     }, [isOpen, closeCart])
 
-    const totals = calculateTotals(getSubtotal ? getSubtotal() : 0, shippingSettings)
+    const totals = calculateTotals(subtotal, shippingSettings)
 
   return (
     <>
@@ -99,7 +114,7 @@ export function CartDrawer() {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
               {items.map(item => (
-                <CartItem key={item.skuId} item={item}
+                <CartItem key={item.skuId} item={item} showImage={imagesReady}
                   onRemove={() => removeItem(item.skuId)}
                   onQtyChange={(q) => updateQty(item.skuId, q)} />
               ))}
@@ -162,7 +177,7 @@ export function CartDrawer() {
   )
 }
 
-function CartItem({ item, onRemove, onQtyChange }) {
+function CartItem({ item, onRemove, onQtyChange, showImage }) {
   const metres = item.unit === 'm'
   const decRef = React.useRef(null)
   const incRef = React.useRef(null)
@@ -187,7 +202,7 @@ function CartItem({ item, onRemove, onQtyChange }) {
   return (
     <div style={{ display: 'flex', gap: 14 }}>
       <div style={{ width: 64, height: 64, flexShrink: 0, background: item.colourHex || 'var(--sand)', position: 'relative', overflow: 'hidden' }}>
-        {item.image && <Image src={item.image} alt={item.name} fill sizes="64px" style={{ objectFit: 'cover' }} />}
+        {showImage && item.image && <Image src={item.image} alt={item.name} fill sizes="64px" style={{ objectFit: 'cover' }} />}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <p style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 400, marginBottom: 4, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</p>

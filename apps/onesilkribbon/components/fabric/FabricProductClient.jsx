@@ -1,5 +1,6 @@
 'use client'
 
+import '../../app/fabric.css'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image, { getImageProps } from 'next/image'

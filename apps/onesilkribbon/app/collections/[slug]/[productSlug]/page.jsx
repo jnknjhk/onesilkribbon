@@ -6,7 +6,7 @@ import FabricProductClient from '@/components/fabric/FabricProductClient'
 import { findRenamedProduct } from '@osr/core/lib/product-redirects'
 import { safeProductHtml } from '@/lib/product-content'
 import { FABRIC_COLLECTION, fabricView, orderFabricSkus } from '@/lib/fabric'
-import { selectInitialSku, validSkus, productGroupSchema, variantUrl } from '@/lib/product-variants'
+import { selectInitialSku, validSkus, productGroupSchema, variantImage, variantUrl } from '@/lib/product-variants'
 import { FINE_SILK_COLLECTION, FINE_SILK_SOURCE_SLUG, readFineSilkFamily, fineSilkLegacyTarget, fineSilkColourChoices } from '@/lib/fine-silk-ribbons'
 import { fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
 import { handFrayedColourNote } from '@/lib/hand-frayed-colour-notes'
@@ -50,9 +50,19 @@ const getProduct = cache(async (productSlug) => {
   return data
 })
 
+const getProductSkus = cache(async (product) => {
+  const { data, error } = await supabaseServer.from('product_skus').select('*')
+    .eq('product_id', product.id)
+    .eq('is_active', true)
+    .order('price_gbp', { ascending: true })
+  if (error) throw new Error('Unable to load product options. Please try again.')
+  const skus = validSkus(data)
+  return product.collection === FABRIC_COLLECTION ? orderFabricSkus(product, skus) : skus
+})
+
 // ── 动态 Metadata ─────────────────────────────────────────────────────────────
-export async function generateMetadata({ params }) {
-  const { slug, productSlug } = await params
+export async function generateMetadata({ params, searchParams }) {
+  const { productSlug } = await params
   const product = await getProduct(productSlug)
 
   if (!product) return { title: 'Product Not Found' }
@@ -73,7 +83,12 @@ export async function generateMetadata({ params }) {
     productName: product.name,
     fallback: `Explore ${product.name} from One Silk Ribbon. Check available options, prices and delivery information on the product page.`,
   })
-  const image = Array.isArray(product.images) ? product.images[0] : null
+  const skuId = (await searchParams)?.sku
+  const selectedSku = typeof skuId === 'string' && skuId
+    ? (await getProductSkus(product)).find(sku => sku.id === skuId)
+    : null
+  const cover = Array.isArray(product.images) ? product.images.find(src => typeof src === 'string' && src.trim()) : null
+  const image = (selectedSku && variantImage(product, selectedSku)) || cover
 
   return {
     title,
@@ -88,7 +103,7 @@ export async function generateMetadata({ params }) {
       url: `https://onesilkribbon.com${canonicalPath}`,
       siteName: 'One Silk Ribbon',
       locale: 'en_GB',
-      images: image ? [{ url: image, width: 1200, height: 1200, alt: product.name }] : [],
+      images: image ? [{ url: image, alt: product.name }] : [],
       // 注意：Next.js 的 openGraph.type 只接受一个固定枚举（website/article/book/profile/...），
       // 'product' 不在其中，写进这里会在请求时直接抛异常（Invalid OpenGraph type）。
       // og:type=product 和 product:price:* 这几个标签改在下面页面组件里用 <meta property=.../> 手写，
@@ -134,17 +149,7 @@ export default async function ProductPage({ params, searchParams }) {
 
   // 同样要过滤 is_active，否则已停用的规格会出现在规格选择器和页面的结构化数据里，
   // 客户能选中、能加进购物车，一路到结账才被服务端拒绝
-  const { data: skus, error: skuError } = product
-    ? await supabaseServer.from('product_skus').select('*')
-        .eq('product_id', product.id)
-        .eq('is_active', true)
-        .order('price_gbp', { ascending: true })
-    : { data: [] }
-  if (skuError) throw new Error('Unable to load product options. Please try again.')
-  const purchasableSkus = validSkus(skus)
-  const orderedSkus = product.collection === FABRIC_COLLECTION
-    ? orderFabricSkus(product, purchasableSkus)
-    : purchasableSkus
+  const orderedSkus = await getProductSkus(product)
   const initialSku = selectInitialSku(orderedSkus, typeof query?.sku === 'string' ? query.sku : '')
   const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus) : null
   const catalogueOnly = fabricProduct?.fabric.catalogueOnly

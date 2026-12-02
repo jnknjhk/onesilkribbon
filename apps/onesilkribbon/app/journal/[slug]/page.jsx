@@ -7,8 +7,12 @@ import { notFound } from 'next/navigation'
 import { COLLECTION_META } from '@/lib/collection-content'
 import HalloweenArticle from '@/components/journal/HalloweenArticle'
 import { usesAutumnLayout } from '@/lib/journal-text'
+import { FABRIC_COLLECTION } from '@/lib/fabric'
+import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 
 export const revalidate = 300
+
+const fabricGuideTypes = ['chiffon', 'organza', 'habotai']
 
 const SITE_ORIGIN = 'https://onesilkribbon.com'
 
@@ -66,11 +70,19 @@ export default async function JournalPost({ params }) {
 
   const sections = Array.isArray(post.sections) ? post.sections : []
   const relatedCollection = Object.entries(COLLECTION_META).find(([, meta]) => meta.journalSlug === slug)
-  const { data: relatedProducts } = relatedCollection
-    ? await supabaseServer.from('products').select('id, name, slug, collection')
-      .eq('collection', relatedCollection[0]).eq('is_active', true)
-      .order('sort_order', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).limit(3)
-    : { data: [] }
+  const isFabricGuide = relatedCollection?.[0] === FABRIC_COLLECTION
+  const [{ data: relatedProducts }, { data: fabrics }] = await Promise.all([
+    relatedCollection
+      ? supabaseServer.from('products').select('id, name, slug, collection')
+        .eq('collection', relatedCollection[0]).eq('is_active', true)
+        .order('sort_order', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).limit(3)
+      : { data: [] },
+    isFabricGuide
+      ? supabaseServer.from('products').select('collection, specifications').eq('collection', FABRIC_COLLECTION).eq('is_active', true)
+      : { data: [] },
+  ])
+  const typePages = fabricTypePages.filter(page => fabricGuideTypes.includes(page.id) &&
+    fabrics?.some(product => matchesFabricType(product, page.id)))
 
   // 文章页之前完全没有结构化数据（商品页有，这里一直漏着）。
   // BlogPosting 是 Google 识别"这是一篇文章"的依据，没有它就拿不到搜索结果里的
@@ -198,13 +210,14 @@ export default async function JournalPost({ params }) {
             </div>
           )}
 
-          {relatedCollection && relatedProducts?.length > 0 && (
+          {relatedCollection && (typePages.length > 0 || relatedProducts?.length > 0) && (
             <section className="post-shopping" aria-labelledby="post-shopping-title">
               <h2 id="post-shopping-title">Find materials for your project</h2>
               <p>Compare colours and specifications in our {relatedCollection[1].name.toLowerCase()} collection. Check the selected option and delivery information before ordering.</p>
               <Link href={`/collections/${relatedCollection[0]}`}>Browse {relatedCollection[1].name.toLowerCase()} →</Link>
               <ul>
-                {relatedProducts.map(product => (
+                {typePages.map(page => <li key={page.id}><Link href={page.path}>{page.title}</Link></li>)}
+                {relatedProducts?.map(product => (
                   <li key={product.id}>
                     <Link href={`/collections/${product.collection}/${product.slug}`}>
                       <span>{product.name}</span>
@@ -212,7 +225,7 @@ export default async function JournalPost({ params }) {
                   </li>
                 ))}
               </ul>
-              {relatedCollection[0] !== 'silk-fabric' && <Link href="/ribbon-guide">How to choose ribbon width and length →</Link>}
+              {!isFabricGuide && <Link href="/ribbon-guide">How to choose ribbon width and length →</Link>}
             </section>
           )}
 

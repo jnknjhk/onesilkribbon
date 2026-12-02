@@ -264,6 +264,31 @@ test('large variant groups keep all offers but avoid duplicating the full photo 
   assert.ok(Buffer.byteLength(JSON.stringify(group)) < Buffer.byteLength(JSON.stringify(repeated)) * 0.5)
 })
 
+test('a SKU share link uses its photo and keeps the base product canonical', async () => {
+  const { variantImage } = await helper
+  const source = read('app/collections/[slug]/[productSlug]/page.jsx').replace(/\r\n/g, '\n')
+  const metadata = source.slice(source.indexOf('export async function generateMetadata'), source.indexOf('// ── 服务端渲染'))
+    .replace(/^export /, '')
+  let reads = 0
+  const generate = new Function('getProduct', 'getProductSkus', 'variantImage', 'fineSilkColourNote', 'handFrayedColourNote',
+    'buildMetaDescription', 'fabricProductMetaDescription', metadata + '\nreturn generateMetadata')(
+    async () => product,
+    async () => { reads++; return skus },
+    variantImage, () => '', () => '', () => 'Description', () => '',
+  )
+  const params = Promise.resolve({ productSlug: 'ribbon' })
+  const canonical = '/collections/fine-silk-ribbons/ribbon'
+  const base = await generate({ params, searchParams: Promise.resolve({}) })
+  assert.equal(reads, 0)
+  assert.equal(base.openGraph.images[0].url, product.images[0])
+  const variant = await generate({ params, searchParams: Promise.resolve({ sku: skus[1].id }) })
+  assert.equal(variant.alternates.canonical, canonical)
+  assert.equal(variant.openGraph.images[0].url, skus[1].images[0])
+  assert.equal(variant.twitter.images[0], skus[1].images[0])
+  const unknown = await generate({ params, searchParams: Promise.resolve({ sku: 'unknown' }) })
+  assert.equal(unknown.openGraph.images[0].url, product.images[0])
+})
+
 test('a product query failure is an error, while a genuinely absent product remains not found', async () => {
   const source = read('app/collections/[slug]/[productSlug]/page.jsx').replace(/\r\n/g, '\n')
   const query = source.slice(source.indexOf('const getProduct = cache'), source.indexOf('\n})', source.indexOf('const getProduct = cache')) + 3)

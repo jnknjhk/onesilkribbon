@@ -77,4 +77,28 @@ test.describe('authenticated admin smoke', () => {
     await expect(dialog).toHaveCount(0)
     await expect(trigger).toBeFocused()
   })
+
+  test('stock tab updates the URL and fetches data without reloading the admin route', async ({ page }) => {
+    await page.goto('/admin/products')
+    const stockTab = page.getByRole('tab', { name: '库存', exact: true })
+    const routeRequests = []
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/admin/products' && request.headers().rsc === '1') {
+        routeRequests.push(request)
+      }
+    })
+
+    const stockResponse = page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return url.pathname === '/api/admin/products' && url.searchParams.get('view') === 'stock'
+    })
+    await stockTab.click()
+    await expect(stockTab).toHaveAttribute('aria-selected', 'true')
+    await expect(page).toHaveURL(/\/admin\/products\?view=stock$/)
+    expect((await stockResponse).ok()).toBe(true)
+    expect(routeRequests).toHaveLength(0)
+
+    await page.reload()
+    await expect(stockTab).toHaveAttribute('aria-selected', 'true')
+  })
 })

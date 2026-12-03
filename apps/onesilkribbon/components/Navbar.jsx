@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { useCart } from '@/lib/cart'
 import { useAuth } from '@osr/core/lib/auth'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
@@ -32,7 +32,6 @@ export function Navbar({ fabricAvailable = false } = {}) {
   const shopRestoreFocus = useRef(true)
   const shopOpenRef = useRef(false)
   const pathname = usePathname()
-  const router = useRouter()
 
   const toggleCart = useCart(state => state.toggleCart)
   const cartOpen = useCart(state => state.isOpen)
@@ -204,11 +203,6 @@ export function Navbar({ fabricAvailable = false } = {}) {
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
   }, [])
-
-  const handleSearchClick = (collection, slug) => {
-    setSearchOpen(false)
-    router.push(`/collections/${collection}/${slug}`)
-  }
 
   // Close the desktop Shop menu when focus leaves the header overlay.
   // The deferral lets Escape and link-click closes finish first, so their
@@ -554,7 +548,19 @@ export function Navbar({ fabricAvailable = false } = {}) {
                 {searchResults.map(product => {
                   const image = Array.isArray(product.images) ? product.images[0] : null
                   return (
-                    <button key={product.id} type="button" onClick={() => handleSearchClick(product.collection, product.slug)} className="osr-search-result">
+                    <Link
+                      key={product.id}
+                      href={`/collections/${product.collection}/${product.slug}`}
+                      className="osr-search-result"
+                      prefetch={false}
+                      onNavigate={() => setSearchOpen(false)}
+                      onKeyDown={event => {
+                        if (event.key === ' ') event.preventDefault()
+                      }}
+                      onKeyUp={event => {
+                        if (event.key === ' ') event.currentTarget.click()
+                      }}
+                    >
                       <div className="osr-search-result-img">
                         {image ? <Image src={image} alt="" fill sizes="48px" style={{ objectFit: 'cover' }} /> : null}
                       </div>
@@ -564,7 +570,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                           {(product.collection || '').replace(/-/g, ' ')}
                         </p>
                       </div>
-                    </button>
+                    </Link>
                   )
                 })}
               </div>

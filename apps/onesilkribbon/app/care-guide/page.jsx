@@ -1,8 +1,8 @@
 import { pageMetadata } from '@/lib/page-metadata'
 
 export const metadata = pageMetadata({
-  title: 'Silk Care Guide',
-  description: 'How to wash, iron, store and handle your handmade One Silk Ribbon mulberry silk ribbons.',
+  title: 'Silk Ribbon Care: Wash, Iron & Store',
+  description: 'Learn how to wash, dry, iron and store handmade mulberry silk ribbons, with practical care instructions from One Silk Ribbon for each step.',
   path: '/care-guide',
 })
 

@@ -6,8 +6,8 @@ import { getFaqs } from './faq-data'
 export const revalidate = 3600
 
 export const metadata = pageMetadata({
-  title: 'FAQ',
-  description: 'Answers to common questions about UK orders, delivery, silk ribbon care and our handmade process.',
+  title: 'Silk Ribbon FAQ: Orders, Delivery & Care',
+  description: 'Find answers to questions about ordering silk ribbons, UK delivery, how our ribbons are made and how to care for them after your order arrives.',
   path: '/faq',
 })
 

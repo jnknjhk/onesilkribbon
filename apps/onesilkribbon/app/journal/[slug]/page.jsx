@@ -6,7 +6,8 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { COLLECTION_META } from '@/lib/collection-content'
 import HalloweenArticle from '@/components/journal/HalloweenArticle'
-import { usesAutumnLayout } from '@/lib/journal-text'
+import { journalInlineParts, usesAutumnLayout } from '@/lib/journal-text'
+import { buildMetaDescription } from '@/lib/seo-meta'
 import { FABRIC_COLLECTION } from '@/lib/fabric'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 
@@ -32,21 +33,34 @@ const getPost = cache(async (slug) => {
   return data
 })
 
+function journalDescription(post) {
+  const sections = Array.isArray(post.sections) ? post.sections : []
+  const body = sections.find(section => section?.type !== 'image' && section?.body?.trim())?.body
+  for (const source of [post.excerpt, post.intro, body]) {
+    if (!source?.trim()) continue
+    const text = journalInlineParts(source).map(part => part.text).join('')
+    const description = buildMetaDescription(text, { max: 160 })
+    if (description) return description
+  }
+  return undefined
+}
+
 export async function generateMetadata({ params }) {
   const { slug } = await params
   const post = await getPost(slug)
   if (!post) return { title: 'Journal' }
 
   const image = post.cover_image || DEFAULT_OG_IMAGE
+  const description = journalDescription(post)
 
   return {
     // 根布局的 title.template 会自动拼上 "| One Silk Ribbon"，这里不用再带一遍
     title: post.title,
-    description: post.excerpt || '',
+    description,
     alternates: { canonical: `/journal/${slug}` },
     openGraph: {
       title: post.title,
-      description: post.excerpt || '',
+      description,
       url: `https://onesilkribbon.com/journal/${slug}`,
       siteName: 'One Silk Ribbon',
       locale: 'en_GB',
@@ -56,7 +70,7 @@ export async function generateMetadata({ params }) {
     twitter: {
       card: 'summary_large_image',
       title: post.title,
-      description: post.excerpt || '',
+      description,
       images: [image],
     },
   }
@@ -93,29 +107,33 @@ export default async function JournalPost({ params }) {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     headline: post.title,
-    description: post.excerpt || '',
+    description: journalDescription(post),
     // 正文里的配图也一并给出，Google 挑缩略图时有更多选择
     image: [post.cover_image, ...sectionImages].filter(Boolean),
     url: postUrl,
-    mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl },
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': postUrl,
+      breadcrumb: {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Journal', item: `${SITE_ORIGIN}/journal` },
+          { '@type': 'ListItem', position: 2, name: post.title, item: postUrl },
+        ],
+      },
+    },
     datePublished: post.published_at || undefined,
     // 没有改过就用发布时间，省得 Google 以为内容从未维护过
     dateModified: post.updated_at || post.published_at || undefined,
     articleSection: post.category || undefined,
     inLanguage: 'en-GB',
-    author:    { '@type': 'Organization', name: 'One Silk Ribbon', url: SITE_ORIGIN },
+    author:    { '@id': SITE_ORIGIN + '/#organization', '@type': 'Organization', name: 'One Silk Ribbon', url: SITE_ORIGIN },
     publisher: {
+      '@id': SITE_ORIGIN + '/#organization',
       '@type': 'Organization',
       name: 'One Silk Ribbon',
       url: SITE_ORIGIN,
       logo: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/images/logo.png` },
-    },
-    breadcrumb: {
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Journal', item: `${SITE_ORIGIN}/journal` },
-        { '@type': 'ListItem', position: 2, name: post.title, item: postUrl },
-      ],
     },
   }
 
@@ -131,10 +149,10 @@ export default async function JournalPost({ params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
-      <div style={{ paddingTop: 68, background: 'var(--cream)', minHeight: '100vh' }}>
+      <article style={{ paddingTop: 68, background: 'var(--cream)', minHeight: '100vh' }}>
 
         {/* Header */}
-        <div style={{ borderBottom: '1px solid var(--sand)', padding: '72px 60px 56px', maxWidth: 1360, margin: '0 auto' }} className="post-header-pad">
+        <header style={{ borderBottom: '1px solid var(--sand)', padding: '72px 60px 56px', maxWidth: 1360, margin: '0 auto' }} className="post-header-pad">
           <Link href="/journal" style={{ fontSize: 9, letterSpacing: '.22em', textTransform: 'uppercase', color: 'var(--osr-muted)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 32 }}>
             ← Journal
           </Link>
@@ -150,7 +168,7 @@ export default async function JournalPost({ params }) {
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 48, fontWeight: 300, lineHeight: 1.1, color: 'var(--ink)', maxWidth: 700 }} className="post-h1">
             {post.title}
           </h1>
-        </div>
+        </header>
 
         {/* Cover image */}
         {post.cover_image && (
@@ -236,7 +254,7 @@ export default async function JournalPost({ params }) {
             </Link>
           </div>
         </div>
-      </div>
+      </article>
 
       <style dangerouslySetInnerHTML={{ __html: `
         .back-link:hover { color: var(--osr-gold) !important; border-bottom-color: var(--osr-gold) !important; }

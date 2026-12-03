@@ -2,7 +2,7 @@ import { pageMetadata } from '@/lib/page-metadata'
 import Link from 'next/link'
 
 export const metadata = pageMetadata({
-  title: 'Choosing Silk Ribbon: Width, Edge & Project Length',
+  title: 'Silk Ribbon Guide: Width, Edge & Length',
   description: 'Choose silk ribbon for embroidery, miniature crafts, bouquets and invitations. Compare widths and finishes, then estimate the length for your project.',
   path: '/ribbon-guide',
 })

@@ -45,7 +45,7 @@ export default async function HomePage() {
   if (productIds.length > 0) {
     const { data, error } = await supabaseServer
       .from('product_skus')
-      .select('product_id, price_gbp, colour_hex, stock_qty')
+      .select('product_id, price_gbp, colour_hex')
       .in('product_id', productIds)
       .eq('is_active', true)
       .order('price_gbp', { ascending: true })
@@ -84,10 +84,12 @@ export default async function HomePage() {
     const prices = items
       .map(product => summaryById.get(product.id).minPrice)
       .filter(price => price > 0)
+    const configuredImage = imgMap[`home_col_${slug}`]
     collectionStats[slug] = {
       slug,
       count: items.length,
-      image: imgMap[`home_col_${slug}`] || firstImage(items[0]) || null,
+      image: configuredImage || firstImage(items[0]) || null,
+      alt: configuredImage ? '' : items[0]?.name || '',
       minPrice: prices.length ? Math.min(...prices) : 0,
       skuCount: items.reduce((total, product) => total + summaryById.get(product.id).skuCount, 0),
     }
@@ -134,12 +136,14 @@ export default async function HomePage() {
   }
   const studioTools = studioToolProducts.slice(0, 3).map(product => summaryById.get(product.id))
 
+  const frayed = collectionStats['hand-frayed-silk-ribbons']
+  const ribbonDoor = frayed?.image ? frayed : collectionStats[ribbonHouses[0]?.slug]
   const doors = [
     {
       title: 'Silk Ribbons',
       href: RIBBON_HUB_PATH,
-      image: collectionStats['hand-frayed-silk-ribbons']?.image || ribbonHouses[0]?.image || null,
-      alt: 'Pearl White hand-frayed silk ribbon wound on a vintage wooden spool',
+      image: ribbonDoor?.image || null,
+      alt: ribbonDoor?.alt || '',
       copy: 'Fine, hand-frayed and vintage crinkle silk ribbons.',
       cta: 'Shop Silk Ribbons',
     },
@@ -147,7 +151,7 @@ export default async function HomePage() {
       title: 'Silk Bows & Brooches',
       href: '/collections/handcrafted-adornments',
       image: collectionStats['handcrafted-adornments']?.image || null,
-      alt: 'Handcrafted silk mini bows and ribbon-embroidered brooches',
+      alt: collectionStats['handcrafted-adornments']?.alt || '',
       copy: 'Hand-tied mini bows and ribbon-embroidered brooches.',
       cta: 'Shop Bows & Brooches',
     },
@@ -155,7 +159,7 @@ export default async function HomePage() {
       title: 'Studio Tools',
       href: '/collections/studio-tools',
       image: collectionStats['studio-tools']?.image || null,
-      alt: 'Beechwood tabletop embroidery stand holding a hoop of silk ribbon flowers',
+      alt: collectionStats['studio-tools']?.alt || '',
       copy: 'Wooden spools, embroidery hoops and stands.',
       cta: 'Shop Studio Tools',
     },
@@ -167,7 +171,7 @@ export default async function HomePage() {
       title: 'Silk Fabric',
       href: '/collections/silk-fabric',
       image: fabricStats.image || null,
-      alt: 'Silk fabric cut to order by the metre',
+      alt: fabricStats.alt,
       copy: 'Mulberry silk fabric cut to order by the metre.',
       cta: 'Shop Silk Fabric',
     })

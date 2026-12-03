@@ -51,7 +51,7 @@ test('only a successfully empty journal is noindex; published CMS articles remai
   const metadata = await published.generateMetadata()
   assert.equal(metadata.robots, undefined)
   assert.equal(metadata.openGraph.url, '/journal')
-  assert.equal(metadata.twitter.title, 'Journal | One Silk Ribbon')
+  assert.equal(metadata.twitter.title, 'Silk Ribbon Journal: Stories & Craft Ideas | One Silk Ribbon')
   assert.deepEqual(await published.render(), posts)
 })
 

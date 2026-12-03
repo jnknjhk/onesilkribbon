@@ -21,8 +21,8 @@ export async function generateMetadata() {
   const posts = await getPublishedPosts()
   return {
     ...pageMetadata({
-      title: 'Journal',
-      description: 'Wedding styling ideas, silk ribbon craft guides and behind-the-scenes stories from One Silk Ribbon.',
+      title: 'Silk Ribbon Journal: Stories & Craft Ideas',
+      description: 'Explore the One Silk Ribbon journal for wedding styling ideas, silk ribbon craft guides and behind-the-scenes stories from our studio.',
       path: '/journal',
     }),
     ...(posts.length === 0 ? { robots: { index: false, follow: true } } : {}),
@@ -61,7 +61,7 @@ export default async function JournalPage() {
                 <div style={{ display: 'flex', gap: 24, alignItems: 'start' }}>
                   {post.cover_image && (
                     <div style={{ width: 80, height: 80, flexShrink: 0, overflow: 'hidden', background: 'var(--sand)', position: 'relative' }}>
-                      <Image src={post.cover_image} alt={post.title} fill sizes="80px" style={{ objectFit: 'cover' }} />
+                      <Image src={post.cover_image} alt="" fill sizes="80px" style={{ objectFit: 'cover' }} />
                     </div>
                   )}
                   <div>

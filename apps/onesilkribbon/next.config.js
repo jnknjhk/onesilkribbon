@@ -16,7 +16,9 @@ const nextConfig = {
       { protocol: 'https', hostname: 'onesilkribbon.com' },
     ],
     formats: ['image/avif', 'image/webp'],
-    minimumCacheTTL: 86400,
+    // 图片 URL 内容不可变（后台上传带时间戳+UUID）；Vercel 对每次 MISS/STALE
+    // 都计一次图片优化，1 天 TTL 会让热门图每天重复计费，改为 7 天。
+    minimumCacheTTL: 604800,
   },
   async redirects() {
     return [

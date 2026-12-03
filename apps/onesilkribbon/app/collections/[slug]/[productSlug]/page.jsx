@@ -10,7 +10,7 @@ import { selectInitialSku, validSkus, productGroupSchema, variantImage, variantU
 import { FINE_SILK_COLLECTION, FINE_SILK_SOURCE_SLUG, readFineSilkFamily, fineSilkLegacyTarget, fineSilkColourChoices } from '@/lib/fine-silk-ribbons'
 import { fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
 import { handFrayedColourNote } from '@/lib/hand-frayed-colour-notes'
-import { WOOD_SPOOL_SPLIT, splitLegacyTarget } from '@/lib/product-splits'
+import { WOOD_SPOOL_SPLIT, productRedirectPath, splitLegacyTarget } from '@/lib/product-splits'
 import { readWoodSpoolFamily, woodSpoolSizeChoices } from '@/lib/wooden-spools'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import { COLLECTION_META } from '@/lib/collection-content'
@@ -128,23 +128,23 @@ export default async function ProductPage({ params, searchParams }) {
   // 里显示一个"Product not found"的样子，HTTP 状态码还是 200，不是真的 404
   if (!product) {
     if (slug === FINE_SILK_COLLECTION && productSlug === FINE_SILK_SOURCE_SLUG) {
-      const target = await fineSilkLegacyTarget(supabaseServer, query?.sku, { familyOnly: true })
+      const target = await fineSilkLegacyTarget(supabaseServer, query?.sku)
       if (target) permanentRedirect(target)
     }
     if (slug === WOOD_SPOOL_SPLIT.collection && productSlug === WOOD_SPOOL_SPLIT.sourceSlug) {
-      const target = await splitLegacyTarget(supabaseServer, WOOD_SPOOL_SPLIT, query?.sku, { familyOnly: true })
+      const target = await splitLegacyTarget(supabaseServer, WOOD_SPOOL_SPLIT, query?.sku)
       if (target) permanentRedirect(target)
     }
     // 商品在后台改过网址：旧链接 301 到现在的网址，而不是 404
     const moved = await findRenamedProduct(supabaseServer, productSlug)
-    if (moved) permanentRedirect(`/collections/${moved.collection}/${moved.slug}`)
+    if (moved) permanentRedirect(await productRedirectPath(supabaseServer, moved, query?.sku))
     notFound()
   }
 
   // URL 里的系列 slug 和商品实际所属系列对不上（后台改了商品分类、或者有人手改了 URL），
   // 301 到按商品真实 collection 算出来的正确 URL，而不是直接 404 或者忍受重复内容
   if (product.collection !== slug) {
-    permanentRedirect(`/collections/${product.collection}/${productSlug}`)
+    permanentRedirect(await productRedirectPath(supabaseServer, product, query?.sku))
   }
 
   // 同样要过滤 is_active，否则已停用的规格会出现在规格选择器和页面的结构化数据里，

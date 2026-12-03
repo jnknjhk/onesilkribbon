@@ -8,23 +8,37 @@ export const WOOD_SPOOL_SPLIT = {
 }
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
+function isSkuId(value) {
+  return typeof value === 'string' && uuid.test(value)
+}
+
+export async function productRedirectPath(db, product, skuId) {
+  const path = `/collections/${product.collection}/${product.slug}`
+  if (!isSkuId(skuId)) return path
+
+  const { data, error } = await db.from('product_skus').select('id')
+    .eq('id', skuId.toLowerCase()).eq('product_id', product.id)
+    .eq('is_active', true).gt('price_gbp', 0).maybeSingle()
+  if (error) throw new Error('Unable to resolve the old product link.')
+  return data ? variantUrl(path, data) : path
+}
+
 export async function readProductSplit(db, split) {
   const { data, error } = await db.from('settings').select('value').eq('key', split.settingsKey).maybeSingle()
   if (error) throw new Error('Unable to load the product family.')
   return data ? JSON.parse(data.value) : null
 }
 
-export async function splitLegacyTarget(db, split, skuId, { familyOnly = false } = {}) {
+export async function splitLegacyTarget(db, split, skuId) {
   const collectionPath = `/collections/${split.collection}`
-  const validId = typeof skuId === 'string' && uuid.test(skuId)
   const family = await readProductSplit(db, split)
-  if (!family) return !familyOnly && validId ? variantUrl(`${collectionPath}/${split.sourceSlug}`, { id: skuId }) : null
-  if (!validId) return collectionPath
+  if (!family) return null
+  if (!isSkuId(skuId)) return collectionPath
 
   const { data, error } = await db.from('product_skus')
-    .select('products!inner(slug)').eq('id', skuId).eq('is_active', true).gt('price_gbp', 0)
+    .select('id, products!inner(slug)').eq('id', skuId.toLowerCase()).eq('is_active', true).gt('price_gbp', 0)
     .eq('products.is_active', true).eq('products.collection', split.collection)
     .in('product_id', Object.keys(family[split.members])).maybeSingle()
   if (error) throw new Error('Unable to resolve the old product link.')
-  return data ? variantUrl(`${collectionPath}/${data.products.slug}`, { id: skuId }) : collectionPath
+  return data ? variantUrl(`${collectionPath}/${data.products.slug}`, data) : collectionPath
 }

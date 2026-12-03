@@ -23,11 +23,11 @@ export async function recordSlugChange(supabase, oldSlug, newSlug, productId) {
   if (error) console.error('[product-redirects] 记录旧网址失败（不影响商品保存）:', error.message)
 }
 
-// 返回 { slug, collection }，找不到或商品已下架时返回 null
+// 返回 { id, slug, collection }，找不到或商品已下架时返回 null
 export async function findRenamedProduct(supabase, slug) {
   const map = await readMap(supabase)
   const id = map[slug]
   if (!id) return null
-  const { data } = await supabase.from('products').select('slug, collection, is_active').eq('id', id).maybeSingle()
+  const { data } = await supabase.from('products').select('id, slug, collection, is_active').eq('id', id).maybeSingle()
   return data && data.is_active !== false && data.slug !== slug ? data : null
 }

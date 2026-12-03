@@ -2,7 +2,7 @@ import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { permanentRedirect, notFound } from 'next/navigation'
 import { findRenamedProduct } from '@osr/core/lib/product-redirects'
 import { FINE_SILK_SOURCE_SLUG, fineSilkLegacyTarget } from '@/lib/fine-silk-ribbons'
-import { WOOD_SPOOL_SPLIT, splitLegacyTarget } from '@/lib/product-splits'
+import { WOOD_SPOOL_SPLIT, productRedirectPath, splitLegacyTarget } from '@/lib/product-splits'
 
 // 跳转目标会变（商品换系列、改网址），不能按构建时的结果永久缓存
 export const revalidate = 60
@@ -23,22 +23,22 @@ export default async function LegacyProductRedirect({ params, searchParams }) {
   // Prefer an exact active product if a legacy slug is ever reused.
   for (const candidateSlug of [slug, alias].filter(Boolean)) {
     const { data: product, error } = await supabaseServer
-      .from('products').select('slug, collection')
+      .from('products').select('id, slug, collection')
       .eq('slug', candidateSlug).eq('is_active', true).maybeSingle()
     if (error) throw new Error('Unable to resolve product redirect. Please try again.')
 
     if (candidateSlug === FINE_SILK_SOURCE_SLUG) {
-      const target = await fineSilkLegacyTarget(supabaseServer, query?.sku, { familyOnly: !product })
+      const target = await fineSilkLegacyTarget(supabaseServer, query?.sku)
       if (target) permanentRedirect(target)
     }
     if (candidateSlug === WOOD_SPOOL_SPLIT.sourceSlug && (!product || product.collection === WOOD_SPOOL_SPLIT.collection)) {
-      const target = await splitLegacyTarget(supabaseServer, WOOD_SPOOL_SPLIT, query?.sku, { familyOnly: !product })
+      const target = await splitLegacyTarget(supabaseServer, WOOD_SPOOL_SPLIT, query?.sku)
       if (target) permanentRedirect(target)
     }
-    if (product) permanentRedirect(`/collections/${product.collection}/${product.slug}`)
+    if (product) permanentRedirect(await productRedirectPath(supabaseServer, product, query?.sku))
 
     const moved = await findRenamedProduct(supabaseServer, candidateSlug)
-    if (moved) permanentRedirect(`/collections/${moved.collection}/${moved.slug}`)
+    if (moved) permanentRedirect(await productRedirectPath(supabaseServer, moved, query?.sku))
   }
 
   notFound()

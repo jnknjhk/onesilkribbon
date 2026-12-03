@@ -2,7 +2,7 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { FINE_SILK_CONTENT_UPDATED_AT, fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
 import { handFrayedColourNoteUpdatedAt } from '@/lib/hand-frayed-colour-notes'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
-import { RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
+import { RIBBON_HOUSE_SLUGS, RIBBON_HUB_CONTENT_UPDATED_AT, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 
 // Vercel continued serving the old sitemap after a direct catalogue cutover.
 // Generate this small metadata route from the live catalogue on request.
@@ -99,7 +99,7 @@ export default async function sitemap() {
   const ribbonProducts = products.filter(product => RIBBON_HOUSE_SLUGS.includes(product.collection))
   const ribbonHub = ribbonProducts.length > 0 ? [{
     url: baseUrl + RIBBON_HUB_PATH,
-    ...modified(...ribbonProducts.map(product => product.updated_at)),
+    ...modified(RIBBON_HUB_CONTENT_UPDATED_AT, ...ribbonProducts.map(product => product.updated_at)),
   }] : []
 
   const fabricPages = fabricTypePages.flatMap(page => {

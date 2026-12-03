@@ -25,6 +25,7 @@ test('only the obsolete collection search placeholder redirects to the clean URL
 
 test('sitemap keeps real dates and rejects a database outage instead of silently dropping URLs', async () => {
   let failed = false
+  let ribbonProductUpdatedAt = '2026-11-18'
   globalThis.__sitemapDb = { from: table => ({ select: () => ({ eq: () => ({ order: () => ({ limit: async () => failed
     ? { data: null, error: { message: 'private database failure' } }
     : { data: table === 'products'
@@ -38,7 +39,7 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
         { slug: 'mulberry-silk-ribbon-cloud-white', collection: 'fine-silk-ribbons', updated_at: '2026-10-01' },
         { slug: 'pearl-white-hand-frayed-silk-ribbon', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-10-01' },
         { slug: 'lotus-pink-hand-frayed-silk-ribbon', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-11-22' },
-        { slug: 'burgundy', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-11-18' },
+        { slug: 'burgundy', collection: 'hand-frayed-silk-ribbons', updated_at: ribbonProductUpdatedAt },
       ]
       : [{ slug: 'story', updated_at: null, cover_image: '/images/cover.jpg', sections: [
         { type: 'image', url: 'https://cdn.example/story.jpg' }, { type: 'text', url: '/images/ignored.jpg' }, null,
@@ -76,7 +77,11 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
     assert.equal(halloween[0].lastModified.toISOString(), '2026-10-28T04:05:00.000Z')
     assert.equal(result.find(row => row.url.endsWith('/silk-fabric/types/chiffon')).lastModified.toISOString(), '2026-12-01T00:00:00.000Z')
     assert.ok(!result.some(row => row.url.endsWith('/silk-fabric/types/satin')))
-    assert.equal(result.filter(row => row.url.endsWith('/collections/silk-ribbons')).length, 1)
+    const ribbonHub = rows => rows.filter(row => row.url.endsWith('/collections/silk-ribbons'))
+    assert.equal(ribbonHub(result).length, 1)
+    assert.equal(ribbonHub(result)[0].lastModified.toISOString(), '2026-12-03T03:06:24.000Z')
+    ribbonProductUpdatedAt = '2026-12-04T10:00:00.000Z'
+    assert.equal(ribbonHub(await sitemap())[0].lastModified.toISOString(), ribbonProductUpdatedAt)
     assert.equal(result.filter(row => row.lastModified).length, 13)
     failed = true
     await assert.rejects(sitemap, /Unable to generate sitemap/)

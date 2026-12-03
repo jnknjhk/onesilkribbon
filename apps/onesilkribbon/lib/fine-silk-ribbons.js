@@ -6,7 +6,7 @@ export const FINE_SILK_SOURCE_SLUG = FINE_SILK_SPLIT.sourceSlug
 
 const collectionPath = `/collections/${FINE_SILK_COLLECTION}`
 export const readFineSilkFamily = db => readProductSplit(db, FINE_SILK_SPLIT)
-export const fineSilkLegacyTarget = (db, skuId, options) => splitLegacyTarget(db, FINE_SILK_SPLIT, skuId, options)
+export const fineSilkLegacyTarget = (db, skuId) => splitLegacyTarget(db, FINE_SILK_SPLIT, skuId)
 
 export async function fineSilkColourChoices(db, family) {
   const { data, error } = await db.from('products')

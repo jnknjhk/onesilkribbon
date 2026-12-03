@@ -4,24 +4,35 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const source = fs.readFileSync(path.join(__dirname, '../app/products/[slug]/page.jsx'), 'utf8')
-const current = { slug: '2mm-mulberry-silk-ribbon', collection: 'fine-silk-ribbons', is_active: true }
+const splitSource = fs.readFileSync(path.join(__dirname, '../lib/product-splits.js'), 'utf8')
+const productRedirectPath = new Function('variantUrl',
+  splitSource.replace(/^import .*\r?\n/gm, '').replace(/^export /gm, '') + '\nreturn productRedirectPath',
+)((url, sku) => `${url}?sku=${encodeURIComponent(sku.id)}`)
+const current = { id: 'consolidated', slug: '2mm-mulberry-silk-ribbon', collection: 'fine-silk-ribbons', is_active: true }
 
-function harness({ products = [current], moved = {}, failSlug, splitTarget = null, woodTarget = null } = {}) {
+function harness({ products = [current], skus = [], moved = {}, failSlug, splitTarget = null, woodTarget = null } = {}) {
   const queries = []
   const supabaseServer = { from(table) {
-    assert.equal(table, 'products')
+    assert.ok(table === 'products' || table === 'product_skus')
     const filters = {}
+    let minimumPrice
     return {
       select() { return this },
       eq(key, value) { filters[key] = value; return this },
+      gt(key, value) { assert.equal(key, 'price_gbp'); minimumPrice = value; return this },
       async maybeSingle() {
+        if (table === 'product_skus') {
+          const data = skus.find(sku => sku.price_gbp > minimumPrice &&
+            Object.entries(filters).every(([key, value]) => sku[key] === value)) || null
+          return { data, error: null }
+        }
         queries.push({ ...filters })
         if (filters.slug === failSlug) return { data: null, error: { message: 'Database unavailable' } }
         return { data: products.find(p => Object.entries(filters).every(([key, value]) => p[key] === value)) || null, error: null }
       },
     }
   } }
-  const render = new Function('supabaseServer', 'permanentRedirect', 'notFound', 'findRenamedProduct', 'FINE_SILK_SOURCE_SLUG', 'fineSilkLegacyTarget', 'WOOD_SPOOL_SPLIT', 'splitLegacyTarget',
+  const render = new Function('supabaseServer', 'permanentRedirect', 'notFound', 'findRenamedProduct', 'FINE_SILK_SOURCE_SLUG', 'fineSilkLegacyTarget', 'WOOD_SPOOL_SPLIT', 'splitLegacyTarget', 'productRedirectPath',
     source.replace(/^import .*\r?\n/gm, '').replace(/^export const /gm, 'const ').replace('export default async function', 'async function') + '\nreturn LegacyProductRedirect',
   )(
     supabaseServer,
@@ -29,7 +40,7 @@ function harness({ products = [current], moved = {}, failSlug, splitTarget = nul
     () => { throw Object.assign(new Error('Not found'), { notFound: true }) },
     async (_db, slug) => Object.hasOwn(moved, slug) ? moved[slug] : null,
     current.slug, async () => splitTarget,
-    { sourceSlug: 'artisan-wooden-spools', collection: 'studio-tools' }, async () => woodTarget,
+    { sourceSlug: 'artisan-wooden-spools', collection: 'studio-tools' }, async () => woodTarget, productRedirectPath,
   )
   return { render, queries }
 }
@@ -87,6 +98,26 @@ test('database failures do not turn legacy products into false 404 responses', a
   for (const failSlug of ['4mm-mulberry-silk-ribbon', current.slug]) {
     const { render } = harness({ failSlug })
     await assert.rejects(render({ params: { slug: '4mm-mulberry-silk-ribbon' } }), /Unable to resolve product redirect/)
+  }
+})
+
+test('exact and renamed legacy routes keep only a valid SKU of the target product', async () => {
+  const skuId = '777410c1-2828-463b-b845-e2de0a0790c8'
+  const skus = [
+    { id: skuId, product_id: current.id, is_active: true, price_gbp: 12 },
+    { id: 'aaaaaaaa-0000-0000-0000-000000000001', product_id: 'other', is_active: true, price_gbp: 12 },
+    { id: 'aaaaaaaa-0000-0000-0000-000000000002', product_id: current.id, is_active: false, price_gbp: 12 },
+    { id: 'aaaaaaaa-0000-0000-0000-000000000003', product_id: current.id, is_active: true, price_gbp: 0 },
+  ]
+  const { render } = harness({ skus, moved: { 'old-slug': current } })
+  const expected = `/collections/${current.collection}/${current.slug}`
+
+  for (const slug of [current.slug, 'old-slug']) {
+    await assert.rejects(render({ params: { slug }, searchParams: { sku: skuId.toUpperCase(), currency: 'GBP' } }),
+      error => error.target === `${expected}?sku=${skuId}`)
+    for (const sku of [...skus.slice(1).map(item => item.id), 'unknown', [skuId, skuId]]) {
+      await assert.rejects(render({ params: { slug }, searchParams: { sku } }), error => error.target === expected)
+    }
   }
 })
 

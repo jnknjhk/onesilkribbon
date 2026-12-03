@@ -2,6 +2,8 @@
 // The fabric group appears only when shopGroupsFor(true) confirms an active
 // fabric product; preview-only rooms (pillowcases, masks, scrunchies) stay out.
 export const RIBBON_HUB_PATH = '/collections/silk-ribbons'
+// Update this date when the hub's main content changes.
+export const RIBBON_HUB_CONTENT_UPDATED_AT = '2026-12-03T03:06:24Z'
 
 export const RIBBON_HOUSES = [
   {

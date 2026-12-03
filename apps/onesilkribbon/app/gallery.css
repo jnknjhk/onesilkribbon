@@ -1121,7 +1121,7 @@
 
 @media (max-width: 700px), (max-aspect-ratio: 5/4) {
   .osr-hero-media {
-    object-position: center;
+    object-position: center 22%;
   }
 
   .osr-hero-copy {

@@ -14,7 +14,7 @@ test('catalog, site-image and settings writes invalidate the ISR paths they affe
   )
   f.revalidateCatalog()
   assert.deepEqual(calls, [
-    ['/'], ['/collections'], ['/collections/[slug]', 'page'],
+    ['/'], ['/collections'], ['/collections/silk-ribbons'], ['/collections/[slug]', 'page'],
     ['/collections/[slug]/[productSlug]', 'page'], ['/collections/silk-fabric/types/[type]', 'page'],
     ['/sitemap.xml'], ['/api/google-feed'],
   ])

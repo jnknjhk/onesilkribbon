@@ -65,7 +65,7 @@ export async function generateMetadata({ params }) {
       siteName: 'One Silk Ribbon',
       locale: 'en_GB',
       type: 'website',
-      images: socialImage ? [{ url: socialImage, width: 1200, height: 630, alt: meta.name }] : [],
+      images: socialImage ? [{ url: socialImage, alt: meta.name }] : [],
     },
     twitter: {
       card: 'summary_large_image',

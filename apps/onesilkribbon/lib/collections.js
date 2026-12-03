@@ -104,7 +104,7 @@ export const COLLECTIONS = [
     name: 'Silk Fabric by the Metre',
     seoTitle: 'Silk Fabric by the Metre — Cut to Order',
     journalSlug: 'chiffon-organza-habotai-silk-fabric-guide',
-    desc: 'Shop silk fabric by the metre. Compare each cloth by fabric type, intended use and weight, with per-metre prices and the longest continuous cut shown on every product.',
+    desc: 'Shop silk fabric by the metre, cut to order. Compare cloth by weight, width, colour and intended use, then check the longest continuous cut for your project.',
     bg: 'linear-gradient(135deg,#D9D0C2,#6E6256)',
     homeBg: 'linear-gradient(160deg,#E4DACC,#A99A88,#6E6256)',
     guideTitle: 'Choosing silk fabric by the metre',

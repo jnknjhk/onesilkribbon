@@ -16,7 +16,7 @@ import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import { COLLECTION_META } from '@/lib/collection-content'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { buildMetaDescription, fabricProductMetaDescription } from '@/lib/seo-meta'
-import { shippingSettingsFromApi } from '@/lib/pricing'
+import { formatGBP, shippingSettingsFromApi } from '@/lib/pricing'
 import { productReturnPolicy } from '@/lib/merchant-return-policy'
 
 export const revalidate = 60
@@ -79,10 +79,21 @@ export async function generateMetadata({ params, searchParams }) {
   // 白白吃掉 40 多个字符的摘要空间。buildMetaDescription 会跳过标题回声、
   // 归一化换行，并在句子或词边界收尾。
   const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug)
-  const description = buildMetaDescription(colourNote || fabricProductMetaDescription(product) || product.description, {
+  let description = buildMetaDescription(colourNote || fabricProductMetaDescription(product) || product.description, {
     productName: product.name,
     fallback: `Explore ${product.name} from One Silk Ribbon. Check available options, prices and delivery information on the product page.`,
   })
+  if (description.length < 120 && (product.collection === 'silk-fabric' ||
+      (product.collection === 'studio-tools' && product.slug?.startsWith('artisan-wooden-spool')))) {
+    const prices = (await getProductSkus(product)).map(sku => Number(sku.price_gbp)).filter(price => price > 0 && Number.isFinite(price))
+    if (prices.length) {
+      const price = formatGBP(Math.min(...prices))
+      const detail = product.collection === 'silk-fabric'
+        ? `Cut to order in 0.1 m increments, from ${price} per metre.`
+        : `Prices for this spool size start at ${price}.`
+      description = buildMetaDescription(`${description} ${detail}`, { max: 160 })
+    }
+  }
   const skuId = (await searchParams)?.sku
   const selectedSku = typeof skuId === 'string' && skuId
     ? (await getProductSkus(product)).find(sku => sku.id === skuId)

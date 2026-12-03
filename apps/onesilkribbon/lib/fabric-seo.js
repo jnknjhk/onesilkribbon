@@ -6,7 +6,7 @@ export const fabricTypePages = [
   {
     id: 'chiffon',
     title: 'Silk Chiffon by the Metre',
-    description: 'Compare silk chiffon by weight, width and colour for sheer overlays, flowing sleeves, scarves and occasionwear.',
+    description: 'Shop silk chiffon by the metre and compare weight, width and colour for sheer overlays, flowing sleeves, scarves and occasionwear.',
     guidance: [
       'Silk chiffon is sheer and drapes softly. Try it for an overlay, a loose sleeve or a scarf. For a dress or skirt, test the chiffon over the actual lining to see how the layers change its colour and transparency.',
       'Compare the momme weight and usable width of each cloth before cutting. A pattern that includes gathered or bias-cut pieces may need more fabric than a plain overlay. Test your seam finish on an offcut first.',

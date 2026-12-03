@@ -1,6 +1,8 @@
 // Storefront navigation for the live catalogue.
 // The fabric group appears only when shopGroupsFor(true) confirms an active
 // fabric product; preview-only rooms (pillowcases, masks, scrunchies) stay out.
+export const RIBBON_HUB_PATH = '/collections/silk-ribbons'
+
 export const RIBBON_HOUSES = [
   {
     slug: 'fine-silk-ribbons',
@@ -31,7 +33,7 @@ export const SHOP_GROUPS = [
   {
     id: 'ribbons',
     label: 'Silk Ribbons',
-    href: '/collections#ribbons',
+    href: RIBBON_HUB_PATH,
     note: 'Three ribbon houses',
     links: RIBBON_HOUSES.map(({ label, href, note }) => ({ label, href, note })),
   },
@@ -104,7 +106,7 @@ export function shopGroupsFor(fabricAvailable) {
 }
 
 export const FOOTER_SHOP_LINKS = [
-  { label: 'Silk Ribbons', href: '/collections#ribbons' },
+  { label: 'Silk Ribbons', href: RIBBON_HUB_PATH },
   ...RIBBON_HOUSES.map(({ label, href }) => ({ label, href })),
   { label: 'Handcrafted Adornments', href: '/collections/handcrafted-adornments' },
   { label: 'Studio Tools', href: '/collections/studio-tools' },

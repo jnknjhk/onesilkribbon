@@ -4,7 +4,7 @@ import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { notFound } from 'next/navigation'
 import CollectionClient from './CollectionClient'
 import { COLLECTION_META } from '@/lib/collection-content'
-import { fabricView } from '@/lib/fabric'
+import { FABRIC_COLLECTION, fabricCollectionCard } from '@/lib/fabric'
 
 export const revalidate = 60
 
@@ -25,8 +25,8 @@ const getHeroImage = cache(async (slug) => {
 const getActiveProducts = cache(async (slug) => {
   const { data, error } = await supabaseServer
     .from('products')
-    .select(slug === 'silk-fabric'
-      ? 'id, name, slug, images, collection, description, specifications, attribute_config'
+    .select(slug === FABRIC_COLLECTION
+      ? 'id, name, slug, first_image:images->>0, collection, specifications, attribute_config'
       : 'id, name, slug, images, collection, description, specifications, is_featured')
     .eq('collection', slug)
     .eq('is_active', true)
@@ -36,17 +36,18 @@ const getActiveProducts = cache(async (slug) => {
   return data || []
 })
 
+const firstProductImage = product => product?.first_image || (Array.isArray(product?.images) ? product.images[0] : null)
+
 export async function generateMetadata({ params }) {
   const { slug } = await params
   const meta = COLLECTION_META[slug]
   if (!meta) return { title: 'Collection' }
 
-  const heroImage = await getHeroImage(slug)
   // 系列还没上架商品时先别让它进索引（比如 patterned-ribbons 是特意留空等新品的）。
   // follow 保持开启，页面上的导航链接权重照常传递；上架第一个商品后会自动恢复收录，
   // 不需要回来改代码。
-  const products = await getActiveProducts(slug)
-  const socialImage = heroImage || (Array.isArray(products[0]?.images) ? products[0].images[0] : null)
+  const [products, heroImage] = await Promise.all([getActiveProducts(slug), getHeroImage(slug)])
+  const socialImage = heroImage || firstProductImage(products[0])
   // 根布局的 title.template 会自动拼上 "| One Silk Ribbon"，<title> 用短标题；
   // openGraph/twitter 不走 template，单独给带完整品牌的版本
   const title = meta.seoTitle || meta.name
@@ -82,25 +83,28 @@ export default async function CollectionPage({ params }) {
   // 只是显示成一个空的、用 slug 当标题的页面，HTTP 状态码还是 200，不是真的 404
   if (!meta) notFound()
 
-  const heroImage = await getHeroImage(slug)
-
-  const { data: relatedArticle } = meta.journalSlug
-    ? await supabaseServer.from('journal_posts').select('slug, title').eq('slug', meta.journalSlug).eq('is_published', true).maybeSingle()
-    : { data: null }
-
-  const rawProducts = await getActiveProducts(slug)
-  const hero = heroImage || (Array.isArray(rawProducts[0]?.images) ? rawProducts[0].images[0] : null)
+  const [heroImage, { data: relatedArticle }, rawProducts] = await Promise.all([
+    getHeroImage(slug),
+    meta.journalSlug
+      ? supabaseServer.from('journal_posts').select('slug, title').eq('slug', meta.journalSlug).eq('is_published', true).maybeSingle()
+      : { data: null },
+    getActiveProducts(slug),
+  ])
+  const hero = heroImage || firstProductImage(rawProducts[0])
+  const isFabric = slug === FABRIC_COLLECTION
 
   // Fetch SKU prices server-side to avoid N+1 on client
   // Keep the catalogue order within each group, including older unmarked products.
-  let products = slug === 'silk-fabric' ? rawProducts : rawProducts.toSorted(
+  let products = isFabric ? rawProducts : rawProducts.toSorted(
     (a, b) => Number(b.is_featured === true) - Number(a.is_featured === true),
   )
   if (products.length > 0) {
     const productIds = products.map(p => p.id)
     const skuQuery = () => supabaseServer
       .from('product_skus')
-      .select('product_id, price_gbp, colour_hex, colour, attributes, id, stock_qty, images')
+      .select(isFabric
+        ? 'product_id, price_gbp, colour_hex, colour, attributes'
+        : 'product_id, price_gbp, colour_hex, colour, attributes, id, stock_qty, images')
       .in('product_id', productIds)
       .eq('is_active', true)
       .order('price_gbp', { ascending: true })
@@ -108,12 +112,12 @@ export default async function CollectionPage({ params }) {
     const pageSize = 500
     for (let offset = 0; ; offset += pageSize) {
       const query = skuQuery()
-      const { data, error } = await (slug === 'silk-fabric'
+      const { data, error } = await (isFabric
         ? query.order('id').range(offset, offset + pageSize - 1)
         : query)
       if (error) throw new Error('Unable to load collection prices. Please try again.')
       allSkus.push(...(data || []))
-      if (slug !== 'silk-fabric' || (data || []).length < pageSize) break
+      if (!isFabric || (data || []).length < pageSize) break
     }
 
     const skuMap = {}
@@ -126,12 +130,15 @@ export default async function CollectionPage({ params }) {
       })
     }
 
-    products = products.map(({ attribute_config, ...p }) => ({
-      ...p,
-      lowestPrice: parseFloat(skuMap[p.id]?.price_gbp || 0),
-      firstSku: skuMap[p.id] || null,
-      ...(slug === 'silk-fabric' ? { fabric: fabricView({ ...p, attribute_config }, skusByProduct[p.id] || []).fabric } : {}),
-    }))
+    products = isFabric
+      ? products.map(product => fabricCollectionCard({
+        ...product, images: product.first_image ? [product.first_image] : [],
+      }, skusByProduct[product.id] || []))
+      : products.map(({ attribute_config, ...p }) => ({
+        ...p,
+        lowestPrice: parseFloat(skuMap[p.id]?.price_gbp || 0),
+        firstSku: skuMap[p.id] || null,
+      }))
   }
 
   const jsonLd = {

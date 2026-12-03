@@ -3,8 +3,9 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { COLLECTION_META } from '@/lib/collection-content'
-import { RIBBON_HOUSES, RIBBON_HOUSE_SLUGS } from '@/lib/storefront-nav'
+import { RIBBON_HOUSES, RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import Reveal from '@/components/home/Reveal'
+import RibbonHouseCards from '@/components/RibbonHouseCards'
 
 export const revalidate = 60
 
@@ -66,29 +67,8 @@ export default async function CollectionsPage() {
             <p>Ultra-fine embroidery ribbon, hand-torn crêpe satin and a vintage crinkle — each house has its own hand and its own use.</p>
           </div>
 
-          <div className="osr-houses-grid">
-            {ribbonHouseItems().map((house, index) => (
-              <Reveal key={house.slug} delay={index * 80}>
-                <Link href={house.href} className="osr-house-card" aria-labelledby={`house-title-${house.slug}`}>
-                  <div className="osr-house-media">
-                    {house.image ? (
-                      <Image src={house.image} alt="" fill sizes="(max-width: 960px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
-                    ) : (
-                      <div style={{ position: 'absolute', inset: 0, background: house.bg }} />
-                    )}
-                  </div>
-                  <div className="osr-house-body">
-                    <h3 id={`house-title-${house.slug}`}>{house.label}</h3>
-                    <p>{house.blurb}</p>
-                    <div className="osr-house-meta">
-                      <span>{house.count} {house.slug === 'vintage-inspired-ribbons' ? (house.count === 1 ? 'ribbon' : 'ribbons') : 'colourways'}</span>
-                      <span>{house.note}</span>
-                    </div>
-                  </div>
-                </Link>
-              </Reveal>
-            ))}
-          </div>
+          <RibbonHouseCards houses={ribbonHouseItems()} />
+          <Link href={RIBBON_HUB_PATH} className="osr-textlink">Shop all silk ribbons</Link>
         </section>
       )}
 

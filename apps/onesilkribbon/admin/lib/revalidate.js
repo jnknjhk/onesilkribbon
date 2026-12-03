@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 export function revalidateCatalog() {
   revalidatePath('/')
   revalidatePath('/collections')
+  revalidatePath('/collections/silk-ribbons')
   revalidatePath('/collections/[slug]', 'page')
   revalidatePath('/collections/[slug]/[productSlug]', 'page')
   revalidatePath('/collections/silk-fabric/types/[type]', 'page')

@@ -1,7 +1,7 @@
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { COLLECTION_SLUGS } from '@/lib/collections'
 import { FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
-import { RIBBON_HOUSES } from '@/lib/storefront-nav'
+import { RIBBON_HOUSES, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import HomeClient from './HomeClient'
 
 export const revalidate = 60
@@ -137,7 +137,7 @@ export default async function HomePage() {
   const doors = [
     {
       title: 'Silk Ribbons',
-      href: '/collections#ribbons',
+      href: RIBBON_HUB_PATH,
       image: collectionStats['hand-frayed-silk-ribbons']?.image || ribbonHouses[0]?.image || null,
       alt: 'Pearl White hand-frayed silk ribbon wound on a vintage wooden spool',
       copy: 'Fine, hand-frayed and vintage crinkle silk ribbons.',

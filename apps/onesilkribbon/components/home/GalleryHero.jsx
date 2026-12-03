@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { formatGBP } from '@/lib/pricing'
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
+import { RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 
 export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) {
   const sectionRef = useRef(null)
@@ -98,7 +99,7 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
           </p>
           <div className="osr-hero-actions">
             <a className="osr-btn osr-btn--light" href="#rooms">Enter the gallery</a>
-            <Link className="osr-textlink osr-textlink--light" href="/collections#ribbons">Explore the ribbons</Link>
+            <Link className="osr-textlink osr-textlink--light" href={RIBBON_HUB_PATH}>Explore the ribbons</Link>
           </div>
         </div>
 

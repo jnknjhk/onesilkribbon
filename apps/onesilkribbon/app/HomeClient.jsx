@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { formatGBP, FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
 import { NewsletterSection, WelcomeInvite } from '@/components/home/HomeInteractions'
 import { COLLECTIONS } from '@/lib/collections'
+import { RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import GalleryHero from '@/components/home/GalleryHero'
 import Reveal from '@/components/home/Reveal'
 
@@ -101,7 +102,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                 <span className="osr-eyebrow">From the ribbon cabinet</span>
                 <h2 className="osr-title osr-title--sm" style={{ marginTop: 14 }}>A few ends to begin with.</h2>
               </div>
-              <Link className="osr-textlink" href="/collections#ribbons">See all ribbons</Link>
+              <Link className="osr-textlink" href={RIBBON_HUB_PATH}>See all ribbons</Link>
             </Reveal>
 
             <div className="osr-strip">

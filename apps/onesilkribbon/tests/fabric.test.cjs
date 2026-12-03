@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'fabric.js'), '
 const fabric = new Function(`${source};return {
   FABRIC_COLLECTION,FABRIC_WEIGHT_GROUPS,FABRIC_TYPE_OPTIONS,FABRIC_TYPE_UNCERTAIN,FABRIC_COLOUR_NAMES,
   FABRIC_TYPE_GROUPS,fabricTypeGroup,
-  fabricView,fabricQuantityError,fabricQuantityLimit,
+  fabricView,fabricCollectionCard,fabricQuantityError,fabricQuantityLimit,
   fabricSkuDescription,fabricFilterSlug,buildFabricFilters,filterFabricProducts,fabricDraftTemplate,
   fabricSpecRows,fabricType,fabricWeight,fabricWidth,fabricUses,fabricMaxCutM,parseFabricMaxCut,
   fabricMomme,parseFabricMomme,fabricWeightGroup,fabricPublishErrors,normalizeFabricDraftSkus,
@@ -633,4 +633,15 @@ test('fabric only enters navigation and footer when an active fabric collection 
   assert.equal(nav.shopGroupsFor(true)[1].href, '/collections/silk-fabric')
   assert.ok(nav.footerShopLinksFor(false).every(link => !link.href.includes('silk-fabric')))
   assert.ok(nav.footerShopLinksFor(true).some(link => link.href === '/collections/silk-fabric'))
+})
+
+test('fabric collection cards keep filter behaviour without serializing SKU or gallery details', () => {
+  const fullProduct = { ...product, description: 'detail-only', images: ['/cover.jpg', '/gallery.jpg'] }
+  const variants = skus.map(sku => ({ ...sku, images: ['/variant.jpg'] }))
+  const full = fabric.fabricView(fullProduct, variants)
+  const card = fabric.fabricCollectionCard(fullProduct, variants)
+  assert.deepEqual(fabric.buildFabricFilters([card]), fabric.buildFabricFilters([full]))
+  assert.equal(card.fabric.priceFrom, full.fabric.priceFrom)
+  assert.equal(card.fabric.image, '/cover.jpg')
+  assert.doesNotMatch(JSON.stringify(card), /detail-only|gallery\.jpg|variant\.jpg|skuId|stockTotal/)
 })

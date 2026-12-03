@@ -655,6 +655,20 @@ export function fabricView(product, skus = []) {
   }
 }
 
+export function fabricCollectionCard(product, skus) {
+  const { fabric } = fabricView(product, skus)
+  const { image, type, weight, weightGroup, width, uses, catalogueOnly, cataloguePrice, priceFrom, colours } = fabric
+  return {
+    name: product.name,
+    slug: product.slug,
+    fabric: {
+      image, type, weight, width, uses, catalogueOnly, cataloguePrice, priceFrom,
+      weightGroup: weightGroup ? { id: weightGroup.id } : null,
+      colours: colours.map(({ name, rawName, hex }) => ({ name, rawName, hex })),
+    },
+  }
+}
+
 export function fabricQuantityLimit(stock, maxCutM) {
   const available = Number(stock)
   if (!isFabricLength(available) || available < 1) return 0

@@ -472,6 +472,11 @@ export function fabricColourDisplayName(raw) {
   return (fabricColourNameEntry(text) || fabricColourNameEntry(codedName))?.english || text
 }
 
+export function fabricGreigeContactRequired(product, colour) {
+  return colour?.name === 'Natural Greige' && !colour.image &&
+    /^(?:crepe-satin-\d|\d+-momme-silk-crepe-satin$)/.test(product?.slug || '')
+}
+
 export function fabricColourNameDuplicates() {
   const seen = new Map()
   const duplicates = []

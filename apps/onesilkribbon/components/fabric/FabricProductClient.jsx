@@ -6,7 +6,7 @@ import Link from 'next/link'
 import Image, { getImageProps } from 'next/image'
 import { useCart } from '@/lib/cart'
 import { formatGBP, lineSubtotalPence, penceToGBP, shippingDescription } from '@/lib/pricing'
-import { FABRIC_METRE_STEP, addFabricLengths, fabricQuantityLimit, fabricSkuDescription, fabricSpecRows, isFabricLength } from '@/lib/fabric'
+import { FABRIC_METRE_STEP, addFabricLengths, fabricGreigeContactRequired, fabricQuantityLimit, fabricSkuDescription, fabricSpecRows, isFabricLength } from '@/lib/fabric'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 
@@ -120,6 +120,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
   const { settings: shippingSettings, error: shippingError } = useShippingSettings(initialShippingSettings)
   const colour = colours.find(item => item.skuId === colourId) || colours[0]
   const image = colour?.image || fallbackImage
+  const greigeContact = fabricGreigeContactRequired(product, colour)
   const mainImageSettled = imageResult !== null
   const imageLoading = Boolean(image && imageResult?.src !== image && (mainImageSettled || colourId !== initialColour?.skuId))
   const imageFailed = imageResult?.src === image && imageResult?.failed
@@ -211,7 +212,12 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
     <div className="fabric-detail">
       <div className="fabric-detail-media">
         <div className="fabric-detail-media-frame">
-          {image ? (
+          {greigeContact ? (
+            <Link className="fabric-greige-contact" href="/contact" aria-label="Contact us about Natural Greige">
+              <Image src="/images/fabric/greige-contact.webp" alt="Please contact us"
+                fill loading="eager" sizes={MAIN_IMAGE_SIZES} />
+            </Link>
+          ) : image ? (
             <Image key={image} src={image} alt={colour.image ? `${product.name} — ${colour.name}` : product.name}
               fill loading="eager" fetchPriority={colourId === initialColour?.skuId ? 'high' : 'auto'} sizes={MAIN_IMAGE_SIZES}
               className={imageLoading || imageFailed ? 'fabric-detail-image--hidden' : undefined}
@@ -220,12 +226,12 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           ) : (
             <div className="fabric-media-fallback" aria-hidden="true" />
           )}
-          {(imageLoading || imageFailed) && (
+          {!greigeContact && (imageLoading || imageFailed) && (
             <div className="fabric-detail-image-status" role="status">
               {imageLoading ? 'Loading image…' : 'Image unavailable'}
             </div>
           )}
-          {!image && hasColourPhotos && (
+          {!greigeContact && !image && hasColourPhotos && (
             <div className="fabric-detail-image-status" role="status">Photo unavailable for this colour</div>
           )}
           <span className="osr-badge osr-badge--ink">Sold by the metre</span>

@@ -579,6 +579,20 @@
   object-fit: cover;
 }
 
+.fabric-greige-contact {
+  position: absolute;
+  inset: 0;
+}
+
+.fabric-detail-media-frame .fabric-greige-contact img {
+  object-fit: contain;
+}
+
+.fabric-greige-contact:focus-visible {
+  outline: 2px solid var(--osr-ink);
+  outline-offset: -3px;
+}
+
 .fabric-detail-image--hidden {
   opacity: 0;
 }

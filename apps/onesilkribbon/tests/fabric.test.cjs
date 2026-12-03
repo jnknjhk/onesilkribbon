@@ -14,7 +14,7 @@ const fabric = new Function(`${source};return {
   fabricSpecRows,fabricType,fabricWeight,fabricWidth,fabricUses,fabricMaxCutM,parseFabricMaxCut,
   fabricMomme,parseFabricMomme,fabricWeightGroup,fabricPublishErrors,normalizeFabricDraftSkus,
   orderFabricSkus,canonicalFabricType,fabricTypeDisplay,fabricTypeFilterIds,normalizeFabricSpecifications,
-  fabricColourDisplayName,fabricColourNameDuplicates,fabricCartItemDescription
+  fabricColourDisplayName,fabricColourNameDuplicates,fabricCartItemDescription,fabricGreigeContactRequired
 }`)()
 
 const product = {
@@ -100,6 +100,19 @@ test('fabric colour images prefer the SKU photo, then the matching colour option
   assert.deepEqual(fabric.fabricView(photographed, variants).fabric.colours.map(({ image }) => image), [
     '/pearl-sku.jpg', '/oyster-option.jpg', null,
   ])
+})
+
+test('the greige contact notice applies to plain crepe satin without a colour photo', () => {
+  const greige = { name: 'Natural Greige', image: null }
+  for (const slug of ['16-momme-silk-crepe-satin', 'crepe-satin-22-momme-140-cm']) {
+    assert.equal(fabric.fabricGreigeContactRequired({ slug }, greige), true)
+    assert.equal(fabric.fabricGreigeContactRequired({ slug }, { ...greige, image: '/greige.webp' }), false)
+    assert.equal(fabric.fabricGreigeContactRequired({ slug }, { ...greige, name: 'Natural White' }), false)
+    assert.equal(fabric.fabricGreigeContactRequired({ slug }, undefined), false)
+  }
+  for (const slug of ['stretch-satin-19-momme-140-cm', 'snag-resistant-crepe-satin-30-momme-140-cm']) {
+    assert.equal(fabric.fabricGreigeContactRequired({ slug }, greige), false)
+  }
 })
 
 test('maximum continuous cut accepts only a complete positive integer metres value', () => {

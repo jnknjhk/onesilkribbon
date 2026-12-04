@@ -4,13 +4,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from './api'
 
-export function useListRequest(url, { keepDataOnReload = false } = {}) {
+export function useListRequest(url, { keepDataOnReload = false, keepPreviousData = false } = {}) {
   const [result, setResult] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
   const resource = useMemo(() => ({ url }), [url])
   const request = useMemo(() => ({ resource, reloadKey }), [resource, reloadKey])
   const current = result?.request === request ? result : null
-  const retained = keepDataOnReload && result?.request.resource === resource ? result.data : null
+  const retained = keepPreviousData || (keepDataOnReload && result?.request.resource === resource) ? result?.data : null
 
   useEffect(() => {
     if (!resource.url) return

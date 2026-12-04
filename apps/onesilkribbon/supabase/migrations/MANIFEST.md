@@ -44,6 +44,7 @@
 | 35 | `2026-12-01-tracking-parcel-identity.sql` | 物流归档按承运商+运单号去重，旧包裹不覆盖当前包裹 |
 | 36 | `2026-12-01-refund-zero-total-guard.sql` | 零元订单不得被判为全额退款 |
 | 37 | `20261204033631_admin_fabric_categories.sql` | 后台面料类目、自动归类规则及商品手动归属 |
+| 38 | `20261204064703_crepe_satin_material_and_care.sql` | 补录已确认的素绉缎成分、洗护和木轴销售单位 |
 
 ## 安全说明
 

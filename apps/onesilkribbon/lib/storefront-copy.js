@@ -2,6 +2,7 @@
 export function storefrontCopy(value) {
   return typeof value === 'string' ? value
     .replace(/\b([Cc])r(?:ê|e\u0302|&ecirc;)pe\b/g, '$1repe')
+    .replace(/\bChina Red\b/gi, 'Classic Red')
     .replace(/\bChazi Yanhong\b/gi, 'Vivid Blossoms')
     .replace(/\b([Bb])outonnière\b/g, '$1uttonhole')
     .replace(/^结账时保存$/, 'Saved at checkout')

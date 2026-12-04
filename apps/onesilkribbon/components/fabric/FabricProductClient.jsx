@@ -332,7 +332,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           <h2>Delivery before you order</h2>
           <p>{shippingSettings ? `Shipping is ${shippingDescription(shippingSettings)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
           <p>Ships from our workshop in China. Usually dispatched within 2 business days after payment; estimated transit 5–14 days after dispatch.</p>
-          <p>Cut in one continuous length up to the maximum shown. Standard products: request a return within {STANDARD_RETURN_DAYS} days of delivery. Faulty-item rights are unaffected.</p>
+          <p>Multiple metres of the same fabric and colour are cut in one continuous length, up to the maximum shown. Standard products: request a return within {STANDARD_RETURN_DAYS} days of delivery. Faulty-item rights are unaffected.</p>
           <Link className="osr-textlink" href="/shipping-returns">Delivery, customs &amp; returns</Link>
         </section>
 

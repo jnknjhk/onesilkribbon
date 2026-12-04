@@ -57,6 +57,7 @@ export const FABRIC_WEIGHT_GROUPS = [
 ]
 
 const SPEC_ALIASES = {
+  composition: ['fibre composition', 'fiber composition', 'fibre content', 'fiber content', 'composition', 'material'],
   type: ['fabric type', 'type', 'cloth', '面料类型', '品类'],
   weight: ['weight', 'momme', '重量'],
   width: ['width', '幅宽', '宽度'],
@@ -330,7 +331,7 @@ export function fabricMaxCutM(product) {
 // supplier matching. `needsReview` marks names that still need the owner's or
 // supplier's confirmation. Add a row here when a new colour is loaded.
 export const FABRIC_COLOUR_NAMES = [
-  { raw: '中国红', english: 'China Red', needsReview: false, note: '' },
+  { raw: '中国红', english: 'Classic Red', needsReview: false, note: '' },
   { raw: '孔雀蓝', english: 'Peacock Blue', needsReview: false, note: '' },
   { raw: '特黑色', english: 'Jet Black', needsReview: false, note: '' },
   { raw: '浅香槟', english: 'Pale Champagne', needsReview: false, note: '' },
@@ -479,7 +480,7 @@ export function fabricColourDisplayName(raw) {
   const text = cleanText(raw)
   if (!text || /^(默认|default)$/i.test(text)) return ''
   const codedName = text.match(/^\d+#\s*(.+)$/)?.[1]
-  return (fabricColourNameEntry(text) || fabricColourNameEntry(codedName))?.english || text
+  return (fabricColourNameEntry(text) || fabricColourNameEntry(codedName))?.english || storefrontCopy(text)
 }
 
 export function fabricGreigeContactRequired(product, colour) {
@@ -756,6 +757,14 @@ export function fabricTypeFilterIds(value) {
   return ids
 }
 
+function fabricColourFilterIds(colour) {
+  const id = fabricFilterSlug(colour.name)
+  const ids = new Set([id])
+  if (colour.rawName) ids.add(fabricFilterSlug(colour.rawName))
+  if (/^classic-red(?:-|$)/.test(id)) ids.add(id.replace(/^classic-red/, 'china-red'))
+  return [...ids]
+}
+
 export function buildFabricFilters(products = []) {
   const types = new Map()
   const uses = new Map()
@@ -813,14 +822,13 @@ export function buildFabricFilters(products = []) {
     }
 
     for (const colour of fabric.colours) {
-      const colourId = fabricFilterSlug(colour.name)
-      const rawId = fabricFilterSlug(colour.rawName || colour.name)
+      const [colourId, ...legacyIds] = fabricColourFilterIds(colour)
       const entry = colours.get(colourId) || {
         id: colourId,
         label: colour.name,
         hex: colour.hex,
         count: 0,
-        legacyIds: rawId === colourId ? [] : [rawId],
+        legacyIds,
       }
       entry.count += 1
       colours.set(colourId, entry)
@@ -848,10 +856,7 @@ export function filterFabricProducts(products = [], filters = {}) {
     if (filters.use && !fabric.uses.some(use => fabricFilterSlug(use) === filters.use)) return false
     if (filters.weight && fabric.weightGroup?.id !== filters.weight) return false
     if (filters.width && (!fabric.width || fabricFilterSlug(fabric.width) !== filters.width)) return false
-    if (filters.colour && !fabric.colours.some(colour => {
-      if (fabricFilterSlug(colour.name) === filters.colour) return true
-      return Boolean(colour.rawName) && fabricFilterSlug(colour.rawName) === filters.colour
-    })) return false
+    if (filters.colour && !fabric.colours.some(colour => fabricColourFilterIds(colour).includes(filters.colour))) return false
     return true
   })
 }
@@ -881,11 +886,13 @@ export function fabricSpecRows(product, view) {
   const maxCutM = view?.maxCutM ?? fabricMaxCutM(product)
   const rows = [
     ['Fabric type', type],
+    ['Fibre composition', specificationValue(product, SPEC_ALIASES.composition)],
     ['Weight', weight],
     ['Width', width],
     ['Weave', weave],
     ['Use', uses.join(' · ')],
     ['Max continuous cut', maxCutM ? `${maxCutM} m` : ''],
+    ['Care', cleanText(product?.care_instructions)],
   ]
   return rows.filter(([, value]) => value)
 }

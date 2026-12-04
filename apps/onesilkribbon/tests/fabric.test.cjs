@@ -168,33 +168,47 @@ test('fabric colours display in English but keep their raw name and SKU link', (
     { id: 'cn-blue', colour: '孔雀蓝', colour_hex: '#0F7C8C', price_gbp: '14.99', stock_qty: 999, is_active: true },
   ]
   const view = fabric.fabricView(chineseProduct, chineseSkus)
-  assert.deepEqual(view.fabric.colours.map(item => item.name), ['China Red', 'Peacock Blue'])
+  assert.deepEqual(view.fabric.colours.map(item => item.name), ['Classic Red', 'Peacock Blue'])
   assert.deepEqual(view.fabric.colours.map(item => item.rawName), ['中国红', '孔雀蓝'])
   assert.deepEqual(view.fabric.colours.map(item => item.skuId), ['cn-red', 'cn-blue'])
-  assert.equal(fabric.fabricSkuDescription(chineseProduct, chineseSkus[0]), 'China Red · 114 cm wide · sold by the metre')
+  assert.equal(fabric.fabricSkuDescription(chineseProduct, chineseSkus[0]), 'Classic Red · 114 cm wide · sold by the metre')
   assert.equal(
     fabric.fabricCartItemDescription({ unit: 'm', skuDesc: '中国红 · 114 cm wide · sold by the metre' }),
-    'China Red · 114 cm wide · sold by the metre',
+    'Classic Red · 114 cm wide · sold by the metre',
   )
   assert.equal(fabric.fabricCartItemDescription({ skuDesc: '2mm · Pearl White' }), '2mm · Pearl White')
 
   const products = [view]
   const options = fabric.buildFabricFilters(products)
   assert.equal(options.colours.length, 2)
-  assert.deepEqual(options.colours.map(item => item.id).sort(), ['china-red', 'peacock-blue'].sort())
-  assert.deepEqual(options.colours.map(item => item.label).sort(), ['China Red', 'Peacock Blue'].sort())
-  assert.ok(options.colours.every(item => item.legacyIds.length === 1))
+  assert.deepEqual(options.colours.map(item => item.id).sort(), ['classic-red', 'peacock-blue'])
+  assert.deepEqual(options.colours.map(item => item.label).sort(), ['Classic Red', 'Peacock Blue'].sort())
+  assert.deepEqual(options.colours.find(item => item.id === 'classic-red').legacyIds, ['中国红', 'china-red'])
+  assert.deepEqual(options.colours.find(item => item.id === 'peacock-blue').legacyIds, ['孔雀蓝'])
   assert.deepEqual(fabric.filterFabricProducts(products, { colour: '中国红' }).map(item => item.id), ['chinese-product'])
+  assert.deepEqual(fabric.filterFabricProducts(products, { colour: 'classic-red' }).map(item => item.id), ['chinese-product'])
+  assert.equal(fabric.fabricColourDisplayName('China Red'), 'Classic Red')
   assert.deepEqual(fabric.filterFabricProducts(products, { colour: '孔雀蓝' }).map(item => item.id), ['chinese-product'])
   assert.deepEqual(fabric.filterFabricProducts(products, { colour: 'china-red' }).map(item => item.id), ['chinese-product'])
   assert.deepEqual(fabric.filterFabricProducts(products, { colour: 'peacock-blue' }).map(item => item.id), ['chinese-product'])
+})
+
+test('fabric specs display the recorded fibre composition and care instructions', () => {
+  const care = 'Professional dry cleaning recommended.'
+  const rows = fabric.fabricSpecRows({
+    ...product,
+    specifications: [...product.specifications, { key: 'Fibre composition', value: '100% Mulberry Silk (Grade 6A)' }],
+    care_instructions: care,
+  })
+  assert.equal(new Map(rows).get('Fibre composition'), '100% Mulberry Silk (Grade 6A)')
+  assert.equal(new Map(rows).get('Care'), care)
 })
 
 test('the silk fabric colour table is complete, unique and confirmed', () => {
   assert.equal(fabric.FABRIC_COLOUR_NAMES.length, 133)
   assert.deepEqual(fabric.fabricColourNameDuplicates(), [])
   assert.equal(new Set(fabric.FABRIC_COLOUR_NAMES.map(entry => entry.english.toLowerCase())).size, 133)
-  assert.equal(fabric.fabricColourDisplayName('中国红'), 'China Red')
+  assert.equal(fabric.fabricColourDisplayName('中国红'), 'Classic Red')
   assert.equal(fabric.fabricColourDisplayName('孔雀蓝'), 'Peacock Blue')
   assert.equal(fabric.fabricColourDisplayName('荷粉色'), 'Lotus Pink')
   assert.equal(fabric.fabricColourDisplayName('37#'), 'Shade 37')

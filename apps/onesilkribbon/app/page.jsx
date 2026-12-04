@@ -90,7 +90,7 @@ export default async function HomePage() {
       slug,
       count: items.length,
       image: configuredImage || firstImage(items[0]) || null,
-      alt: configuredImage ? '' : items[0]?.name || '',
+      alt: configuredImage ? '' : summaryById.get(items[0]?.id)?.name || '',
       minPrice: prices.length ? Math.min(...prices) : 0,
       skuCount: items.reduce((total, product) => total + summaryById.get(product.id).skuCount, 0),
     }

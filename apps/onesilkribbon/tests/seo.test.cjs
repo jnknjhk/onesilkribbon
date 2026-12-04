@@ -1,3 +1,4 @@
+const { storefrontCopy, storefrontProduct } = require('../lib/storefront-copy.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -109,6 +110,7 @@ async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null)
   const variants = await helper
   globalThis.__seoVariants = variants
   globalThis.__seoMeta = await seoMeta
+  globalThis.__storefrontCopy = storefrontCopy
   globalThis.__seoFamily = family
   globalThis.__seoSpoolFamily = spoolFamily
   const byId = feedSkus.map(s => ({ ...s, product_id: feedProduct.id })).sort((a, b) => a.id.localeCompare(b.id))
@@ -121,6 +123,7 @@ async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null)
   }) }) }
   try {
     const source = read('app/api/google-feed/route.js')
+      .replace("import { storefrontCopy } from '@/lib/storefront-copy'", 'const storefrontCopy = globalThis.__storefrontCopy')
       .replace("import { toPlainParagraphs } from '@/lib/seo-meta'", 'const { toPlainParagraphs } = globalThis.__seoMeta')
       .replace("import { supabaseAdmin } from '@osr/core/lib/supabase'", 'const supabaseAdmin = globalThis.__seoDb')
       .replace("import { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } from '@/lib/product-variants'", 'const { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } = globalThis.__seoVariants')
@@ -130,7 +133,7 @@ async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null)
     const response = await GET()
     assert.equal(response.status, 200)
     return await response.text()
-  } finally { delete globalThis.__seoDb; delete globalThis.__seoVariants; delete globalThis.__seoMeta; delete globalThis.__seoFamily; delete globalThis.__seoSpoolFamily }
+  } finally { delete globalThis.__seoDb; delete globalThis.__seoVariants; delete globalThis.__seoMeta; delete globalThis.__seoFamily; delete globalThis.__seoSpoolFamily; delete globalThis.__storefrontCopy }
 }
 
 test('feed advertises matching variant URLs, sizes and prices', async () => {
@@ -292,11 +295,12 @@ test('a SKU share link uses its photo and keeps the base product canonical', asy
 test('a product query failure is an error, while a genuinely absent product remains not found', async () => {
   const source = read('app/collections/[slug]/[productSlug]/page.jsx').replace(/\r\n/g, '\n')
   const query = source.slice(source.indexOf('const getProduct = cache'), source.indexOf('\n\nconst getCachedProductSkus'))
-  const run = result => new Function('cache', 'unstable_cache', 'productCacheOptions', 'supabaseServer', query + '; return getProduct')(
+  const run = result => new Function('cache', 'unstable_cache', 'productCacheOptions', 'supabaseServer', 'storefrontProduct', query + '; return getProduct')(
     fn => fn,
     fn => fn,
     {},
     { from: () => ({ select() { return this }, eq() { return this }, maybeSingle: async () => result }) },
+    storefrontProduct,
   )('ribbon')
   await assert.rejects(run({ data: null, error: { message: 'Network unavailable' } }), /Unable to load product/)
   assert.equal(await run({ data: null, error: null }), null)

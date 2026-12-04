@@ -1,3 +1,4 @@
+const { storefrontCopy } = require('../lib/storefront-copy.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -12,7 +13,7 @@ function emailHarness() {
   const sent = []
   const logs = []
   const context = vm.createContext({
-    URL, AbortSignal, process: { env: { RESEND_API_KEY: 'test-only' } },
+    storefrontCopy, URL, AbortSignal, process: { env: { RESEND_API_KEY: 'test-only' } },
     logEmail: async entry => { logs.push(entry) },
     // No network API is exposed: all deliveries are captured here.
     fetch: async (url, options) => {

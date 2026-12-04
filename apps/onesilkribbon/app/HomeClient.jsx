@@ -70,7 +70,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                 <span className="osr-eyebrow">Silk Ribbons</span>
                 <h2 className="osr-title osr-title--sm" style={{ marginTop: 14 }}>Three ribbon <em>houses.</em></h2>
               </div>
-              <p>Ultra-fine embroidery ribbon, hand-torn crêpe satin and a vintage crinkle. Different hands, different edges, the same mulberry silk.</p>
+              <p>Ultra-fine embroidery ribbon, hand-torn crepe satin and a vintage crinkle. Different hands, different edges, the same mulberry silk.</p>
             </Reveal>
 
             <div className="osr-houses-grid">
@@ -273,7 +273,7 @@ function JournalSection({ posts }) {
       <div className="osr-container">
         <Reveal className="osr-journal-head">
           <span className="osr-eyebrow">The Journal</span>
-          <h2 className="osr-title osr-title--sm" style={{ marginTop: 16 }}>Stories from the <em>atelier.</em></h2>
+          <h2 className="osr-title osr-title--sm" style={{ marginTop: 16 }}>Stories from the <em>studio.</em></h2>
         </Reveal>
 
         <div className="osr-journal-grid">

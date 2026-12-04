@@ -1,4 +1,5 @@
 'use client'
+import { storefrontCopy } from '@/lib/storefront-copy'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -183,8 +184,8 @@ export default function OrderDetailPage() {
             ) : items.map((item, i) => (
               <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '14px 24px', borderBottom: i < items.length - 1 ? '1px solid var(--mist)' : 'none', gap: 12 }}>
                 <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-                  <p style={{ fontSize: 13, color: 'var(--ink)', marginBottom: 3 }}>{item.product_name}</p>
-                  {item.sku_description && <p style={{ fontSize: 11, color: 'var(--taupe)' }}>{item.sku_description}</p>}
+                  <p style={{ fontSize: 13, color: 'var(--ink)', marginBottom: 3 }}>{storefrontCopy(item.product_name)}</p>
+                  {item.sku_description && <p style={{ fontSize: 11, color: 'var(--taupe)' }}>{storefrontCopy(item.sku_description)}</p>}
                   <p style={{ fontSize: 11, color: 'var(--taupe)', marginTop: 2 }}>Qty: {item.quantity}</p>
                 </div>
                 <p style={{ fontSize: 13, color: 'var(--ink)', flexShrink: 0 }}>{fmtGBP(item.line_total_gbp || item.unit_price_gbp * item.quantity)}</p>

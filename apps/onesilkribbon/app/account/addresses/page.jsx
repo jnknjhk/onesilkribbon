@@ -1,4 +1,5 @@
 'use client'
+import { storefrontCopy } from '@/lib/storefront-copy'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import AccountLayout from '@osr/core/components/AccountLayout'
 import { useAuth } from '@osr/core/lib/auth'
@@ -193,7 +194,7 @@ export default function AddressesPage() {
                 <div className="address-card-head" style={{ padding: '18px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                      <p style={{ fontSize: 10, letterSpacing: '.18em', textTransform: 'uppercase', color: 'var(--taupe)' }}>{addr.label}</p>
+                      <p style={{ fontSize: 10, letterSpacing: '.18em', textTransform: 'uppercase', color: 'var(--taupe)' }}>{storefrontCopy(addr.label)}</p>
                       {addr.is_default && (
                         <span style={{ fontSize: 9, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--gold)', border: '1px solid var(--gold)', padding: '2px 7px', borderRadius: 2 }}>Default</span>
                       )}

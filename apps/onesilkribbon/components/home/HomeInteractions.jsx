@@ -42,7 +42,7 @@ export function NewsletterSection() {
     <section className="osr-newsletter">
       <div className="osr-container">
         <Reveal className="osr-newsletter-inner">
-          <h2>Join the Atelier</h2>
+          <h2>Studio Newsletter</h2>
           <p>Receive seasonal palette updates and artisan stories.</p>
           {status === 'success' ? (
             <p style={{ color: '#d7b7a2', fontSize: 13 }}>{msg}</p>

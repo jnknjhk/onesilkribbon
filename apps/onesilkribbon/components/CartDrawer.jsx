@@ -1,4 +1,5 @@
 'use client'
+import { storefrontCopy } from '@/lib/storefront-copy'
 import React from 'react'
 import { useCart, basketItemCount, basketQuantityLimit } from '@/lib/cart'
 import { FABRIC_METRE_STEP, addFabricLengths, fabricCartItemDescription } from '@/lib/fabric'
@@ -202,20 +203,20 @@ function CartItem({ item, onRemove, onQtyChange, showImage }) {
   return (
     <div style={{ display: 'flex', gap: 14 }}>
       <div style={{ width: 64, height: 64, flexShrink: 0, background: item.colourHex || 'var(--sand)', position: 'relative', overflow: 'hidden' }}>
-        {showImage && item.image && <Image src={item.image} alt={item.name} fill sizes="64px" style={{ objectFit: 'cover' }} />}
+        {showImage && item.image && <Image src={item.image} alt={storefrontCopy(item.name)} fill sizes="64px" style={{ objectFit: 'cover' }} />}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <p style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 400, marginBottom: 4, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</p>
+        <p style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 400, marginBottom: 4, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{storefrontCopy(item.name)}</p>
         <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 10, letterSpacing: '0.04em' }}>{fabricCartItemDescription(item)}</p>
         <div className="cart-item-controls" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div className="cart-quantity" style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--warm)' }}>
-            <button ref={decRef} aria-label={`Decrease quantity of ${item.name}`} disabled={metres && item.qty <= 1} onClick={() => change(-1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>
+            <button ref={decRef} aria-label={`Decrease quantity of ${storefrontCopy(item.name)}`} disabled={metres && item.qty <= 1} onClick={() => change(-1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>
             <span style={{ minWidth: 32, textAlign: 'center', fontSize: 13, whiteSpace: 'nowrap' }}>{item.qty}{item.unit ? ` ${item.unit}` : ''}</span>
-            <button ref={incRef} aria-label={`Increase quantity of ${item.name}`} disabled={item.qty >= basketQuantityLimit(item.stockQty, item.unit)} onClick={() => change(1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+</button>
+            <button ref={incRef} aria-label={`Increase quantity of ${storefrontCopy(item.name)}`} disabled={item.qty >= basketQuantityLimit(item.stockQty, item.unit)} onClick={() => change(1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <p style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--ink)' }}>{formatGBP(penceToGBP(lineSubtotalPence(item)))}</p>
-            <button ref={removeRef} aria-label={`Remove ${item.name} from basket`} onClick={onRemove} style={{ background: 'none', border: 'none', color: 'var(--taupe)', fontSize: 14, padding: 4, minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
+            <button ref={removeRef} aria-label={`Remove ${storefrontCopy(item.name)} from basket`} onClick={onRemove} style={{ background: 'none', border: 'none', color: 'var(--taupe)', fontSize: 14, padding: 4, minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
           </div>
         </div>
       </div>

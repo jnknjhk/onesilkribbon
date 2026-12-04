@@ -1,3 +1,4 @@
+import { storefrontCopy } from '@/lib/storefront-copy'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { COLLECTION_SLUGS } from '@/lib/collections'
 import { FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
@@ -65,7 +66,7 @@ export default async function HomePage() {
     const hexes = [...new Set(skus.map(sku => sku.colour_hex).filter(hex => typeof hex === 'string' && hex.trim()))].slice(0, 4)
     return {
       id: product.id,
-      name: product.name,
+      name: storefrontCopy(product.name),
       slug: product.slug,
       collection: product.collection,
       image: firstImage(product),

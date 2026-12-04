@@ -1,3 +1,4 @@
+const { storefrontCopy } = require('../lib/storefront-copy.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -61,6 +62,7 @@ function feed({ products, skus }) {
     },
   }
   const GET = load('app/api/google-feed/route.js', {
+    storefrontCopy,
     supabaseAdmin: supabase,
     variantUrl: (url, sku) => `${url}?sku=${encodeURIComponent(sku.id)}`,
     variantImage: () => 'https://cdn.example/ribbon.jpg',

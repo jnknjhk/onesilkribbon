@@ -1,4 +1,5 @@
 'use client'
+import { storefrontCopy } from '@/lib/storefront-copy'
 import { useEffect, useRef, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 
@@ -130,7 +131,7 @@ function TrackOrderContent() {
                       )}
                       <div style={{ width: 11, height: 11, borderRadius: '50%', background: i === 0 ? 'var(--gold)' : 'var(--warm)', flexShrink: 0, marginTop: 3, zIndex: 1 }} />
                       <div>
-                        <p style={{ fontSize: 13, color: 'var(--ink)', marginBottom: 4, fontWeight: 400 }}>{ev.message}</p>
+                        <p style={{ fontSize: 13, color: 'var(--ink)', marginBottom: 4, fontWeight: 400 }}>{storefrontCopy(ev.message)}</p>
                         <p style={{ fontSize: 11, color: 'var(--taupe)' }}>{ev.location} · {ev.date}</p>
                       </div>
                     </div>

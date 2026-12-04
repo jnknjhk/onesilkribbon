@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { storefrontProduct } from '@/lib/storefront-copy'
 import { safeJsonLd } from '@/lib/safe-json-ld'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { notFound } from 'next/navigation'
@@ -33,7 +34,7 @@ const getActiveProducts = cache(async (slug) => {
     .order('sort_order', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true })
   if (error) throw new Error('Unable to load collection products. Please try again.')
-  return data || []
+  return (data || []).map(storefrontProduct)
 })
 
 const firstProductImage = product => product?.first_image || (Array.isArray(product?.images) ? product.images[0] : null)

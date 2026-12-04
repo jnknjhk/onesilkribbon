@@ -112,7 +112,7 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
         <div className="osr-hero-scroll" aria-hidden="true">Scroll to enter</div>
         <div className="osr-hero-label">
           <span>No. 01 — Pearl White</span>
-          <strong>Hand-torn silk crêpe satin, 19 momme</strong>
+          <strong>Hand-torn silk crepe satin, 19 momme</strong>
           <small>
             {freeEnabled
               ? `Complimentary shipping over ${formatGBP(freeThreshold)}`

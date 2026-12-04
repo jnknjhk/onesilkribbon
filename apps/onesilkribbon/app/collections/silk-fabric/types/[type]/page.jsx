@@ -1,3 +1,4 @@
+import { storefrontProduct } from '@/lib/storefront-copy'
 import { cache } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -28,7 +29,7 @@ const getTypePage = cache(async (type) => {
     .order('id')
   if (error) throw new Error('Unable to load silk fabrics by type.')
 
-  const products = (data || []).filter(product => matchesFabricType(product, type))
+  const products = (data || []).map(storefrontProduct).filter(product => matchesFabricType(product, type))
   if (products.length === 0) return null
   const featured = products.find(product => product.first_image)
   return { ...page, products, featured }

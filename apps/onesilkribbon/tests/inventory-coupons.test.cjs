@@ -1,3 +1,4 @@
+const { storefrontCopy } = require('../lib/storefront-copy.js')
 const { test, before, after } = require('node:test')
 const assert = require('node:assert/strict')
 const { PGlite } = require('@electric-sql/pglite')
@@ -247,9 +248,9 @@ function pricing({qty=2,active=true}={}) {
   const money=new Function(moneySource+';return {calculateTotals,gbpToPence,penceToGBP,cartSubtotalPence,couponDiscountPence,SHIPPING_RATE,FREE_SHIPPING_THRESHOLD}')()
   const variantsSource=fs.readFileSync(path.join(__dirname,'../lib/product-variants.js'),'utf8').replace(/^import .*$/gm,'').replace(/^export /gm,'')
   const skuAttributes=new Function(variantsSource+';return skuAttributes')()
-  const fabricSource=fs.readFileSync(path.join(__dirname,'../lib/fabric.js'),'utf8').replace(/^export /gm,'')
+  const fabricSource=fs.readFileSync(path.join(__dirname,'../lib/fabric.js'),'utf8').replace(/^import .*$/gm,'').replace(/^export /gm,'')
   const fabric=new Function(fabricSource+';return {FABRIC_COLLECTION,addFabricLengths,fabricQuantityError,fabricSkuDescription,isFabricLength}')()
-  const bindings={supabaseAdmin:mock,skuAttributes,...money,...fabric}
+  const bindings={supabaseAdmin:mock,skuAttributes,storefrontCopy,...money,...fabric}
   return new Function(...Object.keys(bindings),source+';return computeAuthoritativeOrder')(...Object.values(bindings))
 }
 test('pricing merges duplicate lines and uses database product identity',async()=>{

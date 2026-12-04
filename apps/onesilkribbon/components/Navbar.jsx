@@ -440,7 +440,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
             <Image src="/images/silk-gallery/hero-desktop.jpg" alt="Pearl White hand-frayed silk ribbon on a vintage wooden spool" fill sizes="280px" style={{ objectFit: 'cover' }} />
             <div className="osr-mega-tile-body">
               <h3>The Ribbon House</h3>
-              <p>Pearl White · hand-torn crêpe satin</p>
+              <p>Pearl White · hand-torn crepe satin</p>
             </div>
           </Link>
         </div>

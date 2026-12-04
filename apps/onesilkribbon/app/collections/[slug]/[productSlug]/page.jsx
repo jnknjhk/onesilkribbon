@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { storefrontProduct } from '@/lib/storefront-copy'
 import { unstable_cache } from 'next/cache'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { permanentRedirect, notFound } from 'next/navigation'
@@ -49,7 +50,7 @@ const getProduct = cache(unstable_cache(async (productSlug) => {
     .eq('is_active', true)
     .maybeSingle()
   if (error) throw new Error('Unable to load product. Please try again.')
-  return data
+  return storefrontProduct(data)
 }, ['product-detail'], productCacheOptions))
 
 const getCachedProductSkus = unstable_cache(async (productId) => {
@@ -76,7 +77,7 @@ const getRelatedProductCards = unstable_cache(async (collection, productId) => {
     .order('sort_order', { ascending: true, nullsFirst: false })
     .limit(4)
   if (error) throw error
-  return data || []
+  return (data || []).map(storefrontProduct)
 }, ['product-detail-related-cards'], productCacheOptions)
 
 const getRelatedProductPrices = unstable_cache(async (productIds) => {

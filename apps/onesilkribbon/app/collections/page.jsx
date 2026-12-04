@@ -64,7 +64,7 @@ export default async function CollectionsPage() {
               <span className="osr-eyebrow">Silk Ribbons</span>
               <h2>Three ribbon houses.</h2>
             </div>
-            <p>Ultra-fine embroidery ribbon, hand-torn crêpe satin and a vintage crinkle — each house has its own hand and its own use.</p>
+            <p>Ultra-fine embroidery ribbon, hand-torn crepe satin and a vintage crinkle — each house has its own hand and its own use.</p>
           </div>
 
           <RibbonHouseCards houses={ribbonHouseItems()} />

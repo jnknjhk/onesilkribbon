@@ -96,7 +96,7 @@ export async function saveCheckoutDetailsToAccount({ userId, form }) {
       p_user_id: userId,
       p_id: null,
       p_address: {
-        label: '结账时保存',
+        label: 'Saved at checkout',
         first_name: form.firstName || null,
         last_name: form.lastName || null,
         line1: form.line1,

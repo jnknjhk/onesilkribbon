@@ -1,3 +1,4 @@
+import { storefrontCopy } from '@/lib/storefront-copy'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } from '@/lib/product-variants'
 import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'
@@ -37,8 +38,8 @@ function buildItemXml({ product, sku, family, feedId }) {
   const { color, size } = merchantVariantAttributes(product, sku)
   const fixedSize = family?.sizes?.[product.id]
   const label = family ? (fixedSize ? color : size) : skuLabel(sku, product)
-  const title = [product.name, label].filter(Boolean).join(' - ')
-  const description = Array.from(toPlainParagraphs(product.description).join(' ')).slice(0, 5000).join('')
+  const title = [storefrontCopy(product.name), label].filter(Boolean).join(' - ')
+  const description = Array.from(storefrontCopy(toPlainParagraphs(product.description).join(' '))).slice(0, 5000).join('')
   const availability = merchantSkuInStock(product, sku) ? 'in_stock' : 'out_of_stock'
   const price = `${Number(sku.price_gbp || 0).toFixed(2)} ${CURRENCY}`
 

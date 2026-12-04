@@ -1,3 +1,4 @@
+import { storefrontCopy } from './storefront-copy.js'
 // ─── Email sender via Resend ──────────────────────────────────────────────────
 import { logEmail } from '@/lib/email-log'
 import { escapeHtml } from '@osr/core/lib/escape-html'
@@ -132,7 +133,7 @@ const layout = (content) => `
 export async function sendOrderConfirmation({ order, items, form, totals, deliveryKey }) {
   const itemsHtml = items.map(i => `
     <div class="item-row">
-      <span class="item-name">${escapeHtml(i.name)} <span style="color:#9A8878;font-size:12px;">× ${escapeHtml(i.qty)}</span><br>
+      <span class="item-name">${escapeHtml(storefrontCopy(i.name))} <span style="color:#9A8878;font-size:12px;">× ${escapeHtml(i.qty)}</span><br>
         <span style="font-size:11px;color:#9A8878;">${escapeHtml(i.skuDesc || '')}</span>
       </span>
       <span class="item-price">${escapeHtml(orderLineAmount(i))}</span>
@@ -191,7 +192,7 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
 
 // ─── Owner Notification ───────────────────────────────────────────────────────
 export async function sendOwnerNotification({ order, items, form, totals, deliveryKey }) {
-  const itemsText = items.map(i => `${escapeHtml(i.name)}${i.skuDesc ? ' · ' + escapeHtml(i.skuDesc) : ''} × ${escapeHtml(i.qty)} · £${escapeHtml(Number(i.price).toFixed(2))} — ${escapeHtml(orderLineAmount(i))}`).join('<br>')
+  const itemsText = items.map(i => `${escapeHtml(storefrontCopy(i.name))}${i.skuDesc ? ' · ' + escapeHtml(i.skuDesc) : ''} × ${escapeHtml(i.qty)} · £${escapeHtml(Number(i.price).toFixed(2))} — ${escapeHtml(orderLineAmount(i))}`).join('<br>')
 
   const html = layout(`
     <p class="greeting">New Order Received 🎉</p>

@@ -1,3 +1,4 @@
+import { storefrontCopy } from '@/lib/storefront-copy'
 import { skuAttributes } from '@/lib/product-variants'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { calculateTotals, gbpToPence, penceToGBP, cartSubtotalPence, couponDiscountPence, SHIPPING_RATE, FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
@@ -52,23 +53,23 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
     const product = sku && productMap[sku.product_id]
 
     if (!sku || sku.is_active === false || !product || product.is_active !== true) {
-      unavailable.push({ name: item.name || 'Item', reason: 'no longer available' })
+      unavailable.push({ name: storefrontCopy(item.name) || 'Item', reason: 'no longer available' })
       continue
     }
     if (!Number.isFinite(Number(sku.price_gbp)) || Number(sku.price_gbp) <= 0) {
-      unavailable.push({ name: product.name, reason: 'price unavailable' })
+      unavailable.push({ name: storefrontCopy(product.name), reason: 'price unavailable' })
       continue
     }
     if (product.collection === FABRIC_COLLECTION) {
       const fabricError = fabricQuantityError(product, sku, qty)
       if (fabricError) {
-        unavailable.push({ name: product.name, reason: fabricError })
+        unavailable.push({ name: storefrontCopy(product.name), reason: fabricError })
         continue
       }
     } else if (item.hadFraction) {
       return { ok: false, error: 'Invalid basket quantity' }
     } else if ((sku.stock_qty || 0) < qty) {
-      unavailable.push({ name: item.name || 'Item', reason: `only ${sku.stock_qty || 0} left in stock` })
+      unavailable.push({ name: storefrontCopy(item.name) || 'Item', reason: `only ${sku.stock_qty || 0} left in stock` })
       continue
     }
 
@@ -78,7 +79,7 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
     lineItems.push({
       skuId: sku.id,
       productId: sku.product_id,
-      name: product.name,
+      name: storefrontCopy(product.name),
       skuDesc: product.collection === FABRIC_COLLECTION
         ? `${fabricSkuDescription(product, sku)} · continuous cut ${qty} m`
         : [...new Set(chosenAttributes)].join(' · '),

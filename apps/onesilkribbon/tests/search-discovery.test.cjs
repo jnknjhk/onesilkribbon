@@ -1,3 +1,4 @@
+const { storefrontProduct } = require('../lib/storefront-copy.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -75,7 +76,7 @@ test('a failed catalog query cannot publish an empty collections landing page', 
 test('temporary availability errors cannot mark a populated collection noindex', async () => {
   const prefix = read('app/collections/[slug]/page.jsx').split('export default async function CollectionPage')[0]
   const run = error => compile(prefix, {
-    cache: fn => fn, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Fine ribbon' } },
+    cache: fn => fn, storefrontProduct, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Fine ribbon' } },
     supabaseServer: { from: table => ({ select: () => ({ eq() { return this },
       order() { return this }, single: async () => ({ data: null }),
       then(resolve) { return Promise.resolve({ data: error ? null : [], error }).then(resolve) },

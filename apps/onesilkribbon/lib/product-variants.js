@@ -57,11 +57,19 @@ function configuredAttributes(product, sku) {
     : saved
 }
 export function matchSku(product, skus, attrs, current) {
-  const matches = skus.filter(s => {
-    const values = skuAttributes(product, s)
-    return Object.entries(attrs).every(([key, value]) => !value || values[key] === value)
+  const selections = Object.entries(attrs)
+  let selected = null
+  skus.some(sku => {
+    const values = skuAttributes(product, sku)
+    if (!selections.every(([key, value]) => !value || values[key] === value)) return false
+    if (sku.id === current?.id) {
+      selected = sku
+      return true
+    }
+    selected ??= sku
+    return false
   })
-  return matches.find(s => s.id === current?.id) || matches[0] || null
+  return selected
 }
 export function merchantVariantAttributes(product, sku) {
   const clean = value => {
@@ -153,13 +161,16 @@ export function productGroupSchema(product, skus, url, shippingDetails, returnPo
     ...(variesBy.length ? { variesBy } : {}),
     hasVariant: [...variants.map((s, index) => {
       const image = variantImage(product, s)
-      const label = family ? (family.size ? attributes[index].color : attributes[index].size) : skuLabel(s, product)
+      const variantAttributes = attributes[index]
+      const label = family
+        ? (family.size ? variantAttributes.color : variantAttributes.size)
+        : Object.values(variantAttributes).join(', ')
       const name = [product.name, label].filter(Boolean).join(' — ')
       return {
         '@type': 'Product', '@id': variantUrl(url, s) + '#product',
         name, description: [name, excerpt].filter(Boolean).join('. '),
         sku: structuredSku(s), ...(s.sku_code ? { mpn: s.sku_code } : {}),
-        ...attributes[index],
+        ...variantAttributes,
         // A representative variant image is sufficient here. Repeating a
         // 31-photo gallery for every size/colour makes the HTML much larger;
         // the full gallery remains on the group and in the product UI.

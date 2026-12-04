@@ -1,3 +1,4 @@
+const { storefrontCopy } = require('../lib/storefront-copy.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -24,7 +25,7 @@ function pricingMock(overrides = {}) {
     const query = { select() { return query }, eq() { return query }, in: async () => result(), single: async () => result() }
     return query
   } }
-  return load('lib/order-pricing.js', { ...money, supabaseAdmin, skuAttributes, ...fabric }, 'computeAuthoritativeOrder').computeAuthoritativeOrder
+  return load('lib/order-pricing.js', { ...money, supabaseAdmin, skuAttributes, ...fabric, storefrontCopy }, 'computeAuthoritativeOrder').computeAuthoritativeOrder
 }
 test('currency rounds decimal ties away from zero and sums exact decimals', () => {
   assert.equal(money.gbpToPence('1.005'), 101)
@@ -134,7 +135,7 @@ test('cart quantities merge before stock checks and malformed values fail closed
   }
   assert.equal((await run({ items: [{ skuId: 'sku', qty: 60 }, { skuId: 'sku', qty: 60 }] })).ok, false)
 })
-function searchMock({ fail = {} } = {}) {
+function searchMock({ fail = {}, name = 'Silk' } = {}) {
   const calls = []
   const supabase = { from(table) {
     assert.equal(table, 'products')
@@ -145,11 +146,11 @@ function searchMock({ fail = {} } = {}) {
       ilike(name, pattern) { column = name; Object.assign(call, { column, pattern }); return query },
       async limit(n) { assert.equal(n, 8); if (fail[column] === 'reject') throw Error('private error')
         return { error: fail[column] === 'error' ? Error('private error') : null,
-          data: Array.from({ length: 8 }, (_, id) => ({ id, name: 'Silk', slug: 'silk', images: [], collection: 'ribbon', description: 'private', secret: 'hidden' })) } },
+          data: Array.from({ length: 8 }, (_, id) => ({ id, name, slug: 'silk', images: [], collection: 'ribbon', description: 'private', secret: 'hidden' })) } },
     }
     return query
   } }
-  return { calls, GET: load('app/api/search/route.js', { supabase, NextResponse: Response }, 'GET').GET }
+  return { calls, GET: load('app/api/search/route.js', { supabase, NextResponse: Response, storefrontCopy }, 'GET').GET }
 }
 test('search uses three escaped filters, deduplicates and allowlists eight public results', async () => {
   const { GET, calls } = searchMock()
@@ -160,6 +161,13 @@ test('search uses three escaped filters, deduplicates and allowlists eight publi
   assert.equal(body.results.length, 8)
   assert.deepEqual(Object.keys(body.results[0]), ['id', 'name', 'slug', 'images', 'collection'])
 })
+test('the English fabric name can find a catalogue name with its original spelling', async () => {
+  const { GET, calls } = searchMock({ name: 'Silk Crêpe Satin' })
+  const response = await GET({ url: 'https://example.test/?q=' + encodeURIComponent('Crepe Satin') })
+  assert.ok(calls.some(call => call.column === 'name' && call.pattern === '%crêpe Satin%'))
+  assert.equal((await response.json()).results[0].name, 'Silk Crepe Satin')
+})
+
 test('search alias cannot broaden literal matches; long queries return an empty list', async () => {
   const { GET, calls } = searchMock()
   assert.deepEqual((await (await GET({ url: 'https://example.test/?q=a*b' })).json()).results, [])

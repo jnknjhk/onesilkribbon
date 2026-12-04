@@ -1,3 +1,4 @@
+import { storefrontCopy } from '@/lib/storefront-copy'
 import { cache } from 'react'
 import { safeJsonLd } from '@/lib/safe-json-ld'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
@@ -180,7 +181,7 @@ export default async function JournalPost({ params }) {
           {/* Intro */}
           {post.intro && (
             <p style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontStyle: 'italic', fontWeight: 300, lineHeight: 1.7, color: 'var(--taupe)', marginBottom: 56, paddingBottom: 48, borderBottom: '1px solid var(--sand)' }}>
-              {post.intro}
+              {storefrontCopy(post.intro)}
             </p>
           )}
 
@@ -209,7 +210,7 @@ export default async function JournalPost({ params }) {
                     {s.heading}
                   </h2>
                 )}
-                {s.body && <p style={{ fontSize: 16, fontWeight: 400, lineHeight: 2.2, color: 'var(--taupe)' }}>{s.body}</p>}
+                {s.body && <p style={{ fontSize: 16, fontWeight: 400, lineHeight: 2.2, color: 'var(--taupe)' }}>{storefrontCopy(s.body)}</p>}
               </div>
             )
           })}
@@ -218,7 +219,7 @@ export default async function JournalPost({ params }) {
           {post.closing && (
             <div style={{ marginTop: 56, paddingTop: 48, borderTop: '1px solid var(--sand)' }}>
               <p style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontStyle: 'italic', fontWeight: 300, lineHeight: 1.8, color: 'var(--ink)' }}>
-                {post.closing}
+                {storefrontCopy(post.closing)}
               </p>
             </div>
           )}

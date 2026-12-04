@@ -1,3 +1,4 @@
+const fabric = require('../lib/fabric.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -13,16 +14,6 @@ const parseStockQuantity = value => {
   const n = Number(value)
   return Number.isInteger(n) && n >= 0 ? n : null
 }
-
-const fabric = (() => {
-  const fabricSource = fs.readFileSync(
-    path.resolve(__dirname, '../lib/fabric.js'),
-    'utf8'
-  ).replace(/^export /gm, '')
-  return new Function(
-    fabricSource + ';return { FABRIC_COLLECTION, fabricPublishErrors, normalizeFabricDraftSkus, normalizeFabricSpecifications }'
-  )()
-})()
 
 function compile({ rpc, from }) {
   return new Function(

@@ -1,3 +1,4 @@
+const { storefrontProduct } = require('../lib/storefront-copy.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -59,7 +60,7 @@ function collection({ productError = null, skuError = null } = {}) {
   const prefix = source.split('export default async function CollectionPage')[0]
   const body = source.split('export default async function CollectionPage({ params }) {')[1].split('\n  const jsonLd')[0]
   return compile(prefix + `\nasync function render(params) {${body}\nreturn products;}`, {
-    cache: fn => fn, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Real ribbon' } },
+    cache: fn => fn, storefrontProduct, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Real ribbon' } },
     notFound: () => { throw Error('Not found') },
     supabaseServer: database((table, filters) => {
       if (table === 'site_images') return { data: null }

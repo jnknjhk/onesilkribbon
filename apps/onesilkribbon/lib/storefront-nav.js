@@ -18,7 +18,7 @@ export const RIBBON_HOUSES = [
     label: 'Hand-Frayed Silk Ribbons',
     href: '/collections/hand-frayed-silk-ribbons',
     note: '5 widths · 3 lengths',
-    blurb: 'Hand-torn crêpe satin on reusable wooden spools, with a soft, organic edge.',
+    blurb: 'Hand-torn crepe satin on reusable wooden spools, with a soft, organic edge.',
   },
   {
     slug: 'vintage-inspired-ribbons',

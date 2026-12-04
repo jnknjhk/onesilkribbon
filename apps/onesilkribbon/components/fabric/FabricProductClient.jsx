@@ -77,7 +77,7 @@ function FabricCatalogueDetail({ product, typePage }) {
         <div className="fabric-option-group">
           <div className="fabric-option-head">
             <strong>Colour options</strong>
-            <span aria-live="polite">{colour ? colour.rawName : `${colours.length} options${width ? ` · ${width} wide` : ''}`}</span>
+            <span aria-live="polite">{colour ? colour.name : `${colours.length} options${width ? ` · ${width} wide` : ''}`}</span>
           </div>
           <div className="fabric-swatches">
             {colours.map(item => (

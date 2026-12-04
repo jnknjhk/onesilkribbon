@@ -1,3 +1,5 @@
+import { storefrontCopy } from './storefront-copy.js'
+
 // Silk fabric by the metre.
 //
 // A fabric product is one cloth (type, width and weight). Its SKUs are the colours.
@@ -113,6 +115,7 @@ export const FABRIC_TYPE_OPTIONS = [
 const FABRIC_TYPE_ALIASES = {
   'Crêpe Satin': ['Crêpe Satin', 'Crepe Satin', 'Silk Crêpe Satin', 'Silk Crepe Satin', '真丝素绉缎', '素绉缎'],
   'Crêpe de Chine': ['Crêpe de Chine', 'Crepe de Chine', 'Silk Crêpe de Chine', 'Silk Crepe de Chine', '真丝双绉', '双绉'],
+  'Chazi Yanhong': ['Chazi Yanhong', '丝人丝姹紫嫣红', 'Vivid Blossoms'],
   Chiffon: ['Chiffon', 'Silk Chiffon', '真丝雪纺', '雪纺'],
   Georgette: ['Georgette', 'Silk Georgette', '真丝乔其', '真丝乔其纱', '乔其', '乔其纱'],
 }
@@ -191,7 +194,7 @@ export function fabricTypeGroup(value) {
 
 export function fabricTypeDisplay(value) {
   const text = cleanText(value)
-  return canonicalFabricType(text) || text
+  return storefrontCopy(canonicalFabricType(text) || text)
 }
 
 const FABRIC_TYPE_KEYS = new Set(SPEC_ALIASES.type.map(normalizeKey))
@@ -457,6 +460,9 @@ export const FABRIC_COLOUR_NAMES = [
   { raw: '128#', english: 'Shade 128', needsReview: false, note: '' },
   { raw: '129#', english: 'Shade 129', needsReview: false, note: '' },
   { raw: '130#', english: 'Shade 130', needsReview: false, note: '' },
+  { raw: '37#杏黄色', english: 'Apricot Yellow', needsReview: false, note: '' },
+  { raw: '45#深血牙', english: 'Deep Peach Ivory', needsReview: false, note: '' },
+  { raw: '62#藕紫色', english: 'Lotus Mauve', needsReview: false, note: '' },
 ]
 
 const normalizeColourName = value => cleanText(value).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ')
@@ -629,9 +635,10 @@ export function fabricView(product, skus = []) {
     const key = normalizeColourName(colour.name)
     labelCounts.set(key, (labelCounts.get(key) || 0) + 1)
   }
-  for (const colour of colours) {
+  for (const [index, colour] of colours.entries()) {
     if (labelCounts.get(normalizeColourName(colour.name)) > 1) {
-      colour.name = `${colour.name} (${colour.rawName})`
+      const code = colour.rawName.match(/^(\d+)\s*#/)?.[1]
+      colour.name += code ? ` (Shade ${code})` : ` (Option ${index + 1})`
     }
   }
 
@@ -650,7 +657,7 @@ export function fabricView(product, skus = []) {
       momme,
       weightGroup: fabricWeightGroup(momme),
       width: fabricWidth(product),
-      weave: fabricWeave(product),
+      weave: storefrontCopy(fabricWeave(product)),
       uses: fabricUses(product),
       maxCutM: fabricMaxCutM(product),
       catalogueOnly,

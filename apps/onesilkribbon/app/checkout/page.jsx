@@ -1,4 +1,5 @@
 'use client'
+import { storefrontCopy } from '@/lib/storefront-copy'
 import { useState, useEffect, useRef, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -489,11 +490,11 @@ function CheckoutContent() {
               {items.map(item => (
                 <div key={item.skuId} style={{ display:'flex', gap:14 }}>
                   <div className="cart-item-img" style={{ width:52, height:52, background: item.colourHex || 'var(--warm)', position: 'relative' }}>
-                    {item.image && <Image src={item.image} alt={item.name || ''} fill sizes="52px" style={{ objectFit:'cover' }} />}
+                    {item.image && <Image src={item.image} alt={storefrontCopy(item.name) || ''} fill sizes="52px" style={{ objectFit:'cover' }} />}
                     <span className="cart-badge">{item.qty}{item.unit || ''}</span>
                   </div>
                   <div style={{ flex:1 }}>
-                    <p style={{ fontSize:13, color:'var(--ink)', marginBottom:4, fontFamily:'var(--font-display)', fontWeight:400 }}>{item.name}</p>
+                    <p style={{ fontSize:13, color:'var(--ink)', marginBottom:4, fontFamily:'var(--font-display)', fontWeight:400 }}>{storefrontCopy(item.name)}</p>
                     <p style={{ fontSize:11, color:'var(--deep)' }}>{fabricCartItemDescription(item)}</p>
                   </div>
                   <p style={{ fontFamily:'var(--font-display)', fontSize:16, color:'var(--deep)', flexShrink:0, whiteSpace:'nowrap' }}>{formatGBP(penceToGBP(lineSubtotalPence({

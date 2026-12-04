@@ -1,3 +1,4 @@
+const { storefrontCopy } = require('../lib/storefront-copy.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -12,9 +13,9 @@ const pricing = load('lib/pricing.js', {}, '({ calculateTotals, gbpToPence, penc
 const pricingSource = read('lib/order-pricing.js')
   .replace(/^import .*$/gm, '')
   .replace(/^export (?=const |function |async function)/gm, '')
-const makePricing = db => new Function(...Object.keys({ ...pricing, ...db }),
+const makePricing = db => new Function(...Object.keys({ ...pricing, ...db, storefrontCopy }),
   pricingSource + ';return { computeAuthoritativeOrder, checkoutPricingFailure }'
-)(...Object.values({ ...pricing, ...db }))
+)(...Object.values({ ...pricing, ...db, storefrontCopy }))
 
 function db({ sku = {}, coupon = null } = {}) {
   return {

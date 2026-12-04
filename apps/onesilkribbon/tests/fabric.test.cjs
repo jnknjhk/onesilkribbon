@@ -1,3 +1,4 @@
+const { storefrontCopy } = require('../lib/storefront-copy.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -6,7 +7,7 @@ const path = require('node:path')
 const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'fabric.js'), 'utf8')
   .replace(/^import .*$/gm, '')
   .replace(/^export /gm, '')
-const fabric = new Function(`${source};return {
+const fabric = new Function('storefrontCopy', `${source};return {
   FABRIC_COLLECTION,FABRIC_WEIGHT_GROUPS,FABRIC_TYPE_OPTIONS,FABRIC_TYPE_UNCERTAIN,FABRIC_COLOUR_NAMES,
   FABRIC_TYPE_GROUPS,fabricTypeGroup,
   fabricView,fabricCollectionCard,fabricQuantityError,fabricQuantityLimit,
@@ -15,7 +16,7 @@ const fabric = new Function(`${source};return {
   fabricMomme,parseFabricMomme,fabricWeightGroup,fabricPublishErrors,normalizeFabricDraftSkus,
   orderFabricSkus,canonicalFabricType,fabricTypeDisplay,fabricTypeFilterIds,normalizeFabricSpecifications,
   fabricColourDisplayName,fabricColourNameDuplicates,fabricCartItemDescription,fabricGreigeContactRequired
-}`)()
+}`)(storefrontCopy)
 
 const product = {
   id: 'fabric-product',
@@ -63,7 +64,8 @@ const typedProduct = (type, { id, weight = '16 momme', colour = 'Pearl White' } 
 
 test('fabric view reads type, weight, width, use, group and max continuous cut', () => {
   const view = fabric.fabricView(product, skus)
-  assert.equal(view.fabric.type, 'Crêpe de Chine')
+  assert.equal(view.fabric.type, 'Crepe de Chine')
+  assert.equal(view.fabric.weave, 'Crepe weave')
   assert.equal(view.fabric.weight, '16 momme')
   assert.equal(view.fabric.momme, 16)
   assert.equal(view.fabric.weightGroup.id, 'medium')
@@ -74,7 +76,7 @@ test('fabric view reads type, weight, width, use, group and max continuous cut',
   assert.deepEqual(view.fabric.colours.map(colour => colour.name), ['Pearl White', 'Oyster'])
   assert.equal(view.fabric.colours[0].stock, 8)
   assert.equal(view.fabric.image, 'https://example.test/crepe.jpg')
-  assert.equal(fabric.fabricType(product), 'Crêpe de Chine')
+  assert.equal(fabric.fabricType(product), 'Crepe de Chine')
   assert.equal(fabric.fabricWeight(product), '16 momme')
   assert.equal(fabric.fabricWidth(product), '114 cm')
   assert.equal(fabric.fabricMaxCutM(product), 12)
@@ -189,9 +191,9 @@ test('fabric colours display in English but keep their raw name and SKU link', (
 })
 
 test('the silk fabric colour table is complete, unique and confirmed', () => {
-  assert.equal(fabric.FABRIC_COLOUR_NAMES.length, 130)
+  assert.equal(fabric.FABRIC_COLOUR_NAMES.length, 133)
   assert.deepEqual(fabric.fabricColourNameDuplicates(), [])
-  assert.equal(new Set(fabric.FABRIC_COLOUR_NAMES.map(entry => entry.english.toLowerCase())).size, 130)
+  assert.equal(new Set(fabric.FABRIC_COLOUR_NAMES.map(entry => entry.english.toLowerCase())).size, 133)
   assert.equal(fabric.fabricColourDisplayName('中国红'), 'China Red')
   assert.equal(fabric.fabricColourDisplayName('孔雀蓝'), 'Peacock Blue')
   assert.equal(fabric.fabricColourDisplayName('荷粉色'), 'Lotus Pink')
@@ -199,6 +201,26 @@ test('the silk fabric colour table is complete, unique and confirmed', () => {
   assert.equal(fabric.fabricColourDisplayName('Not mapped'), 'Not mapped')
   assert.ok(fabric.FABRIC_COLOUR_NAMES.every(entry => entry.needsReview === false))
   assert.ok(fabric.FABRIC_COLOUR_NAMES.every(entry => entry.english && typeof entry.needsReview === 'boolean'))
+})
+
+test('additional supplier shades display in English without changing their selection values', () => {
+  const labels = [
+    ['37#杏黄色', 'Apricot Yellow'],
+    ['45#深血牙', 'Deep Peach Ivory'],
+    ['62#藕紫色', 'Lotus Mauve'],
+  ]
+  for (const [raw, name] of labels) assert.equal(fabric.fabricColourDisplayName(raw), name)
+  const duplicateLabels = [
+    { ...skus[0], colour: '1#珍珠白' },
+    { ...skus[1], colour: '2#珍珠白' },
+  ]
+  const view = fabric.fabricView(product, duplicateLabels)
+  assert.deepEqual(view.fabric.colours.map(({ rawName, name }) => [rawName, name]), [
+    ['1#珍珠白', 'Pearl White (Shade 1)'],
+    ['2#珍珠白', 'Pearl White (Shade 2)'],
+  ])
+  assert.equal(fabric.fabricType(withSpec('Fabric type', 'Chazi Yanhong')), 'Vivid Blossoms')
+  assert.equal(fabric.fabricTypeFilterIds('Vivid Blossoms')[0], 'chazi-yanhong')
 })
 
 test('legacy and standard fabric type values collapse to one filter type', () => {
@@ -235,7 +257,7 @@ test('legacy and standard fabric type values collapse to one filter type', () =>
     ['legacy-type', 'fabric-product'])
   assert.deepEqual(fabric.filterFabricProducts([legacy, modern], { type: 'silk-crepe-satin' }).map(item => item.id),
     ['legacy-type', 'fabric-product'])
-  assert.equal(fabric.fabricType(legacyProduct), 'Crêpe Satin')
+  assert.equal(fabric.fabricType(legacyProduct), 'Crepe Satin')
 })
 
 test('collection fabric filters group related types into English families', () => {
@@ -272,7 +294,7 @@ test('collection fabric filters group related types into English families', () =
   const byId = new Map(options.types.map(item => [item.id, item]))
   assert.deepEqual([...byId.keys()].sort(), ['chiffon', 'crepe-de-chine', 'georgette', 'habotai', 'organza', 'satin', 'twill'])
   assert.deepEqual(options.types.map(item => item.label),
-    ['Chiffon', 'Crêpe de Chine', 'Georgette', 'Habotai', 'Organza', 'Satin', 'Twill'])
+    ['Chiffon', 'Crepe de Chine', 'Georgette', 'Habotai', 'Organza', 'Satin', 'Twill'])
   for (const [id, types] of Object.entries(groups)) {
     const group = fabric.FABRIC_TYPE_GROUPS.find(item => item.id === id)
     assert.equal(byId.get(id).label, group.label, id)
@@ -416,7 +438,7 @@ test('publishing an unrecognised fabric type asks for a standard type', () => {
   assert.match(fabric.fabricPublishErrors(withSpec('Fabric type', 'Charmeuse'), skus)[0], /无法识别/)
   assert.deepEqual(fabric.fabricPublishErrors(withSpec('Fabric type', 'Silk Crepe Satin'), skus), [])
   assert.deepEqual(fabric.fabricPublishErrors(withSpec('Fabric type', '真丝素绉缎'), skus), [])
-  assert.equal(fabric.fabricType(withSpec('Fabric type', '真丝素绉缎')), 'Crêpe Satin')
+  assert.equal(fabric.fabricType(withSpec('Fabric type', '真丝素绉缎')), 'Crepe Satin')
   assert.deepEqual(
     fabric.normalizeFabricSpecifications([{ key: '面料类型', value: '真丝双绉' }]),
     [{ key: 'Fabric type', value: 'Crêpe de Chine' }],
@@ -542,7 +564,7 @@ test('fabric filters use weight groups and do not classify invalid weights', () 
     fabric.fabricView(invalidWeight, [{ id: 'sku-invalid', colour: 'Oyster', colour_hex: '#C9BCA8', price_gbp: '20.00', stock_qty: 3, is_active: true }]),
   ]
   const options = fabric.buildFabricFilters(products)
-  assert.deepEqual(options.types.map(item => item.label), ['Charmeuse', 'Chiffon', 'Crêpe de Chine'])
+  assert.deepEqual(options.types.map(item => item.label), ['Charmeuse', 'Chiffon', 'Crepe de Chine'])
   assert.deepEqual(options.uses.map(item => item.label), ['Bridal & Décor', 'Dresses', 'Home'])
   assert.deepEqual(options.weights.map(item => item.label), ['Lightweight', 'Medium', 'Heavier'])
   assert.deepEqual(options.weights.map(item => item.count), [1, 2, 1])

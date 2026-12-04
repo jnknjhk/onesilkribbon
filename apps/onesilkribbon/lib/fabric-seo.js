@@ -15,9 +15,9 @@ export const fabricTypePages = [
   {
     id: 'satin',
     title: 'Silk Satin by the Metre',
-    description: 'Compare silk satin and crêpe satin by weight, width and finish for dresses, blouses and occasionwear.',
+    description: 'Compare silk satin and crepe satin by weight, width and finish for dresses, blouses and occasionwear.',
     guidance: [
-      'Satin has a smooth face that catches the light. Silk crêpe satin pairs that face with a more matte reverse. Compare both sides in daylight when choosing a cloth for a dress, blouse or contrasting detail.',
+      'Satin has a smooth face that catches the light. Silk crepe satin pairs that face with a more matte reverse. Compare both sides in daylight when choosing a cloth for a dress, blouse or contrasting detail.',
       'Use the weight and composition listed on each product to narrow your choice. A lighter satin moves more freely in soft gathers. A heavier cloth can suit a fuller skirt or more structured silhouette. Test a seam and press an offcut before making up the garment.',
     ],
   },
@@ -41,10 +41,10 @@ export const fabricTypePages = [
   },
   {
     id: 'crepe-de-chine',
-    title: 'Silk Crêpe de Chine by the Metre',
-    description: 'Compare silk crêpe de Chine by weight and width for soft blouses, draped dresses and scarves.',
+    title: 'Silk Crepe de Chine by the Metre',
+    description: 'Compare silk crepe de Chine by weight and width for soft blouses, draped dresses and scarves.',
     guidance: [
-      'Crêpe de Chine has a lightly textured surface and a soft drape. Try it in a blouse, gathered sleeve or loose dress where the cloth can move. Hold a sample against the light to decide whether your project needs a lining.',
+      'Crepe de Chine has a lightly textured surface and a soft drape. Try it in a blouse, gathered sleeve or loose dress where the cloth can move. Hold a sample against the light to decide whether your project needs a lining.',
       'Compare lighter and heavier options by momme. Pin a sample on the bias and hang it before cutting a bias-cut piece. Use the listed cloth width to check that your pattern pieces fit.',
     ],
   },

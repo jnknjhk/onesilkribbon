@@ -234,7 +234,7 @@ export default async function JournalPost({ params }) {
                 {relatedProducts?.map(product => (
                   <li key={product.id}>
                     <Link href={`/collections/${product.collection}/${product.slug}`}>
-                      <span>{product.name}</span>
+                      <span>{storefrontCopy(product.name)}</span>
                     </Link>
                   </li>
                 ))}

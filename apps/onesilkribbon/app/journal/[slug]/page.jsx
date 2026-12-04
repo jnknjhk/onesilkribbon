@@ -6,7 +6,7 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { COLLECTION_META } from '@/lib/collection-content'
 import HalloweenArticle from '@/components/journal/HalloweenArticle'
-import { journalInlineParts, usesAutumnLayout } from '@/lib/journal-text'
+import { formatJournalDate, journalInlineParts, usesAutumnLayout } from '@/lib/journal-text'
 import { buildMetaDescription } from '@/lib/seo-meta'
 import { FABRIC_COLLECTION } from '@/lib/fabric'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
@@ -16,11 +16,6 @@ export const revalidate = 300
 const fabricGuideTypes = ['chiffon', 'organza', 'habotai']
 
 const SITE_ORIGIN = 'https://onesilkribbon.com'
-
-function formatDate(iso) {
-  if (!iso) return ''
-  return new Date(iso).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-}
 
 // 站点默认分享图（相对路径，Next.js 会用 layout.jsx 里的 metadataBase 自动拼成绝对地址）
 const DEFAULT_OG_IMAGE = '/og-image.jpg'
@@ -159,7 +154,7 @@ export default async function JournalPost({ params }) {
           <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 20, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 9, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)' }}>{post.category}</span>
             <span style={{ width: 3, height: 3, borderRadius: '50%', background: 'var(--warm)', display: 'inline-block' }} />
-            <span style={{ fontSize: 9, letterSpacing: '.14em', color: 'var(--osr-muted)' }}>{formatDate(post.published_at)}</span>
+            <span style={{ fontSize: 9, letterSpacing: '.14em', color: 'var(--osr-muted)' }}>{formatJournalDate(post.published_at)}</span>
             {post.read_time && <>
               <span style={{ width: 3, height: 3, borderRadius: '50%', background: 'var(--warm)', display: 'inline-block' }} />
               <span style={{ fontSize: 9, letterSpacing: '.14em', color: 'var(--osr-muted)' }}>{post.read_time}</span>

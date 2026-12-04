@@ -24,9 +24,8 @@ function database(result) {
 }
 
 function journal(result) {
-  const source = read('app/journal/page.jsx')
-  const prefix = source.split('function formatDate')[0]
-  const body = source.split('export default async function JournalPage() {')[1].split('\n  return (')[0]
+  const [prefix, page] = read('app/journal/page.jsx').split('export default async function JournalPage() {')
+  const body = page.split('\n  return (')[0]
   return compile(prefix + `\nasync function render() {${body}\nreturn posts;}`, {
     pageMetadata: compile(read('lib/page-metadata.js'), {}, 'pageMetadata'),
     cache: fn => fn, supabaseServer: database((_table, filters) => {

@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { formatGBP, FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
 import { NewsletterSection, WelcomeInvite } from '@/components/home/HomeInteractions'
 import { COLLECTIONS } from '@/lib/collections'
+import { formatJournalDate } from '@/lib/journal-text'
 import { RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import GalleryHero from '@/components/home/GalleryHero'
 import Reveal from '@/components/home/Reveal'
@@ -11,12 +12,23 @@ const COLLECTION_LABEL = Object.fromEntries(
   COLLECTIONS.map(collection => [collection.slug, collection.shortName || collection.name])
 )
 
+const JOURNAL_FALLBACK_BACKGROUNDS = [
+  'linear-gradient(135deg, #E8DDD0, #C4A882)',
+  'linear-gradient(135deg, #D4C5B0, #9A8878)',
+  'linear-gradient(135deg, #E8C9B8, #9A7A66)',
+]
+
 function ProductImage({ src, alt, sizes, className = '' }) {
   if (!src) return <div className={className} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(160deg,#E8DDD0,#C4A882)' }} />
   return <Image src={src} alt={alt} fill sizes={sizes} className={className} style={{ objectFit: 'cover' }} />
 }
 
 export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabinet = [], studioTools = [], storyImage, journalPosts = [], freeThreshold = FREE_SHIPPING_THRESHOLD, freeEnabled = true }) {
+  const fourDoors = doors.length > 3
+  const doorImageSizes = fourDoors
+    ? '(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 25vw'
+    : '(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw'
+
   return (
     <div className="osr-home">
       <GalleryHero freeThreshold={freeThreshold} freeEnabled={freeEnabled} />
@@ -31,12 +43,12 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
             <p className="osr-doors-intro">Explore silk ribbons, fabrics, handmade adornments and studio tools.</p>
           </Reveal>
 
-          <div className={`osr-doors-grid ${doors.length > 3 ? 'osr-doors-grid--four' : ''}`}>
+          <div className={`osr-doors-grid ${fourDoors ? 'osr-doors-grid--four' : ''}`}>
             {doors.map((door, index) => (
               <Reveal key={door.href} className="osr-door" delay={index * 90}>
                 <Link href={door.href} className="osr-door-link">
                   <div className="osr-door-media">
-                    <ProductImage src={door.image} alt={door.alt} sizes={doors.length > 3 ? '(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 25vw' : '(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw'} />
+                    <ProductImage src={door.image} alt={door.alt} sizes={doorImageSizes} />
                   </div>
                   <div className="osr-door-body">
                     <h3>{door.title}</h3>
@@ -256,17 +268,6 @@ function SilkNotes() {
 function JournalSection({ posts }) {
   if (!posts || posts.length === 0) return null
 
-  const fallbackBackgrounds = [
-    'linear-gradient(135deg, #E8DDD0, #C4A882)',
-    'linear-gradient(135deg, #D4C5B0, #9A8878)',
-    'linear-gradient(135deg, #E8C9B8, #9A7A66)',
-  ]
-
-  const formatDate = iso => {
-    if (!iso) return ''
-    return new Date(iso).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-  }
-
   return (
     <section className="osr-journal">
       <div className="osr-container">
@@ -283,13 +284,13 @@ function JournalSection({ posts }) {
                   {post.cover_image ? (
                     <Image src={post.cover_image} alt={post.title} fill sizes="(max-width: 700px) 100vw, (max-width: 1440px) 29vw, 411px" style={{ objectFit: 'cover' }} />
                   ) : (
-                    <div style={{ position: 'absolute', inset: 0, background: fallbackBackgrounds[posts.indexOf(post) % 3] }} />
+                    <div style={{ position: 'absolute', inset: 0, background: JOURNAL_FALLBACK_BACKGROUNDS[posts.indexOf(post) % JOURNAL_FALLBACK_BACKGROUNDS.length] }} />
                   )}
                 </div>
                 <div className="osr-journal-body">
                   <div className="osr-journal-meta">
                     <span>{post.category}</span>
-                    <span>{formatDate(post.published_at)}</span>
+                    <span>{formatJournalDate(post.published_at)}</span>
                   </div>
                   <h3>{post.title}</h3>
                   <p>{post.excerpt}</p>

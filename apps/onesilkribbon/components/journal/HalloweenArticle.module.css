@@ -35,8 +35,7 @@
 .sidebarNote p { font-family: var(--font-display); font-size: 23px; line-height: 1.55; color: #83705d; }
 .sidebarNote em { color: var(--wine); }
 .article { min-width: 0; }
-.article p { font-size: 16px; line-height: 1.95; color: var(--body-ink); margin-bottom: 19px; }
-.article p { white-space: pre-line; }
+.article p { font-size: 16px; line-height: 1.95; color: var(--body-ink); margin-bottom: 19px; white-space: pre-line; }
 .articleFigure { margin: 0 0 42px; scroll-margin-top: 105px; }
 .articleFigure > div { position: relative; aspect-ratio: 16 / 9; }
 .articleFigure img { object-fit: cover; }
@@ -59,8 +58,7 @@
 .measure p { font-family: var(--font-display); font-size: 29px; margin: 10px 0; color: #4b392d; }
 .measure p > span { font-family: var(--font-body); color: #a38e75; margin: 0 8px; font-size: 20px; }
 .measure strong { font-weight: 400; color: var(--wine); }
-.measure small { font-size: 11px; color: #776655; }
-.measure small { display: block; }
+.measure small { font-size: 11px; color: #776655; display: block; }
 .broochCard { display: grid; grid-template-columns: 180px 1fr; border: 1px solid #dcd0c2; margin-top: 28px; }
 .broochCard > div { position: relative; min-height: 166px; }
 .broochCard img { object-fit: cover; }

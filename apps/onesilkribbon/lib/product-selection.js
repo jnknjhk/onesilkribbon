@@ -4,13 +4,19 @@ export function productOptionGroups(product, skus = []) {
   if (Array.isArray(product?.attribute_config) && product.attribute_config.length) {
     return product.attribute_config.map(attribute => ({ name: attribute.name, options: attribute.options || [] }))
   }
+  const colours = new Set()
+  const widths = new Set()
+  const lengths = new Set()
+  skus.forEach(({ colour, width_mm, length_m }) => {
+    if (colour) colours.add(colour)
+    if (width_mm) widths.add(width_mm)
+    if (length_m) lengths.add(length_m)
+  })
+
   const groups = []
-  const colours = [...new Set(skus.map(s => s.colour).filter(Boolean))]
-  const widths = [...new Set(skus.map(s => s.width_mm).filter(Boolean))]
-  const lengths = [...new Set(skus.map(s => s.length_m).filter(Boolean))]
-  if (colours.length > 1) groups.push({ name: 'Colour', options: colours })
-  if (widths.length > 1) groups.push({ name: 'Width', options: widths.map(width => `${width}mm`) })
-  if (lengths.length > 1) groups.push({ name: 'Length', options: lengths.map(length => `${length}m`) })
+  if (colours.size > 1) groups.push({ name: 'Colour', options: [...colours] })
+  if (widths.size > 1) groups.push({ name: 'Width', options: Array.from(widths, width => `${width}mm`) })
+  if (lengths.size > 1) groups.push({ name: 'Length', options: Array.from(lengths, length => `${length}m`) })
   return groups
 }
 

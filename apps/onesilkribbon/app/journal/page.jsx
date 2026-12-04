@@ -1,4 +1,5 @@
 import { pageMetadata } from '@/lib/page-metadata'
+import { formatJournalDate } from '@/lib/journal-text'
 import { cache } from 'react'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import Link from 'next/link'
@@ -29,11 +30,6 @@ export async function generateMetadata() {
   }
 }
 
-function formatDate(iso) {
-  if (!iso) return ''
-  return new Date(iso).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-}
-
 export default async function JournalPage() {
   const posts = await getPublishedPosts()
 
@@ -55,7 +51,7 @@ export default async function JournalPage() {
               <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr 40px', padding: '40px 0', borderBottom: '1px solid var(--sand)', alignItems: 'start', gap: 40 }} className="post-row-inner">
                 <div>
                   <p style={{ fontSize: 9, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 6 }}>{post.category}</p>
-                  <p style={{ fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.06em' }}>{formatDate(post.published_at)}</p>
+                  <p style={{ fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.06em' }}>{formatJournalDate(post.published_at)}</p>
                   {post.read_time && <p style={{ fontSize: 10, color: 'var(--osr-muted)', marginTop: 4 }}>{post.read_time}</p>}
                 </div>
                 <div style={{ display: 'flex', gap: 24, alignItems: 'start' }}>

@@ -1,3 +1,8 @@
+export function formatJournalDate(iso) {
+  if (!iso) return ''
+  return new Date(iso).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+}
+
 export function safeJournalHref(value) {
   if (typeof value !== 'string' || /[\u0000-\u0020\u007f\\]/.test(value)) return null
   if (/^\/(?!\/)/.test(value) || /^#[\w-]+$/.test(value)) return value

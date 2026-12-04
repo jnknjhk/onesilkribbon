@@ -11,7 +11,3 @@ export const ORDER_STATUS = {
 
 export const ACTIVE_ORDER_STATUSES = ['paid', 'shipped']
 export const TRACKABLE_ORDER_STATUSES = ['paid', 'shipped', 'delivered']
-
-export function orderStatusLabel(status) {
-  return ORDER_STATUS[status]?.label || status || '—'
-}

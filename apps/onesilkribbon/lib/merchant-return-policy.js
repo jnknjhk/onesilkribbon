@@ -1,5 +1,5 @@
 export const STANDARD_RETURN_DAYS = 14
-export const RETURNS_POLICY_URL = 'https://onesilkribbon.com/shipping-returns'
+const RETURNS_POLICY_URL = 'https://onesilkribbon.com/shipping-returns'
 
 export function productReturnPolicy() {
   // The owner confirmed all current fixed catalogue options, including ribbons,

@@ -280,14 +280,6 @@
   box-shadow: 0 10px 30px rgba(35, 25, 18, 0.06);
 }
 
-.site-nav.osr-nav.is-light {
-  color: #fbf7f0;
-}
-
-.site-nav.osr-nav.is-light.is-solid {
-  color: var(--osr-ink);
-}
-
 .osr-brand {
   display: inline-flex;
   align-items: center;
@@ -404,10 +396,6 @@
 
 .osr-icon-btn:hover {
   color: var(--osr-berry);
-}
-
-.site-nav.is-light .osr-icon-btn:hover {
-  color: #fbf7f0;
 }
 
 .osr-bag-count {

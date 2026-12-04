@@ -31,7 +31,7 @@ export const RIBBON_HOUSES = [
 
 export const RIBBON_HOUSE_SLUGS = RIBBON_HOUSES.map(house => house.slug)
 
-export const SHOP_GROUPS = [
+const SHOP_GROUPS = [
   {
     id: 'ribbons',
     label: 'Silk Ribbons',
@@ -87,7 +87,7 @@ export const SHOP_GROUPS = [
   },
 ]
 
-export const FABRIC_GROUP = {
+const FABRIC_GROUP = {
   id: 'silk-fabric',
   label: 'Silk Fabric by the Metre',
   href: '/collections/silk-fabric',
@@ -107,7 +107,7 @@ export function shopGroupsFor(fabricAvailable) {
   return [SHOP_GROUPS[0], FABRIC_GROUP, ...SHOP_GROUPS.slice(1)]
 }
 
-export const FOOTER_SHOP_LINKS = [
+const FOOTER_SHOP_LINKS = [
   { label: 'Silk Ribbons', href: RIBBON_HUB_PATH },
   ...RIBBON_HOUSES.map(({ label, href }) => ({ label, href })),
   { label: 'Handcrafted Adornments', href: '/collections/handcrafted-adornments' },

@@ -85,7 +85,7 @@ export async function POST(req) {
     if (saveError) throw new Error('Email delivery acknowledgement unavailable')
     return NextResponse.json({ ok: true })
 
-  } catch (err) {
+  } catch {
     // Never log subscriber addresses, verification links or provider response bodies.
     console.error('Subscription request failed; retry is safe')
     return NextResponse.json({ error: 'Email delivery could not be confirmed. Please wait a minute and try again.' }, { status: 503 })

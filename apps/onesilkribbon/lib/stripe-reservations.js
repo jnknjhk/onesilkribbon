@@ -29,7 +29,7 @@ async function release(orderNumber, reason) {
 }
 
 // A timeout/5xx is NOT evidence of failure: Stripe may have created the session.
-export function definitelyRejected(error) {
+function definitelyRejected(error) {
   return ['StripeInvalidRequestError', 'StripeAuthenticationError', 'StripePermissionError'].includes(error?.type) &&
     [400,401,403,404].includes(error?.statusCode) && error?.code !== 'idempotency_key_in_use'
 }

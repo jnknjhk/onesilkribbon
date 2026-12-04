@@ -1,7 +1,6 @@
 'use client'
 // 订单详情：有自己的网址（刷新不丢、能发给别人），顶部固定的操作栏只显示当前状态下该做的事。
 import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
 import EmailDeliveryStatus from '../EmailDeliveryStatus'
 import { api } from '../../lib/api'
 import { money, dateTime } from '../../lib/format'
@@ -10,7 +9,7 @@ import { isErased } from '../../lib/erasure'
 import { useAdminCounts } from '../../shell/AdminCounts'
 import {
   PageHeader, Card, Badge, Button, ButtonLink, Modal, ConfirmDialog, Field, Textarea, Checkbox,
-  Notice, EmptyState, SkeletonRows, Segmented, useToast, styles as s, cx,
+  Notice, SkeletonRows, Segmented, useToast, styles as s, cx,
 } from '../../ui'
 import ShipFields, { initialShipValue, carrierName, shipValueValid } from './ShipFields'
 import { carrierKey } from '../../../lib/tracking-parcels'

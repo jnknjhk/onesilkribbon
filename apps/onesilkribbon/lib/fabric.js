@@ -6,7 +6,7 @@
 // keeps the existing product/SKU tables and cart format unchanged.
 export const FABRIC_COLLECTION = 'silk-fabric'
 export const FABRIC_CATALOGUE_SPEC = { key: 'Catalogue only', value: 'Yes' }
-export const FABRIC_CATALOGUE_PRICE_KEY = 'Catalogue price per metre (GBP)'
+const FABRIC_CATALOGUE_PRICE_KEY = 'Catalogue price per metre (GBP)'
 export const FABRIC_METRE_STEP = 0.1
 export const isFabricLength = value => typeof value === 'number' && Number.isSafeInteger(value * 10)
 export const addFabricLengths = (a, b) => (Math.round(a * 10) + Math.round(b * 10)) / 10
@@ -210,11 +210,11 @@ export function normalizeFabricSpecifications(specifications) {
   })
 }
 
-export function isFabricCollection(collection) {
+function isFabricCollection(collection) {
   return collection === FABRIC_COLLECTION
 }
 
-export function specificationEntries(product) {
+function specificationEntries(product) {
   const raw = product?.specifications
   if (Array.isArray(raw)) {
     return raw.flatMap(item => {
@@ -233,7 +233,7 @@ export function specificationEntries(product) {
   return []
 }
 
-export function specificationValue(product, aliases) {
+function specificationValue(product, aliases) {
   const wanted = new Set((aliases || []).map(normalizeKey))
   const found = specificationEntries(product).find(entry => wanted.has(normalizeKey(entry.key)))
   return found?.value || ''
@@ -282,7 +282,7 @@ export function fabricWidth(product) {
   return specificationValue(product, SPEC_ALIASES.width) || ''
 }
 
-export function fabricWeave(product) {
+function fabricWeave(product) {
   return specificationValue(product, SPEC_ALIASES.weave) || ''
 }
 
@@ -461,7 +461,7 @@ const FABRIC_COLOUR_LOOKUP = new Map(
   FABRIC_COLOUR_NAMES.map(entry => [normalizeColourName(entry.raw), entry]),
 )
 
-export function fabricColourNameEntry(raw) {
+function fabricColourNameEntry(raw) {
   return FABRIC_COLOUR_LOOKUP.get(normalizeColourName(raw)) || null
 }
 

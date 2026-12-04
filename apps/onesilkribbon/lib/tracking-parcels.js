@@ -22,7 +22,7 @@ const eventTrackingNumber = event => String(event.trackingNumber ?? event.tracki
 // Manual, order-level events have no tracking number and apply to every parcel.
 // A row without a carrier cannot prove which parcel it belongs to, so it never
 // matches the current shipment even when the tracking number is the same.
-export function isCurrentParcel(event, trackingNumber, carrier) {
+function isCurrentParcel(event, trackingNumber, carrier) {
   const tracking = String(trackingNumber || '').trim()
   const eventNumber = eventTrackingNumber(event)
   if (!eventNumber) return true

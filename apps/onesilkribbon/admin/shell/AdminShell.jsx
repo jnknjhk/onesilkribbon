@@ -9,7 +9,7 @@ import { AdminConfigProvider } from '../config'
 import { Icon, ToastProvider, Button, cx, styles as s } from '../ui'
 import { AdminCountsProvider, useAdminCounts, clearAdminCountsCache } from './AdminCounts'
 
-export const NAV = [
+const NAV = [
   { href: '/admin',           label: '工作台', icon: 'home', exact: true },
   { href: '/admin/orders',    label: '订单',   icon: 'package', badge: 'toShip' },
   { href: '/admin/products',  label: '商品',   icon: 'tag' },

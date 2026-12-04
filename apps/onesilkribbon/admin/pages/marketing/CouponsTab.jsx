@@ -4,7 +4,7 @@ import { api } from '../../lib/api'
 import { money, date } from '../../lib/format'
 import { useListRequest } from '../../lib/use-list-request'
 import {
-  Card, DataTable, Pager, Badge, Button, Field, Input, Textarea, Segmented, Checkbox, Modal,
+  Card, DataTable, Pager, Badge, Button, Field, Input, Segmented, Checkbox, Modal,
   ConfirmDialog, EmptyState, Notice, Stat, useToast, styles as s,
 } from '../../ui'
 

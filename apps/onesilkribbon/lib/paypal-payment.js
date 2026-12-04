@@ -216,7 +216,7 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
         signal: AbortSignal.timeout(20000),
       })
       if (response.ok) data = await response.json()
-    } catch (err) { console.warn('PayPal capture response unavailable; checking provider', token) }
+    } catch { console.warn('PayPal capture response unavailable; checking provider', token) }
     if (data.status !== 'COMPLETED') data = await readProvider()
   }
   const units = data.purchase_units || []

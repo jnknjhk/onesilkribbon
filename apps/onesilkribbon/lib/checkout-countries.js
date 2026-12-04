@@ -25,7 +25,6 @@ export const CHECKOUT_COUNTRIES = [
 ]
 
 export const CONTINENTS = ['Popular', 'Europe', 'Asia Pacific', 'Middle East']
-export const DEFAULT_CHECKOUT_COUNTRY = 'GB'
 export const checkoutCountry = code => CHECKOUT_COUNTRIES.find(country => country.code === code) || CHECKOUT_COUNTRIES[0]
 export const isCheckoutCountry = code => CHECKOUT_COUNTRIES.some(country => country.code === code)
 export const CHECKOUT_DIAL_CODES = [...new Map(CHECKOUT_COUNTRIES.map(country => [country.dialCode, country])).values()]
@@ -37,8 +36,4 @@ export function checkoutPostcodeError(code, value) {
   if (country.noPostcode) return ''
   if (!postcode) return 'Required'
   return country.postcodeReg.test(postcode) ? '' : `Invalid postcode — e.g. ${country.postcodeTip}`
-}
-
-export function checkoutCountryNames() {
-  return CHECKOUT_COUNTRIES.map(country => country.name)
 }

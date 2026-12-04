@@ -99,7 +99,7 @@ export async function sendDisputeAlert(input) {
   })
 }
 
-export const ALERT_RETRY_MS = 10 * 60 * 1000
+const ALERT_RETRY_MS = 10 * 60 * 1000
 
 // Derive the notification state from the dispute's current status. A row that
 // still says "sent" for an older status has no alert for the new one; a send

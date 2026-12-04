@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useRef, Suspense } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useCart } from '@/lib/cart'
@@ -50,14 +50,12 @@ function Field({ id, label, type='text', half=false, autoComplete, value, error,
 }
 
 function CheckoutContent() {
-  const router = useRouter()
   const searchParams = useSearchParams()
   const paymentError = searchParams.get('payment_error')
   const paymentMessage = paymentError && (Object.hasOwn(PAYMENT_ERROR_MESSAGES, paymentError)
     ? PAYMENT_ERROR_MESSAGES[paymentError] : PAYMENT_ERROR_MESSAGES.exception)
   const items = useCart(state => state.items)
   const getSubtotal = useCart(state => state.getSubtotal)
-  const clearCart = useCart(state => state.clearCart)
   const { user } = useAuth()
   const subtotalValue = getSubtotal ? getSubtotal() : 0
 

@@ -11,7 +11,7 @@ function load(file, bindings, names) {
 }
 const { skuAttributes } = load('lib/product-variants.js', {}, 'skuAttributes')
 const money = load('lib/pricing.js', {}, 'gbpToPence,penceToGBP,calculateTotals,cartSubtotalPence,couponDiscountPence,SHIPPING_RATE,FREE_SHIPPING_THRESHOLD')
-const fabric = load('lib/fabric.js', {}, 'FABRIC_COLLECTION,addFabricLengths,fabricQuantityError,fabricSkuDescription,isFabricLength')
+const fabric = load('lib/fabric.js', { storefrontCopy }, 'FABRIC_COLLECTION,addFabricLengths,fabricQuantityError,fabricSkuDescription,isFabricLength')
 function pricingMock(overrides = {}) {
   const rows = {
     product_skus: [{ id: 'sku', product_id: 'product', price_gbp: '1.01', stock_qty: 100, is_active: true }],

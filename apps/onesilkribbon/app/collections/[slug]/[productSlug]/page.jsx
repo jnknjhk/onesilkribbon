@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { unstable_cache } from 'next/cache'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { permanentRedirect, notFound } from 'next/navigation'
 import ProductClient from './ProductClient'
@@ -18,10 +19,12 @@ import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { buildMetaDescription, fabricProductMetaDescription } from '@/lib/seo-meta'
 import { formatGBP, shippingSettingsFromApi } from '@/lib/pricing'
 import { productReturnPolicy } from '@/lib/merchant-return-policy'
+import { PRODUCT_DETAIL_CACHE_TAG } from '@/lib/product-detail-cache'
 
 export const revalidate = 60
 
 const SITE_ORIGIN = 'https://onesilkribbon.com'
+const productCacheOptions = { revalidate: 60, tags: [PRODUCT_DETAIL_CACHE_TAG] }
 
 // 运费设置和结账时用的是同一份数据（settings 表），这样结构化数据里申报的运费
 // 永远跟实际收的一致——搜索结果写免邮、结账却要付钱是最糟的情况。
@@ -35,12 +38,11 @@ const getSettings = cache(async () => {
   } catch { return null }
 })
 
-// generateMetadata 和页面组件是两次独立执行，用 React cache() 包一层——
-// 同一次请求内两边都调用时，实际只会真正打一次数据库
+// React cache() 让 metadata 与页面在同次请求内共享结果，Next 数据缓存负责跨请求复用。
 // 必须过滤 is_active：少了这个条件，后台下架的商品只要还知道链接就照样能打开，
 // 还会带着完整的价格和结构化数据给搜索引擎收录。结账时服务端会拦住不让真的买到，
 // 但客户已经点进来选好规格了才被拒，体验很差。
-const getProduct = cache(async (productSlug) => {
+const getProduct = cache(unstable_cache(async (productSlug) => {
   const { data, error } = await supabaseServer
     .from('products').select('*')
     .eq('slug', productSlug)
@@ -48,17 +50,57 @@ const getProduct = cache(async (productSlug) => {
     .maybeSingle()
   if (error) throw new Error('Unable to load product. Please try again.')
   return data
-})
+}, ['product-detail'], productCacheOptions))
 
-const getProductSkus = cache(async (product) => {
+const getCachedProductSkus = unstable_cache(async (productId) => {
   const { data, error } = await supabaseServer.from('product_skus').select('*')
-    .eq('product_id', product.id)
+    .eq('product_id', productId)
     .eq('is_active', true)
     .order('price_gbp', { ascending: true })
   if (error) throw new Error('Unable to load product options. Please try again.')
-  const skus = validSkus(data)
+  return data
+}, ['product-detail-skus'], productCacheOptions)
+
+const getProductSkus = cache(async (product) => {
+  const skus = validSkus(await getCachedProductSkus(product.id))
   return product.collection === FABRIC_COLLECTION ? orderFabricSkus(product, skus) : skus
 })
+
+const getRelatedProductCards = unstable_cache(async (collection, productId) => {
+  const { data, error } = await supabaseServer
+    .from('products')
+    .select('id, name, slug, images, collection')
+    .eq('collection', collection)
+    .eq('is_active', true)
+    .neq('id', productId)
+    .order('sort_order', { ascending: true, nullsFirst: false })
+    .limit(4)
+  if (error) throw error
+  return data || []
+}, ['product-detail-related-cards'], productCacheOptions)
+
+const getRelatedProductPrices = unstable_cache(async (productIds) => {
+  const { data, error } = await supabaseServer
+    .from('product_skus')
+    .select('product_id, price_gbp')
+    .in('product_id', productIds)
+    .eq('is_active', true)
+    .order('price_gbp', { ascending: true })
+  if (error) throw error
+  const prices = {}
+  for (const sku of data || []) {
+    if (!Object.hasOwn(prices, sku.product_id)) prices[sku.product_id] = sku.price_gbp
+  }
+  return prices
+}, ['product-detail-related-prices'], productCacheOptions)
+
+async function getRelatedProducts(product) {
+  const cards = await getRelatedProductCards(product.collection, product.id).catch(() => [])
+  if (!cards.length) return []
+
+  const prices = await getRelatedProductPrices(cards.map(card => card.id).sort()).catch(() => ({}))
+  return cards.map(card => ({ ...card, price: prices[card.id] || 0 }))
+}
 
 // ── 动态 Metadata ─────────────────────────────────────────────────────────────
 export async function generateMetadata({ params, searchParams }) {
@@ -185,33 +227,7 @@ export default async function ProductPage({ params, searchParams }) {
       .map(size => variantUrl(`${SITE_ORIGIN}${size.path}`, { id: size.firstSkuId })),
   } : null
 
-  // 同系列其他商品，给底部"More from this collection"用——只在真的有其他商品时才查/传，
-  // 页面侧再判断一次是否为空来决定要不要渲染整个区块
-  const { data: relatedRaw } = await supabaseServer
-    .from('products')
-    .select('id, name, slug, images, collection')
-    .eq('collection', product.collection)
-    .eq('is_active', true)
-    .neq('id', product.id)
-    .order('sort_order', { ascending: true, nullsFirst: false })
-    .limit(4)
-
-  let related = []
-  if (relatedRaw && relatedRaw.length > 0) {
-    const relatedIds = relatedRaw.map(p => p.id)
-    const { data: relatedSkus } = await supabaseServer
-      .from('product_skus')
-      .select('product_id, price_gbp')
-      .in('product_id', relatedIds)
-      .eq('is_active', true)
-      .order('price_gbp', { ascending: true })
-
-    const priceMap = {}
-    for (const s of (relatedSkus || [])) {
-      if (!(s.product_id in priceMap)) priceMap[s.product_id] = s.price_gbp
-    }
-    related = relatedRaw.map(p => ({ ...p, price: priceMap[p.id] || 0 }))
-  }
+  const related = await getRelatedProducts(product)
 
   // Product Structured Data (JSON-LD)
   const selectedPrice = initialSku ? Number(initialSku.price_gbp) : 0

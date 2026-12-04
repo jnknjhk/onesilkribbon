@@ -31,6 +31,7 @@ function database(respond) {
 }
 function stock({ rpcResult = [], rpcError = null, authorized = true } = {}) {
   const calls = []
+  let invalidations = 0
   const supabaseAdmin = {
     rpc: async (name, args) => {
       calls.push({ name, args })
@@ -38,8 +39,9 @@ function stock({ rpcResult = [], rpcError = null, authorized = true } = {}) {
     },
   }
   const PATCH = load('apps/onesilkribbon/admin/api/stock.js', { supabaseAdmin,
-    verifyAdmin: async () => authorized, errorResponse, parseStockQuantity }, 'PATCH')
-  return { calls, patch: body => PATCH({ json: async () => body }) }
+    verifyAdmin: async () => authorized, errorResponse, parseStockQuantity,
+    revalidateProductDetails: () => { invalidations++ } }, 'PATCH')
+  return { calls, get invalidations() { return invalidations }, patch: body => PATCH({ json: async () => body }) }
 }
 
 test('stock parser rejects values that previously became zero or truncated integers', () => {
@@ -70,10 +72,12 @@ test('a whole batch is sent in one database call, including fractional fabric ba
   assert.equal((await h.patch(request)).status, 200)
   assert.equal(h.calls.length, 1)
   assert.equal(h.calls[0].name, 'admin_apply_stock_updates')
+  assert.equal(h.invalidations, 1)
   assert.deepEqual(h.calls[0].args.p_updates, [{ id: 'fabric-1', stock_qty: 997.8, expected: 997.9 }])
   const denied = stock({ rpcError: Error('fractional_stock_requires_fabric') })
   const response = await denied.patch(request)
   assert.equal(response.status, 400)
+  assert.equal(denied.invalidations, 0)
   assert.match((await response.json()).error, /真丝面料/)
 })
 

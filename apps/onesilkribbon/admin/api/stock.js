@@ -12,6 +12,7 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { parseStockQuantity } from '../lib/stock-quantity'
+import { revalidateProductDetails } from '../lib/revalidate'
 
 export async function PATCH(req) {
   const admin = await verifyAdmin()
@@ -53,7 +54,11 @@ export async function PATCH(req) {
       }
       return errorResponse(error, { tag: 'admin-stock-patch' })
     }
-    return Response.json({ results: Array.isArray(results) ? results : [] })
+    const outcomes = Array.isArray(results) ? results : []
+    if (outcomes.some(result => result?.ok)) {
+      try { revalidateProductDetails() } catch {}
+    }
+    return Response.json({ results: outcomes })
   } catch (err) {
     return errorResponse(err, { tag: 'admin-stock-patch' })
   }

@@ -291,9 +291,11 @@ test('a SKU share link uses its photo and keeps the base product canonical', asy
 
 test('a product query failure is an error, while a genuinely absent product remains not found', async () => {
   const source = read('app/collections/[slug]/[productSlug]/page.jsx').replace(/\r\n/g, '\n')
-  const query = source.slice(source.indexOf('const getProduct = cache'), source.indexOf('\n})', source.indexOf('const getProduct = cache')) + 3)
-  const run = result => new Function('cache', 'supabaseServer', query + '; return getProduct')(
+  const query = source.slice(source.indexOf('const getProduct = cache'), source.indexOf('\n\nconst getCachedProductSkus'))
+  const run = result => new Function('cache', 'unstable_cache', 'productCacheOptions', 'supabaseServer', query + '; return getProduct')(
     fn => fn,
+    fn => fn,
+    {},
     { from: () => ({ select() { return this }, eq() { return this }, maybeSingle: async () => result }) },
   )('ribbon')
   await assert.rejects(run({ data: null, error: { message: 'Network unavailable' } }), /Unable to load product/)

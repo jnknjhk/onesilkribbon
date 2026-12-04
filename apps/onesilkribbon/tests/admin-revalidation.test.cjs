@@ -9,10 +9,13 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 test('catalog, site-image and settings writes invalidate the ISR paths they affect', () => {
   const calls = []
   const source = read('admin/lib/revalidate.js').replace(/^import .*$/gm, '').replace(/^export /gm, '')
-  const f = new Function('revalidatePath', source + ';return {revalidateCatalog,revalidateSiteImages,revalidateSettings}')(
-    (...args) => calls.push(args)
+  const tag = 'storefront-product-detail'
+  const tags = []
+  const f = new Function('revalidatePath', 'revalidateTag', 'PRODUCT_DETAIL_CACHE_TAG', source + ';return {revalidateCatalog,revalidateSiteImages,revalidateSettings}')(
+    (...args) => calls.push(args), (...args) => tags.push(args), tag
   )
   f.revalidateCatalog()
+  assert.deepEqual(tags, [[tag, { expire: 0 }]])
   assert.deepEqual(calls, [
     ['/'], ['/collections'], ['/collections/silk-ribbons'], ['/collections/[slug]', 'page'],
     ['/collections/[slug]/[productSlug]', 'page'], ['/collections/silk-fabric/types/[type]', 'page'],

@@ -6,11 +6,12 @@
 import { supabaseAdmin as supabase } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
-import { cleanSearch, pageRange, readSettings, isMissingRpc } from './_helpers'
+import { cleanSearch, fetchAll, pageRange, readSettings, isMissingRpc } from './_helpers'
 import { parseStockQuantity } from '../lib/stock-quantity'
 import { revalidateCatalog } from '../lib/revalidate'
 import { recordAdminAction } from '../lib/audit'
 import { canAccessInternalProductNames } from '../lib/internal-product-names'
+import { filterFabricCatalog } from '../lib/fabric-categories'
 import { FABRIC_COLLECTION, fabricPublishErrors, normalizeFabricDraftSkus, normalizeFabricSpecifications } from '@/lib/fabric'
 
 const DEFAULT_LOW_STOCK = 3
@@ -50,23 +51,49 @@ async function productList(searchParams, threshold, includeInternalNames) {
   const internalFields = q
     ? ', internal:product_internal_names(internal_name), alias_match:product_internal_names()'
     : ', internal:product_internal_names(internal_name)'
-  let query = supabase.from('products')
-    .select(fields + (includeInternalNames ? internalFields : ''), { count: 'exact' })
-  if (q) {
-    const filters = [`name.ilike.%${q}%`, `slug.ilike.%${q}%`]
-    if (includeInternalNames) {
-      query = query.ilike('alias_match.internal_name', `%${q}%`)
-      filters.push('alias_match.not.is.null')
+  function filteredProducts(selectedFields, options) {
+    let query = supabase.from('products')
+      .select(selectedFields + (includeInternalNames ? internalFields : ''), options)
+    if (q) {
+      const filters = [`name.ilike.%${q}%`, `slug.ilike.%${q}%`]
+      if (includeInternalNames) {
+        query = query.ilike('alias_match.internal_name', `%${q}%`)
+        filters.push('alias_match.not.is.null')
+      }
+      query = query.or(filters.join(','))
     }
-    query = query.or(filters.join(','))
+    if (collection) query = query.eq('collection', collection)
+    if (status === 'active') query = query.eq('is_active', true)
+    if (status === 'inactive') query = query.eq('is_active', false)
+    return query.order('created_at', { ascending: false }).order('id', { ascending: false })
   }
-  if (collection) query = query.eq('collection', collection)
-  if (status === 'active') query = query.eq('is_active', true)
-  if (status === 'inactive') query = query.eq('is_active', false)
 
-  const { data, error, count } = await query
-    .order('created_at', { ascending: false }).order('id', { ascending: false })
-    .range(from, to)
+  let catalog
+  if (collection === FABRIC_COLLECTION) {
+    const [rules, candidates] = await Promise.all([
+      supabase.rpc('admin_read_fabric_categories'),
+      fetchAll(() => filteredProducts('id, specifications')),
+    ])
+    if (rules.error && !isMissingRpc(rules.error)) {
+      return errorResponse(rules.error, { tag: 'admin-fabric-categories-read' })
+    }
+    if (!rules.error) {
+      if (candidates.error) return errorResponse(candidates.error, { tag: 'admin-fabric-candidates' })
+      catalog = filterFabricCatalog(
+        candidates.data, rules.data, searchParams.get('fabricCategory'), searchParams.get('fabricType'),
+      )
+    }
+  }
+
+  const currentPage = catalog ? Math.min(page, Math.max(1, Math.ceil(catalog.matched.length / pageSize))) : page
+  const fabricRows = catalog?.matched.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  let pageResult = { data: [] }
+  if (!fabricRows) {
+    pageResult = await filteredProducts(fields, { count: 'exact' }).range(from, to)
+  } else if (fabricRows.length) {
+    pageResult = await filteredProducts(fields).in('id', fabricRows.map(row => row.id))
+  }
+  const { data, error, count } = pageResult
   if (error) return errorResponse(error, { tag: 'admin-products-list' })
 
   const ids = (data || []).map(p => p.id)
@@ -79,13 +106,16 @@ async function productList(searchParams, threshold, includeInternalNames) {
   }
   const byProduct = {}
   for (const sku of skus) (byProduct[sku.product_id] ||= []).push(sku)
-  const total = count || 0
+  const fabricByProduct = new Map(fabricRows?.map(({ id, fabric }) => [id, fabric]))
+  const total = catalog?.matched.length ?? count ?? 0
   return Response.json({
-    products: (data || []).map(({ internal, alias_match: _match, ...product }) => summarizeProduct(
-      includeInternalNames ? { ...product, internal_name: internal?.internal_name ?? null } : product,
-      byProduct[product.id], threshold
-    )),
-    total, page, pageSize,
+    products: (data || []).map(({ internal, alias_match: _match, ...product }) => {
+      if (includeInternalNames) product.internal_name = internal?.internal_name ?? null
+      if (fabricRows) product.fabric = fabricByProduct.get(product.id)
+      return summarizeProduct(product, byProduct[product.id], threshold)
+    }),
+    ...(collection === FABRIC_COLLECTION ? { fabricCatalog: catalog?.fabricCatalog ?? null } : {}),
+    total, page: currentPage, pageSize,
     totalPages: Math.max(1, Math.ceil(total / pageSize)),
     lowStockThreshold: threshold,
   })

@@ -5,11 +5,12 @@
 // 两个视图都由服务端分页、搜索和筛选，数据量增长后不会一次拉全表。
 import { useUrlState } from '../../lib/url-state'
 import { useListRequest } from '../../lib/use-list-request'
+import { FABRIC_COLLECTION } from '@/lib/fabric'
 import { PageHeader, Tabs, ButtonLink, Button, Notice } from '../../ui'
 import ProductList from './ProductList'
 import StockView from './StockView'
 
-const DEFAULTS = { view: 'list', q: '', collection: '', status: '', filter: '', page: '1' }
+const DEFAULTS = { view: 'list', q: '', collection: '', status: '', filter: '', fabricCategory: '', fabricType: '', page: '1' }
 
 export default function ProductsPage() {
   const [get, set] = useUrlState(DEFAULTS)
@@ -19,6 +20,7 @@ export default function ProductsPage() {
   const collection = get('collection')
   const status = get('status')
   const filter = get('filter')
+  const isFabricList = view === 'list' && collection === FABRIC_COLLECTION
 
   const params = new URLSearchParams({ view, page: String(page) })
   if (q) params.set('q', q)
@@ -27,8 +29,15 @@ export default function ProductsPage() {
   } else {
     if (collection) params.set('collection', collection)
     if (status) params.set('status', status)
+    if (isFabricList) {
+      for (const key of ['fabricCategory', 'fabricType']) {
+        if (get(key)) params.set(key, get(key))
+      }
+    }
   }
-  const { data, setData, loading, error, reload } = useListRequest(`/api/admin/products?${params.toString()}`)
+  const { data, setData, loading, error, reload } = useListRequest(`/api/admin/products?${params.toString()}`, {
+    keepPreviousData: isFabricList,
+  })
 
   return (
     <div>

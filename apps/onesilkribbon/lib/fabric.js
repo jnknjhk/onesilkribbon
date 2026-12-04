@@ -239,8 +239,12 @@ function specificationValue(product, aliases) {
   return found?.value || ''
 }
 
+export function fabricTypeSpecification(product) {
+  return specificationValue(product, SPEC_ALIASES.type)
+}
+
 export function fabricType(product) {
-  return fabricTypeDisplay(specificationValue(product, SPEC_ALIASES.type)) || 'Silk fabric'
+  return fabricTypeDisplay(fabricTypeSpecification(product)) || 'Silk fabric'
 }
 
 export function isFabricCatalogueListing(product) {

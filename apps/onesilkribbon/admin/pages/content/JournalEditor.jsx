@@ -1,6 +1,7 @@
 'use client'
 // 写文章 / 改文章。保存提交的数据和旧编辑页完全一样（包括 was_published，
 // 后端靠它判断"第一次发布"时记发布时间），只是换了布局，并且删除前会先确认。
+import { displayImageUrl } from '@/lib/display-image'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
@@ -177,7 +178,7 @@ function Form({ post, cfg, onBack, onSaved }) {
                   {sec.type === 'image' ? (
                     <div className={s.stack} style={{ gap: 10 }}>
                       {sec.url
-                        ? <img src={sec.url} alt="" style={{ maxWidth: '100%', maxHeight: 280, borderRadius: 8, display: 'block' }} />
+                        ? <img src={displayImageUrl(sec.url, 480)} alt="" style={{ maxWidth: '100%', maxHeight: 280, borderRadius: 8, display: 'block' }} />
                         : <div className={s.muted}>还没有选图</div>}
                       <div><Button size="sm" icon="image" onClick={() => setPicker(i)}>{sec.url ? '换一张' : '选择图片'}</Button></div>
                       <Field label="图注（可选）">
@@ -221,7 +222,7 @@ function Form({ post, cfg, onBack, onSaved }) {
           <Card title="封面图">
             {form.cover_image ? (
               <div className={s.stack} style={{ gap: 10 }}>
-                <img src={form.cover_image} alt="" style={{ width: '100%', borderRadius: 8, display: 'block' }} />
+                <img src={displayImageUrl(form.cover_image, 960)} alt="" style={{ width: '100%', borderRadius: 8, display: 'block' }} />
                 <div style={{ display: 'flex', gap: 8 }}>
                   <Button size="sm" icon="refresh" onClick={() => setPicker('cover')}>更换</Button>
                   <Button size="sm" variant="ghost" icon="x" onClick={() => setF({ cover_image: '' })}>移除</Button>

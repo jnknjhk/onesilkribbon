@@ -1,24 +1,17 @@
 const { withSentryConfig } = require('@sentry/nextjs/config')
 
 const { ADMIN_REDIRECTS } = require('./admin/redirects')
+const { DISPLAY_IMAGE_WIDTHS } = require('./lib/display-image-settings.mjs')
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
   transpilePackages: ['@osr/core'],
   images: {
-    remotePatterns: [
-      { protocol: 'https', hostname: '**.supabase.co' },
-      { protocol: 'https', hostname: '**.supabase.in' },
-      { protocol: 'https', hostname: 'cdn.shopify.com' },
-      // 文章和商品内容里会存本站绝对图片地址（例如 /images/... 被写成完整 URL），
-      // next/image 需要显式允许这个 hostname，否则开发环境会直接进入错误边界。
-      { protocol: 'https', hostname: 'onesilkribbon.com' },
-    ],
-    formats: ['image/avif', 'image/webp'],
-    // 图片 URL 内容不可变（后台上传带时间戳+UUID）；Vercel 对每次 MISS/STALE
-    // 都计一次图片优化，1 天 TTL 会让热门图每天重复计费，改为 7 天。
-    minimumCacheTTL: 604800,
+    loader: 'custom',
+    loaderFile: './lib/display-image-loader.js',
+    imageSizes: DISPLAY_IMAGE_WIDTHS.slice(0, 1),
+    deviceSizes: DISPLAY_IMAGE_WIDTHS.slice(1),
   },
   async redirects() {
     return [

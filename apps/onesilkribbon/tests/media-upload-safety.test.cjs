@@ -6,11 +6,12 @@ const path = require('node:path')
 const source = fs.readFileSync(
   path.resolve(__dirname, '../admin/api/media.js'),
   'utf8'
-).replace(/^import .*$/gm, '').replace(/^export /gm, '')
+).replace(/^import [\s\S]*? from ['"][^'"]+['"]$/gm, '').replace(/^export /gm, '')
 
 const jpeg = Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, ...Array(20).fill(0)])
 const png = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, ...Array(16).fill(0)])
 const text = Buffer.from('not an image at all')
+const displaySettings = require('../lib/display-image-settings.mjs')
 
 function fakeFile({ bytes = jpeg, type = 'image/jpeg', name = 'photo.jpg', size = bytes.length } = {}) {
   return {
@@ -21,14 +22,14 @@ function fakeFile({ bytes = jpeg, type = 'image/jpeg', name = 'photo.jpg', size 
   }
 }
 
-function harness({ file = fakeFile(), namespace = 'product', insertError = null } = {}) {
+function harness({ file = fakeFile(), namespace = 'product', insertError = null, failUploadAt = null } = {}) {
   const calls = { upload: [], remove: [], inserted: null }
   const storage = {
     from() {
       return {
         upload: async (filePath, buffer, options) => {
           calls.upload.push({ filePath, buffer, options })
-          return { error: null }
+          return { error: calls.upload.length === failUploadAt ? new Error('upload failed') : null }
         },
         getPublicUrl: filePath => ({ data: { publicUrl: `https://cdn.example/${filePath}` } }),
         remove: async paths => { calls.remove.push(paths); return { error: null } },
@@ -55,9 +56,11 @@ function harness({ file = fakeFile(), namespace = 'product', insertError = null 
     },
   }
   const POST = new Function(
+    ...Object.keys(displaySettings), 'encodeDisplayImage',
     'supabaseAdmin', 'verifyAdmin', 'errorResponse', 'fetchAll', 'randomUUID',
     source + ';return POST'
   )(
+    ...Object.values(displaySettings), async () => Buffer.from('webp'),
     supabaseAdmin,
     async () => ({ email: 'admin@example.com' }),
     () => Response.json({ error: 'Operation failed safely' }, { status: 500 }),
@@ -78,8 +81,12 @@ test('valid JPEG uploads are stored with a generated image extension', async () 
   assert.equal(response.status, 200)
   const body = await response.json()
   assert.equal(body.media.id, 'media-1')
-  assert.equal(h.calls.upload.length, 1)
-  assert.match(h.calls.upload[0].filePath, /^product\/\d+-abcdef123456\.jpg$/)
+  assert.equal(h.calls.upload.length, 1 + displaySettings.DISPLAY_IMAGE_WIDTHS.length)
+  assert.match(h.calls.upload[0].filePath, /^product\/\d+-abcdef123456-webpv1\.jpg$/)
+  assert.deepEqual(h.calls.upload.slice(1).map(call => call.filePath), displaySettings.DISPLAY_IMAGE_WIDTHS.map(width =>
+    displaySettings.displayVariant(displaySettings.uploadDisplayImageBase(h.calls.upload[0].filePath), width)
+  ))
+  assert.ok(h.calls.upload.slice(1).every(call => call.options.contentType === 'image/webp'))
   assert.equal(h.calls.upload[0].options.contentType, 'image/jpeg')
   assert.equal(h.calls.inserted.namespace, 'product')
   assert.equal(h.calls.inserted.size_bytes, jpeg.length)
@@ -120,7 +127,15 @@ test('a failed database insert removes the just-uploaded storage file', async ()
   const h = harness({ insertError: { message: 'db down' } })
   const response = await h.post()
   assert.equal(response.status, 500)
-  assert.equal(h.calls.upload.length, 1)
+  assert.equal(h.calls.upload.length, 1 + displaySettings.DISPLAY_IMAGE_WIDTHS.length)
   assert.equal(h.calls.remove.length, 1)
-  assert.deepEqual(h.calls.remove[0], [h.calls.upload[0].filePath])
+  assert.deepEqual(h.calls.remove[0], h.calls.upload.map(call => call.filePath))
+})
+
+test('a failed WebP upload cleans up the original and earlier variants', async () => {
+  const h = harness({ failUploadAt: 3 })
+  const response = await h.post()
+  assert.equal(response.status, 500)
+  assert.equal(h.calls.inserted, null)
+  assert.deepEqual(h.calls.remove[0], h.calls.upload.slice(0, 2).map(call => call.filePath))
 })

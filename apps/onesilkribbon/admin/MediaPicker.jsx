@@ -3,6 +3,7 @@
 // 都从这里选：图片先进媒体库，之后哪里都能重复选用，不用每个地方各自上传一份。
 //
 // props: open, onClose, multiple, namespace（'product'|'journal'|'site'|'general'），onSelect(urls[])
+import { displayImageUrl } from '@/lib/display-image'
 import { useEffect, useRef, useState } from 'react'
 import { uploadMedia } from './lib/upload-media'
 import { useDebouncedValue } from './lib/use-debounced-value'
@@ -90,7 +91,7 @@ export default function MediaPicker({ open, onClose, multiple = false, namespace
                   return (
                     <button key={item.id} type="button" className={cx(s.pickTile, on && s.pickTileOn)} onClick={() => toggle(item)} title={item.filename || ''}
                       aria-pressed={multiple ? on : undefined}>
-                      <img src={item.url} alt={item.filename || ''} loading="lazy" />
+                      <img src={displayImageUrl(item.url, 480)} alt={item.filename || ''} loading="lazy" />
                       {on && <span className={s.pickCheck}><Icon name="check" size={14} strokeWidth={3} /></span>}
                     </button>
                   )

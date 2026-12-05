@@ -9,6 +9,7 @@ import { formatGBP, lineSubtotalPence, penceToGBP, shippingDescription } from '@
 import { FABRIC_METRE_STEP, addFabricLengths, fabricGreigeContactRequired, fabricQuantityLimit, fabricSkuDescription, fabricSpecRows, isFabricLength } from '@/lib/fabric'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
+import FullResolutionImageLink from '@/components/FullResolutionImageLink'
 
 const COLOUR_THUMBNAIL_SIZE = '30px'
 const MAIN_IMAGE_SIZES = '(max-width: 960px) 100vw, (max-width: 1440px) 47vw, 666px'
@@ -58,6 +59,7 @@ function FabricCatalogueDetail({ product, typePage }) {
             </>
           )}
         </div>
+        <FullResolutionImageLink src={image} />
       </div>}
       <div className="fabric-detail-panel">
         <FabricBreadcrumb typePage={typePage} />
@@ -240,6 +242,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           <span>{colour.name}{product.fabric.width ? ` · ${product.fabric.width} wide` : ''}</span>
           <span className="fabric-colour-dot" style={{ background: colour.hex }} aria-hidden="true" />
         </div>
+        {!greigeContact && <FullResolutionImageLink src={image} />}
       </div>
 
       <div className="fabric-detail-panel">

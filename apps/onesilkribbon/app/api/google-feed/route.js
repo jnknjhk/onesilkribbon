@@ -4,6 +4,7 @@ import { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, s
 import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'
 import { readWoodSpoolFamily } from '@/lib/wooden-spools'
 import { toPlainParagraphs } from '@/lib/seo-meta'
+import { displayImageUrl } from '@/lib/display-image'
 
 // Google Merchant Center 商品数据源（RSS 2.0 / Google Shopping XML）。
 // Match the collection cache so external catalog changes reach the feed promptly.
@@ -31,7 +32,7 @@ function xmlEscape(value) {
 function buildItemXml({ product, sku, family, feedId }) {
   if (!feedId) return ''
   if (!Number.isFinite(Number(sku.price_gbp)) || Number(sku.price_gbp) <= 0) return ''
-  const image = variantImage(product, sku)
+  const image = displayImageUrl(variantImage(product, sku))
   if (!image) return '' // 没有图片的变体，Google 一定会拒收，不如干脆不提交这一条
 
   const link = variantUrl(`${SITE_URL}/collections/${product.collection}/${product.slug}`, sku)

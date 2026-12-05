@@ -3,6 +3,7 @@ import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import NextImage from 'next/image'
+import FullResolutionImageLink from '@/components/FullResolutionImageLink'
 import { useRouter } from 'next/navigation'
 import { useCart } from '@/lib/cart'
 import { skuAttributes, matchSku, merchantVariantAttributes, variantUrl } from '@/lib/product-variants'
@@ -266,6 +267,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 ))}
               </div>
             )}
+            <FullResolutionImageLink src={images[imgIdx]} />
           </div>
 
           {/* RIGHT: attributes */}

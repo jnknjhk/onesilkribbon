@@ -9,6 +9,11 @@ import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { fetchAll, isMissingRpc } from './_helpers'
 import { recordAdminAction } from '../lib/audit'
+import { encodeDisplayImage } from '../../lib/encode-display-image.mjs'
+import {
+  DISPLAY_IMAGE_CACHE, DISPLAY_IMAGE_WIDTHS, DISPLAY_UPLOAD_SUFFIX,
+  displayVariant, hasUploadDisplayImages, uploadDisplayImageBase,
+} from '../../lib/display-image-settings.mjs'
 
 const PAGE_SIZE = 60
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
@@ -105,18 +110,46 @@ export async function POST(req) {
 
     const ext = IMAGE_TYPES.get(detected)
     const filename = safeFilename(file.name)
-    const path = `${namespace}/${Date.now()}-${randomUUID().replace(/-/g, '').slice(0, 12)}.${ext}`
-    const { error: uploadError } = await supabaseAdmin.storage.from('media')
-      .upload(path, buffer, { contentType: detected, upsert: false })
+    const hasVariants = detected !== 'image/gif'
+    const suffix = hasVariants ? DISPLAY_UPLOAD_SUFFIX : ''
+    const path = `${namespace}/${Date.now()}-${randomUUID().replace(/-/g, '').slice(0, 12)}${suffix}.${ext}`
+    const variants = []
+    if (hasVariants) {
+      try {
+        for (const width of DISPLAY_IMAGE_WIDTHS) {
+          variants.push({
+            path: displayVariant(uploadDisplayImageBase(path), width),
+            buffer: await encodeDisplayImage(buffer, width),
+          })
+        }
+      } catch {
+        return Response.json({ error: '图片无法解码或尺寸过大，请重新导出后上传' }, { status: 400 })
+      }
+    }
+
+    const bucket = supabaseAdmin.storage.from('media')
+    const { error: uploadError } = await bucket.upload(path, buffer, { contentType: detected, upsert: false })
     if (uploadError) return errorResponse(uploadError, { tag: 'admin-media-upload' })
 
-    const { data: urlData } = supabaseAdmin.storage.from('media').getPublicUrl(path)
+    const uploaded = [path]
+    for (const variant of variants) {
+      const { error } = await bucket.upload(variant.path, variant.buffer, {
+        contentType: 'image/webp', cacheControl: DISPLAY_IMAGE_CACHE, upsert: false,
+      })
+      if (error) {
+        await bucket.remove(uploaded)
+        return errorResponse(error, { tag: 'admin-media-variant-upload' })
+      }
+      uploaded.push(variant.path)
+    }
+
+    const { data: urlData } = bucket.getPublicUrl(path)
     const { data: record, error: insertError } = await supabaseAdmin.from('media')
       .insert({ url: urlData.publicUrl, path, filename, size_bytes: buffer.length, namespace })
       .select().single()
     if (insertError) {
       // 数据库登记失败时把刚上传的文件删掉，避免留下无法管理的孤儿文件。
-      await supabaseAdmin.storage.from('media').remove([path])
+      await bucket.remove(uploaded)
       return errorResponse(insertError, { tag: 'admin-media-insert' })
     }
     return Response.json({ media: record })
@@ -170,7 +203,12 @@ export async function DELETE(req) {
       }, { status: 409 })
     }
 
-    await supabaseAdmin.storage.from('media').remove([record.path])
+    const paths = [record.path]
+    if (hasUploadDisplayImages(record.path)) {
+      paths.push(...DISPLAY_IMAGE_WIDTHS.map(width => displayVariant(uploadDisplayImageBase(record.path), width)))
+    }
+    const { error: storageError } = await supabaseAdmin.storage.from('media').remove(paths)
+    if (storageError) return errorResponse(storageError, { tag: 'admin-media-storage-delete' })
     const { error } = await supabaseAdmin.from('media').delete().eq('id', id)
     if (error) return errorResponse(error, { tag: 'admin-media-delete' })
     await recordAdminAction(admin, 'media.delete', { targetType: 'media', targetId: id })

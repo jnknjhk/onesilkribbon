@@ -1,4 +1,5 @@
 'use client'
+import { displayImageUrl } from '@/lib/display-image'
 import { useState } from 'react'
 import MediaPicker from '../../MediaPicker'
 import { Card, Input, Segmented, Button, EmptyState, Icon, styles as s } from '../../ui'
@@ -81,7 +82,7 @@ function SkuImages({ images, onChange }) {
     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', maxWidth: 170 }}>
       {images.map((url, i) => (
         <span key={`${i}-${url}`} style={{ position: 'relative' }}>
-          <img src={url} alt="" className={s.thumb} style={{ width: 36, height: 36 }} />
+          <img src={displayImageUrl(url, 160)} alt="" className={s.thumb} style={{ width: 36, height: 36 }} />
           <button type="button" className={s.imgRemove} onClick={() => onChange(images.filter((_, j) => j !== i))} aria-label="移除图片">
             <Icon name="x" size={10} strokeWidth={3} />
           </button>

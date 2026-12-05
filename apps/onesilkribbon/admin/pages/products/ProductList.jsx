@@ -1,4 +1,5 @@
 'use client'
+import { displayImageUrl } from '@/lib/display-image'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FABRIC_COLLECTION } from '@/lib/fabric'
@@ -151,7 +152,7 @@ export default function ProductList({ data, loading, reload, get, set }) {
                 {catalog && <Checkbox checked={selected.has(p.id)} onChange={checked => selectProducts([p.id], checked)}>
                   <span className={styles.visuallyHidden}>选择 {p.internal_name || p.name}</span>
                 </Checkbox>}
-                {p.images?.[0] ? <img src={p.images[0]} alt="" className={s.thumb} /> : <span className={s.thumb} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-3)' }}><Icon name="image" size={18} /></span>}
+                {p.images?.[0] ? <img src={displayImageUrl(p.images[0], 160)} alt="" className={s.thumb} /> : <span className={s.thumb} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-3)' }}><Icon name="image" size={18} /></span>}
                 <div style={{ minWidth: 0 }}>
                   <div className={s.cellMain}>{p.internal_name || p.name}{p.is_featured && <Icon name="star" size={13} style={{ marginLeft: 6, color: 'var(--brand)', verticalAlign: '-1px' }} />}</div>
                   {p.internal_name && <div className={s.cellSub}>{p.name}</div>}

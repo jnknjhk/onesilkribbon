@@ -1,0 +1,12 @@
+import sharp from 'sharp'
+
+const QUALITY = { 160: 80, 480: 86, 960: 88, 1600: 90 }
+
+export function encodeDisplayImage(input, width) {
+  return sharp(input, { limitInputPixels: 40_000_000 })
+    .autoOrient()
+    .resize({ width, height: width * 2, fit: 'inside', withoutEnlargement: true })
+    .toColourspace('srgb')
+    .webp({ quality: QUALITY[width], effort: 5, smartSubsample: true })
+    .toBuffer()
+}

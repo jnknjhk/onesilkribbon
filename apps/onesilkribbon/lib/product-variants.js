@@ -143,7 +143,7 @@ export function merchantSkuInStock(product, sku) {
     : Number(sku.stock_qty) > 0
 }
 
-export function productGroupSchema(product, skus, url, shippingDetails, returnPolicy, family) {
+export function productGroupSchema(product, skus, url, shippingDetails, returnPolicy, family, imageUrl = src => src) {
   const variants = validSkus(skus)
   const fixedAttributes = { ...(family?.colour ? { color: family.colour } : {}), ...(family?.size ? { size: family.size } : {}) }
   const attributes = variants.map(sku => ({ ...merchantVariantAttributes(product, sku), ...fixedAttributes }))
@@ -157,10 +157,10 @@ export function productGroupSchema(product, skus, url, shippingDetails, returnPo
     ...(family ? {} : { '@id': url + '#product-group', url }),
     name: family?.name || product.name, description,
     productGroupID: family?.id || product.id, brand: { '@type': 'Brand', name: 'One Silk Ribbon' },
-    image: Array.isArray(product.images) ? product.images : [],
+    image: Array.isArray(product.images) ? product.images.map(src => imageUrl(src)) : [],
     ...(variesBy.length ? { variesBy } : {}),
     hasVariant: [...variants.map((s, index) => {
-      const image = variantImage(product, s)
+      const image = imageUrl(variantImage(product, s))
       const variantAttributes = attributes[index]
       const label = family
         ? (family.size ? variantAttributes.color : variantAttributes.size)

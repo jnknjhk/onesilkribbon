@@ -1,4 +1,5 @@
 'use client'
+import { displayImageUrl } from '@/lib/display-image'
 import { useRef, useState } from 'react'
 import MediaPicker from '../../MediaPicker'
 import { Card, Badge, Icon, styles as s, cx } from '../../ui'
@@ -22,7 +23,7 @@ export default function ProductImagesCard({ images, onMove, onRemove, onAdd }) {
       <div ref={gridRef} className={cx(s.imgGrid, s.imgGridTiles)}>
         {images.map((url, i) => (
           <div key={`${i}-${url}`} className={cx(s.imgTile, i === 0 && s.imgTileMain)}>
-            <img src={url} alt="" />
+            <img src={displayImageUrl(url, 480)} alt="" />
             {i === 0 && <span className={s.imgTileTag}><Badge tone="brand">主图</Badge></span>}
             <div className={s.imgTileTools}>
               <button type="button" className={s.imgTileBtn} disabled={i === 0} onClick={() => move(i, -1)} aria-label="前移"><Icon name="chevronLeft" size={15} /></button>

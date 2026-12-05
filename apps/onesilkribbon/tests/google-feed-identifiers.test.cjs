@@ -62,6 +62,7 @@ function feed({ products, skus }) {
     },
   }
   const GET = load('app/api/google-feed/route.js', {
+    displayImageUrl: src => src,
     storefrontCopy,
     supabaseAdmin: supabase,
     variantUrl: (url, sku) => `${url}?sku=${encodeURIComponent(sku.id)}`,

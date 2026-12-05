@@ -1,5 +1,6 @@
 'use client'
 // 内容：文章、网站图片、媒体库。原来是三个分开的菜单。
+import { displayImageUrl } from '@/lib/display-image'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
@@ -68,7 +69,7 @@ function JournalList({ get, set, onOpen }) {
           columns={[
             { key: 't', header: '标题', primary: true, render: p => (
               <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                {p.cover_image ? <img src={p.cover_image} alt="" className={s.thumb} /> : <span className={s.thumb} />}
+                {p.cover_image ? <img src={displayImageUrl(p.cover_image, 160)} alt="" className={s.thumb} /> : <span className={s.thumb} />}
                 <div style={{ minWidth: 0 }}>
                   <div className={s.cellMain}>{p.title || '（无标题）'}</div>
                   <div className={s.cellSub}>{p.category}</div>
@@ -135,7 +136,7 @@ function SiteImages() {
                 <div key={key}>
                   {url ? (
                     <div className={s.imgTile} style={{ aspectRatio: '4 / 3' }}>
-                      <img src={url} alt={label} />
+                      <img src={displayImageUrl(url, 480)} alt={label} />
                       <div className={s.imgTileTools}>
                         <button type="button" className={s.imgTileBtn} onClick={() => setPicker(key)} disabled={busy[key]} title="更换" aria-label="更换"><Icon name="refresh" size={15} /></button>
                         <button type="button" className={s.imgTileBtn} onClick={() => setConfirm({ key, label })} disabled={busy[key]} title="清空" aria-label="清空"><Icon name="trash" size={15} /></button>
@@ -239,7 +240,7 @@ function MediaLibrary({ get, set }) {
                 {items.map(m => (
                   <div key={m.id}>
                     <div className={s.imgTile}>
-                      <img src={m.url} alt={m.filename || ''} loading="lazy" />
+                      <img src={displayImageUrl(m.url, 480)} alt={m.filename || ''} loading="lazy" />
                       <div className={s.imgTileTools}>
                         <button type="button" className={s.imgTileBtn} onClick={() => copy(m.url)} title="复制链接" aria-label="复制链接"><Icon name="copy" size={14} /></button>
                         <a className={s.imgTileBtn} href={m.url} target="_blank" rel="noreferrer" title="查看原图" aria-label="查看原图"><Icon name="external" size={14} /></a>
@@ -255,7 +256,7 @@ function MediaLibrary({ get, set }) {
       </Card>
       <ConfirmDialog open={!!confirm} title="从媒体库删除" danger confirmLabel="删除" loading={deleting}
         message="文件会被彻底删除，无法恢复。" onCancel={() => setConfirm(null)} onConfirm={remove}>
-        {confirm && <img src={confirm.url} alt="" style={{ marginTop: 12, maxWidth: '100%', maxHeight: 200, borderRadius: 8, display: 'block' }} />}
+        {confirm && <img src={displayImageUrl(confirm.url, 480)} alt="" style={{ marginTop: 12, maxWidth: '100%', maxHeight: 200, borderRadius: 8, display: 'block' }} />}
         {blocked && <Notice tone="warning" style={{ marginTop: 12 }}>{blocked}</Notice>}
       </ConfirmDialog>
     </>

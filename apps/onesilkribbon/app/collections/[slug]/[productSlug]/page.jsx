@@ -9,6 +9,7 @@ import { findRenamedProduct } from '@osr/core/lib/product-redirects'
 import { safeProductHtml } from '@/lib/product-content'
 import { FABRIC_COLLECTION, fabricView, orderFabricSkus } from '@/lib/fabric'
 import { selectInitialSku, validSkus, productGroupSchema, variantImage, variantUrl } from '@/lib/product-variants'
+import { displayImageUrl } from '@/lib/display-image'
 import { FINE_SILK_COLLECTION, FINE_SILK_SOURCE_SLUG, readFineSilkFamily, fineSilkLegacyTarget, fineSilkColourChoices } from '@/lib/fine-silk-ribbons'
 import { fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
 import { handFrayedColourNote } from '@/lib/hand-frayed-colour-notes'
@@ -297,7 +298,7 @@ export default async function ProductPage({ params, searchParams }) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd([
-            ...(!catalogueOnly && orderedSkus.length ? [productGroupSchema(product, orderedSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup)] : []),
+            ...(!catalogueOnly && orderedSkus.length ? [productGroupSchema(product, orderedSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup, displayImageUrl)] : []),
             { '@context': 'https://schema.org', ...breadcrumb },
           ]) }}
         />

@@ -1,4 +1,5 @@
 'use client'
+import { displayImageUrl } from '@/lib/display-image'
 import { useState } from 'react'
 import MediaPicker from '../../MediaPicker'
 import { Card, Field, Input, Button, Icon, styles as s } from '../../ui'
@@ -53,7 +54,7 @@ function OptionImage({ image, onChange }) {
       {image ? (
         <span style={{ position: 'relative', flexShrink: 0 }}>
           <button type="button" className={s.imgBtn} onClick={() => setOpen(true)} title="点击更换" aria-label="点击更换">
-            <img src={image} alt="" className={s.thumb} style={{ width: 38, height: 38 }} />
+            <img src={displayImageUrl(image, 160)} alt="" className={s.thumb} style={{ width: 38, height: 38 }} />
           </button>
           <button type="button" className={s.imgRemove} onClick={() => onChange('')} aria-label="移除配图">
             <Icon name="x" size={10} strokeWidth={3} />

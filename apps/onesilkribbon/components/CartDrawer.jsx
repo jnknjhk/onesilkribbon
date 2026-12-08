@@ -3,10 +3,12 @@ import { storefrontCopy } from '@/lib/storefront-copy'
 import React from 'react'
 import { useCart, basketItemCount, basketQuantityLimit } from '@/lib/cart'
 import { FABRIC_METRE_STEP, addFabricLengths, fabricCartItemDescription } from '@/lib/fabric'
-import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP, shippingSettingsFromApi } from '@/lib/pricing'
+import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP } from '@/lib/pricing'
+import { fetchShippingSettings } from '@/lib/shipping-settings-request'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
+import { loopTabFocus } from '@/lib/loop-tab-focus'
 
 export function CartDrawer() {
     const items = useCart(state => state.items)
@@ -31,9 +33,8 @@ export function CartDrawer() {
     React.useEffect(() => {
       if (!isOpen) return
       const controller = new AbortController()
-      fetch('/api/settings', { signal: controller.signal, cache: 'no-store' })
-        .then(r => { if (!r.ok) throw new Error('Settings unavailable'); return r.json() })
-        .then(data => { if (!controller.signal.aborted) setShippingSettings(shippingSettingsFromApi(data)) })
+      fetchShippingSettings(controller.signal)
+        .then(settings => { if (!controller.signal.aborted) setShippingSettings(settings) })
         .catch(() => {})
       return () => controller.abort()
     }, [isOpen])
@@ -47,15 +48,7 @@ export function CartDrawer() {
       const onKeyDown = event => {
         if (event.key === 'Escape') closeCart()
         if (event.key !== 'Tab') return
-        const elements = focusable()
-        const first = elements[0]
-        const last = elements[elements.length - 1]
-        if (!first) return
-        if (event.shiftKey && (document.activeElement === first || !drawerRef.current?.contains(document.activeElement))) {
-          event.preventDefault(); last.focus()
-        } else if (!event.shiftKey && (document.activeElement === last || !drawerRef.current?.contains(document.activeElement))) {
-          event.preventDefault(); first.focus()
-        }
+        loopTabFocus(event, focusable(), document.activeElement, active => drawerRef.current?.contains(active))
       }
       document.addEventListener('keydown', onKeyDown)
       return () => {

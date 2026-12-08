@@ -8,7 +8,7 @@ import { money, date, daysSince } from '../../lib/format'
 import { useUrlState } from '../../lib/url-state'
 import {
   PageHeader, Card, Tabs, DataTable, Badge, Button, Field, Input, Segmented, Checkbox, ConfirmDialog,
-  EmptyState, Notice, SkeletonRows, useToast, useUnsavedWarning, styles as s,
+  EmptyState, Notice, SkeletonRows, SaveBar, useToast, useUnsavedWarning, styles as s,
 } from '../../ui'
 import { ORDER_STATUS } from '../../lib/status'
 import PaymentRecovery from './PaymentRecovery'
@@ -116,11 +116,7 @@ function StoreSettings() {
         </Field>
       </Card>
     </div>
-      <div className={s.saveBar}>
-        <span className={s.saveBarMsg}>{dirty ? <><span className={s.dirtyDot} />有修改还没保存</> : '没有未保存的修改'}</span>
-        <span style={{ flex: 1 }} />
-        <Button variant="primary" icon="check" loading={saving} disabled={!dirty} onClick={save}>保存</Button>
-      </div>
+      <SaveBar dirty={dirty} saving={saving} onSave={save} />
     </div>
   )
 }

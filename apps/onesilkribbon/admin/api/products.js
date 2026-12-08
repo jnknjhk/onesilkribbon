@@ -123,8 +123,16 @@ async function productList(searchParams, threshold, includeInternalNames) {
 
 // 库存列表优先走数据库函数：搜索能同时匹配商品名，且不会在商品超过 100 个时截断。
 // 函数还没应用时回退到旧查询。
+function stockPageResponse(skus, total, { page, pageSize }, threshold) {
+  return Response.json({
+    skus, total, page, pageSize,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    lowStockThreshold: threshold,
+  })
+}
+
 async function stockList(searchParams, threshold) {
-  const { page, pageSize, from } = pageRange(searchParams)
+  const range = pageRange(searchParams)
   const q = cleanSearch(searchParams.get('q'))
   const filter = searchParams.get('filter') || ''
 
@@ -132,29 +140,20 @@ async function stockList(searchParams, threshold) {
     p_query: q,
     p_filter: filter,
     p_threshold: threshold,
-    p_limit: pageSize,
-    p_offset: from,
+    p_limit: range.pageSize,
+    p_offset: range.from,
   })
   if (!error) {
     if (!data || !Array.isArray(data.skus) || !Number.isFinite(Number(data.total))) {
       return errorResponse(new Error('Invalid stock response'), { tag: 'admin-stock-list' })
     }
-    const total = Number(data.total) || 0
-    return Response.json({
-      skus: data.skus, total, page, pageSize,
-      totalPages: Math.max(1, Math.ceil(total / pageSize)),
-      lowStockThreshold: threshold,
-    })
+    return stockPageResponse(data.skus, Number(data.total) || 0, range, threshold)
   }
   if (!isMissingRpc(error)) return errorResponse(error, { tag: 'admin-stock-list' })
-  return legacyStockList(searchParams, threshold)
+  return legacyStockList({ range, q, filter, threshold })
 }
 
-async function legacyStockList(searchParams, threshold) {
-  const { page, pageSize, from, to } = pageRange(searchParams)
-  const q = cleanSearch(searchParams.get('q'))
-  const filter = searchParams.get('filter') || ''
-
+async function legacyStockList({ range, q, filter, threshold }) {
   let query = supabase.from('product_skus')
     .select('id, product_id, colour, colour_hex, attributes, stock_qty, price_gbp, is_active, sku_code, products!inner(name, is_active, collection)', { count: 'exact' })
   if (filter === 'low' || filter === 'out') {
@@ -172,14 +171,9 @@ async function legacyStockList(searchParams, threshold) {
   }
 
   const { data, error, count } = await query
-    .order('sku_code').order('id').range(from, to)
+    .order('sku_code').order('id').range(range.from, range.to)
   if (error) return errorResponse(error, { tag: 'admin-stock-list' })
-  const total = count || 0
-  return Response.json({
-    skus: data || [], total, page, pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
-    lowStockThreshold: threshold,
-  })
+  return stockPageResponse(data || [], count || 0, range, threshold)
 }
 
 export async function GET(req) {

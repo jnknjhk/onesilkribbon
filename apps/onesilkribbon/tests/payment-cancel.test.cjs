@@ -1,3 +1,4 @@
+const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -13,22 +14,18 @@ process.env.PAYPAL_SECRET = 'test-secret'
 
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
-const load = (file, bindings, name) => {
-  const source = read(file)
-    .replace(/^import .*$/gm, '')
-    .replace(/^export async function/gm, 'async function')
-    .replace(/^export (?=const |function )/gm, '')
-  return new Function(...Object.keys(bindings), source + `;return ${name}`)(...Object.values(bindings))
-}
+const load = loadPaymentModule
 
 test('cancel proof only validates the matching order and rejects tampering', () => {
   const create = load('lib/payment-proof.js', { createHmac, timingSafeEqual, createHash }, 'createCancelProof')
   const verify = load('lib/payment-proof.js', { createHmac, timingSafeEqual, createHash }, 'verifyCancelProof')
+  const createConfirmation = load('lib/payment-proof.js', { createHmac, timingSafeEqual, createHash }, 'createPaymentProof')
   const proof = create('OSR-TEST')
   assert.equal(verify(proof, 'OSR-TEST'), true)
   assert.equal(verify(proof, 'OSR-OTHER'), false)
   assert.equal(verify(proof.slice(0, -1) + (proof.endsWith('a') ? 'b' : 'a'), 'OSR-TEST'), false)
   assert.equal(verify('not-a-proof', 'OSR-TEST'), false)
+  assert.equal(verify(createConfirmation('OSR-TEST'), 'OSR-TEST'), false)
 })
 
 test('Stripe cancel redirects to the basket only after the provider confirms cancellation', async () => {
@@ -44,6 +41,15 @@ test('Stripe cancel redirects to the basket only after the provider confirms can
   assert.equal(response.status, 307)
   assert.equal(response.headers.get('location'), 'https://onesilkribbon.com/checkout?payment_error=cancelled')
   assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+
+  let reconciled = 0
+  response = await make({
+    verifyCancelProof: () => false,
+    reconcileStripeReservation: async () => { reconciled++; return { status: 'cancelled' } },
+  })(request())
+  assert.equal(response.headers.get('location'), 'https://onesilkribbon.com/checkout?payment_error=cancel_failed')
+  assert.equal(reconciled, 0)
 
   response = await make({ verifyCancelProof: () => false })(request())
   assert.equal(response.headers.get('location'), 'https://onesilkribbon.com/checkout?payment_error=cancel_failed')
@@ -118,12 +124,105 @@ test('checkout blocks a second submit before React re-renders', () => {
   assert.match(read('app/api/stripe/create-checkout-session/route.js'), /createCancelProof/)
 })
 
+function paymentHarness(paymentMethod, fetchResponse, handlePricingConflict = () => false) {
+  const source = read('app/checkout/page.jsx')
+  const start = source.indexOf('  const handlePayment =')
+  const handlers = source.slice(start, source.indexOf('  const country = getCountry(form.country)', start))
+  const items = [{ skuId: 'sku', qty: 1 }]
+  const attempt = { requestKey: 'request-key', storageKey: 'request-storage-key' }
+  const form = { firstName: 'Test' }
+  const calls = []
+  const state = { drafts: [], stockError: '', paymentError: '', loading: false }
+  const bindings = {
+    paymentMethod, items, form, handlePricingConflict,
+    user: { accessToken: 'test-token' },
+    validate: () => true, shippingSettings: {}, loading: false, submittingRef: { current: false },
+    preparePaymentRequest: async () => ({ body: JSON.stringify({ requestKey: attempt.requestKey }), attempt }),
+    setLoading: value => { state.loading = value },
+    setStockError: value => { state.stockError = value },
+    setPaymentRequestError: value => { state.paymentError = value },
+    saveCheckoutDraft: value => state.drafts.push(value),
+    sessionStorage: { setItem: (key, value) => { state.snapshot = { key, value: JSON.parse(value) } } },
+    window: { location: { set href(url) { state.redirect = url } } },
+    fetch: (endpoint, options) => {
+      calls.push({ endpoint, ...options })
+      return fetchResponse()
+    },
+  }
+  const actions = new Function(...Object.keys(bindings), handlers + '\nreturn {handlePayment,handleSubmit}')(...Object.values(bindings))
+  return { ...actions, state, calls, items, attempt, form }
+}
+
+test('checkout preserves the provider endpoint and basket reference with or without an explicit reference', async () => {
+  for (const [method, endpoint, url, urlKey, explicitKey, snapshotKey, fallback] of [
+    ['stripe', '/api/stripe/create-checkout-session', 'https://stripe.test/c/pay/cs_old', 'url', 'sessionId', 'sessionId', 'cs_old'],
+    ['paypal', '/api/paypal/create-order', 'https://paypal.test/checkout?token=PPOLD', 'approvalUrl', 'checkoutToken', 'token', 'PPOLD'],
+  ]) {
+    for (const reference of [undefined, 'explicit-reference']) {
+      const h = paymentHarness(method, () => Response.json({ [urlKey]: url, [explicitKey]: reference }))
+      await h.handlePayment()
+      assert.deepEqual(h.calls, [{
+        endpoint, method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-token' },
+        body: JSON.stringify({ requestKey: h.attempt.requestKey }),
+      }])
+      assert.deepEqual(h.state.drafts, [h.form])
+      assert.deepEqual(h.state.snapshot, {
+        key: 'osr-checkout-basket', value: { items: h.items, attempt: h.attempt, [snapshotKey]: reference || fallback },
+      })
+      assert.equal(h.state.redirect, url)
+    }
+  }
+})
+
+test('both payment methods preserve price review, return recoverable errors, and allow retry after failure', async () => {
+  for (const method of ['stripe', 'paypal']) {
+    const reviewed = []
+    const quote = { code: 'checkout_price_changed', totals: { total: '9.90' }, error: 'Review the new total.' }
+    const replies = [
+      Response.json(quote, { status: 409 }),
+      Response.json({ error: 'Check your delivery details.' }, { status: 400 }),
+      Response.json({ code: 'checkout_in_progress', error: 'Try the same method again.' }, { status: 409 }),
+      Response.json({ error: 'Stock changed.' }, { status: 409 }),
+      Response.json({}, { status: 503 }),
+    ]
+    const h = paymentHarness(method, () => replies.shift(), data => {
+      if (data.code !== quote.code) return false
+      reviewed.push(data)
+      return true
+    })
+
+    h.handleSubmit()
+    h.handleSubmit()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(h.calls.length, 1)
+    assert.deepEqual(reviewed, [quote])
+    assert.equal(h.state.loading, false)
+
+    for (const [paymentError, stockError] of [
+      ['Check your delivery details.', ''],
+      ['Try the same method again.', ''],
+      ['', 'Stock changed.'],
+      [`We could not open ${method === 'stripe' ? 'card' : 'PayPal'} checkout. Please try again or contact us.`, ''],
+    ]) {
+      h.handleSubmit()
+      await new Promise(resolve => setImmediate(resolve))
+      assert.equal(h.state.loading, false)
+      assert.equal(h.state.paymentError, paymentError)
+      assert.equal(h.state.stockError, stockError)
+    }
+    assert.equal(h.calls.length, 5)
+    assert.equal(h.state.redirect, undefined)
+    assert.equal(h.state.snapshot, undefined)
+  }
+})
+
 test('PayPal create-order releases the reservation when no approval URL can be returned', async () => {
   const make = ({ orderResponse = Response.json({ id: 'PP1', links: [{ rel: 'approve', href: 'https://paypal.test/approve' }] }), insertError = null } = {}) => {
     const released = []
     let checkoutContext
     const POST = load('app/api/paypal/create-order/route.js', {
-      claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
+      claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardUnusedCheckoutClaim: async () => {},
       supabaseAdmin: { from: () => ({ insert: async () => ({ error: insertError }) }) },
       computeAuthoritativeOrder: async () => ({
         ok: true,

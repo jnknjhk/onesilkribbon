@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')
 function load(source,bindings,names){return new Function(...Object.keys(bindings),source.replace(/^import .*$/gm,'').replace(/^export /gm,'')+`;return {${names}}`)(...Object.values(bindings))}
 const crypto=require('node:crypto')
 process.env.SUPABASE_SERVICE_KEY='unit-test-confirmation-secret'
-const proofs=load(read('lib/payment-proof.js'),{...crypto},'createPaymentProof,paymentProofDetails,verifyPaymentProof,confirmationCookieName,readConfirmationCookie,checkoutReference')
+const proofs=load(read('lib/payment-proof.js'),{...crypto},'createPaymentProof,paymentProofDetails,confirmationCookieName,readConfirmationCookie,checkoutReference')
 const {NextResponse}=require('next/server')
 const {confirmationResponse}=load(read('lib/confirmation-response.js'),{NextResponse,...proofs},'confirmationResponse')
 const trackingParcels=load(read('lib/tracking-parcels.js'),{},'carrierKey,currentShipment')

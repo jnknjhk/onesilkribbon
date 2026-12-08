@@ -4,6 +4,7 @@
 import { createContext, forwardRef, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useBodyScrollLock } from '../../lib/use-body-scroll-lock'
+import { loopTabFocus } from '../../lib/loop-tab-focus'
 import s from './admin.module.css'
 import { Icon } from './icons'
 
@@ -52,6 +53,18 @@ export function Badge({ tone = 'neutral', children, icon }) {
 }
 
 // ── 页面头 ───────────────────────────────────────────────────────────────────
+export function SaveBar({ error, dirty, saving, disabled = !dirty, cleanMessage = '没有未保存的修改', onSave, children = '保存' }) {
+  return (
+    <div className={s.saveBar}>
+      <span className={s.saveBarMsg}>
+        {error ? <span className={s.textDanger}>{error}</span> : dirty ? <><span className={s.dirtyDot} />有修改还没保存</> : cleanMessage}
+      </span>
+      <span style={{ flex: 1 }} />
+      <Button variant="primary" icon="check" loading={saving} disabled={disabled} onClick={onSave}>{children}</Button>
+    </div>
+  )
+}
+
 export function PageHeader({ title, subtitle, back, actions }) {
   return (
     <div className={s.pageHeader}>
@@ -87,24 +100,23 @@ export function Card({ title, subtitle, actions, children, padded = true, classN
   )
 }
 
+function focusHorizontalOption(e, index, role) {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+  e.preventDefault()
+  const items = e.currentTarget.parentElement.querySelectorAll(`[role="${role}"]`)
+  if (!items.length) return
+  let next = index
+  if (e.key === 'ArrowLeft') next = (index - 1 + items.length) % items.length
+  if (e.key === 'ArrowRight') next = (index + 1) % items.length
+  if (e.key === 'Home') next = 0
+  if (e.key === 'End') next = items.length - 1
+  items[next]?.focus()
+  return next
+}
+
 // ── 页签 ─────────────────────────────────────────────────────────────────────
 // tabs: [{ key, label, count?, href? }]。有 href 时渲染成链接（能在新标签页打开、能收藏）
 export function Tabs({ tabs, value, onChange }) {
-  function onKeyDown(e, index) {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
-    e.preventDefault()
-    const items = [...e.currentTarget.parentElement.querySelectorAll('[role="tab"]')]
-    if (!items.length) return
-    let next = index
-    if (e.key === 'ArrowLeft') next = (index - 1 + items.length) % items.length
-    if (e.key === 'ArrowRight') next = (index + 1) % items.length
-    if (e.key === 'Home') next = 0
-    if (e.key === 'End') next = items.length - 1
-    items[next]?.focus()
-    const nextTab = tabs[next]
-    if (nextTab && !nextTab.href) onChange?.(nextTab.key)
-  }
-
   return (
     <div className={s.tabs} role="tablist" aria-orientation="horizontal">
       {tabs.map((t, i) => {
@@ -120,7 +132,10 @@ export function Tabs({ tabs, value, onChange }) {
           'aria-selected': active,
           tabIndex: active ? 0 : -1,
           className: cx(s.tab, active && s.tabActive),
-          onKeyDown: e => onKeyDown(e, i),
+          onKeyDown: e => {
+            const nextTab = tabs[focusHorizontalOption(e, i, 'tab')]
+            if (nextTab && !nextTab.href) onChange?.(nextTab.key)
+          },
         }
         return t.href
           ? <Link key={t.key} href={t.href} {...common}>{inner}</Link>
@@ -172,27 +187,16 @@ export function SearchInput({ value, onChange, placeholder = '搜索…', style 
 
 // 二选一 / 多选一的分段按钮（状态、开关）
 export function Segmented({ options, value, onChange }) {
-  function onKeyDown(e, index) {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
-    e.preventDefault()
-    const items = [...e.currentTarget.parentElement.querySelectorAll('[role="radio"]')]
-    if (!items.length) return
-    let next = index
-    if (e.key === 'ArrowLeft') next = (index - 1 + items.length) % items.length
-    if (e.key === 'ArrowRight') next = (index + 1) % items.length
-    if (e.key === 'Home') next = 0
-    if (e.key === 'End') next = items.length - 1
-    items[next]?.focus()
-    onChange?.(options[next].value)
-  }
-
   return (
     <div className={s.segmented} role="radiogroup" aria-orientation="horizontal">
       {options.map((o, i) => (
         <button key={String(o.value)} type="button" role="radio" aria-checked={o.value === value}
           tabIndex={o.value === value ? 0 : -1}
           className={cx(s.segBtn, o.value === value && s.segBtnActive)}
-          onKeyDown={e => onKeyDown(e, i)}
+          onKeyDown={e => {
+            const next = focusHorizontalOption(e, i, 'radio')
+            if (next !== undefined) onChange?.(options[next].value)
+          }}
           onClick={() => onChange?.(o.value)}>
           {o.label}
         </button>
@@ -251,17 +255,7 @@ export function Modal({ open, title, onClose, children, footer, width = 480 }) {
       if (e.key !== 'Tab') return
       const items = focusable()
       if (!items.length) { e.preventDefault(); modal.focus(); return }
-      const first = items[0]
-      const last = items[items.length - 1]
-      const active = document.activeElement
-      if (!modal.contains(active) || active === modal) {
-        e.preventDefault()
-        ;(e.shiftKey ? last : first).focus()
-      } else if (e.shiftKey && active === first) {
-        e.preventDefault(); last.focus()
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault(); first.focus()
-      }
+      loopTabFocus(e, items, document.activeElement, active => active !== modal && modal.contains(active))
     }
     document.addEventListener('keydown', onKey)
     return () => {

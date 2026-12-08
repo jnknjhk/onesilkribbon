@@ -1,3 +1,4 @@
+const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
 const { test, before, after } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -96,15 +97,11 @@ test('payment functions and evidence tables are not accessible to public roles',
   assert.deepEqual(rows[0],{prepare:false,complete:false,receipts:false})
 })
 
-function loadRoute(file, bindings, exported = 'POST') {
-  const source = fs.readFileSync(path.join(__dirname, '..', file),'utf8')
-    .replace(/^import .*$/gm,'').replace(/export async function/g,'async function').replace(/^export (?=const |function )/gm,'')
-  return new Function(...Object.keys(bindings), source + `;return ${exported}`)(...Object.values(bindings))
-}
+const loadRoute = loadPaymentModule
 test('Stripe never creates a payable link if order preparation fails', async () => {
   let providerCalls=0
   const POST=loadRoute('app/api/stripe/create-checkout-session/route.js', {
-    claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
+    claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardUnusedCheckoutClaim: async () => {},
     Stripe: class { constructor(){providerCalls++} }, getAuthUser:async()=>null,
     checkoutForm:x=>x,refreshCheckoutReservations:async()=>{},
     computeAuthoritativeOrder:async()=>({ok:true,lineItems:items,totals:{total:20}}),
@@ -168,7 +165,7 @@ test('PayPal session save failure never returns approval URL',async()=>{
   const defaults=paypalBindings()
   let released=0
   const POST=loadRoute('app/api/paypal/create-order/route.js',{
-    claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
+    claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardUnusedCheckoutClaim: async () => {},
     ...defaults,getAuthUser:async()=>null,newOrderNumber:()=> 'pp-order',orderRecord:()=>({}),prepareOrder:async()=>{},
     checkoutForm:x=>x,refreshCheckoutReservations:async()=>{},createCancelProof:()=> 'cancel-proof',
     releaseFailedPayPalCreation:async()=>{released++},
@@ -186,6 +183,7 @@ test('notification retry retains independent progress and retries only unsent me
   const job={order_number:'notify',payload:{order:{order_number:'notify',shipping_name:'Test Person',shipping_gbp:0},items:[]}}
   let customers=0;let owners=0
   const deliver=loadRoute('lib/payment-orders.js',{
+    orderMailDetails: require('../lib/order-mail-details.js').orderMailDetails,
     supabaseAdmin:{from(){const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:job}),
       update(patch){Object.assign(job,patch);return {eq:async()=>({error:null})}}};return q}},
     sendOrderConfirmation:async()=>{customers++},
@@ -200,7 +198,7 @@ test('Stripe binding failure expires the session and never returns its URL',asyn
   let expired=0
   let cancelUrl=''
   const POST=loadRoute('app/api/stripe/create-checkout-session/route.js',{
-    claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
+    claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardUnusedCheckoutClaim: async () => {},
     Stripe:class {checkout={sessions:{create:async(params)=>{cancelUrl=params.cancel_url;return {id:'cs1',url:'https://stripe.example/pay'}},expire:async()=>{expired++}}}},
     supabaseAdmin:{from(){const q={insert:async()=>({}),update(){return q},eq(){return q},select(){return q},single:async()=>({error:Error('write failed')})};return q}},
     checkoutForm:x=>x,refreshCheckoutReservations:async()=>{},beginStripeCreation:async()=>{},

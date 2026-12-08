@@ -7,7 +7,8 @@ import Image from 'next/image'
 import { useCart } from '@/lib/cart'
 import { fabricCartItemDescription } from '@/lib/fabric'
 import { useAuth } from '@osr/core/lib/auth'
-import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP, shippingSettingsFromApi } from '@/lib/pricing'
+import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP } from '@/lib/pricing'
+import { fetchShippingSettings } from '@/lib/shipping-settings-request'
 import { accountRequest } from '@/lib/account-request'
 import { mergeCheckoutAutofill } from '@/lib/checkout-autofill'
 import { hasCheckoutTrunkZero, splitCheckoutPhone } from '@/lib/checkout-phone'
@@ -36,17 +37,26 @@ const PAYMENT_ERROR_MESSAGES = {
 
 const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim())
 
-function Field({ id, label, type='text', half=false, autoComplete, value, error, touch, onChange, onBlur }) {
+const deliveryFields = [
+  { id: 'email', label: 'Email Address', type: 'email', autoComplete: 'email' },
+  { id: 'firstName', label: 'First Name', half: true, autoComplete: 'given-name' },
+  { id: 'lastName', label: 'Last Name', half: true, autoComplete: 'family-name' },
+  { id: 'line1', label: 'Address Line 1', autoComplete: 'address-line1' },
+  { id: 'line2', label: 'Address Line 2 (optional)', autoComplete: 'address-line2' },
+  { id: 'city', label: 'City / Town', half: true, autoComplete: 'address-level2' },
+]
+
+function DeliveryInput({ id, type = 'text', delivery, disabled, opacity, placeholder = '', autoComplete }) {
+  const { form, errors, touched, onChange, onBlur } = delivery
+  const error = errors[id]
   return (
-    <div style={{ gridColumn: half ? 'span 1' : 'span 2' }}>
-      <label htmlFor={`checkout-${id}`} className="input-label">{label}</label>
-      <input id={`checkout-${id}`} name={id} type={type} value={value} autoComplete={autoComplete} placeholder="" className="input"
+    <>
+      <input id={`checkout-${id}`} name={id} type={type} value={form[id]} autoComplete={autoComplete} placeholder={placeholder} className="input"
         aria-invalid={!!error} aria-describedby={error ? `checkout-${id}-error` : undefined}
-        onChange={e => onChange(id, e.target.value)} onBlur={() => onBlur(id)}
-        style={{ borderColor: error ? '#C0392B' : touch && !error ? '#5a8a5a' : undefined }} />
+        onChange={e => onChange(id, e.target.value)} onBlur={() => onBlur(id)} disabled={disabled}
+        style={{ borderColor: error ? '#C0392B' : touched[id] ? '#5a8a5a' : undefined, opacity }} />
       {error && <p id={`checkout-${id}-error`} role="alert" style={{ fontSize:11, color:'#C0392B', marginTop:4 }}>{error}</p>}
-      {!error && touch && <p style={{ fontSize:11, color:'#5a8a5a', marginTop:4 }}>✓</p>}
-    </div>
+    </>
   )
 }
 
@@ -100,9 +110,8 @@ function CheckoutContent() {
     const controller = new AbortController()
     let active = true
     const timeout = setTimeout(() => controller.abort(), 15000)
-    fetch('/api/settings', { signal: controller.signal, cache: 'no-store' })
-      .then(r => { if (!r.ok) throw new Error('Settings unavailable'); return r.json() })
-      .then(data => { if (!controller.signal.aborted) setShippingSettings(shippingSettingsFromApi(data)) })
+    fetchShippingSettings(controller.signal)
+      .then(settings => { if (!controller.signal.aborted) setShippingSettings(settings) })
       .catch(() => { if (active) setShippingError('We could not load delivery charges. Please refresh this page before paying.') })
       .finally(() => clearTimeout(timeout))
     return () => { active = false; clearTimeout(timeout); controller.abort() }
@@ -286,60 +295,41 @@ function CheckoutContent() {
     return { body: JSON.stringify({ ...data, requestKey: attempt.requestKey }), attempt }
   }
 
-  const handlePayPalPayment = async () => {
-    setLoading(true); setStockError(''); setPaymentRequestError('')
+  const handlePayment = async () => {
+    const isStripe = paymentMethod === 'stripe'
+    const endpoint = isStripe ? '/api/stripe/create-checkout-session' : '/api/paypal/create-order'
+    setLoading(true)
+    setStockError('')
+    setPaymentRequestError('')
     try {
-      const headers = { 'Content-Type':'application/json' }
+      const headers = { 'Content-Type': 'application/json' }
       const { body, attempt } = await preparePaymentRequest()
       if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`
-      const res = await fetch('/api/paypal/create-order', { method:'POST', headers, body })
+      const res = await fetch(endpoint, { method: 'POST', headers, body })
       if (res.status === 400 || res.status === 409) {
         const data = await res.json()
-        if (handlePricingConflict(data)) { setLoading(false); return }
-        if (res.status === 400 || data.code?.startsWith('checkout_')) setPaymentRequestError(data.error)
-        else setStockError(data.error || 'Some items are no longer available.')
+        if (!handlePricingConflict(data)) {
+          if (res.status === 400 || data.code?.startsWith('checkout_')) setPaymentRequestError(data.error)
+          else setStockError(data.error || 'Some items are no longer available.')
+        }
         setLoading(false)
         return
       }
       if (!res.ok) throw new Error('Checkout unavailable')
-      const { approvalUrl, checkoutToken } = await res.json()
-      if (approvalUrl) {
-        try { saveCheckoutDraft(form) } catch {}
-        try { sessionStorage.setItem('osr-checkout-basket', JSON.stringify({ items, attempt, token: checkoutToken || new URL(approvalUrl).searchParams.get('token') })) } catch {}
-        window.location.href = approvalUrl
-      }
-      else throw new Error('Checkout link unavailable')
-    } catch {
-      setPaymentRequestError('We could not open PayPal checkout. Please try again or contact us.')
-      setLoading(false)
-    }
-  }
 
-  const handleStripePayment = async () => {
-    setLoading(true); setStockError(''); setPaymentRequestError('')
-    try {
-      const headers = { 'Content-Type':'application/json' }
-      const { body, attempt } = await preparePaymentRequest()
-      if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`
-      const res = await fetch('/api/stripe/create-checkout-session', { method:'POST', headers, body })
-      if (res.status === 400 || res.status === 409) {
-        const data = await res.json()
-        if (handlePricingConflict(data)) { setLoading(false); return }
-        if (res.status === 400 || data.code?.startsWith('checkout_')) setPaymentRequestError(data.error)
-        else setStockError(data.error || 'Some items are no longer available.')
-        setLoading(false)
-        return
-      }
-      if (!res.ok) throw new Error('Checkout unavailable')
-      const { url, sessionId } = await res.json()
-      if (url) {
-        try { saveCheckoutDraft(form) } catch {}
-        try { sessionStorage.setItem('osr-checkout-basket', JSON.stringify({ items, attempt, sessionId: sessionId || new URL(url).pathname.split('/').pop() })) } catch {}
-        window.location.href = url
-      }
-      else throw new Error('Checkout link unavailable')
+      const data = await res.json()
+      const url = isStripe ? data.url : data.approvalUrl
+      if (!url) throw new Error('Checkout link unavailable')
+      try { saveCheckoutDraft(form) } catch {}
+      try {
+        const reference = isStripe
+          ? { sessionId: data.sessionId || new URL(url).pathname.split('/').pop() }
+          : { token: data.checkoutToken || new URL(url).searchParams.get('token') }
+        sessionStorage.setItem('osr-checkout-basket', JSON.stringify({ items, attempt, ...reference }))
+      } catch {}
+      window.location.href = url
     } catch {
-      setPaymentRequestError('We could not open card checkout. Please try again or contact us.')
+      setPaymentRequestError(`We could not open ${isStripe ? 'card' : 'PayPal'} checkout. Please try again or contact us.`)
       setLoading(false)
     }
   }
@@ -348,11 +338,12 @@ function CheckoutContent() {
     // loading 是异步 state，快速双击可能在重渲染前进入两次；用 ref 同步挡住第二次提交。
     if (submittingRef.current || loading || !shippingSettings || !validate()) return
     submittingRef.current = true
-    const request = paymentMethod === 'stripe' ? handleStripePayment() : handlePayPalPayment()
+    const request = handlePayment()
     Promise.resolve(request).finally(() => { submittingRef.current = false })
   }
 
   const country = getCountry(form.country)
+  const delivery = { form, errors, touched, onChange: handleChange, onBlur: handleBlur }
 
   return (
     <div className="checkout-page" style={{ paddingTop:100, background:'var(--cream)', minHeight:'100vh' }}>
@@ -389,20 +380,18 @@ function CheckoutContent() {
               )}
 
               <div className="checkout-fields" style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:16, marginBottom:40 }}>
-                <Field id="email" label="Email Address" type="email" autoComplete="email" value={form.email} error={errors.email} touch={touched.email} onChange={handleChange} onBlur={handleBlur} />
-                <Field id="firstName" label="First Name" half autoComplete="given-name" value={form.firstName} error={errors.firstName} touch={touched.firstName} onChange={handleChange} onBlur={handleBlur} />
-                <Field id="lastName" label="Last Name" half autoComplete="family-name" value={form.lastName} error={errors.lastName} touch={touched.lastName} onChange={handleChange} onBlur={handleBlur} />
-                <Field id="line1" label="Address Line 1" autoComplete="address-line1" value={form.line1} error={errors.line1} touch={touched.line1} onChange={handleChange} onBlur={handleBlur} />
-                <Field id="line2" label="Address Line 2 (optional)" autoComplete="address-line2" value={form.line2} error={errors.line2} touch={touched.line2} onChange={handleChange} onBlur={handleBlur} />
-                <Field id="city" label="City / Town" half autoComplete="address-level2" value={form.city} error={errors.city} touch={touched.city} onChange={handleChange} onBlur={handleBlur} />
+                {deliveryFields.map(({ id, label, half, ...attributes }) => (
+                  <div key={id} style={{ gridColumn: half ? 'span 1' : 'span 2' }}>
+                    <label htmlFor={`checkout-${id}`} className="input-label">{label}</label>
+                    <DeliveryInput id={id} delivery={delivery} {...attributes} />
+                    {!errors[id] && touched[id] && <p style={{ fontSize:11, color:'#5a8a5a', marginTop:4 }}>✓</p>}
+                  </div>
+                ))}
 
                 <div style={{ gridColumn:'span 1' }}>
                   <label htmlFor="checkout-postcode" className="input-label">{country.noPostcode ? 'Postcode (not required)' : `Postcode — e.g. ${country.postcodeTip}`}</label>
-                  <input id="checkout-postcode" name="postcode" autoComplete="postal-code" aria-invalid={!!errors.postcode} aria-describedby={errors.postcode ? 'checkout-postcode-error' : undefined} type="text" value={form.postcode} className="input" disabled={country.noPostcode}
-                    placeholder={country.noPostcode ? 'N/A' : country.postcodeTip}
-                    onChange={e => handleChange('postcode', e.target.value)} onBlur={() => handleBlur('postcode')}
-                    style={{ borderColor: errors.postcode ? '#C0392B' : touched.postcode && !errors.postcode ? '#5a8a5a' : undefined, opacity: country.noPostcode ? 0.5 : 1 }} />
-                  {errors.postcode && <p id="checkout-postcode-error" role="alert" style={{ fontSize:11, color:'#C0392B', marginTop:4 }}>{errors.postcode}</p>}
+                  <DeliveryInput id="postcode" delivery={delivery} autoComplete="postal-code" disabled={country.noPostcode}
+                    placeholder={country.noPostcode ? 'N/A' : country.postcodeTip} opacity={country.noPostcode ? 0.5 : 1} />
                 </div>
 
                 <div style={{ gridColumn:'span 2' }}>
@@ -424,10 +413,7 @@ function CheckoutContent() {
                       {DIAL_CODES.map(c => <option key={c.dialCode} value={c.dialCode}>{c.dialCode} {c.name}</option>)}
                     </select>
                     <div style={{ flex:1, minWidth:0 }}>
-                      <input id="checkout-phone" name="phone" aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'checkout-phone-error' : undefined} type="tel" value={form.phone} className="input" placeholder="e.g. 07700900123" autoComplete="tel-national"
-                        onChange={e => handleChange('phone', e.target.value)} onBlur={() => handleBlur('phone')}
-                        style={{ borderColor: errors.phone ? '#C0392B' : touched.phone && !errors.phone ? '#5a8a5a' : undefined }} />
-                      {errors.phone && <p id="checkout-phone-error" role="alert" style={{ fontSize:11, color:'#C0392B', marginTop:4 }}>{errors.phone}</p>}
+                      <DeliveryInput id="phone" delivery={delivery} type="tel" placeholder="e.g. 07700900123" autoComplete="tel-national" />
                     </div>
                   </div>
                 </div>

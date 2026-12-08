@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useAuth } from '../lib/auth'
+import { useAuth, userInitial } from '../lib/auth'
 
 const NAV = [
   {
@@ -66,16 +66,9 @@ export default function AccountLayout({ children }) {
         minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: 'var(--cream)',
       }}>
-        <div className="account-spinner" style={{ width: 24, height: 24, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-        <style dangerouslySetInnerHTML={{ __html: `@keyframes spin { to { transform: rotate(360deg) } }` }} />
+        <div className="account-spinner" style={{ width: 24, height: 24 }} />
       </div>
     )
-  }
-
-  const getInitial = () => {
-    if (user.name) return user.name.charAt(0).toUpperCase()
-    if (user.email) return user.email.charAt(0).toUpperCase()
-    return '?'
   }
 
   return (
@@ -110,7 +103,7 @@ export default function AccountLayout({ children }) {
                 <img src={user.avatar} alt={user.name} style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid var(--gold)' }} />
               ) : (
                 <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--gold)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>
-                  {getInitial()}
+                  {userInitial(user)}
                 </div>
               )}
               <div style={{ minWidth: 0 }}>

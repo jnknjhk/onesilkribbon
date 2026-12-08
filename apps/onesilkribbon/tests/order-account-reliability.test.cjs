@@ -2,6 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { orderMailDetails } = require('../lib/order-mail-details.js')
 const root = path.resolve(__dirname, '../../..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 function load(file, bindings, exported) {
@@ -328,11 +329,11 @@ test('shipping email can be resent from saved shipment data without changing the
   const sent = []
   const saved = { ...order, status:'shipped', tracking_number:'SAVED123', tracking_carrier:'Royal Mail', tracking_url:null }
   const db = database(() => ({data:saved}))
-  const POST = load('apps/onesilkribbon/app/api/admin/resend-shipping-email/route.js', {
+  const POST = load('apps/onesilkribbon/admin/api/resend-email.js', {
     verifyAdmin: async () => true, supabaseAdmin:db, isErased:()=>false,
     errorResponse:safeError, recordAdminAction:async()=>{},
     sendShippingNotification: async payload => sent.push(payload),
-  }, 'POST')
+  }, 'resendShippingEmail')
   const response = await POST({json:async()=>({orderId:saved.id,trackingNumber:'FORGED'})})
   assert.equal(response.status,200)
   assert.equal(sent[0].trackingNumber,'SAVED123')
@@ -345,10 +346,10 @@ test('confirmation resend preserves the saved discount and stops if reading item
   const saved = { ...order, subtotal_gbp:'20', discount_gbp:'5', total_gbp:'15' }
   const db = database(call => call.table==='orders' ? {data:saved} : itemsFail ? {error:Error('read failed')} :
     {data:[{product_name:'Silk',sku_description:'Soft Pink',unit_price_gbp:'20',quantity:1}]})
-  const POST = load('apps/onesilkribbon/app/api/admin/resend-order-email/route.js', {
-    ...status, verifyAdmin:async()=>true, supabaseAdmin:db, isErased:()=>false, errorResponse:safeError,
+  const POST = load('apps/onesilkribbon/admin/api/resend-email.js', {
+    ...status, orderMailDetails, verifyAdmin:async()=>true, supabaseAdmin:db, isErased:()=>false, errorResponse:safeError,
     sendOrderConfirmation:async payload=> sent.push(payload),
-  }, 'POST')
+  }, 'resendOrderEmail')
   const request = {json:async()=>({orderId:saved.id})}
   assert.equal((await POST(request)).status,500)
   assert.equal(sent.length,0)

@@ -33,19 +33,19 @@ export function createPaymentProof(orderNumber, reference) {
   return payload + '.' + signature(payload)
 }
 
-export function paymentProofDetails(proof, orderNumber) {
+function readProof(proof, orderNumber, sign) {
   try {
     if (typeof proof !== 'string' || proof.length > 2048) return null
     const [payload, mac, extra] = proof.split('.')
     if (extra || !/^[a-f0-9]{64}$/.test(mac || '')) return null
-    if (!timingSafeEqual(Buffer.from(mac, 'hex'), Buffer.from(signature(payload), 'hex'))) return null
+    if (!timingSafeEqual(Buffer.from(mac, 'hex'), Buffer.from(sign(payload), 'hex'))) return null
     const value = JSON.parse(Buffer.from(payload, 'base64url').toString())
     return value.orderNumber === orderNumber && Number.isFinite(value.expires) && value.expires > Date.now() ? value : null
   } catch { return null }
 }
 
-export function verifyPaymentProof(proof, orderNumber) {
-  return paymentProofDetails(proof, orderNumber) !== null
+export function paymentProofDetails(proof, orderNumber) {
+  return readProof(proof, orderNumber, signature)
 }
 
 // 支付平台的 cancel_url 会带回一个签名凭证；没有它，知道订单号的人也能取消别人的预占。
@@ -59,12 +59,5 @@ export function createCancelProof(orderNumber) {
 }
 
 export function verifyCancelProof(proof, orderNumber) {
-  try {
-    if (typeof proof !== 'string' || proof.length > 2048) return false
-    const [payload, mac, extra] = proof.split('.')
-    if (extra || !/^[a-f0-9]{64}$/.test(mac || '')) return false
-    if (!timingSafeEqual(Buffer.from(mac, 'hex'), Buffer.from(cancelSignature(payload), 'hex'))) return false
-    const value = JSON.parse(Buffer.from(payload, 'base64url').toString())
-    return value.orderNumber === orderNumber && Number.isFinite(value.expires) && value.expires > Date.now()
-  } catch { return false }
+  return readProof(proof, orderNumber, cancelSignature) !== null
 }

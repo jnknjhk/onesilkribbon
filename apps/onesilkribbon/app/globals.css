@@ -11,30 +11,24 @@
   --deep:    #3D3530;
   --ink:     #1C1714;
   --gold:    #B89B6A;
-  --blush:   #E8C9B8;
   --mist:    #F2EEE9;
 
-  --radius-sm: 2px;
   --radius:    4px;
 
   --transition: 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  --transition-slow: 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 
   /* 响应式间距变量 */
   --page-padding: 20px;
-  --section-padding-y: 60px;
 }
 
 @media (min-width: 768px) {
   :root {
     --page-padding: 40px;
-    --section-padding-y: 80px;
   }
 }
 @media (min-width: 1024px) {
   :root {
     --page-padding: 60px;
-    --section-padding-y: 120px;
   }
 }
 
@@ -102,8 +96,6 @@ input, textarea, select {
   margin: 24px auto 0;
 }
 
-.rule--left { margin-left: 0; }
-
 /* ── BUTTONS ── */
 .btn-primary {
   display: inline-flex;
@@ -126,7 +118,8 @@ input, textarea, select {
   .btn-primary:hover { background: #8A6A3F; }
 }
 .btn-primary:active { background: var(--deep); }
-.btn-primary:disabled {
+.btn-primary:disabled,
+.account-btn--primary:disabled {
   background: var(--warm);
   color: var(--deep);
   cursor: not-allowed;
@@ -189,7 +182,8 @@ input, textarea, select {
   border-radius: 0;
   min-height: 48px;
 }
-.input:focus { border-color: var(--gold); }
+.input:focus,
+.account-input:focus { border-color: var(--gold); }
 @media (hover: hover) {
   .input:hover:not(:focus) { border-color: var(--taupe); }
 }
@@ -210,15 +204,6 @@ input, textarea, select {
 }
 
 /* ── SECTION LAYOUT ── */
-.section-header {
-  text-align: center;
-  padding: var(--section-padding-y) var(--page-padding) 40px;
-}
-
-@media (min-width: 768px) {
-  .section-header { padding-bottom: 60px; }
-}
-
 .container {
   max-width: 1400px;
   margin: 0 auto;
@@ -239,17 +224,6 @@ input, textarea, select {
 @keyframes skeleton-load {
   0%   { background-position: 200% 0; }
   100% { background-position: -200% 0; }
-}
-
-/* ── PAGE TRANSITIONS ── */
-.page-enter {
-  opacity: 0;
-  transform: translateY(12px);
-}
-.page-enter-active {
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 0.5s, transform 0.5s;
 }
 
 /* ── TOAST NOTIFICATIONS ── */
@@ -293,7 +267,6 @@ input, textarea, select {
   }
 
   .container { padding: 0 20px; }
-  .section-header { padding: 60px 20px 40px; }
 
   input, textarea, select { scroll-margin-top: 100px; min-width: 0; }
   .toast { white-space: normal; overflow-wrap: anywhere; text-align: center; bottom: max(24px, env(safe-area-inset-bottom)); }
@@ -311,7 +284,7 @@ input, textarea, select {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .cart-drawer, .hero-slide, .hero-anim, .hero-in { transition-duration: .01ms !important; animation: none !important; }
+  .cart-drawer { transition-duration: .01ms !important; animation: none !important; }
 }
 
 /* ═══════════════════════════════════
@@ -325,7 +298,6 @@ input, textarea, select {
   min-width: 0;
   transition: border-color 0.2s, background 0.2s, color 0.2s;
 }
-.account-input:focus { border-color: var(--gold); }
 .account-input:focus-visible { border-color: var(--gold); outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (hover: hover) {
   .account-input:hover:not(:disabled):not(:focus) { border-color: var(--warm); }
@@ -349,13 +321,15 @@ input, textarea, select {
   .account-btn--primary:hover:not(:disabled) { background: var(--deep); }
 }
 .account-btn--primary:active:not(:disabled) { background: var(--ink); }
-.account-btn--primary:disabled { background: var(--warm); color: var(--deep); cursor: not-allowed; }
-.account-btn--ghost { background: none; border: 1px solid var(--sand); color: var(--osr-muted); }
+.account-btn--ghost,
+.account-signout { background: none; border: 1px solid var(--sand); color: var(--osr-muted); }
 @media (hover: hover) {
-  .account-btn--ghost:hover:not(:disabled) { border-color: var(--warm); color: var(--ink); }
+  .account-btn--ghost:hover:not(:disabled),
+  .account-signout:hover { border-color: var(--warm); color: var(--ink); }
 }
 .account-btn--ghost:active:not(:disabled) { background: var(--mist); }
-.account-btn--ghost:disabled { opacity: .55; cursor: not-allowed; }
+.account-btn--ghost:disabled,
+.account-action:disabled { opacity: .55; cursor: not-allowed; }
 
 .account-action {
   background: none;
@@ -368,7 +342,6 @@ input, textarea, select {
 }
 .account-action:active:not(:disabled) { background: var(--mist); }
 .account-action--danger:active:not(:disabled) { background: #FEF2F2; }
-.account-action:disabled { opacity: .55; cursor: not-allowed; }
 
 .account-nav-link { background: transparent; color: var(--deep); }
 .account-nav-link.is-active { background: rgba(184, 155, 106, 0.08); color: var(--osr-gold); }
@@ -377,14 +350,6 @@ input, textarea, select {
 }
 .account-nav-link:not(.is-active):active { background: var(--sand); color: var(--ink); }
 
-.account-signout {
-  background: none;
-  border: 1px solid var(--sand);
-  color: var(--osr-muted);
-}
-@media (hover: hover) {
-  .account-signout:hover { border-color: var(--warm); color: var(--ink); }
-}
 .account-signout:active { border-color: var(--warm); color: var(--ink); background: var(--mist); }
 
 .account-card-link {
@@ -395,13 +360,13 @@ input, textarea, select {
 @media (hover: hover) {
   .account-card-link:hover { border-color: var(--gold); }
 }
-.account-card-link:active { background: var(--mist); }
+.account-card-link:active,
+.account-order-link:active { background: var(--mist); }
 
 .account-order-link { transition: background 0.15s; }
 @media (hover: hover) {
   .account-order-link:hover { background: var(--mist); }
 }
-.account-order-link:active { background: var(--mist); }
 
 .account-filter {
   border: 1px solid var(--sand);
@@ -444,7 +409,17 @@ input, textarea, select {
 }
 .account-icon-btn:active { color: var(--ink); }
 
-.account-spinner { flex-shrink: 0; }
+.account-spinner {
+  flex-shrink: 0;
+  border: 2px solid var(--sand);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: account-spinner-spin 0.8s linear infinite;
+}
+
+@keyframes account-spinner-spin {
+  to { transform: rotate(360deg); }
+}
 
 .account-progress-line { transition: width 0.6s ease; }
 

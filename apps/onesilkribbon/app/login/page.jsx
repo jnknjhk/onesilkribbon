@@ -7,6 +7,7 @@ import Image from 'next/image'
 import { safeNextPath } from '@osr/core/lib/safe-next'
 import { createSupabaseBrowserClient } from '@osr/core/lib/supabase-browser'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
+import { loopTabFocus } from '@/lib/loop-tab-focus'
 
 function LoginContent() {
   const { user, loading, signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth()
@@ -43,13 +44,7 @@ function LoginContent() {
       }
       if (event.key !== 'Tab') return
       event.stopImmediatePropagation()
-      const elements = controls(), first = elements[0], last = elements[elements.length - 1]
-      if (!first) return
-      if (event.shiftKey && (document.activeElement === first || !dialog?.contains(document.activeElement))) {
-        event.preventDefault(); last.focus()
-      } else if (!event.shiftKey && (document.activeElement === last || !dialog?.contains(document.activeElement))) {
-        event.preventDefault(); first.focus()
-      }
+      loopTabFocus(event, controls(), document.activeElement, active => dialog?.contains(active))
     }
     document.addEventListener('keydown', onKeyDown, true)
     return () => {

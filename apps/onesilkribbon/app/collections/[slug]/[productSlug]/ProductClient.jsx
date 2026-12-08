@@ -37,6 +37,34 @@ function imageAlt(product, i = 0, total = 1) {
 }
 function fmt(amount) { return '£' + safeNum(amount).toFixed(2) }
 
+function ProductFamilyNav({ active, choices, className, label, heading, attribute, optionsKey, navigate, swatches }) {
+  if (!active) return null
+  return (
+    <nav className={className} aria-label={label}>
+      <p>{heading} · {active.name}</p>
+      <ul>
+        {choices.map(choice => {
+          const targetSku = attribute ? choice[optionsKey][attribute] : null
+          const names = swatches ? { 'aria-label': choice.name, title: choice.name } : {}
+          const content = swatches
+            ? choice.image
+              ? <NextImage src={choice.image} alt="" width={42} height={42} loading="lazy" />
+              : <span aria-hidden="true">{choice.name.slice(0, 2)}</span>
+            : choice.name
+          return <li key={choice.id}>
+            {choice.id === active.id
+              ? <span className={swatches ? 'current-colour' : undefined} aria-current="page" {...names}>{content}</span>
+              : <Link href={choice.path} prefetch={false} {...names} onNavigate={targetSku ? event => {
+                event.preventDefault()
+                navigate(variantUrl(choice.path, { id: targetSku }))
+              } : undefined}>{content}</Link>}
+          </li>
+        })}
+      </ul>
+    </nav>
+  )
+}
+
 export default function ProductClient({ initialProduct, initialSkus, initialSku, initialShippingSettings, slug, related, colours = EMPTY_LIST, colourNote, spoolSizes = EMPTY_LIST }) {
   const router = useRouter()
   const product = initialProduct || null
@@ -288,46 +316,12 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
               </p>
             </div>
 
-            {activeColour && (
-              <nav className="product-colours" aria-label="Choose a ribbon colour">
-                <p>Colour · {activeColour.name}</p>
-                <ul>
-                  {colours.map(colour => {
-                    const targetSku = selectedSize ? colour.sizes[selectedSize] : null
-                    const content = colour.image
-                      ? <NextImage src={colour.image} alt="" width={42} height={42} loading="lazy" />
-                      : <span aria-hidden="true">{colour.name.slice(0, 2)}</span>
-                    return <li key={colour.id}>
-                      {colour.id === product.id
-                        ? <span className="current-colour" aria-current="page" aria-label={colour.name} title={colour.name}>{content}</span>
-                        : <Link href={colour.path} prefetch={false} aria-label={colour.name} title={colour.name} onNavigate={targetSku ? event => {
-                          event.preventDefault()
-                          router.push(variantUrl(colour.path, { id: targetSku }))
-                        } : undefined}>{content}</Link>}
-                    </li>
-                  })}
-                </ul>
-              </nav>
-            )}
-
-            {activeSpoolSize && (
-              <nav className="spool-sizes" aria-label="Choose a wooden spool size">
-                <p>Size · {activeSpoolSize.name}</p>
-                <ul>
-                  {spoolSizes.map(size => {
-                    const targetSku = selectedFinish ? size.finishes[selectedFinish] : null
-                    return <li key={size.id}>
-                      {size.id === product.id
-                        ? <span aria-current="page">{size.name}</span>
-                        : <Link href={size.path} prefetch={false} onNavigate={targetSku ? event => {
-                          event.preventDefault()
-                          router.push(variantUrl(size.path, { id: targetSku }))
-                        } : undefined}>{size.name}</Link>}
-                    </li>
-                  })}
-                </ul>
-              </nav>
-            )}
+            <ProductFamilyNav active={activeColour} choices={colours} className="product-colours"
+              label="Choose a ribbon colour" heading="Colour" attribute={selectedSize} optionsKey="sizes"
+              navigate={href => router.push(href)} swatches />
+            <ProductFamilyNav active={activeSpoolSize} choices={spoolSizes} className="spool-sizes"
+              label="Choose a wooden spool size" heading="Size" attribute={selectedFinish} optionsKey="finishes"
+              navigate={href => router.push(href)} />
 
             {/* 属性下拉框 */}
             {attributeOptions.map((attr, attrIndex) => (

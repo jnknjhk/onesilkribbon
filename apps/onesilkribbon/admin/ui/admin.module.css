@@ -54,7 +54,9 @@
 }
 .brand { padding: 20px 20px 16px; border-bottom: 1px solid var(--border); }
 .brandName { font-size: 13px; font-weight: 600; letter-spacing: .02em; }
-.brandSub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.brandSub,
+.cardSub,
+.cellSub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
 .nav { flex: 1; padding: 12px 10px; overflow-y: auto; }
 .navItem {
   display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; margin-bottom: 2px;
@@ -105,7 +107,6 @@
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
 .cardHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
 .cardTitle { font-size: 15px; font-weight: 600; margin: 0; }
-.cardSub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
 .cardBody { padding: 18px; }
 .stack > * + * { margin-top: 16px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -214,12 +215,12 @@
 .batchOrder { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 560px) { .batchRow { grid-template-columns: 1fr; } }
 
-.emailAttachments { list-style: none; margin: 0; padding: 0; }
+.emailAttachments,
+.timeline { list-style: none; margin: 0; padding: 0; }
 .emailAttachments li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .emailAttachments li > span { min-width: 0; overflow-wrap: anywhere; }
 .alignRight { text-align: right !important; }
 .cellMain { font-weight: 500; }
-.cellSub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
 .muted { color: var(--text-3); }
 .textDanger { color: var(--danger); }
@@ -286,7 +287,6 @@
 .kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; font-size: 14px; }
 .kv dt { color: var(--text-3); }
 .kv dd { margin: 0; word-break: break-word; }
-.timeline { list-style: none; margin: 0; padding: 0; }
 .timeline li { position: relative; padding: 0 0 16px 22px; font-size: 13px; }
 .timeline li::before { content: ''; position: absolute; left: 4px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
 .timeline li::after { content: ''; position: absolute; left: 7.5px; top: 18px; bottom: 0; width: 1px; background: var(--border); }
@@ -315,7 +315,8 @@
 .imgGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
 .imgGridTiles { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
 .imgTile { position: relative; aspect-ratio: 1 / 1; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: #EFEDEA; }
-.imgTile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.imgTile img,
+.pickTile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .imgTileMain { outline: 2px solid var(--brand); outline-offset: -2px; }
 .imgTileTag { position: absolute; top: 6px; left: 6px; }
 .imgTileTools { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 8px; padding: 6px; background: linear-gradient(transparent, rgba(0, 0, 0, .55)); }
@@ -329,7 +330,6 @@
 .imgRemove { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--danger); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
 .imgRemove::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
 .pickTile { position: relative; aspect-ratio: 1 / 1; border-radius: var(--radius); overflow: hidden; border: 2px solid transparent; padding: 0; background: #EFEDEA; cursor: pointer; }
-.pickTile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pickTileOn { border-color: var(--brand); }
 .pickCheck { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: center; }
 

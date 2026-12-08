@@ -1,15 +1,7 @@
+const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
-function load(file, bindings, exported) {
-  const source = read(file)
-    .replace(/^import .*$/gm, '')
-    .replace(/export async function/g, 'async function')
-    .replace(/^export (?=const |function )/gm, '')
-  return new Function(...Object.keys(bindings), source + `;return ${exported}`)(...Object.values(bindings))
-}
+const load = loadPaymentModule
 const future = new Date(Date.now() + 30 * 60 * 1000).toISOString()
 
 function stripeRouteBindings(overrides = {}) {
@@ -51,7 +43,7 @@ function stripeRouteBindings(overrides = {}) {
     },
     assertCheckoutClaim: async () => true,
     saveCheckoutReply: async (key, orderNumber, reply, expiresAt) => { replies.push({ key, orderNumber, reply, expiresAt }) },
-    discardCheckoutClaim: async () => {},
+    discardUnusedCheckoutClaim: async () => {},
     ...overrides,
   }, 'POST')
   return { POST, replies, counters }
@@ -174,7 +166,7 @@ function paypalRouteBindings(overrides = {}) {
     },
     assertCheckoutClaim: async () => true,
     saveCheckoutReply: async (key, orderNumber, reply, expiresAt) => { replies.push({ key, orderNumber, reply, expiresAt }) },
-    discardCheckoutClaim: async () => {},
+    discardUnusedCheckoutClaim: async () => {},
     lineSubtotalPence: () => 2000,
     penceToGBP: () => '20.00',
     fetch: async url => {

@@ -1,8 +1,7 @@
 'use client'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createSupabaseBrowserClient } from '@osr/core/lib/supabase-browser'
-import { Suspense } from 'react'
 
 function AdminLoginContent() {
   const router = useRouter()
@@ -53,41 +52,22 @@ function AdminLoginContent() {
             <p id="admin-login-error" role="alert" style={{ fontSize: 12, color: '#B91C1C', textAlign: 'center', marginBottom: 20 }}>{error}</p>
           )}
 
-          <div style={{ marginBottom: 16 }}>
-            <input
-              type="email"
-              placeholder="邮箱"
-              aria-label="邮箱"
-              autoComplete="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              aria-invalid={!!error || undefined}
-              aria-describedby={error ? 'admin-login-error' : undefined}
-              style={{
-                width: '100%', padding: '11px 14px', border: `1px solid ${C.border}`,
-                fontFamily: "'Jost', sans-serif", fontSize: 13, color: C.ink,
-                outline: 'none', boxSizing: 'border-box', background: '#fff',
-              }}
-            />
-          </div>
-
-          <div style={{ marginBottom: 24 }}>
-            <input
-              type="password"
-              placeholder="密码"
-              aria-label="密码"
-              autoComplete="current-password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              aria-invalid={!!error || undefined}
-              aria-describedby={error ? 'admin-login-error' : undefined}
-              style={{
-                width: '100%', padding: '11px 14px', border: `1px solid ${C.border}`,
-                fontFamily: "'Jost', sans-serif", fontSize: 13, color: C.ink,
-                outline: 'none', boxSizing: 'border-box', background: '#fff',
-              }}
-            />
-          </div>
+          {[
+            { type: 'email', label: '邮箱', autoComplete: 'email', value: email, setValue: setEmail, marginBottom: 16 },
+            { type: 'password', label: '密码', autoComplete: 'current-password', value: password, setValue: setPassword, marginBottom: 24 },
+          ].map(({ type, label, autoComplete, value, setValue, marginBottom }) => (
+            <div key={type} style={{ marginBottom }}>
+              <input type={type} placeholder={label} aria-label={label} autoComplete={autoComplete}
+                value={value} onChange={e => setValue(e.target.value)}
+                aria-invalid={!!error || undefined} aria-describedby={error ? 'admin-login-error' : undefined}
+                style={{
+                  width: '100%', padding: '11px 14px', border: `1px solid ${C.border}`,
+                  fontFamily: "'Jost', sans-serif", fontSize: 13, color: C.ink,
+                  outline: 'none', boxSizing: 'border-box', background: '#fff',
+                }}
+              />
+            </div>
+          ))}
 
           <button
             type="submit"

@@ -5,8 +5,9 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useCart } from '@/lib/cart'
-import { useAuth } from '@osr/core/lib/auth'
+import { useAuth, userInitial } from '@osr/core/lib/auth'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
+import { loopTabFocus } from '@/lib/loop-tab-focus'
 import { shopGroupsFor } from '@/lib/storefront-nav'
 
 export function Navbar({ fabricAvailable = false } = {}) {
@@ -90,17 +91,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
     panel?.querySelector(searchOpen ? 'input' : 'a[href]')?.focus({ preventScroll: true })
     const trapTab = event => {
       if (event.key !== 'Tab' || event.defaultPrevented) return
-      const elements = controls()
-      const first = elements[0]
-      const last = elements[elements.length - 1]
-      if (!first) return
-      if (event.shiftKey && (document.activeElement === first || !belongs(document.activeElement))) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && (document.activeElement === last || !belongs(document.activeElement))) {
-        event.preventDefault()
-        first.focus()
-      }
+      loopTabFocus(event, controls(), document.activeElement, belongs)
     }
     document.addEventListener('keydown', trapTab)
     return () => {
@@ -225,13 +216,6 @@ export function Navbar({ fabricAvailable = false } = {}) {
     await signOut()
   }
 
-  const getInitial = () => {
-    if (!user) return ''
-    if (user.name) return user.name.charAt(0).toUpperCase()
-    if (user.email) return user.email.charAt(0).toUpperCase()
-    return '?'
-  }
-
   const directLinks = [
     { href: '/about', label: 'About' },
     { href: '/bespoke', label: 'Bespoke' },
@@ -323,7 +307,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                     />
                   ) : (
                     <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--osr-gold)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 400 }}>
-                      {getInitial()}
+                      {userInitial(user)}
                     </div>
                   )}
                 </button>

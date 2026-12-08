@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { sendContactMessage } from '@/lib/contact-request'
 
 export default function Bespoke() {
   const [form, setForm] = useState({ name: '', email: '', message: '' })
@@ -11,17 +12,12 @@ export default function Bespoke() {
     if (!form.name || !form.email) return
     setSent('loading')
     try {
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: form.name,
-          email: form.email,
-          subject: `Bespoke & Wholesale Enquiry — ${form.name}`,
-          message: form.message,
-        }),
+      const { data } = await sendContactMessage({
+        name: form.name,
+        email: form.email,
+        subject: `Bespoke & Wholesale Enquiry — ${form.name}`,
+        message: form.message,
       })
-      const data = await res.json()
       if (data.success) setSent('done')
       else setSent('error')
     } catch { setSent('error') }

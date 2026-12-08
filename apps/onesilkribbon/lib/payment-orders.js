@@ -2,6 +2,7 @@ import { formatCheckoutPhone } from '@/lib/checkout-phone'
 import { randomUUID } from 'crypto'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { sendOrderConfirmation, sendOwnerNotification } from '@/lib/email'
+import { orderMailDetails } from '@/lib/order-mail-details'
 
 export const newOrderNumber = () => `OSR-${new Date().getFullYear()}-${randomUUID()}`
 
@@ -72,20 +73,15 @@ export async function deliverNotifications(orderNumber) {
   if (error) throw error
   if (!job) return
   const { order, items } = job.payload
-  const names = (order.shipping_name || '').split(' ')
-  const payload = { order, items,
-    form: { email: order.customer_email, firstName: names.shift(), lastName: names.join(' '),
-      line1: order.shipping_line1, line2: order.shipping_line2 || '', city: order.shipping_city,
-      postcode: order.shipping_postcode, country: order.shipping_country, phone: order.phone || '' },
-    totals: { subtotal: order.subtotal_gbp, shipping: order.shipping_gbp, total: order.total_gbp,
-      discount: order.discount_gbp || 0,
-      freeShipping: Number(order.shipping_gbp) === 0 },
-  }
+  const details = orderMailDetails(order, {
+    discount: order.discount_gbp || 0,
+    freeShipping: Number(order.shipping_gbp) === 0,
+  })
   const failures = []
   for (const [field, send] of [['customer_sent_at', sendOrderConfirmation], ['owner_sent_at', sendOwnerNotification]]) {
     if (job[field]) continue
     try {
-      await send({ ...payload, deliveryKey: `payment/${orderNumber}/${field}` })
+      await send({ order, items, ...details, deliveryKey: `payment/${orderNumber}/${field}` })
       const { error: saveError } = await supabaseAdmin.from('payment_notifications')
         .update({ [field]: new Date().toISOString() }).eq('order_number', orderNumber)
       if (saveError) throw saveError

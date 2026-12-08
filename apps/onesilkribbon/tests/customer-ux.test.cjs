@@ -2,6 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { loopTabFocus } = require('../lib/loop-tab-focus.js')
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const compile = (source, bindings, result) => new Function(...Object.keys(bindings),
@@ -64,10 +65,81 @@ test('failed account HTTP responses are not parsed as success and never expose s
       ok: false, status, json: () => { throw Error('private database information') },
     }) }, 'accountRequest')
     await assert.rejects(request('/api/user/addresses', {}), error => {
+      assert.equal(error.status, status)
       assert.doesNotMatch(error.message, /private database/)
       return status === 401 ? /sign in again/.test(error.message) : /Please try again/.test(error.message)
     })
   }
+})
+
+function orderListHarness(accountRequest) {
+  const h = hooks()
+  const useAccountOrders = compile(read('lib/use-account-orders.js'), {
+    ...h.bindings, accountRequest,
+  }, 'useAccountOrders')
+  return {
+    ...h,
+    render(user) {
+      h.begin()
+      return useAccountOrders(user)
+    },
+  }
+}
+
+test('order lists distinguish expired sessions, failures and valid empty results, and can retry', async () => {
+  const responses = [
+    Response.json({ error: 'Unauthorized' }, { status: 401 }),
+    Response.json({ error: 'Unavailable' }, { status: 500 }),
+    Response.json({ orders: null }),
+    Response.json({ orders: [] }),
+  ]
+  const request = compile(read('lib/account-request.js'), {
+    fetch: async () => responses.shift(),
+  }, 'accountRequest')
+  const h = orderListHarness(request)
+  const user = { id: 'customer-1' }
+  assert.equal(h.render(user).loading, true)
+
+  for (const error of ['session-expired', 'unavailable', 'unavailable', undefined]) {
+    const cleanup = h.effects[0].callback()
+    await flush()
+    const view = h.render(user)
+    assert.equal(view.loading, false)
+    assert.equal(view.error, error)
+    assert.deepEqual(view.orders, [])
+    cleanup()
+    if (error) {
+      view.retry()
+      assert.equal(h.render(user).loading, true)
+    }
+  }
+  assert.equal(responses.length, 0)
+})
+
+test('an abandoned order list request cannot overwrite another customer’s results', async () => {
+  const requests = []
+  const h = orderListHarness((endpoint, user, { signal }) => new Promise(resolve => {
+    requests.push({ endpoint, user, signal, resolve })
+  }))
+  const first = { id: 'customer-1' }
+  const second = { id: 'customer-2' }
+
+  h.render(first)
+  const abandon = h.effects[0].callback()
+  assert.equal(h.render(second).loading, true)
+  abandon()
+  assert.equal(requests[0].signal.aborted, true)
+  const cleanup = h.effects[0].callback()
+  assert.equal(requests[1].endpoint, '/api/user/orders')
+  assert.equal(requests[1].user, second)
+  requests[1].resolve({ orders: [{ id: 'new-order' }] })
+  await flush()
+  requests[0].resolve({ orders: [{ id: 'old-order' }] })
+  await flush()
+
+  assert.deepEqual(h.render(second).orders, [{ id: 'new-order' }])
+  assert.deepEqual(h.render(null).orders, [])
+  cleanup()
 })
 
 test('address save failure retains the open form and old list; repeated clicks cannot duplicate a write', async () => {
@@ -280,7 +352,7 @@ test('welcome dialog traps Tab, handles Escape before lower overlays and restore
   const section = read('components/WelcomePopup.jsx').split('\n  if (!show) return null')[0]
   const Component = compile(section.replace('export default function', 'function') + '\n}', {
     ...h.bindings, usePathname: () => '/', useSearchParams: () => new URLSearchParams(),
-    useBodyScrollLock() {}, document, localStorage: { setItem() {} },
+    useBodyScrollLock() {}, document, loopTabFocus, localStorage: { setItem() {} },
   }, 'WelcomePopup')
   h.begin(); Component()
   h.refs[0].current = { querySelectorAll: () => [first, last], contains: element => [first, last].includes(element) }

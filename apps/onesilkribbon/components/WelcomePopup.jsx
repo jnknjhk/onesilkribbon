@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { subscribeEmail, isValidEmail } from '@osr/core/lib/client/subscribe'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
+import { loopTabFocus } from '@/lib/loop-tab-focus'
 
 const STORAGE_KEY = 'osr_popup'
 
@@ -102,14 +103,7 @@ export default function WelcomePopup() {
       // The basket also traps Tab. As the top dialog, do not let its lower
       // listener take focus back after this handler has selected our control.
       event.stopImmediatePropagation()
-      const elements = controls()
-      const first = elements[0], last = elements[elements.length - 1]
-      if (!first) return
-      if (event.shiftKey && (document.activeElement === first || !dialogRef.current?.contains(document.activeElement))) {
-        event.preventDefault(); last.focus()
-      } else if (!event.shiftKey && (document.activeElement === last || !dialogRef.current?.contains(document.activeElement))) {
-        event.preventDefault(); first.focus()
-      }
+      loopTabFocus(event, controls(), document.activeElement, active => dialogRef.current?.contains(active))
     }
     document.addEventListener('keydown', onKeyDown, true)
     return () => {

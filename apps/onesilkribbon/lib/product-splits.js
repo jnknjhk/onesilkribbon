@@ -1,4 +1,4 @@
-import { variantUrl } from './product-variants'
+import { validSkus, variantUrl } from './product-variants'
 
 export const FINE_SILK_SPLIT = {
   collection: 'fine-silk-ribbons', sourceSlug: '2mm-mulberry-silk-ribbon', settingsKey: 'fine_silk_ribbon_colours', members: 'colours',
@@ -27,6 +27,22 @@ export async function readProductSplit(db, split) {
   const { data, error } = await db.from('settings').select('value').eq('key', split.settingsKey).maybeSingle()
   if (error) throw new Error('Unable to load the product family.')
   return data ? JSON.parse(data.value) : null
+}
+
+export async function splitProductChoices(db, split, family, { columns, failure, choice }) {
+  const members = family[split.members]
+  const { data, error } = await db.from('products').select(columns)
+    .eq('collection', split.collection).eq('is_active', true).eq('product_skus.is_active', true)
+    .in('id', Object.keys(members)).order('sort_order').order('slug')
+  if (error) throw new Error(failure)
+
+  return (data || []).flatMap(product => {
+    const skus = validSkus(product.product_skus)
+    return skus.length ? [{
+      id: product.id, path: `/collections/${split.collection}/${product.slug}`, firstSkuId: skus[0].id,
+      ...choice(product, skus, members[product.id]),
+    }] : []
+  })
 }
 
 export async function splitLegacyTarget(db, split, skuId) {

@@ -4,6 +4,10 @@ import { createSupabaseBrowserClient } from './supabase-browser'
 
 const AuthContext = createContext(null)
 
+export function userInitial(user) {
+  return (user.name || user.email || '?').charAt(0).toUpperCase()
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -22,15 +26,13 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const supabase = createSupabaseBrowserClient()
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    const applySession = session => {
       setUser(buildUser(session))
       setLoading(false)
-    })
+    }
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(buildUser(session))
-      setLoading(false)
-    })
+    supabase.auth.getSession().then(({ data: { session } }) => applySession(session))
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => applySession(session))
 
     return () => subscription.unsubscribe()
   }, [])

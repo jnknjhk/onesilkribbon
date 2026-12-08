@@ -1,31 +1,11 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { recoverPayPal } from '@/lib/paypal-payment'
+import { PAYPAL_BASE, getPayPalToken } from '@/lib/paypal-api'
 import { recordExternalRefund } from '@/lib/payment-orders'
 import { mapPayPalDispute, recordAndNotifyDispute } from '@/lib/payment-disputes'
 
-const BASE = process.env.PAYPAL_MODE === 'live'
-  ? 'https://api-m.paypal.com'
-  : 'https://api-m.sandbox.paypal.com'
-
 const received = () => Response.json({ received: true })
-
-async function getAccessToken() {
-  const response = await fetch(`${BASE}/v1/oauth2/token`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: 'Basic ' + Buffer.from(
-        `${process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID}:${process.env.PAYPAL_SECRET}`
-      ).toString('base64'),
-    },
-    body: 'grant_type=client_credentials',
-    signal: AbortSignal.timeout(15000),
-  })
-  const data = await response.json()
-  if (!response.ok || !data.access_token) throw new Error('PayPal authentication failed')
-  return data.access_token
-}
 
 async function sessionForPayPalOrder(paypalOrderId) {
   if (!paypalOrderId) return null
@@ -74,8 +54,8 @@ export async function POST(req) {
 
   let token
   try {
-    token = await getAccessToken()
-    const verification = await fetch(`${BASE}/v1/notifications/verify-webhook-signature`, {
+    token = await getPayPalToken()
+    const verification = await fetch(`${PAYPAL_BASE}/v1/notifications/verify-webhook-signature`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -150,7 +130,7 @@ export async function POST(req) {
       const readCapture = async () => {
         let response
         try {
-          response = await fetch(BASE + '/v2/payments/captures/' + encodeURIComponent(captureId), {
+          response = await fetch(PAYPAL_BASE + '/v2/payments/captures/' + encodeURIComponent(captureId), {
             headers: { Authorization: `Bearer ${token}` },
             signal: AbortSignal.timeout(15000),
           })

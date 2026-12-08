@@ -1,12 +1,7 @@
+const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
-function load(file, bindings, exported) {
-  const source = read(file).replace(/^import .*$/gm, '').replace(/^export (?=const |function |async function)/gm, '')
-  return new Function(...Object.keys(bindings), source + `;return ${exported}`)(...Object.values(bindings))
-}
+const load = loadPaymentModule
 
 test('a Stripe refund delivered before the payment webhook maps through PaymentIntent metadata', async () => {
   const refunds = []

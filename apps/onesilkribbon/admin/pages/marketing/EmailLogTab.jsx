@@ -1,9 +1,9 @@
 'use client'
-import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import EmailDeliveryStatus from '../EmailDeliveryStatus'
 import { dateTime } from '../../lib/format'
 import { useListRequest } from '../../lib/use-list-request'
+import { useDebouncedQuery } from '../../lib/url-state'
 import {
   Card, SearchInput, Select, DataTable, Pager, Badge, Button, EmptyState, Notice, styles as s,
 } from '../../ui'
@@ -21,14 +21,7 @@ const kindLabel = v => KINDS.find(k => k.value === v)?.label || v || '—'
 export default function EmailLogTab({ get, set }) {
   const q = get('q'), kind = get('kind'), status = get('status')
   const page = parseInt(get('page'), 10) || 1
-  const [search, setSearch] = useState(q)
-
-  useEffect(() => { setSearch(q) }, [q])
-  useEffect(() => {
-    if (search === q) return
-    const t = setTimeout(() => set({ q: search, page: 1 }), 300)
-    return () => clearTimeout(t)
-  }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [search, setSearch] = useDebouncedQuery(q, set)
 
   const params = new URLSearchParams({ page: String(page) })
   if (q) params.set('search', q)

@@ -1,5 +1,12 @@
 'use client'
 import { useRef, useState } from 'react'
+import { sendContactMessage } from '@/lib/contact-request'
+
+const fields = [
+  { name: 'name', label: 'Your Name', autoComplete: 'name', required: true, placeholder: 'Jane Smith', maxLength: 100 },
+  { name: 'email', label: 'Email Address', type: 'email', autoComplete: 'email', required: true, placeholder: 'jane@example.com', maxLength: 254 },
+  { name: 'subject', label: 'Subject', placeholder: 'Order enquiry, bespoke order…', maxLength: 200 },
+]
 
 export default function Contact() {
   // website 是蜜罐字段（页面上藏起来，真人不会填），见 /api/contact
@@ -28,13 +35,8 @@ export default function Contact() {
     setStatus('sending')
     setErrorMsg('')
     try {
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      const data = await res.json()
-      if (res.ok && data.success) setStatus('sent')
+      const { ok, data } = await sendContactMessage(payload)
+      if (ok && data.success) setStatus('sent')
       else { setStatus('error'); setErrorMsg(data.error || '') }
     } catch {
       setStatus('error')
@@ -59,18 +61,14 @@ export default function Contact() {
 
           {/* Form */}
           <form onSubmit={handleSubmit} aria-label="Contact us" aria-busy={status === 'sending'}>
-            <div style={{ marginBottom: 20 }}>
-              <label htmlFor="contact-name" className="input-label">Your Name</label>
-              <input id="contact-name" className="input" name="name" autoComplete="name" required value={form.name} onChange={handleChange} placeholder="Jane Smith" maxLength={100} />
-            </div>
-            <div style={{ marginBottom: 20 }}>
-              <label htmlFor="contact-email" className="input-label">Email Address</label>
-              <input id="contact-email" className="input" name="email" type="email" autoComplete="email" required value={form.email} onChange={handleChange} placeholder="jane@example.com" maxLength={254} />
-            </div>
-            <div style={{ marginBottom: 20 }}>
-              <label htmlFor="contact-subject" className="input-label">Subject <span style={{ color: 'var(--warm)' }}>(optional)</span></label>
-              <input id="contact-subject" className="input" name="subject" value={form.subject} onChange={handleChange} placeholder="Order enquiry, bespoke order…" maxLength={200} />
-            </div>
+            {fields.map(({ name, label, ...attributes }) => (
+              <div key={name} style={{ marginBottom: 20 }}>
+                <label htmlFor={`contact-${name}`} className="input-label">
+                  {label}{!attributes.required && <> <span style={{ color: 'var(--warm)' }}>(optional)</span></>}
+                </label>
+                <input id={`contact-${name}`} className="input" name={name} value={form[name]} onChange={handleChange} {...attributes} />
+              </div>
+            ))}
             <div style={{ marginBottom: 28 }}>
               <label htmlFor="contact-message" className="input-label">Message</label>
               <textarea id="contact-message" className="input" name="message" required value={form.message} onChange={handleChange}

@@ -2,6 +2,7 @@ import { storefrontCopy } from '@/lib/storefront-copy'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { COLLECTION_SLUGS } from '@/lib/collections'
 import { FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
+import { readShippingSettings } from '@/lib/read-shipping-settings'
 import { RIBBON_HOUSES, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import HomeClient from './HomeClient'
 
@@ -14,7 +15,7 @@ const firstImage = product => {
 }
 
 export default async function HomePage() {
-  const [siteImageResult, productResult, journalResult, settingsResult] = await Promise.all([
+  const [siteImageResult, productResult, journalResult, { settings: settingsMap }] = await Promise.all([
     supabaseServer.from('site_images').select('key, url'),
     supabaseServer
       .from('products')
@@ -28,10 +29,7 @@ export default async function HomePage() {
       .eq('is_published', true)
       .order('published_at', { ascending: false })
       .limit(3),
-    supabaseServer
-      .from('settings')
-      .select('key, value')
-      .in('key', ['free_shipping_threshold', 'free_shipping_enabled']),
+    readShippingSettings(supabaseServer, ['free_shipping_threshold', 'free_shipping_enabled']),
   ])
 
   if (productResult.error) throw new Error('Unable to load the studio catalogue. Please try again.')
@@ -178,7 +176,6 @@ export default async function HomePage() {
     })
   }
 
-  const settingsMap = Object.fromEntries((settingsResult.data || []).map(row => [row.key, row.value]))
   const freeThreshold = settingsMap.free_shipping_threshold || FREE_SHIPPING_THRESHOLD
   const freeEnabled = settingsMap.free_shipping_enabled !== 'false'
 

@@ -488,17 +488,6 @@ export function fabricGreigeContactRequired(product, colour) {
     /^(?:crepe-satin-\d|\d+-momme-silk-crepe-satin$)/.test(product?.slug || '')
 }
 
-export function fabricColourNameDuplicates() {
-  const seen = new Map()
-  const duplicates = []
-  for (const entry of FABRIC_COLOUR_NAMES) {
-    const key = normalizeColourName(entry.english)
-    if (seen.has(key)) duplicates.push([seen.get(key), entry.raw])
-    else seen.set(key, entry.raw)
-  }
-  return duplicates
-}
-
 const explicitColour = sku => {
   const direct = cleanText(sku?.colour)
   if (direct && !/^(默认|default)$/i.test(direct)) return direct

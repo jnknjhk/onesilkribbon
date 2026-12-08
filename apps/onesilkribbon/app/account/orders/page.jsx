@@ -1,28 +1,19 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import AccountLayout from '@osr/core/components/AccountLayout'
 import { useAuth } from '@osr/core/lib/auth'
+import AccountOrdersError from '@/components/AccountOrdersError'
 import OrderStatusBadge from '@/components/OrderStatusBadge'
+import { useAccountOrders } from '@/lib/use-account-orders'
 
 const FILTERS = ['all', 'paid', 'shipped', 'delivered', 'cancelled']
 const FILTER_LABEL = { all: 'All', paid: 'Paid', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' }
 
 export default function OrdersPage() {
   const { user } = useAuth()
-  const [orders, setOrders] = useState([])
-  const [loading, setLoading] = useState(true)
+  const { orders, loading, error, retry } = useAccountOrders(user)
   const [filter, setFilter] = useState('all')
-
-  useEffect(() => {
-    if (!user) return
-    fetch('/api/user/orders', {
-      headers: { Authorization: `Bearer ${user.accessToken || ''}` },
-    })
-      .then(r => r.json())
-      .then(data => { setOrders(data.orders || []); setLoading(false) })
-      .catch(() => setLoading(false))
-  }, [user])
 
   const filtered = filter === 'all' ? orders : orders.filter(o => o.status === filter)
   const fmtDate = s => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -52,8 +43,10 @@ export default function OrdersPage() {
       <div style={{ background: '#fff', border: '1px solid var(--sand)' }}>
         {loading ? (
           <div style={{ padding: '60px 24px', textAlign: 'center' }}>
-            <div className="account-spinner" style={{ width: 22, height: 22, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
+            <div className="account-spinner" style={{ width: 22, height: 22, margin: '0 auto' }} />
           </div>
+        ) : error ? (
+          <AccountOrdersError error={error} retry={retry} />
         ) : filtered.length === 0 ? (
           <div style={{ padding: '60px 24px', textAlign: 'center' }}>
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--warm)" strokeWidth="1" style={{ margin: '0 auto 16px' }}>
@@ -105,7 +98,6 @@ export default function OrdersPage() {
       </div>
 
       <style dangerouslySetInnerHTML={{ __html: `
-        @keyframes spin { to { transform: rotate(360deg) } }
         .orders-header, .order-row { grid-template-columns: 1fr 120px 100px 80px 28px; gap: 12px; }
         @media (hover: hover) {
           .order-row:hover { background: var(--mist); }

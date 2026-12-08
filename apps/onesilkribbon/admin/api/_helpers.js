@@ -49,12 +49,6 @@ export function pageRange(searchParams, { defaultSize = 30, maxSize = 100 } = {}
   return { page, pageSize, from: (page - 1) * pageSize, to: page * pageSize - 1 }
 }
 
-// "今天 / 近 7 天"按英国时间算——店在英国，凌晨的订单应该算当天
-const londonDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' })
-export function dayKey(dateLike) {
-  return londonDay.format(new Date(dateLike))
-}
-
 export async function readSettings(supabase, keys) {
   let q = supabase.from('settings').select('key, value')
   if (keys) q = q.in('key', keys)

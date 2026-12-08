@@ -1,21 +1,20 @@
+const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
 const { storefrontCopy } = require('../lib/storefront-copy.js')
+const { readShippingSettings } = require('../lib/read-shipping-settings.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
-function load(file, bindings, exported) {
-  const source = read(file).replace(/^import .*$/gm, '').replace(/^export (?=const |function |async function)/gm, '')
-  return new Function(...Object.keys(bindings), source + `;return ${exported}`)(...Object.values(bindings))
-}
+const load = loadPaymentModule
 
 const pricing = load('lib/pricing.js', {}, '({ calculateTotals, gbpToPence, penceToGBP, cartSubtotalPence, couponDiscountPence, SHIPPING_RATE, FREE_SHIPPING_THRESHOLD })')
 const pricingSource = read('lib/order-pricing.js')
   .replace(/^import .*$/gm, '')
   .replace(/^export (?=const |function |async function)/gm, '')
-const makePricing = db => new Function(...Object.keys({ ...pricing, ...db, storefrontCopy }),
+const makePricing = db => new Function(...Object.keys({ ...pricing, ...db, storefrontCopy, readShippingSettings }),
   pricingSource + ';return { computeAuthoritativeOrder, checkoutPricingFailure }'
-)(...Object.values({ ...pricing, ...db, storefrontCopy }))
+)(...Object.values({ ...pricing, ...db, storefrontCopy, readShippingSettings }))
 
 function db({ sku = {}, coupon = null } = {}) {
   return {
@@ -86,7 +85,7 @@ test('both payment providers return the new quote and coupon code with the confl
     const POST = load(file, {
       claimCheckout: async () => ({ key: 'k', recover: null }),
       assertCheckoutClaim: async () => true,
-      saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
+      saveCheckoutReply: async () => {}, discardUnusedCheckoutClaim: async () => {},
       newOrderNumber: () => 'order',
       checkoutForm: value => value,
       refreshCheckoutReservations: async () => {},

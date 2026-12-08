@@ -1,6 +1,5 @@
 'use client'
 import { useId, useState } from 'react'
-import { getFaqs } from './faq-data'
 
 function FAQItem({ q, a }) {
   const [open, setOpen] = useState(false)
@@ -20,9 +19,7 @@ function FAQItem({ q, a }) {
   )
 }
 
-export default function FAQContent({ shippingRate = '3.95', freeThreshold = '45', freeEnabled = true }) {
-  const faqs = getFaqs({ shippingRate, freeThreshold, freeEnabled })
-
+export default function FAQContent({ faqs }) {
   return (
     <>
       <div style={{ paddingTop: 68, background: 'var(--cream)', minHeight: '100vh' }}>

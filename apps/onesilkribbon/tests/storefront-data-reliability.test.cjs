@@ -118,6 +118,30 @@ test('shipping descriptions agree with checkout for zero charges, disabled offer
   assert.match(pricing.shippingDescription(pricing.shippingSettingsFromApi({ shipping_rate: 'invalid' })), /£3.95/)
 })
 
+test('the FAQ shows the delivery policy’s shipping terms in both the answer and structured data', async () => {
+  const getFaqs = compile(read('app/faq/faq-data.js'), countries, 'getFaqs')
+  const body = read('app/faq/page.jsx').split('export default async function FAQPage() {')[1].split('\n  return (')[0]
+  const question = 'Do you offer free shipping?'
+  for (const [input, expected] of [
+    [{ shipping_rate: '5.90', free_shipping_threshold: '49.50' }, 'free on orders of £49.50 or more, otherwise £5.90 per order'],
+    [{ shipping_rate: '0', free_shipping_threshold: '49.00' }, 'free'],
+    [{ shipping_rate: '5.90', free_shipping_threshold: '0' }, 'free'],
+    [{ shipping_rate: '5.90', free_shipping_threshold: '0', free_shipping_enabled: 'false' }, '£5.90 per order'],
+  ]) {
+    const data = Object.entries(input).map(([key, value]) => ({ key, value }))
+    const result = { data, error: null }
+    const render = compile(`async function render() {${body}\nreturn {faqs,jsonLd};}`, {
+      ...pricing, getFaqs, supabaseServer: database(() => result),
+    }, 'render')
+    const { faqs, jsonLd } = await render()
+    const visible = faqs.flatMap(group => group.items).find(item => item.q === question).a
+    const structured = jsonLd.mainEntity.find(item => item.name === question).acceptedAnswer.text
+    assert.equal(await policy(result), expected)
+    assert.equal(visible, `Shipping is ${expected}.`)
+    assert.equal(structured, visible)
+  }
+})
+
 function productSettings(result) {
   const source = read('app/collections/[slug]/[productSlug]/page.jsx')
   const start = source.indexOf('const getSettings = cache')

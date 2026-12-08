@@ -1,26 +1,17 @@
 'use client'
-import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import AccountLayout from '@osr/core/components/AccountLayout'
 import { useAuth } from '@osr/core/lib/auth'
+import AccountOrdersError from '@/components/AccountOrdersError'
 import OrderStatusBadge from '@/components/OrderStatusBadge'
 import { ACTIVE_ORDER_STATUSES } from '@/lib/order-status'
+import { useAccountOrders } from '@/lib/use-account-orders'
 
 export default function AccountPage() {
   const { user } = useAuth()
-  const [orders, setOrders] = useState([])
-  const [loading, setLoading] = useState(true)
+  const { orders, loading, error, retry } = useAccountOrders(user)
 
-  useEffect(() => {
-    if (!user) return
-    fetch('/api/user/orders', {
-      headers: { Authorization: `Bearer ${user.accessToken || ''}` },
-    })
-      .then(r => r.json())
-      .then(data => { setOrders(data.orders || []); setLoading(false) })
-      .catch(() => setLoading(false))
-  }, [user])
-
+  const showOrderCounts = !loading && !error
   const recentOrders = orders.slice(0, 3)
   const fmtDate = s => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
   const fmtGBP = n => `£${Number(n).toFixed(2)}`
@@ -40,11 +31,11 @@ export default function AccountPage() {
       {/* 快捷卡片 */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 40 }} className="account-quick-grid">
         {[
-          { href: '/account/orders',    label: 'Total Orders',   value: orders.length,   sub: 'all time' },
-          { href: '/account/orders',    label: 'Active Orders',  value: orders.filter(o => ACTIVE_ORDER_STATUSES.includes(o.status)).length, sub: 'in progress' },
+          { href: '/account/orders',    label: 'Total Orders',   value: showOrderCounts ? orders.length : '—', sub: 'all time' },
+          { href: '/account/orders',    label: 'Active Orders',  value: showOrderCounts ? orders.filter(o => ACTIVE_ORDER_STATUSES.includes(o.status)).length : '—', sub: 'in progress' },
           { href: '/account/addresses', label: 'Saved Addresses', value: '—', sub: 'manage' },
         ].map(card => (
-          <Link key={card.href} href={card.href} className="account-card-link" style={{
+          <Link key={card.label} href={card.href} className="account-card-link" style={{
             display: 'block', padding: '20px 20px 18px',
             textDecoration: 'none',
           }}
@@ -71,6 +62,8 @@ export default function AccountPage() {
           <div style={{ padding: '40px 24px', textAlign: 'center' }}>
             <div className="account-spinner" style={{ width: 20, height: 20, margin: '0 auto' }} />
           </div>
+        ) : error ? (
+          <AccountOrdersError error={error} retry={retry} />
         ) : recentOrders.length === 0 ? (
           <div style={{ padding: '48px 24px', textAlign: 'center' }}>
             <p style={{ fontSize: 13, color: 'var(--taupe)', marginBottom: 16 }}>No orders yet.</p>

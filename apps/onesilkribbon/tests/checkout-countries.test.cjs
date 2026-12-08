@@ -51,7 +51,7 @@ test('postcode rules match the destination and postal-code-free destinations rem
 test('the FAQ and home hero do not promise worldwide delivery and use the checkout destinations', () => {
   const { getFaqs } = load('app/faq/faq-data.js',
     { CHECKOUT_COUNTRIES: countries.CHECKOUT_COUNTRIES }, '({ getFaqs })')
-  const international = getFaqs().flatMap(group => group.items)
+  const international = getFaqs('free').flatMap(group => group.items)
     .find(item => /ship internationally/i.test(item.q))
   assert.ok(international)
   assert.doesNotMatch(international.a, /worldwide/i)

@@ -220,16 +220,21 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
                 fill loading="eager" sizes={MAIN_IMAGE_SIZES} />
             </Link>
           ) : image ? (
-            <Image key={image} src={image} alt={colour.image ? `${product.name} — ${colour.name}` : product.name}
-              fill loading="eager" fetchPriority={colourId === initialColour?.skuId ? 'high' : 'auto'} sizes={MAIN_IMAGE_SIZES}
-              className={imageLoading || imageFailed ? 'fabric-detail-image--hidden' : undefined}
-              onLoad={() => setImageResult({ src: image, failed: false })}
-              onError={() => setImageResult({ src: image, failed: true })} />
+            <>
+              {imageLoading && colour.image && (
+                <Image src={image} alt="" fill sizes={COLOUR_THUMBNAIL_SIZE} loading="eager" />
+              )}
+              <Image key={image} src={image} alt={colour.image ? `${product.name} — ${colour.name}` : product.name}
+                fill loading="eager" fetchPriority={colourId === initialColour?.skuId ? 'high' : 'auto'} sizes={MAIN_IMAGE_SIZES}
+                className={imageLoading || imageFailed ? 'fabric-detail-image--hidden' : undefined}
+                onLoad={() => setImageResult({ src: image, failed: false })}
+                onError={() => setImageResult({ src: image, failed: true })} />
+            </>
           ) : (
             <div className="fabric-media-fallback" aria-hidden="true" />
           )}
           {!greigeContact && (imageLoading || imageFailed) && (
-            <div className="fabric-detail-image-status" role="status">
+            <div className={imageLoading ? "fabric-detail-image-status fabric-detail-image-status--loading" : "fabric-detail-image-status"} role="status">
               {imageLoading ? 'Loading image…' : 'Image unavailable'}
             </div>
           )}

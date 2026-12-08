@@ -845,6 +845,23 @@ export function buildFabricFilters(products = []) {
   }
 }
 
+export const EMPTY_FABRIC_FILTERS = { type: '', use: '', weight: '', width: '', colour: '' }
+
+export function parseFabricFilters(params, options) {
+  const filters = { ...EMPTY_FABRIC_FILTERS }
+  for (const [key, choices] of Object.entries({
+    type: options.types, use: options.uses, weight: options.weights, width: options.widths, colour: options.colours,
+  })) {
+    const raw = params instanceof URLSearchParams ? params.get(key) : params?.[key]
+    const value = Array.isArray(raw) ? raw[0] : raw
+    if (!value) continue
+    const alias = choices.findLast(choice => choice.legacyIds?.includes(value))
+    if (alias) filters[key] = alias.id
+    else if (choices.some(choice => choice.id === value)) filters[key] = value
+  }
+  return filters
+}
+
 export function filterFabricProducts(products = [], filters = {}) {
   // Resolve an old ?type= slug to its current entry before filtering, so a
   // saved link such as double-georgette selects the whole Georgette family.

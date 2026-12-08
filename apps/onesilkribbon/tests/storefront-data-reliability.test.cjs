@@ -16,7 +16,7 @@ function database(result) {
     const filters = {}
     const query = {
       select() { return query }, eq(key, value) { filters[key] = value; return query },
-      in() { return query }, order() { return query },
+      in() { return query }, order() { return query }, range() { return query },
       single: async () => result(table, filters),
       then(resolve, reject) { return Promise.resolve().then(() => result(table, filters)).then(resolve, reject) },
     }
@@ -58,9 +58,9 @@ test('only a successfully empty journal is noindex; published CMS articles remai
 function collection({ productError = null, skuError = null } = {}) {
   const source = read('app/collections/[slug]/page.jsx')
   const prefix = source.split('export default async function CollectionPage')[0]
-  const body = source.split('export default async function CollectionPage({ params }) {')[1].split('\n  const jsonLd')[0]
-  return compile(prefix + `\nasync function render(params) {${body}\nreturn products;}`, {
-    cache: fn => fn, storefrontProduct, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Real ribbon' } },
+  const body = source.split('export default async function CollectionPage({ params, searchParams }) {')[1].split('\n  const jsonLd')[0]
+  return compile(prefix + `\nasync function render(params, searchParams) {${body}\nreturn products;}`, {
+    cache: fn => fn, unstable_cache: fn => fn, storefrontProduct, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Real ribbon' } },
     notFound: () => { throw Error('Not found') },
     supabaseServer: database((table, filters) => {
       if (table === 'site_images') return { data: null }

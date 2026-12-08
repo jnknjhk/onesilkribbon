@@ -3,8 +3,7 @@ import { storefrontProduct } from '@/lib/storefront-copy'
 import { unstable_cache } from 'next/cache'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { permanentRedirect, notFound } from 'next/navigation'
-import ProductClient from './ProductClient'
-import FabricProductClient from '@/components/fabric/FabricProductClient'
+import ProductClient, { FabricProductClient } from './ProductClient'
 import { findRenamedProduct } from '@osr/core/lib/product-redirects'
 import { safeProductHtml } from '@/lib/product-content'
 import { FABRIC_COLLECTION, fabricView, orderFabricSkus } from '@/lib/fabric'
@@ -204,16 +203,22 @@ export default async function ProductPage({ params, searchParams }) {
 
   // 同样要过滤 is_active，否则已停用的规格会出现在规格选择器和页面的结构化数据里，
   // 客户能选中、能加进购物车，一路到结账才被服务端拒绝
-  const orderedSkus = await getProductSkus(product)
+  const familyRequest = slug === FINE_SILK_COLLECTION ? readFineSilkFamily(supabaseServer) : Promise.resolve(null)
+  const spoolFamilyRequest = slug === WOOD_SPOOL_SPLIT.collection ? readWoodSpoolFamily(supabaseServer) : Promise.resolve(null)
+  const [orderedSkus, settings, related, family, colours, spoolFamily, spoolSizes] = await Promise.all([
+    getProductSkus(product),
+    getSettings(),
+    getRelatedProducts(product),
+    familyRequest,
+    familyRequest.then(family => family?.colours[product.id] ? fineSilkColourChoices(supabaseServer, family) : []),
+    spoolFamilyRequest,
+    spoolFamilyRequest.then(family => family?.sizes[product.id] ? woodSpoolSizeChoices(supabaseServer, family) : []),
+  ])
   const initialSku = selectInitialSku(orderedSkus, typeof query?.sku === 'string' ? query.sku : '')
   const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus) : null
   const catalogueOnly = fabricProduct?.fabric.catalogueOnly
-  const family = slug === FINE_SILK_COLLECTION ? await readFineSilkFamily(supabaseServer) : null
-  const colours = family?.colours[product.id] ? await fineSilkColourChoices(supabaseServer, family) : []
   const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug)
-  const spoolFamily = slug === WOOD_SPOOL_SPLIT.collection ? await readWoodSpoolFamily(supabaseServer) : null
   const spoolSize = spoolFamily?.sizes[product.id]
-  const spoolSizes = spoolSize ? await woodSpoolSizeChoices(supabaseServer, spoolFamily) : []
   const group = colours.length ? {
     id: family.id,
     name: family.name,
@@ -229,8 +234,6 @@ export default async function ProductPage({ params, searchParams }) {
       .map(size => variantUrl(`${SITE_ORIGIN}${size.path}`, { id: size.firstSkuId })),
   } : null
 
-  const related = await getRelatedProducts(product)
-
   // Product Structured Data (JSON-LD)
   const selectedPrice = initialSku ? Number(initialSku.price_gbp) : 0
   const hasPrice = selectedPrice > 0
@@ -239,8 +242,6 @@ export default async function ProductPage({ params, searchParams }) {
 
   // Identifier markup uses existing SKU records; do not fabricate GTINs or
   // derive new manufacturer identifiers from the page URL.
-  const settings = await getSettings()
-
   // ── 配送与退货的结构化数据 ────────────────────────────────────────────────
   // 运费取后台 settings 的真实值（和结账时算的是同一份数据），不是写死的。
   // 满额免邮时，一件商品是否免邮取决于整车金额，单品页面无法确定，

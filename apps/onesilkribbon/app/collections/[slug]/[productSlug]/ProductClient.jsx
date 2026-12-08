@@ -2,6 +2,7 @@
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import NextImage from 'next/image'
 import FullResolutionImageLink from '@/components/FullResolutionImageLink'
 import { useRouter } from 'next/navigation'
@@ -12,6 +13,8 @@ import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { productOptionGroups, selectionIsComplete, selectedOptionRows } from '@/lib/product-selection'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
 import { trackProductEvent } from '@/lib/storefront-analytics'
+
+export const FabricProductClient = dynamic(() => import('@/components/fabric/FabricProductClient'))
 
 const EMPTY_LIST = []
 

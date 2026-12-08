@@ -3,10 +3,11 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import dynamic from 'next/dynamic'
 import { COLLECTION_META } from '@/lib/collection-content'
 import { RIBBON_HOUSES, RIBBON_HOUSE_SLUGS } from '@/lib/storefront-nav'
 import { formatGBP } from '@/lib/pricing'
-import FabricCollectionClient from '@/components/fabric/FabricCollectionClient'
+const FabricCollectionClient = dynamic(() => import('@/components/fabric/FabricCollectionClient'))
 
 function safe(value) {
   if (value === null || value === undefined) return ''
@@ -19,7 +20,10 @@ function safeNum(value) {
   return Number.isNaN(number) ? 0 : number
 }
 
-export default function CollectionClient({ initialProducts, slug: initialSlug, initialHeroImage = null, relatedArticle = null }) {
+export default function CollectionClient({
+  initialProducts, slug: initialSlug, initialHeroImage = null, relatedArticle = null,
+  fabricFilterOptions, initialFabricFilters,
+}) {
   const slug = initialSlug || ''
   const products = initialProducts || []
   const [sort, setSort] = useState('default')
@@ -65,7 +69,8 @@ export default function CollectionClient({ initialProducts, slug: initialSlug, i
       <div className="coll-body">
         {slug === 'silk-fabric' ? (
           <>
-            <FabricCollectionClient products={products} />
+            <FabricCollectionClient key={JSON.stringify(initialFabricFilters)} products={products}
+              initialOptions={fabricFilterOptions} initialFilters={initialFabricFilters} />
             {products.length > 0 && <CollectionGuide meta={meta} relatedArticle={relatedArticle} slug={slug} />}
           </>
         ) : (
@@ -102,12 +107,12 @@ export default function CollectionClient({ initialProducts, slug: initialSlug, i
         ) : (
           <div className="coll-grid">
             {sorted.map(product => {
-              const image = Array.isArray(product.images) ? product.images[0] : null
+              const image = product.image
               const price = safeNum(product.lowestPrice)
               const name = safe(product.name)
               const productSlug = safe(product.slug)
               return (
-                <Link key={safe(product.id)} href={`/collections/${safe(product.collection)}/${productSlug}`} className="coll-card">
+                <Link key={safe(product.id)} href={`/collections/${slug}/${productSlug}`} className="coll-card">
                   <div className="coll-card-media">
                     {image ? (
                       <Image

@@ -1,11 +1,12 @@
 import { cache } from 'react'
+import { unstable_cache } from 'next/cache'
 import { storefrontProduct } from '@/lib/storefront-copy'
 import { safeJsonLd } from '@/lib/safe-json-ld'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { notFound } from 'next/navigation'
 import CollectionClient from './CollectionClient'
 import { COLLECTION_META } from '@/lib/collection-content'
-import { FABRIC_COLLECTION, fabricCollectionCard } from '@/lib/fabric'
+import { FABRIC_COLLECTION, buildFabricFilters, fabricCollectionCard, parseFabricFilters } from '@/lib/fabric'
 
 export const revalidate = 60
 
@@ -28,7 +29,7 @@ const getActiveProducts = cache(async (slug) => {
     .from('products')
     .select(slug === FABRIC_COLLECTION
       ? 'id, name, slug, first_image:images->>0, collection, specifications, attribute_config'
-      : 'id, name, slug, images, collection, description, specifications, is_featured')
+      : 'id, name, slug, first_image:images->>0, is_featured')
     .eq('collection', slug)
     .eq('is_active', true)
     .order('sort_order', { ascending: true, nullsFirst: false })
@@ -37,7 +38,7 @@ const getActiveProducts = cache(async (slug) => {
   return (data || []).map(storefrontProduct)
 })
 
-const firstProductImage = product => product?.first_image || (Array.isArray(product?.images) ? product.images[0] : null)
+const firstProductImage = product => product?.first_image || null
 
 export async function generateMetadata({ params }) {
   const { slug } = await params
@@ -47,8 +48,10 @@ export async function generateMetadata({ params }) {
   // 系列还没上架商品时先别让它进索引（比如 patterned-ribbons 是特意留空等新品的）。
   // follow 保持开启，页面上的导航链接权重照常传递；上架第一个商品后会自动恢复收录，
   // 不需要回来改代码。
-  const [products, heroImage] = await Promise.all([getActiveProducts(slug), getHeroImage(slug)])
-  const socialImage = heroImage || firstProductImage(products[0])
+  const [products, socialImage] = slug === FABRIC_COLLECTION
+    ? await getFabricCollection().then(({ products, hero }) => [products, hero])
+    : await Promise.all([getActiveProducts(slug), getHeroImage(slug)])
+      .then(([products, hero]) => [products, hero || firstProductImage(products[0])])
   // 根布局的 title.template 会自动拼上 "| One Silk Ribbon"，<title> 用短标题；
   // openGraph/twitter 不走 template，单独给带完整品牌的版本
   const title = meta.seoTitle || meta.name
@@ -77,70 +80,81 @@ export async function generateMetadata({ params }) {
   }
 }
 
-export default async function CollectionPage({ params }) {
+async function readCollectionCards(slug) {
+  const rawProducts = await getActiveProducts(slug)
+  const fabric = slug === FABRIC_COLLECTION
+  const fallbackImage = firstProductImage(rawProducts[0])
+  if (!rawProducts.length) return { products: [], fallbackImage }
+
+  const productIds = rawProducts.map(product => product.id)
+  const skusByProduct = new Map()
+  const pageSize = 500
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabaseServer
+      .from('product_skus')
+      .select(fabric ? 'product_id, price_gbp, colour_hex, colour, attributes' : 'product_id, id, price_gbp')
+      .in('product_id', productIds)
+      .eq('is_active', true)
+      .order('price_gbp', { ascending: true })
+      .order('id')
+      .range(offset, offset + pageSize - 1)
+    if (error) throw new Error('Unable to load collection prices. Please try again.')
+    for (const sku of data || []) {
+      if (!skusByProduct.has(sku.product_id)) skusByProduct.set(sku.product_id, [])
+      const group = skusByProduct.get(sku.product_id)
+      if (fabric || group.length === 0) group.push(sku)
+    }
+    if ((data || []).length < pageSize) break
+  }
+
+  if (fabric) {
+    const products = rawProducts.map(product => fabricCollectionCard({
+      ...product, images: firstProductImage(product) ? [firstProductImage(product)] : [],
+    }, skusByProduct.get(product.id) || []))
+    return { products, fallbackImage }
+  }
+
+  // Keep the catalogue order within each group, including older unmarked products.
+  const products = rawProducts.toSorted((a, b) => Number(b.is_featured === true) - Number(a.is_featured === true))
+    .map(({ id, name, slug: productSlug, first_image }) => ({
+      id, name, slug: productSlug, image: first_image || null,
+      lowestPrice: parseFloat(skusByProduct.get(id)?.[0]?.price_gbp || 0),
+      firstSku: skusByProduct.get(id)?.[0] || null,
+    }))
+  return { products, fallbackImage }
+}
+
+async function readCollection(slug) {
+  const journalSlug = COLLECTION_META[slug].journalSlug
+  const [heroImage, { data: relatedArticle }, { products, fallbackImage }] = await Promise.all([
+    getHeroImage(slug),
+    journalSlug
+      ? supabaseServer.from('journal_posts').select('slug, title').eq('slug', journalSlug).eq('is_published', true).maybeSingle()
+      : { data: null },
+    readCollectionCards(slug),
+  ])
+  return { hero: heroImage || fallbackImage, relatedArticle, products }
+}
+
+// Share the same catalogue snapshot across fabric filter URLs.
+const getFabricCollection = cache(unstable_cache(async () => {
+  const collection = await readCollection(FABRIC_COLLECTION)
+  return { ...collection, filterOptions: buildFabricFilters(collection.products) }
+}, ['fabric-collection-cards'], { revalidate: 60 }))
+
+export default async function CollectionPage({ params, searchParams }) {
   const { slug } = await params
   const meta = COLLECTION_META[slug]
   // 系列 slug 不在这 6 个已知系列里——之前这里不管 meta 存不存在都照样往下渲染，
   // 只是显示成一个空的、用 slug 当标题的页面，HTTP 状态码还是 200，不是真的 404
   if (!meta) notFound()
 
-  const [heroImage, { data: relatedArticle }, rawProducts] = await Promise.all([
-    getHeroImage(slug),
-    meta.journalSlug
-      ? supabaseServer.from('journal_posts').select('slug, title').eq('slug', meta.journalSlug).eq('is_published', true).maybeSingle()
-      : { data: null },
-    getActiveProducts(slug),
-  ])
-  const hero = heroImage || firstProductImage(rawProducts[0])
   const isFabric = slug === FABRIC_COLLECTION
-
-  // Fetch SKU prices server-side to avoid N+1 on client
-  // Keep the catalogue order within each group, including older unmarked products.
-  let products = isFabric ? rawProducts : rawProducts.toSorted(
-    (a, b) => Number(b.is_featured === true) - Number(a.is_featured === true),
-  )
-  if (products.length > 0) {
-    const productIds = products.map(p => p.id)
-    const skuQuery = () => supabaseServer
-      .from('product_skus')
-      .select(isFabric
-        ? 'product_id, price_gbp, colour_hex, colour, attributes'
-        : 'product_id, price_gbp, colour_hex, colour, attributes, id, stock_qty, images')
-      .in('product_id', productIds)
-      .eq('is_active', true)
-      .order('price_gbp', { ascending: true })
-    const allSkus = []
-    const pageSize = 500
-    for (let offset = 0; ; offset += pageSize) {
-      const query = skuQuery()
-      const { data, error } = await (isFabric
-        ? query.order('id').range(offset, offset + pageSize - 1)
-        : query)
-      if (error) throw new Error('Unable to load collection prices. Please try again.')
-      allSkus.push(...(data || []))
-      if (!isFabric || (data || []).length < pageSize) break
-    }
-
-    const skuMap = {}
-    const skusByProduct = {}
-    if (allSkus) {
-      allSkus.forEach(s => {
-        if (!skuMap[s.product_id]) skuMap[s.product_id] = s
-        if (!skusByProduct[s.product_id]) skusByProduct[s.product_id] = []
-        skusByProduct[s.product_id].push(s)
-      })
-    }
-
-    products = isFabric
-      ? products.map(product => fabricCollectionCard({
-        ...product, images: product.first_image ? [product.first_image] : [],
-      }, skusByProduct[product.id] || []))
-      : products.map(({ attribute_config, ...p }) => ({
-        ...p,
-        lowestPrice: parseFloat(skuMap[p.id]?.price_gbp || 0),
-        firstSku: skuMap[p.id] || null,
-      }))
-  }
+  const [{ hero, relatedArticle, products, filterOptions }, query] = await Promise.all([
+    isFabric ? getFabricCollection() : readCollection(slug),
+    isFabric ? searchParams : undefined,
+  ])
+  const initialFilters = isFabric ? parseFabricFilters(query, filterOptions) : undefined
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -177,7 +191,8 @@ export default async function CollectionPage({ params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
-      <CollectionClient initialProducts={products || []} slug={slug} initialHeroImage={hero} relatedArticle={relatedArticle} />
+      <CollectionClient initialProducts={products || []} slug={slug} initialHeroImage={hero} relatedArticle={relatedArticle}
+        fabricFilterOptions={filterOptions} initialFabricFilters={initialFilters} />
     </>
   )
 }

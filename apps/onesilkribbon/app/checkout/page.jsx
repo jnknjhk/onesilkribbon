@@ -286,60 +286,41 @@ function CheckoutContent() {
     return { body: JSON.stringify({ ...data, requestKey: attempt.requestKey }), attempt }
   }
 
-  const handlePayPalPayment = async () => {
-    setLoading(true); setStockError(''); setPaymentRequestError('')
+  const handlePayment = async () => {
+    const isStripe = paymentMethod === 'stripe'
+    const endpoint = isStripe ? '/api/stripe/create-checkout-session' : '/api/paypal/create-order'
+    setLoading(true)
+    setStockError('')
+    setPaymentRequestError('')
     try {
-      const headers = { 'Content-Type':'application/json' }
+      const headers = { 'Content-Type': 'application/json' }
       const { body, attempt } = await preparePaymentRequest()
       if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`
-      const res = await fetch('/api/paypal/create-order', { method:'POST', headers, body })
+      const res = await fetch(endpoint, { method: 'POST', headers, body })
       if (res.status === 400 || res.status === 409) {
         const data = await res.json()
-        if (handlePricingConflict(data)) { setLoading(false); return }
-        if (res.status === 400 || data.code?.startsWith('checkout_')) setPaymentRequestError(data.error)
-        else setStockError(data.error || 'Some items are no longer available.')
+        if (!handlePricingConflict(data)) {
+          if (res.status === 400 || data.code?.startsWith('checkout_')) setPaymentRequestError(data.error)
+          else setStockError(data.error || 'Some items are no longer available.')
+        }
         setLoading(false)
         return
       }
       if (!res.ok) throw new Error('Checkout unavailable')
-      const { approvalUrl, checkoutToken } = await res.json()
-      if (approvalUrl) {
-        try { saveCheckoutDraft(form) } catch {}
-        try { sessionStorage.setItem('osr-checkout-basket', JSON.stringify({ items, attempt, token: checkoutToken || new URL(approvalUrl).searchParams.get('token') })) } catch {}
-        window.location.href = approvalUrl
-      }
-      else throw new Error('Checkout link unavailable')
-    } catch {
-      setPaymentRequestError('We could not open PayPal checkout. Please try again or contact us.')
-      setLoading(false)
-    }
-  }
 
-  const handleStripePayment = async () => {
-    setLoading(true); setStockError(''); setPaymentRequestError('')
-    try {
-      const headers = { 'Content-Type':'application/json' }
-      const { body, attempt } = await preparePaymentRequest()
-      if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`
-      const res = await fetch('/api/stripe/create-checkout-session', { method:'POST', headers, body })
-      if (res.status === 400 || res.status === 409) {
-        const data = await res.json()
-        if (handlePricingConflict(data)) { setLoading(false); return }
-        if (res.status === 400 || data.code?.startsWith('checkout_')) setPaymentRequestError(data.error)
-        else setStockError(data.error || 'Some items are no longer available.')
-        setLoading(false)
-        return
-      }
-      if (!res.ok) throw new Error('Checkout unavailable')
-      const { url, sessionId } = await res.json()
-      if (url) {
-        try { saveCheckoutDraft(form) } catch {}
-        try { sessionStorage.setItem('osr-checkout-basket', JSON.stringify({ items, attempt, sessionId: sessionId || new URL(url).pathname.split('/').pop() })) } catch {}
-        window.location.href = url
-      }
-      else throw new Error('Checkout link unavailable')
+      const data = await res.json()
+      const url = isStripe ? data.url : data.approvalUrl
+      if (!url) throw new Error('Checkout link unavailable')
+      try { saveCheckoutDraft(form) } catch {}
+      try {
+        const reference = isStripe
+          ? { sessionId: data.sessionId || new URL(url).pathname.split('/').pop() }
+          : { token: data.checkoutToken || new URL(url).searchParams.get('token') }
+        sessionStorage.setItem('osr-checkout-basket', JSON.stringify({ items, attempt, ...reference }))
+      } catch {}
+      window.location.href = url
     } catch {
-      setPaymentRequestError('We could not open card checkout. Please try again or contact us.')
+      setPaymentRequestError(`We could not open ${isStripe ? 'card' : 'PayPal'} checkout. Please try again or contact us.`)
       setLoading(false)
     }
   }
@@ -348,7 +329,7 @@ function CheckoutContent() {
     // loading 是异步 state，快速双击可能在重渲染前进入两次；用 ref 同步挡住第二次提交。
     if (submittingRef.current || loading || !shippingSettings || !validate()) return
     submittingRef.current = true
-    const request = paymentMethod === 'stripe' ? handleStripePayment() : handlePayPalPayment()
+    const request = handlePayment()
     Promise.resolve(request).finally(() => { submittingRef.current = false })
   }
 

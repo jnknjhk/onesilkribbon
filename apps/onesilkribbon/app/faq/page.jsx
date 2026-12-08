@@ -19,7 +19,7 @@ export default async function FAQPage() {
 
   const map = Object.fromEntries((settings || []).map(r => [r.key, r.value]))
   const shippingRate  = parseFloat(map.shipping_rate || '3.95').toFixed(2)
-  const freeThreshold = parseFloat(map.free_shipping_threshold || '45').toFixed(0)
+  const freeThreshold = parseFloat(map.free_shipping_threshold || '45').toFixed(2)
   const freeEnabled   = map.free_shipping_enabled !== 'false'
 
   // FAQPage 结构化数据。这一页有 13 组真实问答，却一直没有标记——

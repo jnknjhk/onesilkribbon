@@ -11,7 +11,7 @@ const fabric = new Function('storefrontCopy', `${source};return {
   FABRIC_COLLECTION,FABRIC_WEIGHT_GROUPS,FABRIC_TYPE_OPTIONS,FABRIC_TYPE_UNCERTAIN,FABRIC_COLOUR_NAMES,
   FABRIC_TYPE_GROUPS,fabricTypeGroup,
   fabricView,fabricCollectionCard,fabricQuantityError,fabricQuantityLimit,
-  fabricSkuDescription,fabricFilterSlug,buildFabricFilters,filterFabricProducts,fabricDraftTemplate,
+  fabricSkuDescription,fabricFilterSlug,buildFabricFilters,filterFabricProducts,parseFabricFilters,fabricDraftTemplate,
   fabricSpecRows,fabricType,fabricWeight,fabricWidth,fabricUses,fabricMaxCutM,parseFabricMaxCut,
   fabricMomme,parseFabricMomme,fabricWeightGroup,fabricPublishErrors,normalizeFabricDraftSkus,
   orderFabricSkus,canonicalFabricType,fabricTypeDisplay,fabricTypeFilterIds,normalizeFabricSpecifications,
@@ -369,6 +369,9 @@ test('old fabric type links open the whole family and new links use the family i
   )
 
   const options = fabric.buildFabricFilters(products)
+  const parsed = { type: 'georgette', use: '', weight: '', width: '', colour: '' }
+  assert.deepEqual(fabric.parseFabricFilters({ type: ['double-georgette', 'chiffon'], width: 'bogus' }, options), parsed)
+  assert.deepEqual(fabric.parseFabricFilters(new URLSearchParams('type=double-georgette&type=chiffon&width=bogus'), options), parsed)
   const georgette = options.types.find(item => item.id === 'georgette')
   assert.equal(georgette.label, 'Georgette')
   assert.equal(georgette.count, 3)

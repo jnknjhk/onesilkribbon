@@ -5,11 +5,9 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { useEffect, useMemo, useState } from 'react'
 import { formatGBP } from '@/lib/pricing'
-import { buildFabricFilters, filterFabricProducts } from '@/lib/fabric'
+import { buildFabricFilters, EMPTY_FABRIC_FILTERS, filterFabricProducts, parseFabricFilters } from '@/lib/fabric'
 import Reveal from '@/components/home/Reveal'
 import { fabricTypePages } from '@/lib/fabric-seo'
-
-const EMPTY = { type: '', use: '', weight: '', width: '', colour: '' }
 
 const productHref = slug => `/collections/silk-fabric/${slug}`
 const filterHref = (key, value) => `/collections/silk-fabric?${key}=${encodeURIComponent(value)}#fabric-library`
@@ -19,43 +17,17 @@ function FabricMedia({ src, alt, sizes, className = '' }) {
   return <Image src={src} alt={alt} fill sizes={sizes} className={className} style={{ objectFit: 'cover' }} />
 }
 
-export default function FabricCollectionClient({ products = [] }) {
+export default function FabricCollectionClient({ products = [], initialOptions, initialFilters }) {
   const fabricProducts = useMemo(() => (products || []).filter(product => product.fabric), [products])
-  const options = useMemo(() => buildFabricFilters(fabricProducts), [fabricProducts])
-  const aliases = useMemo(() => {
-    const map = { type: new Map(), use: new Map(), weight: new Map(), colour: new Map() }
-    for (const item of options.types) {
-      for (const id of item.legacyIds || []) map.type.set(id, item.id)
-    }
-    for (const item of options.colours) {
-      for (const id of item.legacyIds || []) map.colour.set(id, item.id)
-    }
-    return map
-  }, [options])
-  const valid = useMemo(() => ({
-    type: new Set([...options.types.map(item => item.id), ...aliases.type.keys()]),
-    use: new Set(options.uses.map(item => item.id)),
-    weight: new Set(options.weights.map(item => item.id)),
-    width: new Set(options.widths.map(item => item.id)),
-    colour: new Set([...options.colours.map(item => item.id), ...aliases.colour.keys()]),
-  }), [options, aliases])
-  const [filters, setFilters] = useState(EMPTY)
+  const options = useMemo(() => initialOptions ?? buildFabricFilters(fabricProducts), [initialOptions, fabricProducts])
+  const [filters, setFilters] = useState(initialFilters ?? EMPTY_FABRIC_FILTERS)
 
   useEffect(() => {
-    const read = () => {
-      const params = new URLSearchParams(window.location.search)
-      const next = { ...EMPTY }
-      for (const key of Object.keys(EMPTY)) {
-        let value = params.get(key) || ''
-        if (value && aliases[key]?.has(value)) value = aliases[key].get(value)
-        if (value && valid[key].has(value)) next[key] = value
-      }
-      setFilters(next)
-    }
-    read()
+    const read = () => setFilters(parseFabricFilters(new URLSearchParams(window.location.search), options))
+    if (!initialFilters) read()
     window.addEventListener('popstate', read)
     return () => window.removeEventListener('popstate', read)
-  }, [valid, aliases])
+  }, [initialFilters, options])
 
   const filtered = useMemo(() => filterFabricProducts(fabricProducts, filters), [fabricProducts, filters])
 
@@ -67,10 +39,10 @@ export default function FabricCollectionClient({ products = [] }) {
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}`)
   }
 
-  const clear = () => update({ ...EMPTY })
+  const clear = () => update(EMPTY_FABRIC_FILTERS)
 
   const choose = (key, value) => {
-    update({ ...EMPTY, [key]: value })
+    update({ ...EMPTY_FABRIC_FILTERS, [key]: value })
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     window.requestAnimationFrame(() => {
       document.getElementById('fabric-library')?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })

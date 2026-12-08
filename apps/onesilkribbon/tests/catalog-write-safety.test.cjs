@@ -216,7 +216,7 @@ test('a 500-SKU batch is one transaction and each row is reported', async () => 
   assert.equal(count, 1)
 })
 
-const helpers = load('apps/onesilkribbon/admin/api/_helpers.js', {}, '({fetchAll,readSettings,dayKey})')
+const helpers = load('apps/onesilkribbon/admin/api/_helpers.js', {}, '({fetchAll,readSettings})')
 test('failed settings queries cannot be returned as empty settings', async () => {
   await assert.rejects(helpers.readSettings(database(() => ({ error: Error('offline') }))), /offline/)
   await assert.rejects(helpers.readSettings(database(() => ({ data: null }))), /Invalid settings/)

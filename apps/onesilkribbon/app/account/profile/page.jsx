@@ -81,7 +81,7 @@ export default function ProfilePage() {
 
         {loading ? (
           <div style={{ padding: '40px 0', textAlign: 'center' }}>
-            <div className="account-spinner" style={{ width: 20, height: 20, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
+            <div className="account-spinner" style={{ width: 20, height: 20, margin: '0 auto' }} />
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -104,7 +104,6 @@ export default function ProfilePage() {
           </div>
         )}
       </div>
-      <style dangerouslySetInnerHTML={{ __html: `@keyframes spin { to { transform: rotate(360deg) } }` }} />
     </AccountLayout>
   )
 }

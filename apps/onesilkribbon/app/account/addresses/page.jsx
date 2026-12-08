@@ -168,7 +168,7 @@ export default function AddressesPage() {
 
       {loading ? (
         <div style={{ padding: '60px 0', textAlign: 'center' }}>
-          <div className="account-spinner" style={{ width: 20, height: 20, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
+          <div className="account-spinner" style={{ width: 20, height: 20, margin: '0 auto' }} />
         </div>
       ) : !error && addresses.length === 0 && mode !== 'add' ? (
         <div style={{ background: '#fff', border: '1px solid var(--sand)', padding: '48px 24px', textAlign: 'center' }}>
@@ -221,7 +221,6 @@ export default function AddressesPage() {
           ))}
         </div>
       )}
-      <style dangerouslySetInnerHTML={{ __html: `@keyframes spin { to { transform: rotate(360deg) } }` }} />
     </AccountLayout>
   )
 }

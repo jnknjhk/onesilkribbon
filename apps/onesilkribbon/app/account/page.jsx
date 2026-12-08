@@ -69,7 +69,7 @@ export default function AccountPage() {
 
         {loading ? (
           <div style={{ padding: '40px 24px', textAlign: 'center' }}>
-            <div className="account-spinner" style={{ width: 20, height: 20, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
+            <div className="account-spinner" style={{ width: 20, height: 20, margin: '0 auto' }} />
           </div>
         ) : recentOrders.length === 0 ? (
           <div style={{ padding: '48px 24px', textAlign: 'center' }}>
@@ -114,7 +114,6 @@ export default function AccountPage() {
       </div>
 
       <style dangerouslySetInnerHTML={{ __html: `
-        @keyframes spin { to { transform: rotate(360deg) } }
         @media (max-width: 600px) {
           .account-quick-grid { grid-template-columns: 1fr 1fr !important; }
         }

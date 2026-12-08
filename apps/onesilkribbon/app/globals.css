@@ -241,17 +241,6 @@ input, textarea, select {
   100% { background-position: -200% 0; }
 }
 
-/* ── PAGE TRANSITIONS ── */
-.page-enter {
-  opacity: 0;
-  transform: translateY(12px);
-}
-.page-enter-active {
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 0.5s, transform 0.5s;
-}
-
 /* ── TOAST NOTIFICATIONS ── */
 .toast {
   position: fixed;
@@ -311,7 +300,7 @@ input, textarea, select {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .cart-drawer, .hero-slide, .hero-anim, .hero-in { transition-duration: .01ms !important; animation: none !important; }
+  .cart-drawer { transition-duration: .01ms !important; animation: none !important; }
 }
 
 /* ═══════════════════════════════════
@@ -444,7 +433,17 @@ input, textarea, select {
 }
 .account-icon-btn:active { color: var(--ink); }
 
-.account-spinner { flex-shrink: 0; }
+.account-spinner {
+  flex-shrink: 0;
+  border: 2px solid var(--sand);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: account-spinner-spin 0.8s linear infinite;
+}
+
+@keyframes account-spinner-spin {
+  to { transform: rotate(360deg); }
+}
 
 .account-progress-line { transition: width 0.6s ease; }
 

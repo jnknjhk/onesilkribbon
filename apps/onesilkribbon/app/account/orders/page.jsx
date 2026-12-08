@@ -52,7 +52,7 @@ export default function OrdersPage() {
       <div style={{ background: '#fff', border: '1px solid var(--sand)' }}>
         {loading ? (
           <div style={{ padding: '60px 24px', textAlign: 'center' }}>
-            <div className="account-spinner" style={{ width: 22, height: 22, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
+            <div className="account-spinner" style={{ width: 22, height: 22, margin: '0 auto' }} />
           </div>
         ) : filtered.length === 0 ? (
           <div style={{ padding: '60px 24px', textAlign: 'center' }}>
@@ -105,7 +105,6 @@ export default function OrdersPage() {
       </div>
 
       <style dangerouslySetInnerHTML={{ __html: `
-        @keyframes spin { to { transform: rotate(360deg) } }
         .orders-header, .order-row { grid-template-columns: 1fr 120px 100px 80px 28px; gap: 12px; }
         @media (hover: hover) {
           .order-row:hover { background: var(--mist); }

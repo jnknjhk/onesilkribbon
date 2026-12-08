@@ -73,10 +73,6 @@
   padding: 0 clamp(22px, 4.8vw, 68px);
 }
 
-.osr-section {
-  padding: clamp(64px, 9vw, 128px) 0;
-}
-
 .osr-eyebrow {
   display: inline-flex;
   align-items: center;

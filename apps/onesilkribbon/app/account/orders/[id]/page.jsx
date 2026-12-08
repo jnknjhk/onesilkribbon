@@ -107,7 +107,7 @@ export default function OrderDetailPage() {
 
       {loading ? (
         <div style={{ padding: '80px 0', textAlign: 'center' }}>
-          <div className="account-spinner" style={{ width: 22, height: 22, border: '2px solid var(--sand)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto' }} />
+          <div className="account-spinner" style={{ width: 22, height: 22, margin: '0 auto' }} />
         </div>
       ) : error ? (
         <div role="alert" style={{ padding: '60px 0', textAlign: 'center' }}>
@@ -231,8 +231,6 @@ export default function OrderDetailPage() {
 
         </div>
       )}
-
-      <style dangerouslySetInnerHTML={{ __html: `@keyframes spin { to { transform: rotate(360deg) } }` }} />
     </AccountLayout>
   )
 }

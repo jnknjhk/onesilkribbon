@@ -8,9 +8,12 @@ export async function accountRequest(path, user, { method = 'GET', body, signal 
     method, headers, signal, credentials: 'same-origin', cache: 'no-store',
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   })
-  if (!response.ok) throw new Error(response.status === 401
-    ? 'Your session has expired. Please sign in again.'
-    : 'We could not complete this request. Please try again.')
+  if (!response.ok) {
+    const message = response.status === 401
+      ? 'Your session has expired. Please sign in again.'
+      : 'We could not complete this request. Please try again.'
+    throw Object.assign(new Error(message), { status: response.status })
+  }
   const data = await response.json()
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid account response')
   return data

@@ -115,7 +115,7 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
           <strong>Hand-torn silk crepe satin, 19 momme</strong>
           <small>
             {freeEnabled
-              ? `Complimentary shipping over ${formatGBP(freeThreshold)}`
+              ? `Free shipping on orders of ${formatGBP(freeThreshold)} or more`
               : `International shipping to ${CHECKOUT_COUNTRIES.length} destinations`}
           </small>
         </div>

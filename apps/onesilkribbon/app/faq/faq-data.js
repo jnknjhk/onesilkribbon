@@ -13,7 +13,7 @@ return [
     category: 'Orders & Delivery',
     items: [
       { q: 'How long will my order take to arrive?', a: 'We dispatch orders within 2 business days of payment being received. Orders are shipped by air from our workshop and typically arrive within 5–14 days of dispatch, depending on your destination and local customs clearance.' },
-      { q: 'Do you offer free shipping?', a: freeEnabled ? `Yes — shipping is free on all orders over £${freeThreshold}. Below that, it is £${shippingRate} per order.` : `Shipping is £${shippingRate} per order.` },
+      { q: 'Do you offer free shipping?', a: freeEnabled ? `Shipping is free on orders of £${freeThreshold} or more. Below that, it is £${shippingRate} per order.` : `Shipping is £${shippingRate} per order.` },
       { q: 'Can I track my order?', a: 'Yes. Once your order is dispatched you will receive a confirmation email with tracking information. Tracking may take a little time to become active after dispatch.' },
       { q: 'Do you ship internationally?', a: `We ship to the destinations available at checkout: ${DESTINATIONS}. This is the complete list of destinations the storefront can currently accept, and we do not currently ship to other countries. International orders may be subject to customs duties, import taxes, or VAT, which are the responsibility of the customer unless otherwise stated at checkout.` },
     ],

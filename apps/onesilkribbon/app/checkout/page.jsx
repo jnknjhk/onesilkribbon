@@ -7,7 +7,8 @@ import Image from 'next/image'
 import { useCart } from '@/lib/cart'
 import { fabricCartItemDescription } from '@/lib/fabric'
 import { useAuth } from '@osr/core/lib/auth'
-import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP, shippingSettingsFromApi } from '@/lib/pricing'
+import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP } from '@/lib/pricing'
+import { fetchShippingSettings } from '@/lib/shipping-settings-request'
 import { accountRequest } from '@/lib/account-request'
 import { mergeCheckoutAutofill } from '@/lib/checkout-autofill'
 import { hasCheckoutTrunkZero, splitCheckoutPhone } from '@/lib/checkout-phone'
@@ -100,9 +101,8 @@ function CheckoutContent() {
     const controller = new AbortController()
     let active = true
     const timeout = setTimeout(() => controller.abort(), 15000)
-    fetch('/api/settings', { signal: controller.signal, cache: 'no-store' })
-      .then(r => { if (!r.ok) throw new Error('Settings unavailable'); return r.json() })
-      .then(data => { if (!controller.signal.aborted) setShippingSettings(shippingSettingsFromApi(data)) })
+    fetchShippingSettings(controller.signal)
+      .then(settings => { if (!controller.signal.aborted) setShippingSettings(settings) })
       .catch(() => { if (active) setShippingError('We could not load delivery charges. Please refresh this page before paying.') })
       .finally(() => clearTimeout(timeout))
     return () => { active = false; clearTimeout(timeout); controller.abort() }

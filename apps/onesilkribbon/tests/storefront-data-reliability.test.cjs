@@ -168,8 +168,9 @@ test('product shipping failures return unknown rather than a false free-shipping
 function shippingHook(fetch, initialSettings = null) {
   const states = [], effects = [], timers = new Map()
   let index = 0
+  const fetchShippingSettings = compile(read('lib/shipping-settings-request.js'), { ...pricing, fetch }, 'fetchShippingSettings')
   const run = compile(read('lib/use-shipping-settings.js'), {
-    ...pricing, fetch, AbortController,
+    fetchShippingSettings, AbortController,
     useState(initial) {
       const slot = index++
       if (!(slot in states)) states[slot] = initial

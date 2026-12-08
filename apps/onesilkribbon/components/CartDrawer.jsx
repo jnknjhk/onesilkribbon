@@ -3,7 +3,8 @@ import { storefrontCopy } from '@/lib/storefront-copy'
 import React from 'react'
 import { useCart, basketItemCount, basketQuantityLimit } from '@/lib/cart'
 import { FABRIC_METRE_STEP, addFabricLengths, fabricCartItemDescription } from '@/lib/fabric'
-import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP, shippingSettingsFromApi } from '@/lib/pricing'
+import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP } from '@/lib/pricing'
+import { fetchShippingSettings } from '@/lib/shipping-settings-request'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
@@ -31,9 +32,8 @@ export function CartDrawer() {
     React.useEffect(() => {
       if (!isOpen) return
       const controller = new AbortController()
-      fetch('/api/settings', { signal: controller.signal, cache: 'no-store' })
-        .then(r => { if (!r.ok) throw new Error('Settings unavailable'); return r.json() })
-        .then(data => { if (!controller.signal.aborted) setShippingSettings(shippingSettingsFromApi(data)) })
+      fetchShippingSettings(controller.signal)
+        .then(settings => { if (!controller.signal.aborted) setShippingSettings(settings) })
         .catch(() => {})
       return () => controller.abort()
     }, [isOpen])

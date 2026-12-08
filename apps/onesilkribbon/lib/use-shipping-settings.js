@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
-import { shippingSettingsFromApi } from '@/lib/pricing'
+import { fetchShippingSettings } from '@/lib/shipping-settings-request'
 
 export function useShippingSettings(initialSettings = null) {
   const [settings, setSettings] = useState(initialSettings)
@@ -23,13 +23,9 @@ export function useShippingSettings(initialSettings = null) {
         controller.abort()
       }
     }, 10000)
-    fetch('/api/settings', { signal: controller.signal, cache: 'no-store' })
-      .then(response => {
-        if (!response.ok) throw new Error('Delivery charges unavailable')
-        return response.json()
-      })
-      .then(data => {
-        if (active && !controller.signal.aborted) setSettings(shippingSettingsFromApi(data))
+    fetchShippingSettings(controller.signal)
+      .then(settings => {
+        if (active && !controller.signal.aborted) setSettings(settings)
       })
       .catch(() => { if (active) setError(true) })
       .finally(() => clearTimeout(timeout))

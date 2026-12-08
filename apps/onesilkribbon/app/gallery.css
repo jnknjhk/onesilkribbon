@@ -1242,7 +1242,9 @@
   outline-offset: 5px;
 }
 
-.osr-door-media {
+.osr-door-media,
+.osr-mini-card-media,
+.coll-card-media {
   position: relative;
   aspect-ratio: 1 / 1;
   overflow: hidden;
@@ -1333,7 +1335,8 @@
   scroll-margin-top: var(--osr-nav-h);
 }
 
-.osr-houses-head {
+.osr-houses-head,
+.osr-cabinet-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -1368,7 +1371,8 @@
   background: var(--osr-paper-3);
 }
 
-.osr-house-media img {
+.osr-house-media img,
+.osr-mini-card-media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1415,14 +1419,6 @@
   background: var(--osr-paper);
 }
 
-.osr-cabinet-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: clamp(28px, 4vw, 48px);
-}
-
 .osr-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1433,20 +1429,6 @@
   display: grid;
   gap: 12px;
   align-content: start;
-}
-
-.osr-mini-card-media {
-  position: relative;
-  aspect-ratio: 1 / 1;
-  overflow: hidden;
-  background: var(--osr-paper-2);
-}
-
-.osr-mini-card-media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.8s ease;
 }
 
 @media (hover: hover) {
@@ -2194,13 +2176,6 @@
   display: grid;
   grid-template-rows: auto 1fr;
   gap: 12px;
-}
-
-.coll-card-media {
-  position: relative;
-  aspect-ratio: 1 / 1;
-  overflow: hidden;
-  background: var(--osr-paper-2);
 }
 
 .coll-card-media img {

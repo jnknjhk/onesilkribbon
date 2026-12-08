@@ -87,24 +87,23 @@ export function Card({ title, subtitle, actions, children, padded = true, classN
   )
 }
 
+function focusHorizontalOption(e, index, role) {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+  e.preventDefault()
+  const items = e.currentTarget.parentElement.querySelectorAll(`[role="${role}"]`)
+  if (!items.length) return
+  let next = index
+  if (e.key === 'ArrowLeft') next = (index - 1 + items.length) % items.length
+  if (e.key === 'ArrowRight') next = (index + 1) % items.length
+  if (e.key === 'Home') next = 0
+  if (e.key === 'End') next = items.length - 1
+  items[next]?.focus()
+  return next
+}
+
 // ── 页签 ─────────────────────────────────────────────────────────────────────
 // tabs: [{ key, label, count?, href? }]。有 href 时渲染成链接（能在新标签页打开、能收藏）
 export function Tabs({ tabs, value, onChange }) {
-  function onKeyDown(e, index) {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
-    e.preventDefault()
-    const items = [...e.currentTarget.parentElement.querySelectorAll('[role="tab"]')]
-    if (!items.length) return
-    let next = index
-    if (e.key === 'ArrowLeft') next = (index - 1 + items.length) % items.length
-    if (e.key === 'ArrowRight') next = (index + 1) % items.length
-    if (e.key === 'Home') next = 0
-    if (e.key === 'End') next = items.length - 1
-    items[next]?.focus()
-    const nextTab = tabs[next]
-    if (nextTab && !nextTab.href) onChange?.(nextTab.key)
-  }
-
   return (
     <div className={s.tabs} role="tablist" aria-orientation="horizontal">
       {tabs.map((t, i) => {
@@ -120,7 +119,10 @@ export function Tabs({ tabs, value, onChange }) {
           'aria-selected': active,
           tabIndex: active ? 0 : -1,
           className: cx(s.tab, active && s.tabActive),
-          onKeyDown: e => onKeyDown(e, i),
+          onKeyDown: e => {
+            const nextTab = tabs[focusHorizontalOption(e, i, 'tab')]
+            if (nextTab && !nextTab.href) onChange?.(nextTab.key)
+          },
         }
         return t.href
           ? <Link key={t.key} href={t.href} {...common}>{inner}</Link>
@@ -172,27 +174,16 @@ export function SearchInput({ value, onChange, placeholder = '搜索…', style 
 
 // 二选一 / 多选一的分段按钮（状态、开关）
 export function Segmented({ options, value, onChange }) {
-  function onKeyDown(e, index) {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
-    e.preventDefault()
-    const items = [...e.currentTarget.parentElement.querySelectorAll('[role="radio"]')]
-    if (!items.length) return
-    let next = index
-    if (e.key === 'ArrowLeft') next = (index - 1 + items.length) % items.length
-    if (e.key === 'ArrowRight') next = (index + 1) % items.length
-    if (e.key === 'Home') next = 0
-    if (e.key === 'End') next = items.length - 1
-    items[next]?.focus()
-    onChange?.(options[next].value)
-  }
-
   return (
     <div className={s.segmented} role="radiogroup" aria-orientation="horizontal">
       {options.map((o, i) => (
         <button key={String(o.value)} type="button" role="radio" aria-checked={o.value === value}
           tabIndex={o.value === value ? 0 : -1}
           className={cx(s.segBtn, o.value === value && s.segBtnActive)}
-          onKeyDown={e => onKeyDown(e, i)}
+          onKeyDown={e => {
+            const next = focusHorizontalOption(e, i, 'radio')
+            if (next !== undefined) onChange?.(options[next].value)
+          }}
           onClick={() => onChange?.(o.value)}>
           {o.label}
         </button>

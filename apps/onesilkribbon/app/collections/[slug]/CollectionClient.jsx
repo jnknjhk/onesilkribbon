@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import dynamic from 'next/dynamic'
-import { COLLECTION_META } from '@/lib/collection-content'
+import { COLLECTION_META } from '@/lib/collections'
 import { RIBBON_HOUSES, RIBBON_HOUSE_SLUGS } from '@/lib/storefront-nav'
 import { formatGBP } from '@/lib/pricing'
 const FabricCollectionClient = dynamic(() => import('@/components/fabric/FabricCollectionClient'))

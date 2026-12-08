@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createSupabaseBrowserClient } from '@osr/core/lib/supabase-browser'
 import { useBodyScrollLock } from '../../lib/use-body-scroll-lock'
+import { loopTabFocus } from '../../lib/loop-tab-focus'
 import { AdminConfigProvider } from '../config'
 import { Icon, ToastProvider, Button, cx, styles as s } from '../ui'
 import { AdminCountsProvider, useAdminCounts, clearAdminCountsCache } from './AdminCounts'
@@ -64,17 +65,7 @@ function ShellBody({ config, children }) {
       if (e.key !== 'Tab') return
       const items = focusables()
       if (!items.length) { e.preventDefault(); nav?.focus(); return }
-      const first = items[0]
-      const last = items[items.length - 1]
-      const active = document.activeElement
-      if (!nav?.contains(active)) {
-        e.preventDefault()
-        ;(e.shiftKey ? last : first).focus()
-      } else if (e.shiftKey && active === first) {
-        e.preventDefault(); last.focus()
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault(); first.focus()
-      }
+      loopTabFocus(e, items, document.activeElement, active => nav?.contains(active))
     }
     document.addEventListener('keydown', onKey)
     return () => {

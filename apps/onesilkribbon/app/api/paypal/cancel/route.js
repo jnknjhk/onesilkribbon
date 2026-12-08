@@ -1,25 +1,11 @@
-import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
-import { verifyCancelProof } from '@/lib/payment-proof'
+import { checkoutCancelOrder, checkoutCancelRedirect } from '@/lib/checkout-cancel-response'
 import { getPayPalOrder, recoverPayPal } from '@/lib/paypal-payment'
-
-const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://onesilkribbon.com').replace(/\/$/, '')
-
-function redirect(code) {
-  const response = NextResponse.redirect(`${SITE}/checkout?payment_error=${code}`)
-  response.headers.set('Referrer-Policy', 'no-referrer')
-  response.headers.set('Cache-Control', 'no-store')
-  return response
-}
 
 // PayPal 的 cancel_url。先查 PayPal，确认没有已完成的收款，再释放本地预占。
 export async function GET(req) {
-  const { searchParams } = new URL(req.url)
-  const order = searchParams.get('order')
-  const proof = searchParams.get('proof')
-  if (!order || order.length > 100 || !verifyCancelProof(proof, order)) {
-    return redirect('cancel_failed')
-  }
+  const order = checkoutCancelOrder(req)
+  if (!order) return checkoutCancelRedirect('cancel_failed')
 
   try {
     const { data: session, error } = await supabaseAdmin.from('paypal_sessions')
@@ -39,7 +25,7 @@ export async function GET(req) {
       if (captured) {
         // 客户其实已经付了款：先把本地订单补记完成，再告诉他不要重复支付。
         try { await recoverPayPal(order, session.paypal_order_id, { capture: false }) } catch {}
-        return redirect('already_paid')
+        return checkoutCancelRedirect('already_paid')
       }
     }
 
@@ -48,11 +34,11 @@ export async function GET(req) {
       p_reason: 'PayPal 付款已取消',
     })
     if (releaseError) {
-      if (/payment evidence/i.test(releaseError.message || '')) return redirect('already_paid')
+      if (/payment evidence/i.test(releaseError.message || '')) return checkoutCancelRedirect('already_paid')
       throw releaseError
     }
-    return redirect('cancelled')
+    return checkoutCancelRedirect('cancelled')
   } catch {
-    return redirect('cancel_failed')
+    return checkoutCancelRedirect('cancel_failed')
   }
 }

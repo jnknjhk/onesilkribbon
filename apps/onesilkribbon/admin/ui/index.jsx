@@ -4,6 +4,7 @@
 import { createContext, forwardRef, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useBodyScrollLock } from '../../lib/use-body-scroll-lock'
+import { loopTabFocus } from '../../lib/loop-tab-focus'
 import s from './admin.module.css'
 import { Icon } from './icons'
 
@@ -52,6 +53,18 @@ export function Badge({ tone = 'neutral', children, icon }) {
 }
 
 // ── 页面头 ───────────────────────────────────────────────────────────────────
+export function SaveBar({ error, dirty, saving, disabled = !dirty, cleanMessage = '没有未保存的修改', onSave, children = '保存' }) {
+  return (
+    <div className={s.saveBar}>
+      <span className={s.saveBarMsg}>
+        {error ? <span className={s.textDanger}>{error}</span> : dirty ? <><span className={s.dirtyDot} />有修改还没保存</> : cleanMessage}
+      </span>
+      <span style={{ flex: 1 }} />
+      <Button variant="primary" icon="check" loading={saving} disabled={disabled} onClick={onSave}>{children}</Button>
+    </div>
+  )
+}
+
 export function PageHeader({ title, subtitle, back, actions }) {
   return (
     <div className={s.pageHeader}>
@@ -242,17 +255,7 @@ export function Modal({ open, title, onClose, children, footer, width = 480 }) {
       if (e.key !== 'Tab') return
       const items = focusable()
       if (!items.length) { e.preventDefault(); modal.focus(); return }
-      const first = items[0]
-      const last = items[items.length - 1]
-      const active = document.activeElement
-      if (!modal.contains(active) || active === modal) {
-        e.preventDefault()
-        ;(e.shiftKey ? last : first).focus()
-      } else if (e.shiftKey && active === first) {
-        e.preventDefault(); last.focus()
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault(); first.focus()
-      }
+      loopTabFocus(e, items, document.activeElement, active => active !== modal && modal.contains(active))
     }
     document.addEventListener('keydown', onKey)
     return () => {

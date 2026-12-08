@@ -1,14 +1,10 @@
+const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
 const { storefrontCopy } = require('../lib/storefront-copy.js')
+const { readShippingSettings } = require('../lib/read-shipping-settings.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
 
-function load(file, bindings, names) {
-  const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
-    .replace(/^import .*$/gm, '').replace(/export /g, '')
-  return new Function(...Object.keys(bindings), source + `;return {${names}}`)(...Object.values(bindings))
-}
+const load = (file, bindings, names) => loadPaymentModule(file, bindings, `{${names}}`)
 const { skuAttributes } = load('lib/product-variants.js', {}, 'skuAttributes')
 const money = load('lib/pricing.js', {}, 'gbpToPence,penceToGBP,calculateTotals,cartSubtotalPence,couponDiscountPence,SHIPPING_RATE,FREE_SHIPPING_THRESHOLD')
 const fabric = load('lib/fabric.js', { storefrontCopy }, 'FABRIC_COLLECTION,addFabricLengths,fabricQuantityError,fabricSkuDescription,isFabricLength')
@@ -25,7 +21,7 @@ function pricingMock(overrides = {}) {
     const query = { select() { return query }, eq() { return query }, in: async () => result(), single: async () => result() }
     return query
   } }
-  return load('lib/order-pricing.js', { ...money, supabaseAdmin, skuAttributes, ...fabric, storefrontCopy }, 'computeAuthoritativeOrder').computeAuthoritativeOrder
+  return load('lib/order-pricing.js', { ...money, supabaseAdmin, skuAttributes, ...fabric, storefrontCopy, readShippingSettings }, 'computeAuthoritativeOrder').computeAuthoritativeOrder
 }
 test('currency rounds decimal ties away from zero and sums exact decimals', () => {
   assert.equal(money.gbpToPence('1.005'), 101)
@@ -212,7 +208,7 @@ test('both checkout providers return a quote without reserving stock when the di
   for (const file of ['app/api/paypal/create-order/route.js','app/api/stripe/create-checkout-session/route.js']) {
     let prepared = 0
     const { POST } = load(file, {
-      claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
+      claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardUnusedCheckoutClaim: async () => {},
       newOrderNumber: () => 'quote-test',
       checkoutForm: form => form,
       refreshCheckoutReservations: async () => {},

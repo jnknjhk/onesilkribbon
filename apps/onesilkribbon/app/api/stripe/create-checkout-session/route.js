@@ -1,7 +1,6 @@
 import Stripe from 'stripe'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { gbpToPence } from '@/lib/pricing'
-import { computeAuthoritativeOrder, checkoutPriceChange, checkoutPricingFailure } from '@/lib/order-pricing'
 import { getAuthUser } from '@osr/core/lib/get-auth-user'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { saveCheckoutDetailsToAccount } from '@/lib/user-records'
@@ -9,20 +8,8 @@ import { newOrderNumber, orderRecord } from '@/lib/payment-orders'
 import { checkoutForm } from '@/lib/checkout-form'
 import { createCancelProof } from '@/lib/payment-proof'
 import { releaseFailedStripeCreation, refreshCheckoutReservations, prepareStripeOrder, beginStripeCreation, recoverStripeCheckout } from '@/lib/stripe-reservations'
-import { claimCheckout, saveCheckoutReply, discardCheckoutClaim, assertCheckoutClaim } from '@/lib/checkout-requests'
-
-const inProgress = () => Response.json({
-  code: 'checkout_in_progress',
-  error: 'This checkout is still being processed. Wait a moment and retry the same payment method.',
-}, { status: 409 })
-const alreadyCompleted = () => Response.json({
-  code: 'checkout_already_completed',
-  error: 'This checkout is already complete. Check your order confirmation before paying again.',
-}, { status: 409 })
-const checkoutRestarted = () => Response.json({
-  code: 'checkout_restarted',
-  error: 'This checkout was restarted in another tab or request. Refresh the page and try again.',
-}, { status: 409 })
+import { claimCheckout, saveCheckoutReply, discardUnusedCheckoutClaim, assertCheckoutClaim, priceCheckout } from '@/lib/checkout-requests'
+import { checkoutInProgress, checkoutAlreadyCompleted, checkoutRestarted, invalidCheckoutDetails, checkoutStockChanged } from '@/lib/checkout-conflicts'
 
 export async function POST(req) {
   let orderNumber, stripe, session
@@ -51,8 +38,8 @@ export async function POST(req) {
         await saveCheckoutDetailsToAccount({ userId, form })
         return Response.json(reply)
       }
-      if (['paid', 'shipped', 'delivered', 'refunded'].includes(outcome.status)) return alreadyCompleted()
-      if (outcome.status !== 'restart') return inProgress()
+      if (['paid', 'shipped', 'delivered', 'refunded'].includes(outcome.status)) return checkoutAlreadyCompleted()
+      if (outcome.status !== 'restart') return checkoutInProgress()
       orderNumber = newOrderNumber()
       claim = await claimCheckout({ provider: 'stripe', requestKey, form, items, coupon, reviewedTotals, userId, orderNumber })
       if (claim.response) return claim.response
@@ -60,13 +47,8 @@ export async function POST(req) {
       recovering = false
     }
 
-    const priced = await computeAuthoritativeOrder({ items, couponCode: coupon?.code })
-    if (!priced.ok) return checkoutPricingFailure(priced)
-    const { lineItems, totals } = priced
-    if (reviewedTotals !== undefined) {
-      const change = checkoutPriceChange(reviewedTotals, priced)
-      if (change) return change
-    }
+    const { response, lineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals })
+    if (response) return response
     // Never prepare after losing the claim (another tab/retry may own it now).
     if (!await assertCheckoutClaim(claimKey, orderNumber)) return checkoutRestarted()
     // The order, every item, and its recovery snapshot commit BEFORE a payable URL exists.
@@ -114,18 +96,15 @@ export async function POST(req) {
       try { await releaseFailedStripeCreation({ orderNumber, stripe, session, attempted, error: err }) }
       catch { console.error('Stripe checkout needs safe reconciliation', orderNumber) }
     }
-    if (err?.code === 'INVALID_CHECKOUT_FORM' || err instanceof SyntaxError) return Response.json({ error: 'Please check your contact and delivery details.' }, { status: 400 })
+    if (err?.code === 'INVALID_CHECKOUT_FORM' || err instanceof SyntaxError) return invalidCheckoutDetails()
     if (!prepared && err?.code === 'P0001') preparationStarted = false
     // While recovering, a P0001 means the old checkout cannot be released
     // safely (payment evidence exists); it must go to reconciliation, not be
     // reported as a basket/promo problem.
     if (err?.code === 'P0001' && recovering) return errorResponse(err, { tag: 'stripe-checkout-recovery' })
-    if (err?.code === 'P0001') return Response.json({ error: 'Stock or promo availability changed. Please review your basket and try again.' }, { status: 409 })
+    if (err?.code === 'P0001') return checkoutStockChanged()
     return errorResponse(err, { tag: 'stripe-create-checkout-session' })
   } finally {
-    if (claimKey && !preparationStarted && !recovering) {
-      try { await discardCheckoutClaim(claimKey, orderNumber) }
-      catch { console.error('Checkout request cleanup failed', orderNumber) }
-    }
+    if (claimKey && !preparationStarted && !recovering) await discardUnusedCheckoutClaim(claimKey, orderNumber)
   }
 }

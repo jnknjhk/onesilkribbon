@@ -1,4 +1,5 @@
 const { storefrontProduct } = require('../lib/storefront-copy.js')
+const { readShippingSettings } = require('../lib/read-shipping-settings.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -91,7 +92,7 @@ test('collection price outages reject rather than fabricating zero prices', asyn
 function policy(result) {
   const body = read('app/shipping-returns/page.jsx').split('export default async function ShippingReturns() {')[1].split('\n  return (')[0]
   return compile(`async function render() {${body}\nreturn shippingDesc;}`, {
-    ...pricing, ...countries, STANDARD_RETURN_DAYS: 14, supabaseServer: database(() => result),
+    ...pricing, ...countries, STANDARD_RETURN_DAYS: 14, readShippingSettings, supabaseServer: database(() => result),
   }, 'render')()
 }
 
@@ -131,7 +132,7 @@ test('the FAQ shows the delivery policy’s shipping terms in both the answer an
     const data = Object.entries(input).map(([key, value]) => ({ key, value }))
     const result = { data, error: null }
     const render = compile(`async function render() {${body}\nreturn {faqs,jsonLd};}`, {
-      ...pricing, getFaqs, supabaseServer: database(() => result),
+      ...pricing, getFaqs, readShippingSettings, supabaseServer: database(() => result),
     }, 'render')
     const { faqs, jsonLd } = await render()
     const visible = faqs.flatMap(group => group.items).find(item => item.q === question).a
@@ -146,7 +147,7 @@ function productSettings(result) {
   const source = read('app/collections/[slug]/[productSlug]/page.jsx')
   const start = source.indexOf('const getSettings = cache')
   const loader = source.slice(start, source.indexOf('\n})', start) + 3)
-  return compile(loader, { ...pricing, cache: fn => fn, supabaseServer: database(() => {
+  return compile(loader, { ...pricing, cache: fn => fn, readShippingSettings, supabaseServer: database(() => {
     if (result instanceof Error) throw result
     return result
   }) }, 'getSettings')()

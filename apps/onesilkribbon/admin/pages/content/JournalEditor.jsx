@@ -10,7 +10,7 @@ import { journalLayout, prepareJournalSections } from '../../lib/journal-content
 import MediaPicker from '../../MediaPicker'
 import {
   PageHeader, Card, Field, Input, Textarea, Select, Segmented, Button, Badge, Notice, ConfirmDialog,
-  SkeletonRows, Icon, useToast, useUnsavedWarning, styles as s,
+  SkeletonRows, Icon, SaveBar, useToast, useUnsavedWarning, styles as s,
 } from '../../ui'
 
 const emptyForm = category => ({
@@ -267,15 +267,10 @@ function Form({ post, cfg, onBack, onSaved }) {
         </div>
       </div>
 
-      <div className={s.saveBar}>
-        <span className={s.saveBarMsg}>
-          {err ? <span className={s.textDanger}>{err}</span> : dirty ? <><span className={s.dirtyDot} />有修改还没保存</> : isNew ? '写好后点保存' : '没有未保存的修改'}
-        </span>
-        <span style={{ flex: 1 }} />
-        <Button variant="primary" icon="check" loading={saving} onClick={save} disabled={!isNew && !dirty}>
-          {form.is_published ? '保存并发布' : '保存草稿'}
-        </Button>
-      </div>
+      <SaveBar error={err} dirty={dirty} saving={saving} disabled={!isNew && !dirty}
+        cleanMessage={isNew ? '写好后点保存' : undefined} onSave={save}>
+        {form.is_published ? '保存并发布' : '保存草稿'}
+      </SaveBar>
 
       <MediaPicker open={picker !== null} namespace="journal" onClose={() => setPicker(null)} onSelect={picked} />
       <ConfirmDialog open={confirmDelete} title="删除文章" danger confirmLabel="删除" loading={deleting}

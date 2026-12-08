@@ -31,7 +31,7 @@ import {
   initialSpecifications, loadAttributeConfig, loadSku,
 } from './product-editor-helpers'
 import {
-  PageHeader, Button, Badge, ConfirmDialog, Icon, Notice, useToast, useUnsavedWarning, styles as s, cx,
+  PageHeader, SaveBar, Button, Badge, ConfirmDialog, Icon, Notice, useToast, useUnsavedWarning, styles as s, cx,
 } from '../../ui'
 import { FABRIC_COLLECTION, fabricDraftTemplate, isFabricCatalogueListing } from '@/lib/fabric'
 
@@ -235,15 +235,8 @@ export default function ProductEditor({ product, initialSkus, onSaved }) {
           slugChanged={slugChanged} onDelete={() => setConfirm({ kind: 'delete' })} />
       </div>
 
-      <div className={s.saveBar}>
-        <span className={s.saveBarMsg}>
-          {error ? <span className={s.textDanger}>{error}</span>
-            : dirty ? <><span className={s.dirtyDot} />有修改还没保存</>
-              : isNew ? '填好后点保存' : '没有未保存的修改'}
-        </span>
-        <span style={{ flex: 1 }} />
-        <Button variant="primary" icon="check" loading={saving} onClick={trySave} disabled={!isNew && !dirty}>保存</Button>
-      </div>
+      <SaveBar error={error} dirty={dirty} saving={saving} disabled={!isNew && !dirty}
+        cleanMessage={isNew ? '填好后点保存' : undefined} onSave={trySave} />
 
       <BatchSkuModal open={batchOpen} onClose={() => setBatchOpen(false)} skus={skus} attrNames={attrNames} fabricMode={form.collection === FABRIC_COLLECTION}
         onApply={(next, msg) => { setSkus(next); toast.success(msg) }} />

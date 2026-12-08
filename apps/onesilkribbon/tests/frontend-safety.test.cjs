@@ -8,16 +8,16 @@ const load = source => import('data:text/javascript;base64,' + Buffer.from(sourc
 
 test('PayPal confirmation proof rejects tampering, wrong order and expiration', async () => {
   process.env.SUPABASE_SERVICE_KEY = 'test-only-secret'
-  const { createPaymentProof, verifyPaymentProof } = await load(read('lib/payment-proof.js'))
+  const { createPaymentProof, paymentProofDetails } = await load(read('lib/payment-proof.js'))
   const proof = createPaymentProof('OSR-TEST')
-  assert.equal(verifyPaymentProof(proof, 'OSR-TEST'), true)
-  assert.equal(verifyPaymentProof(proof, 'OSR-OTHER'), false)
-  assert.equal(verifyPaymentProof(proof + '0', 'OSR-TEST'), false)
-  assert.equal(verifyPaymentProof(null, 'OSR-TEST'), false)
+  assert.equal(paymentProofDetails(proof, 'OSR-TEST').orderNumber, 'OSR-TEST')
+  assert.equal(paymentProofDetails(proof, 'OSR-OTHER'), null)
+  assert.equal(paymentProofDetails(proof + '0', 'OSR-TEST'), null)
+  assert.equal(paymentProofDetails(null, 'OSR-TEST'), null)
   const originalNow = Date.now
   try {
     Date.now = () => originalNow() + 86400001
-    assert.equal(verifyPaymentProof(proof, 'OSR-TEST'), false)
+    assert.equal(paymentProofDetails(proof, 'OSR-TEST'), null)
   } finally { Date.now = originalNow }
 })
 

@@ -1,7 +1,7 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { prepareOrder, orderRecord, recordPayment, completeOrder, deliverNotifications, recordExternalRefund } from '@/lib/payment-orders'
+import { PAYPAL_BASE, getPayPalToken } from '@/lib/paypal-api'
 
-const BASE = process.env.PAYPAL_MODE === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com'
 const parse = value => typeof value === 'string' ? JSON.parse(value) : value
 
 // 创建 PayPal 订单失败时，客户没有拿到 approval URL；释放本地库存预占，
@@ -15,16 +15,9 @@ export async function releaseFailedPayPalCreation(orderNumber) {
 }
 
 export async function getPayPalOrder(token) {
-  const response = await fetch(BASE + '/v1/oauth2/token', {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: 'Basic ' + Buffer.from(process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID + ':' + process.env.PAYPAL_SECRET).toString('base64') },
-    body: 'grant_type=client_credentials',
-    signal: AbortSignal.timeout(15000),
-  })
-  const auth = await response.json()
-  if (!response.ok || !auth.access_token) throw new Error('PayPal authentication failed')
-  const result = await fetch(BASE + '/v2/checkout/orders/' + encodeURIComponent(token), {
-    headers: { Authorization: 'Bearer ' + auth.access_token },
+  const accessToken = await getPayPalToken()
+  const result = await fetch(PAYPAL_BASE + '/v2/checkout/orders/' + encodeURIComponent(token), {
+    headers: { Authorization: 'Bearer ' + accessToken },
     signal: AbortSignal.timeout(15000),
   })
   if (result.status === 404) throw new Error('PayPal order not found')
@@ -181,17 +174,10 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
     await prepareOrder({ ...orderRecord({ orderNumber, form: parse(session.form), totals: parse(session.totals),
       userId: session.user_id, provider: 'paypal' }), managedCapture: false }, parse(session.items))
   }
-  const authRes = await fetch(BASE + '/v1/oauth2/token', {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: 'Basic ' + Buffer.from(process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID + ':' + process.env.PAYPAL_SECRET).toString('base64') },
-    body: 'grant_type=client_credentials',
-    signal: AbortSignal.timeout(15000),
-  })
-  const auth = await authRes.json()
-  if (!authRes.ok || !auth.access_token) throw new Error('PayPal authentication failed')
-  const headers = { Authorization: 'Bearer ' + auth.access_token, 'Content-Type': 'application/json' }
+  const accessToken = await getPayPalToken()
+  const headers = { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' }
   const readProvider = async () => {
-    const response = await fetch(BASE + '/v2/checkout/orders/' + encodeURIComponent(token), { headers, signal: AbortSignal.timeout(15000) })
+    const response = await fetch(PAYPAL_BASE + '/v2/checkout/orders/' + encodeURIComponent(token), { headers, signal: AbortSignal.timeout(15000) })
     const data = await response.json()
     if (!response.ok) throw new Error('PayPal order lookup failed')
     return data
@@ -211,7 +197,7 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
     const { error: captureError } = await supabaseAdmin.rpc('begin_paypal_capture', { p_order_number: orderNumber })
     if (captureError) throw captureError
     try {
-      const response = await fetch(BASE + '/v2/checkout/orders/' + encodeURIComponent(token) + '/capture', {
+      const response = await fetch(PAYPAL_BASE + '/v2/checkout/orders/' + encodeURIComponent(token) + '/capture', {
         method: 'POST', headers: { ...headers, 'PayPal-Request-Id': 'capture-' + token },
         signal: AbortSignal.timeout(20000),
       })

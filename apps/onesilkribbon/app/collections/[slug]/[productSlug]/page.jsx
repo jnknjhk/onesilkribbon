@@ -15,10 +15,11 @@ import { handFrayedColourNote } from '@/lib/hand-frayed-colour-notes'
 import { WOOD_SPOOL_SPLIT, productRedirectPath, splitLegacyTarget } from '@/lib/product-splits'
 import { readWoodSpoolFamily, woodSpoolSizeChoices } from '@/lib/wooden-spools'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
-import { COLLECTION_META } from '@/lib/collection-content'
+import { COLLECTION_META } from '@/lib/collections'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { buildMetaDescription, fabricProductMetaDescription } from '@/lib/seo-meta'
 import { formatGBP, shippingSettingsFromApi } from '@/lib/pricing'
+import { readShippingSettings } from '@/lib/read-shipping-settings'
 import { productReturnPolicy } from '@/lib/merchant-return-policy'
 import { PRODUCT_DETAIL_CACHE_TAG } from '@/lib/product-detail-cache'
 
@@ -26,16 +27,17 @@ export const revalidate = 60
 
 const SITE_ORIGIN = 'https://onesilkribbon.com'
 const productCacheOptions = { revalidate: 60, tags: [PRODUCT_DETAIL_CACHE_TAG] }
+const siblingVariantUrls = (choices, currentId) => choices.filter(choice => choice.id !== currentId)
+  .map(choice => variantUrl(`${SITE_ORIGIN}${choice.path}`, { id: choice.firstSkuId }))
 
 // 运费设置和结账时用的是同一份数据（settings 表），这样结构化数据里申报的运费
 // 永远跟实际收的一致——搜索结果写免邮、结账却要付钱是最糟的情况。
 // cache() 让 generateMetadata 和页面组件共用同一次查询。
 const getSettings = cache(async () => {
   try {
-    const { data, error } = await supabaseServer.from('settings').select('key, value')
-      .in('key', ['shipping_rate', 'free_shipping_threshold', 'free_shipping_enabled'])
+    const { settings, error } = await readShippingSettings(supabaseServer)
     if (error) return null
-    return shippingSettingsFromApi(Object.fromEntries((data || []).map(r => [r.key, r.value])))
+    return shippingSettingsFromApi(settings)
   } catch { return null }
 })
 
@@ -223,15 +225,13 @@ export default async function ProductPage({ params, searchParams }) {
     id: family.id,
     name: family.name,
     colour: family.colours[product.id],
-    siblingUrls: colours.filter(colour => colour.id !== product.id)
-      .map(colour => variantUrl(`${SITE_ORIGIN}${colour.path}`, { id: colour.firstSkuId })),
+    siblingUrls: siblingVariantUrls(colours, product.id),
   } : null
   const spoolGroup = spoolSizes.length ? {
     id: spoolFamily.id,
     name: spoolFamily.name,
     size: spoolSize,
-    siblingUrls: spoolSizes.filter(size => size.id !== product.id)
-      .map(size => variantUrl(`${SITE_ORIGIN}${size.path}`, { id: size.firstSkuId })),
+    siblingUrls: siblingVariantUrls(spoolSizes, product.id),
   } : null
 
   // Product Structured Data (JSON-LD)

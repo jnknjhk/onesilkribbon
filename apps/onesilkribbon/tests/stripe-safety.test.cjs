@@ -108,7 +108,8 @@ test('open link remains reserved until confirmed expired; mismatched amounts can
 })
 test('Stripe creation route rejects invalid form without preparing stock or contacting provider', async () => {
   let prepared=0
-  const POST=load('app/api/stripe/create-checkout-session/route.js',{
+  const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
+  const POST=loadPaymentModule('app/api/stripe/create-checkout-session/route.js',{
     checkoutForm,refreshCheckoutReservations:async()=>{},prepareStripeOrder:async()=>{prepared++},
     createCancelProof:()=> 'cancel-proof',
     errorResponse:()=>Response.json({error:'unexpected'},{status:500}),

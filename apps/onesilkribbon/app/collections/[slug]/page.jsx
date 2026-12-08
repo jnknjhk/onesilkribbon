@@ -5,7 +5,7 @@ import { safeJsonLd } from '@/lib/safe-json-ld'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { notFound } from 'next/navigation'
 import CollectionClient from './CollectionClient'
-import { COLLECTION_META } from '@/lib/collection-content'
+import { COLLECTION_META } from '@/lib/collections'
 import { FABRIC_COLLECTION, buildFabricFilters, fabricCollectionCard, parseFabricFilters } from '@/lib/fabric'
 
 export const revalidate = 60

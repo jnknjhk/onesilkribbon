@@ -1,6 +1,7 @@
 import { pageMetadata } from '@/lib/page-metadata'
 import { shippingDescription, shippingSettingsFromApi } from '@/lib/pricing'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
+import { readShippingSettings } from '@/lib/read-shipping-settings'
 import FAQContent from './FAQContent'
 import { getFaqs } from './faq-data'
 
@@ -13,13 +14,8 @@ export const metadata = pageMetadata({
 })
 
 export default async function FAQPage() {
-  const { data: settings } = await supabaseServer
-    .from('settings')
-    .select('key, value')
-    .in('key', ['shipping_rate', 'free_shipping_threshold', 'free_shipping_enabled'])
-
-  const map = Object.fromEntries((settings || []).map(r => [r.key, r.value]))
-  const faqs = getFaqs(shippingDescription(shippingSettingsFromApi(map)))
+  const { settings } = await readShippingSettings(supabaseServer)
+  const faqs = getFaqs(shippingDescription(shippingSettingsFromApi(settings)))
 
   // FAQPage 结构化数据。这一页有 13 组真实问答，却一直没有标记——
   // 带 FAQPage 的结果在 Google 里可以直接展开问答，在搜索页上占的面积比普通蓝链大得多。

@@ -9,7 +9,7 @@ import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
 import { money, date, ago } from '../../lib/format'
 import { ORDER_STATUS } from '../../lib/status'
-import { useUrlState } from '../../lib/url-state'
+import { useDebouncedQuery, useUrlState } from '../../lib/url-state'
 import { useListRequest } from '../../lib/use-list-request'
 import { useCustomerDetail } from '../../lib/use-customer-detail'
 import {
@@ -35,23 +35,10 @@ export default function CustomersPage() {
   )
 }
 
-// 搜索框输入停顿 300ms 再写进网址
-function useDebouncedQuery(get, set) {
-  const q = get('q')
-  const [value, setValue] = useState(q)
-  useEffect(() => { setValue(q) }, [q])
-  useEffect(() => {
-    if (value === q) return
-    const t = setTimeout(() => set({ q: value, page: 1 }), 300)
-    return () => clearTimeout(t)
-  }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
-  return [value, setValue]
-}
-
 // ── 客户列表 ──────────────────────────────────────────────────────────────────
 function CustomerList({ get, set }) {
-  const [search, setSearch] = useDebouncedQuery(get, set)
   const q = get('q')
+  const [search, setSearch] = useDebouncedQuery(q, set)
   const type = get('type')
   const page = parseInt(get('page'), 10) || 1
 
@@ -290,8 +277,8 @@ function csvField(value) {
 function SubscriberList({ get, set }) {
   const cfg = useAdminConfig()
   const toast = useToast()
-  const [search, setSearch] = useDebouncedQuery(get, set)
   const q = get('q')
+  const [search, setSearch] = useDebouncedQuery(q, set)
   const source = get('source')
   const page = parseInt(get('page'), 10) || 1
   const [data, setData] = useState(null)

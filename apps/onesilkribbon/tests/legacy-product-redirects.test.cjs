@@ -1,5 +1,6 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
+const { merchantVariantAttributes, validSkus, variantUrl } = require('../lib/product-variants.js')
 const fs = require('node:fs')
 const path = require('node:path')
 
@@ -9,6 +10,43 @@ const productRedirectPath = new Function('variantUrl',
   splitSource.replace(/^import .*\r?\n/gm, '').replace(/^export /gm, '') + '\nreturn productRedirectPath',
 )((url, sku) => `${url}?sku=${encodeURIComponent(sku.id)}`)
 const current = { id: 'consolidated', slug: '2mm-mulberry-silk-ribbon', collection: 'fine-silk-ribbons', is_active: true }
+
+test('sibling ribbon colours and wooden spool sizes retain their original option links and active SKU filters', async () => {
+  const load = (source, bindings, result) => new Function(...Object.keys(bindings),
+    source.replace(/^import .*\r?\n/gm, '').replace(/^export /gm, '') + '\nreturn ' + result,
+  )(...Object.values(bindings))
+  const splits = load(splitSource, { validSkus, variantUrl }, '({ FINE_SILK_SPLIT, WOOD_SPOOL_SPLIT, splitProductChoices })')
+  const choices = (file, exported) => load(fs.readFileSync(path.join(__dirname, '../lib', file), 'utf8'),
+    { ...splits, merchantVariantAttributes }, exported)
+  const filters = []
+  const db = {
+    from(table) {
+      assert.equal(table, 'products')
+      const rows = [
+        { id: 'product', slug: 'sibling', images: ['photo.webp'], product_skus: [
+          { id: 'free', width_mm: 2, colour: 'Chalk', price_gbp: '0' },
+          { id: 'good', width_mm: 4, colour: 'Pink', price_gbp: '5' },
+        ] },
+        { id: 'empty', slug: 'empty', product_skus: [] },
+      ]
+      return {
+        select() { return this },
+        eq(key, value) { filters.push([key, value]); return this },
+        in(key, values) { filters.push([key, values]); return this },
+        order() { return this },
+        then(resolve) { return resolve({ data: rows }) },
+      }
+    },
+  }
+  const colours = await choices('fine-silk-ribbons.js', 'fineSilkColourChoices')(db, { colours: { product: 'Pink', empty: 'Empty' } })
+  const sizes = await choices('wooden-spools.js', 'woodSpoolSizeChoices')(db, { sizes: { product: '2cm*3cm', empty: 'Empty' } })
+  assert.deepEqual(colours, [{ id: 'product', name: 'Pink', path: '/collections/fine-silk-ribbons/sibling', image: 'photo.webp', sizes: { '4mm': 'good' }, firstSkuId: 'good' }])
+  assert.deepEqual(sizes, [{ id: 'product', name: '2 × 3 cm', path: '/collections/studio-tools/sibling', finishes: { Pink: 'good' }, firstSkuId: 'good' }])
+  assert.deepEqual(filters, [
+    ['collection', 'fine-silk-ribbons'], ['is_active', true], ['product_skus.is_active', true], ['id', ['product', 'empty']],
+    ['collection', 'studio-tools'], ['is_active', true], ['product_skus.is_active', true], ['id', ['product', 'empty']],
+  ])
+})
 
 function harness({ products = [current], skus = [], moved = {}, failSlug, splitTarget = null, woodTarget = null } = {}) {
   const queries = []

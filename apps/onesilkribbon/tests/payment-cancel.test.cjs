@@ -1,3 +1,4 @@
+const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -13,22 +14,18 @@ process.env.PAYPAL_SECRET = 'test-secret'
 
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
-const load = (file, bindings, name) => {
-  const source = read(file)
-    .replace(/^import .*$/gm, '')
-    .replace(/^export async function/gm, 'async function')
-    .replace(/^export (?=const |function )/gm, '')
-  return new Function(...Object.keys(bindings), source + `;return ${name}`)(...Object.values(bindings))
-}
+const load = loadPaymentModule
 
 test('cancel proof only validates the matching order and rejects tampering', () => {
   const create = load('lib/payment-proof.js', { createHmac, timingSafeEqual, createHash }, 'createCancelProof')
   const verify = load('lib/payment-proof.js', { createHmac, timingSafeEqual, createHash }, 'verifyCancelProof')
+  const createConfirmation = load('lib/payment-proof.js', { createHmac, timingSafeEqual, createHash }, 'createPaymentProof')
   const proof = create('OSR-TEST')
   assert.equal(verify(proof, 'OSR-TEST'), true)
   assert.equal(verify(proof, 'OSR-OTHER'), false)
   assert.equal(verify(proof.slice(0, -1) + (proof.endsWith('a') ? 'b' : 'a'), 'OSR-TEST'), false)
   assert.equal(verify('not-a-proof', 'OSR-TEST'), false)
+  assert.equal(verify(createConfirmation('OSR-TEST'), 'OSR-TEST'), false)
 })
 
 test('Stripe cancel redirects to the basket only after the provider confirms cancellation', async () => {
@@ -44,6 +41,15 @@ test('Stripe cancel redirects to the basket only after the provider confirms can
   assert.equal(response.status, 307)
   assert.equal(response.headers.get('location'), 'https://onesilkribbon.com/checkout?payment_error=cancelled')
   assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+
+  let reconciled = 0
+  response = await make({
+    verifyCancelProof: () => false,
+    reconcileStripeReservation: async () => { reconciled++; return { status: 'cancelled' } },
+  })(request())
+  assert.equal(response.headers.get('location'), 'https://onesilkribbon.com/checkout?payment_error=cancel_failed')
+  assert.equal(reconciled, 0)
 
   response = await make({ verifyCancelProof: () => false })(request())
   assert.equal(response.headers.get('location'), 'https://onesilkribbon.com/checkout?payment_error=cancel_failed')
@@ -216,7 +222,7 @@ test('PayPal create-order releases the reservation when no approval URL can be r
     const released = []
     let checkoutContext
     const POST = load('app/api/paypal/create-order/route.js', {
-      claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardCheckoutClaim: async () => {},
+      claimCheckout: async () => ({ key: "checkout-key" }), assertCheckoutClaim: async () => true, saveCheckoutReply: async () => {}, discardUnusedCheckoutClaim: async () => {},
       supabaseAdmin: { from: () => ({ insert: async () => ({ error: insertError }) }) },
       computeAuthoritativeOrder: async () => ({
         ok: true,

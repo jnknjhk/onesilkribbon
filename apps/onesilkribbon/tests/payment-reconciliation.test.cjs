@@ -1,22 +1,13 @@
+const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
 
 process.env.PAYPAL_MODE = 'sandbox'
 process.env.PAYPAL_WEBHOOK_ID = 'wh_test'
 process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID = 'test-client'
 process.env.PAYPAL_SECRET = 'test-secret'
 
-const root = path.resolve(__dirname, '..')
-const read = file => fs.readFileSync(path.join(root, file), 'utf8')
-const loadRoute = (file, bindings, exported = 'POST') => {
-  const source = read(file)
-    .replace(/^import .*$/gm, '')
-    .replace(/^export async function/gm, 'async function')
-    .replace(/^export (?=const |function )/gm, '')
-  return new Function(...Object.keys(bindings), source + `;return ${exported}`)(...Object.values(bindings))
-}
+const loadRoute = loadPaymentModule
 
 function stripeDb({ order, receipt = null, rpc = [] }) {
   return {

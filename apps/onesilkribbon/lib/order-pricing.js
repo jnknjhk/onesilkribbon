@@ -1,6 +1,7 @@
 import { storefrontCopy } from '@/lib/storefront-copy'
 import { skuAttributes } from '@/lib/product-variants'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
+import { readShippingSettings } from '@/lib/read-shipping-settings'
 import { calculateTotals, gbpToPence, penceToGBP, cartSubtotalPence, couponDiscountPence, SHIPPING_RATE, FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
 import { FABRIC_COLLECTION, addFabricLengths, fabricQuantityError, fabricSkuDescription, isFabricLength } from './fabric'
 
@@ -106,12 +107,8 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
   // 运费设置：调用方可以传入已查好的 shippingSettings，否则这里自己查
   let resolvedShippingSettings = shippingSettings
   if (!resolvedShippingSettings) {
-    const { data: settingsRows, error: settingsError } = await supabaseAdmin
-      .from('settings')
-      .select('key, value')
-      .in('key', ['shipping_rate', 'free_shipping_threshold', 'free_shipping_enabled'])
+    const { settings: map, error: settingsError } = await readShippingSettings(supabaseAdmin)
     if (settingsError) return { ok: false, error: 'Could not verify shipping, please try again' }
-    const map = Object.fromEntries((settingsRows || []).map(r => [r.key, r.value]))
     resolvedShippingSettings = {
       shippingRate: map.shipping_rate ?? SHIPPING_RATE,
       freeShippingThreshold: map.free_shipping_threshold ?? FREE_SHIPPING_THRESHOLD,

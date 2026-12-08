@@ -15,7 +15,7 @@ const fabric = new Function('storefrontCopy', `${source};return {
   fabricSpecRows,fabricType,fabricWeight,fabricWidth,fabricUses,fabricMaxCutM,parseFabricMaxCut,
   fabricMomme,parseFabricMomme,fabricWeightGroup,fabricPublishErrors,normalizeFabricDraftSkus,
   orderFabricSkus,canonicalFabricType,fabricTypeDisplay,fabricTypeFilterIds,normalizeFabricSpecifications,
-  fabricColourDisplayName,fabricColourNameDuplicates,fabricCartItemDescription,fabricGreigeContactRequired
+  fabricColourDisplayName,normalizeColourName,fabricCartItemDescription,fabricGreigeContactRequired
 }`)(storefrontCopy)
 
 const product = {
@@ -206,8 +206,7 @@ test('fabric specs display the recorded fibre composition and care instructions'
 
 test('the silk fabric colour table is complete, unique and confirmed', () => {
   assert.equal(fabric.FABRIC_COLOUR_NAMES.length, 133)
-  assert.deepEqual(fabric.fabricColourNameDuplicates(), [])
-  assert.equal(new Set(fabric.FABRIC_COLOUR_NAMES.map(entry => entry.english.toLowerCase())).size, 133)
+  assert.equal(new Set(fabric.FABRIC_COLOUR_NAMES.map(entry => fabric.normalizeColourName(entry.english))).size, 133)
   assert.equal(fabric.fabricColourDisplayName('中国红'), 'Classic Red')
   assert.equal(fabric.fabricColourDisplayName('孔雀蓝'), 'Peacock Blue')
   assert.equal(fabric.fabricColourDisplayName('荷粉色'), 'Lotus Pink')

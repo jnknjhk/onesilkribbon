@@ -2,6 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { loopTabFocus } = require('../lib/loop-tab-focus.js')
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n')
 const compile = (source, bindings, result) => new Function(...Object.keys(bindings), source.replace(/^import .*$/gm, '').replace(/^export /gm, '') + `;return ${result}`)(...Object.values(bindings))
 function hooks(initial = {}) {
@@ -25,7 +26,7 @@ function navbar({ initial = {}, fetch = async () => Response.json([]), window = 
   const h = hooks(initial)
   const cart = { isOpen: false, toggleCart() {}, getItemCount: () => 0, ...cartOverrides }
   const source = read('components/Navbar.jsx').split('\n  return (')[0] + '\n}'
-  const render = compile(source, { ...h.bindings, fetch, window, document, AbortController,
+  const render = compile(source, { ...h.bindings, fetch, window, document, AbortController, loopTabFocus,
     useBodyScrollLock() {}, usePathname: () => '/', useRouter: () => ({}),
     useCart: selector => (typeof selector === 'function' ? selector(cart) : cart),
     useAuth: () => ({}),
@@ -33,6 +34,32 @@ function navbar({ initial = {}, fetch = async () => Response.json([]), window = 
   }, 'Navbar')
   return { ...h, render() { h.begin(); render() } }
 }
+
+test('admin search writes the latest input to page one after 300 ms and adopts URL changes', () => {
+  const h = hooks()
+  const useDebouncedQuery = compile(read('admin/lib/url-state.js'), h.bindings, 'useDebouncedQuery')
+  const patches = []
+  const setUrl = patch => patches.push(patch)
+  function render(q) {
+    h.begin()
+    return useDebouncedQuery(q, setUrl)
+  }
+
+  render('silk')[1]('r')
+  render('silk')
+  const cancel = h.effects[1].callback()
+  render('silk')[1]('ribbon')
+  cancel()
+  render('silk')
+  h.effects[1].callback()
+  assert.deepEqual(patches, [])
+  h.tick(300)
+  assert.deepEqual(patches, [{ q: 'ribbon', page: 1 }])
+
+  render('previous search')
+  h.effects[0].callback()
+  assert.equal(render('previous search')[0], 'previous search')
+})
 
 test('mobile search reports failures distinctly and retries the same query successfully', async () => {
   let attempts = 0
@@ -159,7 +186,7 @@ test('password recovery traps focus, closes on Escape and restores the trigger',
   document.activeElement = opener
   const h = hooks({ 7: true })
   const prefix = read('app/login/page.jsx').split('function LoginContent() {')[1].split('  if (loading || user) return null')[0]
-  const render = compile(`function Component() {${prefix}}`, { ...h.bindings, document,
+  const render = compile(`function Component() {${prefix}}`, { ...h.bindings, document, loopTabFocus,
     useAuth: () => ({}), useRouter: () => ({}), useSearchParams: () => new URLSearchParams(), safeNextPath: () => '/account', useBodyScrollLock() {},
   }, 'Component')
   h.begin(); render()
@@ -206,7 +233,8 @@ test('checkout step changes focus their heading, while initial render preserves 
 function contactForm({ form, status = 'idle', fetch }) {
   const h = hooks({ 0: form, 1: status })
   const prefix = read('app/contact/page.jsx').split('\n  return (')[0].replace('export default function', 'function')
-  const render = compile(`${prefix}\nreturn { handleSubmit, handleChange }\n}`, { ...h.bindings, fetch }, 'Contact')
+  const sendContactMessage = compile(read('lib/contact-request.js'), { fetch }, 'sendContactMessage')
+  const render = compile(`${prefix}\nreturn { handleSubmit, handleChange }\n}`, { ...h.bindings, sendContactMessage }, 'Contact')
   return { ...h, render() { h.begin(); return render() } }
 }
 

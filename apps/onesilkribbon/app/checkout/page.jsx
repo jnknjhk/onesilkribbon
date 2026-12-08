@@ -37,17 +37,26 @@ const PAYMENT_ERROR_MESSAGES = {
 
 const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim())
 
-function Field({ id, label, type='text', half=false, autoComplete, value, error, touch, onChange, onBlur }) {
+const deliveryFields = [
+  { id: 'email', label: 'Email Address', type: 'email', autoComplete: 'email' },
+  { id: 'firstName', label: 'First Name', half: true, autoComplete: 'given-name' },
+  { id: 'lastName', label: 'Last Name', half: true, autoComplete: 'family-name' },
+  { id: 'line1', label: 'Address Line 1', autoComplete: 'address-line1' },
+  { id: 'line2', label: 'Address Line 2 (optional)', autoComplete: 'address-line2' },
+  { id: 'city', label: 'City / Town', half: true, autoComplete: 'address-level2' },
+]
+
+function DeliveryInput({ id, type = 'text', delivery, disabled, opacity, placeholder = '', autoComplete }) {
+  const { form, errors, touched, onChange, onBlur } = delivery
+  const error = errors[id]
   return (
-    <div style={{ gridColumn: half ? 'span 1' : 'span 2' }}>
-      <label htmlFor={`checkout-${id}`} className="input-label">{label}</label>
-      <input id={`checkout-${id}`} name={id} type={type} value={value} autoComplete={autoComplete} placeholder="" className="input"
+    <>
+      <input id={`checkout-${id}`} name={id} type={type} value={form[id]} autoComplete={autoComplete} placeholder={placeholder} className="input"
         aria-invalid={!!error} aria-describedby={error ? `checkout-${id}-error` : undefined}
-        onChange={e => onChange(id, e.target.value)} onBlur={() => onBlur(id)}
-        style={{ borderColor: error ? '#C0392B' : touch && !error ? '#5a8a5a' : undefined }} />
+        onChange={e => onChange(id, e.target.value)} onBlur={() => onBlur(id)} disabled={disabled}
+        style={{ borderColor: error ? '#C0392B' : touched[id] ? '#5a8a5a' : undefined, opacity }} />
       {error && <p id={`checkout-${id}-error`} role="alert" style={{ fontSize:11, color:'#C0392B', marginTop:4 }}>{error}</p>}
-      {!error && touch && <p style={{ fontSize:11, color:'#5a8a5a', marginTop:4 }}>✓</p>}
-    </div>
+    </>
   )
 }
 
@@ -334,6 +343,7 @@ function CheckoutContent() {
   }
 
   const country = getCountry(form.country)
+  const delivery = { form, errors, touched, onChange: handleChange, onBlur: handleBlur }
 
   return (
     <div className="checkout-page" style={{ paddingTop:100, background:'var(--cream)', minHeight:'100vh' }}>
@@ -370,20 +380,18 @@ function CheckoutContent() {
               )}
 
               <div className="checkout-fields" style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:16, marginBottom:40 }}>
-                <Field id="email" label="Email Address" type="email" autoComplete="email" value={form.email} error={errors.email} touch={touched.email} onChange={handleChange} onBlur={handleBlur} />
-                <Field id="firstName" label="First Name" half autoComplete="given-name" value={form.firstName} error={errors.firstName} touch={touched.firstName} onChange={handleChange} onBlur={handleBlur} />
-                <Field id="lastName" label="Last Name" half autoComplete="family-name" value={form.lastName} error={errors.lastName} touch={touched.lastName} onChange={handleChange} onBlur={handleBlur} />
-                <Field id="line1" label="Address Line 1" autoComplete="address-line1" value={form.line1} error={errors.line1} touch={touched.line1} onChange={handleChange} onBlur={handleBlur} />
-                <Field id="line2" label="Address Line 2 (optional)" autoComplete="address-line2" value={form.line2} error={errors.line2} touch={touched.line2} onChange={handleChange} onBlur={handleBlur} />
-                <Field id="city" label="City / Town" half autoComplete="address-level2" value={form.city} error={errors.city} touch={touched.city} onChange={handleChange} onBlur={handleBlur} />
+                {deliveryFields.map(({ id, label, half, ...attributes }) => (
+                  <div key={id} style={{ gridColumn: half ? 'span 1' : 'span 2' }}>
+                    <label htmlFor={`checkout-${id}`} className="input-label">{label}</label>
+                    <DeliveryInput id={id} delivery={delivery} {...attributes} />
+                    {!errors[id] && touched[id] && <p style={{ fontSize:11, color:'#5a8a5a', marginTop:4 }}>✓</p>}
+                  </div>
+                ))}
 
                 <div style={{ gridColumn:'span 1' }}>
                   <label htmlFor="checkout-postcode" className="input-label">{country.noPostcode ? 'Postcode (not required)' : `Postcode — e.g. ${country.postcodeTip}`}</label>
-                  <input id="checkout-postcode" name="postcode" autoComplete="postal-code" aria-invalid={!!errors.postcode} aria-describedby={errors.postcode ? 'checkout-postcode-error' : undefined} type="text" value={form.postcode} className="input" disabled={country.noPostcode}
-                    placeholder={country.noPostcode ? 'N/A' : country.postcodeTip}
-                    onChange={e => handleChange('postcode', e.target.value)} onBlur={() => handleBlur('postcode')}
-                    style={{ borderColor: errors.postcode ? '#C0392B' : touched.postcode && !errors.postcode ? '#5a8a5a' : undefined, opacity: country.noPostcode ? 0.5 : 1 }} />
-                  {errors.postcode && <p id="checkout-postcode-error" role="alert" style={{ fontSize:11, color:'#C0392B', marginTop:4 }}>{errors.postcode}</p>}
+                  <DeliveryInput id="postcode" delivery={delivery} autoComplete="postal-code" disabled={country.noPostcode}
+                    placeholder={country.noPostcode ? 'N/A' : country.postcodeTip} opacity={country.noPostcode ? 0.5 : 1} />
                 </div>
 
                 <div style={{ gridColumn:'span 2' }}>
@@ -405,10 +413,7 @@ function CheckoutContent() {
                       {DIAL_CODES.map(c => <option key={c.dialCode} value={c.dialCode}>{c.dialCode} {c.name}</option>)}
                     </select>
                     <div style={{ flex:1, minWidth:0 }}>
-                      <input id="checkout-phone" name="phone" aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'checkout-phone-error' : undefined} type="tel" value={form.phone} className="input" placeholder="e.g. 07700900123" autoComplete="tel-national"
-                        onChange={e => handleChange('phone', e.target.value)} onBlur={() => handleBlur('phone')}
-                        style={{ borderColor: errors.phone ? '#C0392B' : touched.phone && !errors.phone ? '#5a8a5a' : undefined }} />
-                      {errors.phone && <p id="checkout-phone-error" role="alert" style={{ fontSize:11, color:'#C0392B', marginTop:4 }}>{errors.phone}</p>}
+                      <DeliveryInput id="phone" delivery={delivery} type="tel" placeholder="e.g. 07700900123" autoComplete="tel-national" />
                     </div>
                   </div>
                 </div>

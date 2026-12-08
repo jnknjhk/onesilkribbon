@@ -1,5 +1,4 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
-import { computeAuthoritativeOrder, checkoutPriceChange, checkoutPricingFailure } from '@/lib/order-pricing'
 import { getAuthUser } from '@osr/core/lib/get-auth-user'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { newOrderNumber, orderRecord, prepareOrder } from '@/lib/payment-orders'
@@ -7,41 +6,11 @@ import { saveCheckoutDetailsToAccount } from '@/lib/user-records'
 import { checkoutForm } from '@/lib/checkout-form'
 import { createCancelProof } from '@/lib/payment-proof'
 import { releaseFailedPayPalCreation, recoverPayPalCheckout } from '@/lib/paypal-payment'
+import { PAYPAL_BASE, getPayPalToken } from '@/lib/paypal-api'
 import { refreshCheckoutReservations } from '@/lib/stripe-reservations'
-import { claimCheckout, saveCheckoutReply, discardCheckoutClaim, assertCheckoutClaim } from '@/lib/checkout-requests'
+import { claimCheckout, saveCheckoutReply, discardUnusedCheckoutClaim, assertCheckoutClaim, priceCheckout } from '@/lib/checkout-requests'
+import { checkoutInProgress, checkoutAlreadyCompleted, checkoutRestarted, invalidCheckoutDetails, checkoutStockChanged } from '@/lib/checkout-conflicts'
 import { lineSubtotalPence, penceToGBP } from '@/lib/pricing'
-
-const PAYPAL_BASE = process.env.PAYPAL_MODE === 'live'
-  ? 'https://api-m.paypal.com'
-  : 'https://api-m.sandbox.paypal.com'
-
-async function getPayPalToken() {
-  const res = await fetch(`${PAYPAL_BASE}/v1/oauth2/token`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'Authorization': `Basic ${Buffer.from(`${process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID}:${process.env.PAYPAL_SECRET}`).toString('base64')}`,
-    },
-    body: 'grant_type=client_credentials',
-    signal: AbortSignal.timeout(15000),
-  })
-  const data = await res.json()
-  if (!res.ok || !data.access_token) throw new Error('PayPal authentication failed')
-  return data.access_token
-}
-
-const inProgress = () => Response.json({
-  code: 'checkout_in_progress',
-  error: 'This checkout is still being processed. Wait a moment and retry the same payment method.',
-}, { status: 409 })
-const alreadyCompleted = () => Response.json({
-  code: 'checkout_already_completed',
-  error: 'This checkout is already complete. Check your order confirmation before paying again.',
-}, { status: 409 })
-const checkoutRestarted = () => Response.json({
-  code: 'checkout_restarted',
-  error: 'This checkout was restarted in another tab or request. Refresh the page and try again.',
-}, { status: 409 })
 
 export async function POST(req) {
   let orderNumber
@@ -71,8 +40,8 @@ export async function POST(req) {
         await saveCheckoutDetailsToAccount({ userId, form })
         return Response.json(reply)
       }
-      if (['paid', 'shipped', 'delivered', 'refunded'].includes(outcome.status)) return alreadyCompleted()
-      if (outcome.status !== 'restart') return inProgress()
+      if (['paid', 'shipped', 'delivered', 'refunded'].includes(outcome.status)) return checkoutAlreadyCompleted()
+      if (outcome.status !== 'restart') return checkoutInProgress()
       orderNumber = newOrderNumber()
       claim = await claimCheckout({ provider: 'paypal', requestKey, form, items, coupon, reviewedTotals, userId, orderNumber })
       if (claim.response) return claim.response
@@ -80,14 +49,8 @@ export async function POST(req) {
       recovering = false
     }
 
-    const priced = await computeAuthoritativeOrder({ items, couponCode: coupon?.code })
-    if (!priced.ok) return checkoutPricingFailure(priced)
-    const { lineItems: orderLineItems, totals } = priced
-
-    if (reviewedTotals !== undefined) {
-      const change = checkoutPriceChange(reviewedTotals, priced)
-      if (change) return change
-    }
+    const { response, lineItems: orderLineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals })
+    if (response) return response
 
     const itemsTotal     = Number(totals.subtotal)
     const discountAmount = parseFloat(totals.discount) || 0
@@ -197,15 +160,12 @@ export async function POST(req) {
         })
       }
     }
-    if (err?.code === 'INVALID_CHECKOUT_FORM' || err instanceof SyntaxError) return Response.json({ error: 'Please check your contact and delivery details.' }, { status: 400 })
+    if (err?.code === 'INVALID_CHECKOUT_FORM' || err instanceof SyntaxError) return invalidCheckoutDetails()
     if (!prepared && err?.code === 'P0001') preparationStarted = false
     if (err?.code === 'P0001' && recovering) return errorResponse(err, { tag: 'paypal-checkout-recovery' })
-    if (err?.code === 'P0001') return Response.json({ error: 'Stock or promo availability changed. Please review your basket and try again.' }, { status: 409 })
+    if (err?.code === 'P0001') return checkoutStockChanged()
     return errorResponse(err, { tag: 'paypal-create-order' })
   } finally {
-    if (claimKey && !preparationStarted && !recovering) {
-      try { await discardCheckoutClaim(claimKey, orderNumber) }
-      catch { console.error('Checkout request cleanup failed', orderNumber) }
-    }
+    if (claimKey && !preparationStarted && !recovering) await discardUnusedCheckoutClaim(claimKey, orderNumber)
   }
 }

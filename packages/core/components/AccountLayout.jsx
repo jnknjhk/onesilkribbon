@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useAuth } from '../lib/auth'
+import { useAuth, userInitial } from '../lib/auth'
 
 const NAV = [
   {
@@ -71,12 +71,6 @@ export default function AccountLayout({ children }) {
     )
   }
 
-  const getInitial = () => {
-    if (user.name) return user.name.charAt(0).toUpperCase()
-    if (user.email) return user.email.charAt(0).toUpperCase()
-    return '?'
-  }
-
   return (
     <div style={{
       minHeight: '100vh',
@@ -109,7 +103,7 @@ export default function AccountLayout({ children }) {
                 <img src={user.avatar} alt={user.name} style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid var(--gold)' }} />
               ) : (
                 <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--gold)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>
-                  {getInitial()}
+                  {userInitial(user)}
                 </div>
               )}
               <div style={{ minWidth: 0 }}>

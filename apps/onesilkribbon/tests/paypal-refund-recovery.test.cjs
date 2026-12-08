@@ -1,3 +1,4 @@
+const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
 const { test, before, after } = require('node:test')
 const assert = require('node:assert/strict')
 const { PGlite } = require('@electric-sql/pglite')
@@ -5,10 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
-function load(file, bindings, exported) {
-  const source = read(file).replace(/^import .*$/gm, '').replace(/^export (?=const |function |async function)/gm, '')
-  return new Function(...Object.keys(bindings), source + `;return ${exported}`)(...Object.values(bindings))
-}
+const load = loadPaymentModule
 const migrations = [...read('supabase/migrations/MANIFEST.md')
   .matchAll(/^\|\s*\d+\s*\|\s*`([^`]+\.sql)`\s*\|/gm)].map(match => match[1])
 

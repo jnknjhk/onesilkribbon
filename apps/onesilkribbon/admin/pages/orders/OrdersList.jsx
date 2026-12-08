@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { api } from '../../lib/api'
 import { money, ago, daysSince, date } from '../../lib/format'
 import { ORDER_STATUS, ORDER_TABS, DEFAULT_ORDER_TAB } from '../../lib/status'
-import { useUrlState } from '../../lib/url-state'
+import { useDebouncedQuery, useUrlState } from '../../lib/url-state'
 import { useListRequest } from '../../lib/use-list-request'
 import {
   PageHeader, Card, Tabs, SearchInput, DataTable, Pager, Badge, Button, Checkbox, EmptyState,
@@ -26,17 +26,9 @@ export default function OrdersList() {
   const page = parseInt(get('page'), 10) || 1
   const q = get('q')
 
-  const [search, setSearch] = useState(q)
+  const [search, setSearch] = useDebouncedQuery(q, set)
   const [selected, setSelected] = useState([])
   const [batchOpen, setBatchOpen] = useState(false)
-
-  // 搜索框输入停顿 300ms 后再更新网址和请求
-  useEffect(() => { setSearch(q) }, [q])
-  useEffect(() => {
-    if (search === q) return
-    const t = setTimeout(() => set({ q: search, page: 1 }), 300)
-    return () => clearTimeout(t)
-  }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const params = new URLSearchParams({ tab, page: String(page) })
   if (q) params.set('q', q)

@@ -1,6 +1,7 @@
 import PolicyPage from '@/components/PolicyPage'
 import { pageMetadata } from '@/lib/page-metadata'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
+import { readShippingSettings } from '@/lib/read-shipping-settings'
 import { shippingSettingsFromApi, shippingDescription } from '@/lib/pricing'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
@@ -15,14 +16,10 @@ export const metadata = pageMetadata({
 })
 
 export default async function ShippingReturns() {
-  const { data: settings, error } = await supabaseServer
-    .from('settings')
-    .select('key, value')
-    .in('key', ['shipping_rate', 'free_shipping_threshold', 'free_shipping_enabled'])
+  const { settings, error } = await readShippingSettings(supabaseServer)
   if (error) throw new Error('Unable to load delivery charges. Please try again.')
 
-  const map = Object.fromEntries((settings || []).map(r => [r.key, r.value]))
-  const shippingDesc = shippingDescription(shippingSettingsFromApi(map))
+  const shippingDesc = shippingDescription(shippingSettingsFromApi(settings))
   const destinations = CHECKOUT_COUNTRIES.map(country => country.name).join(', ')
 
   return (

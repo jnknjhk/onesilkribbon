@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
 import { date } from '../../lib/format'
-import { useUrlState } from '../../lib/url-state'
+import { useDebouncedQuery, useUrlState } from '../../lib/url-state'
 import { useListRequest } from '../../lib/use-list-request'
 import { uploadMedia } from '../../lib/upload-media'
 import MediaPicker from '../../MediaPicker'
@@ -167,20 +167,13 @@ function MediaLibrary({ get, set }) {
   const toast = useToast()
   const page = parseInt(get('page'), 10) || 1
   const q = get('q')
-  const [search, setSearch] = useState(q)
+  const [search, setSearch] = useDebouncedQuery(q, set)
   const [data, setData] = useState(null)
   const [uploading, setUploading] = useState(false)
   const [confirm, setConfirm] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [blocked, setBlocked] = useState('')
   const fileRef = useRef(null)
-
-  useEffect(() => { setSearch(q) }, [q])
-  useEffect(() => {
-    if (search === q) return
-    const t = setTimeout(() => set({ q: search, page: 1 }), 300)
-    return () => clearTimeout(t)
-  }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async () => {
     const params = new URLSearchParams({ page: String(page) })

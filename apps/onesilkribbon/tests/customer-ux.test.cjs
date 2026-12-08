@@ -2,6 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { loopTabFocus } = require('../lib/loop-tab-focus.js')
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const compile = (source, bindings, result) => new Function(...Object.keys(bindings),
@@ -351,7 +352,7 @@ test('welcome dialog traps Tab, handles Escape before lower overlays and restore
   const section = read('components/WelcomePopup.jsx').split('\n  if (!show) return null')[0]
   const Component = compile(section.replace('export default function', 'function') + '\n}', {
     ...h.bindings, usePathname: () => '/', useSearchParams: () => new URLSearchParams(),
-    useBodyScrollLock() {}, document, localStorage: { setItem() {} },
+    useBodyScrollLock() {}, document, loopTabFocus, localStorage: { setItem() {} },
   }, 'WelcomePopup')
   h.begin(); Component()
   h.refs[0].current = { querySelectorAll: () => [first, last], contains: element => [first, last].includes(element) }

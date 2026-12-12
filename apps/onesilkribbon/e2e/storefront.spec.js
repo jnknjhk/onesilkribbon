@@ -1,0 +1,116 @@
+const { test, expect: baseExpect } = require('@playwright/test')
+const expect = baseExpect.configure({ timeout: 15000 })
+
+test.use({ serviceWorkers: 'block' })
+
+const collection = '/collections/fine-silk-ribbons'
+
+async function checkImage(image) {
+  await image.scrollIntoViewIfNeeded()
+  await expect(image).toBeVisible()
+  await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0),
+    { message: 'Product image did not load', timeout: 15000 }).toBe(true)
+}
+
+async function chooseRibbon(page) {
+  const cards = page.locator('a.coll-card')
+  await expect(cards.first()).toBeVisible()
+  const candidates = Math.min(3, await cards.count())
+  for (let i = 0; i < candidates; i++) {
+    const card = cards.nth(i)
+    await checkImage(card.locator('img'))
+    const name = await card.locator('h3').innerText()
+    await card.click()
+    await expect(page.locator('h1.product-title')).toHaveText(name)
+    const select = page.locator('#product-option-0')
+    await expect(select).toBeVisible()
+    const initial = await select.inputValue()
+    const options = await select.locator('option:enabled').evaluateAll(nodes =>
+      nodes.map(node => node.value).filter(value => value && value !== '__placeholder__'))
+    expect(options.length).toBeGreaterThan(0)
+    // 优先切换到非默认宽度。只有明确显示售罄才换规格或商品。
+    const add = page.locator('.product-add')
+    const widths = options.filter(value => value !== initial)
+    if (options.includes(initial)) widths.push(initial)
+    for (const width of widths) {
+      await select.selectOption(width)
+      await expect(page.locator('.selection-summary').getByText(width, { exact: true })).toBeVisible()
+      if ((await add.textContent()).trim() === 'Sold Out') continue
+      await expect(add).toBeEnabled()
+      await checkImage(page.locator('.main-wrap img').first())
+      const price = await page.locator('.selection-summary').getByText('Items total', { exact: true }).locator('..').locator('dd').innerText()
+      expect(price).toMatch(/^£\d+\.\d{2}$/)
+      expect(Number(price.slice(1))).toBeGreaterThan(0)
+      await add.click()
+      return { name, width, price }
+    }
+    if (i + 1 < candidates) await page.goto(collection)
+  }
+  throw new Error('No in-stock width found on the sampled fine silk ribbons')
+}
+
+function amount(panel, label) {
+  return panel.getByText(label, { exact: true }).locator('..').locator('span').last()
+}
+
+function pence(value) {
+  return value === 'Free' ? 0 : Number(value.replace(/[£.]/g, ''))
+}
+
+async function checkShoppingFlow({ page, context, baseURL }) {
+  test.setTimeout(90000)
+  const blocked = []
+  const site = new URL(baseURL).origin
+  // 只浏览和操作本地购物篮。即使页面行为变化，也不允许下单或请求支付接口。
+  await context.route('**/*', route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const payment = /^\/api\/(stripe|paypal|payment-confirmation)(\/|$)/.test(url.pathname)
+    if (payment || !['GET', 'HEAD'].includes(request.method())) {
+      if (url.origin === site || payment) blocked.push(request.method() + ' ' + url.pathname)
+      return route.abort()
+    }
+    return route.continue()
+  })
+
+  await test.step('Open the ribbon collection from the homepage', async () => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'Decline', exact: true }).click()
+    await page.locator('a.osr-house-card[href="' + collection + '"]').click()
+    await expect(page).toHaveURL(new URL(collection, baseURL).href)
+  })
+  const item = await test.step('Check photos, select a width and add one ribbon', () => chooseRibbon(page))
+  const basket = page.getByRole('dialog', { name: 'Your basket' })
+  await expect(basket).toBeVisible()
+  await expect(basket).toContainText(item.name)
+  await expect(basket.getByText(item.width, { exact: true })).toBeVisible()
+  await expect(basket.locator('.cart-quantity span')).toHaveText('1')
+  await expect(amount(basket, 'Subtotal')).toHaveText(item.price)
+  await expect(amount(basket, 'Total')).toHaveText(/^£\d+\.\d{2}$/, { timeout: 18000 })
+  const total = await amount(basket, 'Total').innerText()
+  const shipping = await amount(basket, 'Shipping').innerText()
+  expect(shipping).toMatch(/^(Free|£\d+\.\d{2})$/)
+  expect(pence(total)).toBe(pence(item.price) + pence(shipping))
+
+  await test.step('Check the guest form, item and delivery charges without paying', async () => {
+    await basket.getByRole('link', { name: 'Proceed to Checkout' }).click()
+    await expect(page).toHaveURL(new URL('/checkout', baseURL).href)
+    await expect(page.getByRole('heading', { name: 'Checkout', exact: true })).toBeVisible()
+    await expect(page.locator('#checkout-email')).toBeEditable()
+    const summary = page.locator('#checkout-summary')
+    await expect(summary).toContainText(item.name)
+    await expect(summary.getByText(item.width, { exact: true })).toBeVisible()
+    await expect(summary.locator('.cart-badge')).toHaveText('1')
+    await expect(amount(summary, 'Subtotal (tax included)')).toHaveText(item.price)
+    await expect(amount(summary, 'Shipping')).toHaveText(shipping, { timeout: 18000 })
+    await expect(amount(summary, 'Total')).toHaveText(total)
+    expect(blocked).toEqual([])
+  })
+}
+
+test('desktop guest can add a ribbon and reach checkout', checkShoppingFlow)
+
+test.describe('mobile storefront', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  test('mobile guest can add a ribbon and reach checkout', checkShoppingFlow)
+})

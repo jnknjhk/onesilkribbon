@@ -40,14 +40,9 @@ jobs:
 
   build:
     name: 构建
-    needs: checks
     runs-on: ubuntu-latest
     env:
       NEXT_TELEMETRY_DISABLED: '1'
-      # 只使用公开变量和服务端密钥；构建期不会写入仓库
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://onesilkribbon.com' }}
     steps:
       - uses: actions/checkout@v4
@@ -57,23 +52,40 @@ jobs:
           cache: npm
       - name: 安装依赖
         run: npm ci
-      # 构建不能静默跳过：缺密钥时 CI 必须变红，否则生产构建可能长期没人验证。
-      - name: 检查构建所需密钥
+      # 在一次性 runner 上创建空库，避免生产数据和 VPS 密钥进入构建环境。
+      - name: 启动本地 Supabase
+        working-directory: ${{ runner.temp }}
         run: |
-          missing=""
-          [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] && missing="$missing NEXT_PUBLIC_SUPABASE_URL"
-          [ -z "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ] && missing="$missing NEXT_PUBLIC_SUPABASE_ANON_KEY"
-          [ -z "$SUPABASE_SERVICE_KEY" ] && missing="$missing SUPABASE_SERVICE_KEY"
-          if [ -n "$missing" ]; then
-            echo "::error::缺少构建所需密钥:$missing。请在仓库 Settings → Secrets 中配置。"
-            exit 1
-          fi
+          npx --yes supabase@2.65.5 init
+          npx --yes supabase@2.65.5 start -x studio,analytics,vector,realtime,storage-api,imgproxy,inbucket,edge-runtime,postgres-meta,supavisor > /dev/null
+          npx --yes supabase@2.65.5 status -o env > ci-supabase.env
+          source ci-supabase.env
+          test -n "$ANON_KEY" && test -n "$SERVICE_ROLE_KEY" || exit 1
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321"
+            echo "SUPABASE_INTERNAL_URL=http://127.0.0.1:54321"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+      - name: 按清单初始化临时数据库
+        working-directory: apps/onesilkribbon/supabase
+        run: |
+          db=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          export PGOPTIONS='-c client_min_messages=warning'
+          psql "$db" -Xq -v ON_ERROR_STOP=1 -f schema.sql
+          mapfile -t migrations < <(awk -F'`' '/^\| [0-9]+ \| / {print $2}' migrations/MANIFEST.md)
+          test "${#migrations[@]}" -gt 0
+          for migration in "${migrations[@]}"; do
+            echo "$migration"
+            psql "$db" -Xq -v ON_ERROR_STOP=1 -f "migrations/$migration"
+          done
+          psql "$db" -Xq -c "NOTIFY pgrst, 'reload schema'"
       - name: 构建 Next.js
         run: npm run build -w apps/onesilkribbon
 
   e2e-public:
     name: 线上公开页 smoke
-    needs: checks
+    # 线上巡检独立运行，代码检查失败时也能发现网站故障。
     # 只在定时任务和手动触发时跑线上 smoke：
     # push 后 Vercel 可能还没部署完，此时测生产会测到上一个版本，结果不可信。
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

@@ -84,11 +84,13 @@ test('P0 compliance and money paths stay wired', () => {
   assert.match(read('app/api/unsubscribe/route.js'), /newsletter_subscribers/)
 })
 
-test('CI no longer skips the production build when secrets are missing', () => {
+test('CI builds against an isolated Supabase database without production credentials', () => {
   const ci = read('../../.github/workflows/ci.yml')
   assert.doesNotMatch(ci, /跳过构建/)
-  assert.match(ci, /检查构建所需密钥/)
-  assert.match(ci, /exit 1/)
+  assert.doesNotMatch(ci, /secrets\.(NEXT_PUBLIC_)?SUPABASE_/)
+  assert.match(ci, /SUPABASE_INTERNAL_URL=http:\/\/127\.0\.0\.1:54321/)
+  assert.match(ci, /migrations\/MANIFEST\.md/)
+  assert.match(ci, /run: npm run build -w apps\/onesilkribbon/)
   assert.match(ci, /run: npm test/)
 })
 

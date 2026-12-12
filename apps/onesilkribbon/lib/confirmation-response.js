@@ -1,8 +1,9 @@
+import { publicOrigin } from '@/lib/public-origin'
 import { NextResponse } from 'next/server'
 import { createPaymentProof, confirmationCookieName, paymentProofDetails } from '@/lib/payment-proof'
 
 export function confirmationResponse(req, orderNumber, reference, existingProof) {
-  const url = new URL('/order-confirmed', req.url)
+  const url = new URL('/order-confirmed', publicOrigin(req))
   url.searchParams.set('order',orderNumber)
   const response = NextResponse.redirect(url,303)
   const details = existingProof ? paymentProofDetails(existingProof,orderNumber) : null

@@ -1,3 +1,4 @@
+import { publicOrigin } from '@/lib/public-origin'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { normalizeEmail, verifyUnsubscribeToken } from '@/lib/unsubscribe'
@@ -9,7 +10,7 @@ export async function GET(req) {
     email: url.searchParams.get('email') || '',
     token: url.searchParams.get('token') || '',
   })
-  return NextResponse.redirect(new URL(`/unsubscribe?${params}`, url.origin), 302)
+  return NextResponse.redirect(new URL(`/unsubscribe?${params}`, publicOrigin(req)), 302)
 }
 
 // POST 支持两种调用：
@@ -42,7 +43,7 @@ export async function POST(req) {
   // 只有确认页表单才跳回页面；一键退订必须回 2xx，邮箱服务商不会跟随 3xx。
   const wantsHtml = fromConfirmForm
   const finish = ok => {
-    if (wantsHtml) return NextResponse.redirect(new URL(`/unsubscribe?${ok ? 'done=1' : 'error=1'}`, url.origin), 303)
+    if (wantsHtml) return NextResponse.redirect(new URL(`/unsubscribe?${ok ? 'done=1' : 'error=1'}`, publicOrigin(req)), 303)
     return NextResponse.json(ok ? { ok: true } : { error: 'Invalid unsubscribe link' }, {
       status: ok ? 200 : 400,
       headers: { 'Cache-Control': 'no-store' },

@@ -119,6 +119,7 @@ test('login callback writes SDK session cookies and redirects only to the site',
   const profiles = []
   const claims = []
   const { GET } = compile(read('app/api/auth/callback/route.js'), {
+    publicOrigin: require('../lib/public-origin.js').publicOrigin,
     NextResponse, safeNextPath, claimGuestOrders: async user => { claims.push(user.id) },
     ensureUserProfile: async user => { profiles.push(user.id) },
     createServerClient: (_url, _key, options) => ({ auth: { exchangeCodeForSession: async code => {
@@ -127,13 +128,13 @@ test('login callback writes SDK session cookies and redirects only to the site',
       return { data: { user: { id: 'test-user' } }, error: null }
     } } }),
   }, 'GET')
-  const response = await GET(new NextRequest('https://onesilkribbon.com/api/auth/callback?code=test-only&next=https://other.example'))
+  const response = await GET(new NextRequest('https://localhost:3100/api/auth/callback?code=test-only&next=https://other.example'))
   assert.equal(response.headers.get('location'), 'https://onesilkribbon.com/account')
   assert.equal(response.cookies.get('test-session').value, 'verified-session')
   assert.deepEqual(codes, ['test-only'])
   assert.deepEqual(profiles, ['test-user'])
   assert.deepEqual(claims, ['test-user'])
-  const missing = await GET(new NextRequest('https://onesilkribbon.com/api/auth/callback'))
+  const missing = await GET(new NextRequest('https://localhost:3100/api/auth/callback'))
   assert.equal(missing.headers.get('location'), 'https://onesilkribbon.com/login?error=no_code')
   assert.equal(codes.length, 1)
 })

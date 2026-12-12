@@ -1,3 +1,4 @@
+import { publicOrigin } from '@/lib/public-origin'
 import { after } from 'next/server'
 import { deliverNotifications } from '@/lib/payment-orders'
 import { errorResponse } from '@osr/core/lib/api-error'
@@ -13,7 +14,7 @@ export async function GET(req) {
   try {
     const result = await recoverPayPal(orderNumber, token, { notify: false })
     if (result?.status === 'declined') {
-      const url = new URL('/checkout', req.url)
+      const url = new URL('/checkout', publicOrigin(req))
       url.searchParams.set('payment_error', 'paypal_declined')
       return new Response(null, { status: 303, headers: {
         Location: url.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',

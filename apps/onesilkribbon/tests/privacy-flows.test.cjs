@@ -8,7 +8,8 @@ const crypto=require('node:crypto')
 process.env.SUPABASE_SERVICE_KEY='unit-test-confirmation-secret'
 const proofs=load(read('lib/payment-proof.js'),{...crypto},'createPaymentProof,paymentProofDetails,confirmationCookieName,readConfirmationCookie,checkoutReference')
 const {NextResponse}=require('next/server')
-const {confirmationResponse}=load(read('lib/confirmation-response.js'),{NextResponse,...proofs},'confirmationResponse')
+const {publicOrigin}=require('../lib/public-origin.js')
+const {confirmationResponse}=load(read('lib/confirmation-response.js'),{NextResponse,publicOrigin,...proofs},'confirmationResponse')
 const trackingParcels=load(read('lib/tracking-parcels.js'),{},'carrierKey,currentShipment')
 
 test('normalized redirect bypasses, encoded separators and unsafe fallbacks cannot escape origin',()=>{
@@ -61,8 +62,10 @@ test('Stripe confirmation checks provider identity, amount, paid status and loca
     after: task => deferred.push(task),
     deliverNotifications: async () => { throw Error('mail service unavailable') },
   },'GET')
-  const req=new Request('https://onesilkribbon.com/api/payment-confirmation?order=OSR-TEST&session_id='+session.id)
-  assert.equal((await GET(req)).status,303)
+  const req=new Request('https://localhost:3100/api/payment-confirmation?order=OSR-TEST&session_id='+session.id)
+  const confirmed=await GET(req)
+  assert.equal(confirmed.status,303)
+  assert.equal(confirmed.headers.get('location'),'https://onesilkribbon.com/order-confirmed?order=OSR-TEST')
   assert.deepEqual(recovered, ['pi_test', 'stripe/pi_test'])
   assert.equal(deferred.length, 1)
   await assert.rejects(deferred[0](), /mail service unavailable/)
@@ -91,8 +94,9 @@ test('PayPal callback issues proof only after successful recovery and never puts
     deliverNotifications: async () => { throw Error('mail service unavailable') },
     errorResponse:()=>Response.json({error:'retry'},{status:503}),
   },'GET')
-  const req=new Request('https://onesilkribbon.com/api/paypal/capture?token=PP-TEST&order=OSR-TEST')
+  const req=new Request('https://localhost:3100/api/paypal/capture?token=PP-TEST&order=OSR-TEST')
   const result=await GET(req)
+  assert.equal(result.headers.get('location'),'https://onesilkribbon.com/order-confirmed?order=OSR-TEST')
   assert.equal(result.status,303);assert.doesNotMatch(result.headers.get('location'),/proof|token|PP-TEST/)
   const cookie = result.cookies.get(proofs.confirmationCookieName('OSR-TEST'))
   assert.equal(proofs.paymentProofDetails(cookie.value,'OSR-TEST').checkoutReference, proofs.checkoutReference('PP-TEST'))
@@ -149,10 +153,10 @@ test('tracking uses POST, validates input and never accepts an email URL lookup'
 
 test('confirmed PayPal decline returns to checkout without a receipt cookie or credentials in the URL', async () => {
   const {GET}=load(read('app/api/paypal/capture/route.js'),{
-    recoverPayPal:async()=>({status:'declined'}),
+    publicOrigin, recoverPayPal:async()=>({status:'declined'}),
     after:()=>assert.fail('No confirmation email on a declined payment'),
   },'GET')
-  const result=await GET(new Request('https://onesilkribbon.com/api/paypal/capture?token=PP-TEST&order=OSR-TEST'))
+  const result=await GET(new Request('https://localhost:3100/api/paypal/capture?token=PP-TEST&order=OSR-TEST'))
   assert.equal(result.status,303)
   assert.equal(result.headers.get('location'),'https://onesilkribbon.com/checkout?payment_error=paypal_declined')
   assert.equal(result.headers.has('set-cookie'),false)

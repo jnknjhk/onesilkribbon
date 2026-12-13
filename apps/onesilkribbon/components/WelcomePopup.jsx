@@ -1,4 +1,5 @@
 'use client'
+import { T } from '@/components/Language'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { subscribeEmail, isValidEmail } from '@osr/core/lib/client/subscribe'
@@ -182,12 +183,12 @@ export default function WelcomePopup() {
               <span style={{fontFamily:'var(--font-display)',fontSize:28,fontStyle:'italic',color:'var(--gold)',fontWeight:300}}>10% off</span>
               <span style={{fontSize:11,color:'var(--taupe)',letterSpacing:'0.05em'}}>&nbsp;your first order</span>
             </div>
-            <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:8}}>Welcome</p>
+            <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:8}}><T>Welcome</T></p>
             <p style={{fontSize:12,color:'var(--taupe)',lineHeight:1.8,marginBottom:28}}>
-              Join our community and receive an exclusive discount on your first order.
+              <T>Join our community and receive an exclusive discount on your first order.</T>
             </p>
             <div style={{marginBottom:12}}>
-              <label htmlFor="welcome-email" style={{fontSize:10,letterSpacing:'0.15em',textTransform:'uppercase',color:'var(--taupe)',display:'block',marginBottom:8}}>Email Address</label>
+              <label htmlFor="welcome-email" style={{fontSize:10,letterSpacing:'0.15em',textTransform:'uppercase',color:'var(--taupe)',display:'block',marginBottom:8}}><T>Email Address</T></label>
               <input id="welcome-email" name="email" autoComplete="email" aria-invalid={!!error} aria-describedby={error ? 'welcome-email-error' : undefined} type="email" value={email}
                 onChange={e => { setEmail(e.target.value); setError('') }}
                 onKeyDown={e => e.key === 'Enter' && handleSubmit()}
@@ -202,12 +203,12 @@ export default function WelcomePopup() {
               letterSpacing:'0.2em',textTransform:'uppercase',
               cursor:loading?'not-allowed':'pointer',marginBottom:16,opacity:loading?0.7:1,
               minHeight:48,
-            }}>{loading ? 'Sending…' : 'Get My 10% Off'}</button>
+            }}><T>{loading ? 'Sending…' : 'Get My 10% Off'}</T></button>
             <button onClick={handleClose} style={{
               background:'none',border:'none',fontSize:10,color:'var(--taupe)',
               letterSpacing:'0.1em',cursor:'pointer',textDecoration:'underline',display:'block',margin:'0 auto',
               padding:8,
-            }}>No thanks</button>
+            }}><T>No thanks</T></button>
             <p style={{fontSize:9,color:'#C0B9B0',marginTop:16,lineHeight:1.6}}>
               By subscribing you agree to receive marketing emails. Unsubscribe anytime.
             </p>
@@ -264,7 +265,7 @@ export default function WelcomePopup() {
               padding:'14px 32px',fontFamily:'var(--font-body)',
               fontSize:11,letterSpacing:'0.2em',textTransform:'uppercase',cursor:'pointer',
               minHeight:48,
-            }}>Continue Shopping</button>
+            }}><T>Continue Shopping</T></button>
           </>}
 
           {/* EXPIRED */}

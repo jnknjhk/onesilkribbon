@@ -1,5 +1,6 @@
 'use client'
 
+import { T } from '@/components/Language'
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { useMarket } from '@/components/Market'
@@ -98,24 +99,24 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
         </div>
 
         <div className="osr-hero-copy">
-          <p className="osr-hero-kicker">One Silk Ribbon · The studio collection</p>
-          <h1 className="osr-hero-title" id="osr-hero-title">The quiet theatre of <em>silk.</em></h1>
+          <p className="osr-hero-kicker"><T>One Silk Ribbon · The studio collection</T></p>
+          <h1 className="osr-hero-title" id="osr-hero-title"><T fallback={<>The quiet theatre of <em>silk.</em></>}>The quiet theatre of silk.</T></h1>
           <p className="osr-hero-sub">
-            Shop handmade mulberry silk ribbons for embroidery and bouquets, and explore silk fabric by the metre.
+            <T>Shop handmade mulberry silk ribbons for embroidery and bouquets, and explore silk fabric by the metre.</T>
           </p>
           <div className="osr-hero-actions">
-            <a className="osr-btn osr-btn--light" href="#rooms">Enter the gallery</a>
-            <Link className="osr-textlink osr-textlink--light" href={RIBBON_HUB_PATH}>Explore the ribbons</Link>
+            <a className="osr-btn osr-btn--light" href="#rooms"><T>Enter the gallery</T></a>
+            <Link className="osr-textlink osr-textlink--light" href={RIBBON_HUB_PATH}><T>Explore the ribbons</T></Link>
           </div>
         </div>
 
-        <div className="osr-hero-scroll" aria-hidden="true">Scroll to enter</div>
+        <div className="osr-hero-scroll" aria-hidden="true"><T>Scroll to enter</T></div>
         <div className="osr-hero-label">
-          <span>No. 01 — Pearl White</span>
-          <strong>Hand-torn silk crepe satin, 19 momme</strong>
+          <span>No. 01 — <T>Pearl White</T></span>
+          <strong><T>Hand-torn silk crepe satin, 19 momme</T></strong>
           <small>
             {(shipping?.freeShippingEnabled ?? freeEnabled)
-              ? `Free shipping on orders of ${money(shipping?.freeShippingThreshold ?? freeThreshold)} or more`
+              ? <T values={{ amount:money(shipping?.freeShippingThreshold ?? freeThreshold) }}>{"Free shipping on orders of {amount} or more"}</T>
               : `International shipping to ${available.length} destinations`}
           </small>
         </div>

@@ -1,3 +1,4 @@
+import { T, ProductName } from '@/components/Language'
 import { MarketPrice } from '@/components/Market'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -39,9 +40,9 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
       <section className="osr-doors" id="rooms">
         <div className="osr-container">
           <Reveal className="osr-doors-head">
-            <span className="osr-eyebrow">The gallery rooms</span>
-            <h2 className="osr-title osr-doors-title">Shop by Collection</h2>
-            <p className="osr-doors-intro">Explore silk ribbons, fabrics, handmade adornments and studio tools.</p>
+            <span className="osr-eyebrow"><T>The gallery rooms</T></span>
+            <h2 className="osr-title osr-doors-title"><T>Shop by Collection</T></h2>
+            <p className="osr-doors-intro"><T>Explore silk ribbons, fabrics, handmade adornments and studio tools.</T></p>
           </Reveal>
 
           <div className={`osr-doors-grid ${fourDoors ? 'osr-doors-grid--four' : ''}`}>
@@ -52,9 +53,9 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                     <ProductImage src={door.image} alt={door.alt} sizes={doorImageSizes} />
                   </div>
                   <div className="osr-door-body">
-                    <h3>{door.title}</h3>
-                    <p>{door.copy}</p>
-                    <span className="osr-door-cta">{door.cta}</span>
+                    <h3><T>{door.title}</T></h3>
+                    <p><T>{door.copy}</T></p>
+                    <span className="osr-door-cta"><T>{door.cta}</T></span>
                   </div>
                 </Link>
               </Reveal>
@@ -68,10 +69,10 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
           <div className="osr-container">
             <Reveal className="osr-houses-head">
               <div>
-                <span className="osr-eyebrow">Silk Ribbons</span>
-                <h2 className="osr-title osr-title--sm" style={{ marginTop: 14 }}>Three ribbon <em>houses.</em></h2>
+                <span className="osr-eyebrow"><T>Silk Ribbons</T></span>
+                <h2 className="osr-title osr-title--sm" style={{ marginTop: 14 }}><T fallback={<>Three ribbon <em>houses.</em></>}>Three ribbon houses.</T></h2>
               </div>
-              <p>Ultra-fine embroidery ribbon, hand-torn crepe satin and a vintage crinkle. Different hands, different edges, the same mulberry silk.</p>
+              <p><T>Ultra-fine embroidery ribbon, hand-torn crepe satin and a vintage crinkle. Different hands, different edges, the same mulberry silk.</T></p>
             </Reveal>
 
             <div className="osr-houses-grid">
@@ -82,21 +83,21 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                       <ProductImage src={house.image} alt="" sizes="(max-width: 960px) 100vw, 33vw" />
                     </div>
                     <div className="osr-house-body">
-                      <h3 id={`house-title-${house.slug}`}>{house.label}</h3>
-                      <p>{house.blurb}</p>
+                      <h3 id={`house-title-${house.slug}`}><T>{house.label}</T></h3>
+                      <p><T>{house.blurb}</T></p>
                       <div className="osr-house-meta">
                         {house.slug === 'vintage-inspired-ribbons' ? (
                           <>
                             <span>{house.count} ribbon</span>
-                            <span>{house.skuCount} colourways</span>
+                            <span>{house.skuCount} <T>colourways</T></span>
                           </>
                         ) : (
                           <>
-                            <span>{house.count} colourways</span>
+                            <span>{house.count} <T>colourways</T></span>
                             <span>{house.note}</span>
                           </>
                         )}
-                        {house.minPrice > 0 && <span>From <MarketPrice amount={house.minPrice} /></span>}
+                        {house.minPrice > 0 && <span><T>From</T> <MarketPrice amount={house.minPrice} /></span>}
                       </div>
                     </div>
                   </Link>
@@ -112,10 +113,10 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
           <div className="osr-container">
             <Reveal className="osr-cabinet-head">
               <div>
-                <span className="osr-eyebrow">From the ribbon cabinet</span>
-                <h2 className="osr-title osr-title--sm" style={{ marginTop: 14 }}>A few ends to begin with.</h2>
+                <span className="osr-eyebrow"><T>From the ribbon cabinet</T></span>
+                <h2 className="osr-title osr-title--sm" style={{ marginTop: 14 }}><T>A few ends to begin with.</T></h2>
               </div>
-              <Link className="osr-textlink" href={RIBBON_HUB_PATH}>See all ribbons</Link>
+              <Link className="osr-textlink" href={RIBBON_HUB_PATH}><T>See all ribbons</T></Link>
             </Reveal>
 
             <div className="osr-strip">
@@ -125,7 +126,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                     <div className="osr-mini-card-media">
                       <ProductImage src={product.image} alt={product.name} sizes="(max-width: 960px) 50vw, 25vw" />
                     </div>
-                    <h3>{product.name}</h3>
+                    <h3><ProductName id={product.id} name={product.name} /></h3>
                     <p>
                       {COLLECTION_LABEL[product.collection] || 'Silk ribbon'}
                       {product.minPrice > 0 ? <> · from <MarketPrice amount={product.minPrice} /></> : ''}
@@ -155,7 +156,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                 />
               </div>
               <div className="osr-tools-feature-body">
-                <span className="osr-eyebrow">Studio Tools</span>
+                <span className="osr-eyebrow"><T>Studio Tools</T></span>
                 <h2>The workbench, kept in the <em>exhibition.</em></h2>
                 <p className="osr-lede">
                   Wooden spools, beechwood hoops and a tabletop stand with a butterfly clamp. These are the pieces that hold the ribbon steady while it becomes something else.
@@ -163,12 +164,12 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                 <div className="osr-tools-links">
                   {studioTools.map(tool => (
                     <Link key={tool.slug} href={`/collections/${tool.collection}/${tool.slug}`}>
-                      {tool.name}
+                      <ProductName id={tool.id} name={tool.name} />
                       <span>{tool.minPrice > 0 ? <>from <MarketPrice amount={tool.minPrice} /></> : ''}</span>
                     </Link>
                   ))}
                 </div>
-                <Link className="osr-textlink" href="/collections/studio-tools">See the studio tools</Link>
+                <Link className="osr-textlink" href="/collections/studio-tools"><T>See the studio tools</T></Link>
                 <Link className="osr-tools-cross" href="/collections/fine-silk-ribbons">Also used with the fine embroidery ribbon →</Link>
               </div>
             </Reveal>
@@ -190,7 +191,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
             <p>
               Today our collections bring together silk ribbons and handcrafted details, with colour, texture and care at the heart of each piece.
             </p>
-            <Link className="osr-textlink osr-textlink--light" href="/about">Read our story</Link>
+            <Link className="osr-textlink osr-textlink--light" href="/about"><T>Read our story</T></Link>
           </Reveal>
         </div>
       </section>

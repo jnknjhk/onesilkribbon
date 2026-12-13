@@ -1,4 +1,5 @@
 'use client'
+import { T, ProductName, useLanguage } from '@/components/Language'
 import { useMarket } from './Market'
 import { storefrontCopy } from '@/lib/storefront-copy'
 import React from 'react'
@@ -19,6 +20,7 @@ export function CartDrawer() {
     const updateQty = useCart(state => state.updateQty)
     const subtotal = useCart(state => state.getSubtotal())
     const drawerRef = React.useRef(null)
+    const { t, lang } = useLanguage()
     const { country, money: formatGBP, currency } = useMarket()
     const [delivery, setDelivery] = React.useState(null)
     const shippingSettings = delivery?.country === country ? delivery.settings : null
@@ -71,7 +73,7 @@ export function CartDrawer() {
         }} />
       )}
 
-      <div ref={drawerRef} className="cart-drawer" role="dialog" aria-modal={isOpen ? true : undefined} aria-label="Your basket" aria-hidden={!isOpen} style={{
+      <div ref={drawerRef} className="cart-drawer" role="dialog" aria-modal={isOpen ? true : undefined} aria-label={lang === "en" ? "Your basket" : t("Your Basket")} aria-hidden={!isOpen} style={{
         position: 'fixed', top: 0, right: 0, bottom: 0,
         background: 'var(--cream)', zIndex: 201,
         transform: isOpen ? 'translateX(0)' : 'translateX(100%)',
@@ -85,9 +87,9 @@ export function CartDrawer() {
           display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0,
         }}>
           <div>
-            <span className="eyebrow" style={{ marginBottom: 4 }}>Your Basket</span>
+            <span className="eyebrow" style={{ marginBottom: 4 }}><T>Your Basket</T></span>
             <p style={{ fontSize: 12, color: 'var(--taupe)' }}>
-              {items.length === 0 ? 'Empty' : `${basketItemCount(items)} item${basketItemCount(items)!==1?'s':''}`}
+              {items.length === 0 ? t('Empty') : t(basketItemCount(items) === 1 ? '{count} item' : '{count} items',{ count:basketItemCount(items) })}
             </p>
           </div>
           <button aria-label="Close basket" onClick={closeCart} style={{
@@ -102,10 +104,10 @@ export function CartDrawer() {
           {items.length === 0 ? (
             <div style={{ textAlign: 'center', paddingTop: 80 }}>
               <p style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontStyle: 'italic', color: 'var(--taupe)', marginBottom: 24 }}>
-                Your basket is empty
+                <T>Your basket is empty</T>
               </p>
               <button onClick={closeCart} className="btn-text" style={{ margin: '0 auto' }}>
-                <span className="line" />Continue Shopping
+                <span className="line" /><T>Continue Shopping</T>
               </button>
             </div>
           ) : (
@@ -124,7 +126,7 @@ export function CartDrawer() {
             {!totals.freeShipping && shippingSettings?.freeShippingEnabled && (
               <div style={{ marginBottom: 16 }}>
                 <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 8, letterSpacing: '0.05em' }}>
-                  Add {formatGBP(totals.amountToFreeShipping)} more for free shipping
+                  {t('Add {amount} more for free shipping',{ amount:formatGBP(totals.amountToFreeShipping) })}
                 </p>
                 <div style={{ height: 2, background: 'var(--sand)', borderRadius: 1 }}>
                   <div style={{
@@ -138,14 +140,14 @@ export function CartDrawer() {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
               <Row label="Subtotal" value={formatGBP(totals.subtotal)} />
-              <Row label={'Shipping · ' + country} value={!shippingSettings ? 'Calculated at checkout' : totals.freeShipping ? 'Free' : formatGBP(totals.shipping)} />
+              <Row label={t('Shipping') + ' · ' + country} value={!shippingSettings ? 'Calculated at checkout' : totals.freeShipping ? t('Free') : formatGBP(totals.shipping)} />
               <div style={{ height: 1, background: 'var(--sand)', margin: '4px 0' }} />
               <Row label="Total" value={!shippingSettings ? 'Calculating…' : formatGBP(totals.total)} bold />
-              <p style={{ fontSize: 10, color: 'var(--taupe)', letterSpacing: '.04em' }}>{currency !== 'GBP' && shippingSettings ? 'Estimate only · Charged in GBP (' + pounds(totals.total) + ')' : 'All prices include tax'}</p>
+              <p style={{ fontSize: 10, color: 'var(--taupe)', letterSpacing: '.04em' }}>{currency !== 'GBP' && shippingSettings ? t('Estimate only · Charged in GBP ({amount})',{ amount:pounds(totals.total) }) : t('All prices include tax')}</p>
             </div>
 
-            <Link href="/checkout" onClick={closeCart} className="btn-primary" style={{ marginBottom: 10 }}>Proceed to Checkout</Link>
-            <button onClick={closeCart} className="btn-secondary">Continue Shopping</button>
+            <Link href="/checkout" onClick={closeCart} className="btn-primary" style={{ marginBottom: 10 }}><T>Proceed to Checkout</T></Link>
+            <button onClick={closeCart} className="btn-secondary"><T>Continue Shopping</T></button>
           </div>
         )}
       </div>
@@ -203,7 +205,7 @@ function CartItem({ item, onRemove, onQtyChange, showImage }) {
         {showImage && item.image && <Image src={item.image} alt={storefrontCopy(item.name)} fill sizes="64px" style={{ objectFit: 'cover' }} />}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <p style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 400, marginBottom: 4, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{storefrontCopy(item.name)}</p>
+        <p style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 400, marginBottom: 4, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><ProductName id={item.productId} name={storefrontCopy(item.name)} /></p>
         <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 10, letterSpacing: '0.04em' }}>{fabricCartItemDescription(item)}</p>
         <div className="cart-item-controls" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div className="cart-quantity" style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--warm)' }}>
@@ -228,7 +230,7 @@ function Row({ label, value, bold }) {
       fontSize: bold ? 14 : 12, fontWeight: bold ? 400 : 300,
       color: bold ? 'var(--ink)' : 'var(--taupe)', letterSpacing: '0.04em',
     }}>
-      <span>{label}</span>
+      <span><T>{label}</T></span>
       <span style={{ fontFamily: bold ? 'var(--font-display)' : 'inherit', fontSize: bold ? 18 : 12 }}>{value}</span>
     </div>
   )

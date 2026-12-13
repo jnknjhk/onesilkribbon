@@ -1,0 +1,31 @@
+export const languages = { en: 'English', zh: '简体中文', de: 'Deutsch', fr: 'Français', es: 'Español', it: 'Italiano', ja: '日本語' }
+export const targets = ['zh','de','fr','es','it','ja']
+export function detectLanguage(saved, preferences) {
+  if (Object.hasOwn(languages, saved)) return saved
+  return preferences.map(value => value.toLowerCase().split('-')[0]).find(code => Object.hasOwn(languages, code)) || 'en'
+}
+
+export function translate(entries, source, values = {}) {
+  const text = Object.hasOwn(entries, source) ? entries[source] : source
+  return typeof text === 'string' ? text.replace(/\{(\w+)\}/g, (match, key) =>
+    Object.hasOwn(values, key) ? String(values[key]) : match) : text
+}
+
+export function productTitle(entries, id, name, ignoreOverride = false) {
+  const override = entries['name:' + id]
+  if (!ignoreOverride && override) return override
+  for (const type of ['Ultra-Fine Mulberry Silk Ribbon','Hand-Frayed Mulberry Silk Ribbon']) {
+    if (entries[type] && name?.endsWith(' ' + type)) {
+      const colour = name.slice(0,-type.length-1)
+      return entries[type] + ' · ' + translate(entries, colour)
+    }
+  }
+  return name
+}
+
+export function validTranslation(source, value, description = false) {
+  const tokens = text => (text.match(/\{\w+\}/g) || []).sort().join()
+  return typeof value === 'string' && !!value.trim() && value.length <= (description ? 12000 : 1600) &&
+    !/[<>]/.test(value) && tokens(source) === tokens(value) &&
+    !/[{}]/.test(value.replace(/\{\w+\}/g, ''))
+}

@@ -1,4 +1,5 @@
 'use client'
+import { T, ProductName, ProductDescription, useLanguage, translatedDelivery } from '@/components/Language'
 import { useMarket } from '@/components/Market'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 import { useState, useEffect, useRef, useMemo } from 'react'
@@ -41,7 +42,7 @@ function ProductFamilyNav({ active, choices, className, label, heading, attribut
   if (!active) return null
   return (
     <nav className={className} aria-label={label}>
-      <p>{heading} · {active.name}</p>
+      <p><T>{heading}</T> · <T>{active.name}</T></p>
       <ul>
         {choices.map(choice => {
           const targetSku = attribute ? choice[optionsKey][attribute] : null
@@ -66,6 +67,7 @@ function ProductFamilyNav({ active, choices, className, label, heading, attribut
 }
 
 export default function ProductClient({ initialProduct, initialSkus, initialSku, initialShippingSettings, slug, related, colours = EMPTY_LIST, colourNote, spoolSizes = EMPTY_LIST }) {
+  const { t, lang } = useLanguage()
   const { money: fmt, shipping: marketShipping } = useMarket()
   const router = useRouter()
   const product = initialProduct || null
@@ -249,11 +251,11 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
         {/* Breadcrumb */}
         <div style={{ padding: '16px 60px', borderBottom: '1px solid var(--sand)', fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--taupe)' }} className="bc-pad">
-          <Link href="/collections" style={{ color: 'inherit', textDecoration: 'none' }}>Collections</Link>
+          <Link href="/collections" style={{ color: 'inherit', textDecoration: 'none' }}><T>Collections</T></Link>
           <span style={{ margin: '0 10px', opacity: 0.3 }}>·</span>
-          <Link href={`/collections/${collectionSlug}`} style={{ color: 'inherit', textDecoration: 'none' }}>{collectionName}</Link>
+          <Link href={`/collections/${collectionSlug}`} style={{ color: 'inherit', textDecoration: 'none' }}><T>{collectionName}</T></Link>
           <span style={{ margin: '0 10px', opacity: 0.3 }}>·</span>
-          <span style={{ color: 'var(--ink)' }}>{safe(product.name)}</span>
+          <span style={{ color: 'var(--ink)' }}><ProductName id={product.id} name={safe(product.name)} /></span>
         </div>
 
         {/* ═══ ZONE 1: IMAGE + ATTRIBUTES ═══ */}
@@ -305,16 +307,16 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
           {/* RIGHT: attributes */}
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--gold)', marginBottom: 14 }}>{collectionName}</p>
-            <h1 className="product-title" style={{ fontFamily: 'var(--font-display)', fontSize: 36, fontWeight: 300, lineHeight: 1.12, color: 'var(--ink)', marginBottom: 28 }}>{safe(product.name)}</h1>
+            <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--gold)', marginBottom: 14 }}><T>{collectionName}</T></p>
+            <h1 className="product-title" style={{ fontFamily: 'var(--font-display)', fontSize: 36, fontWeight: 300, lineHeight: 1.12, color: 'var(--ink)', marginBottom: 28 }}><ProductName id={product.id} name={safe(product.name)} /></h1>
 
             {/* Price — 改为含税说明 + 运费提示 */}
             <div style={{ padding: '20px 0', borderTop: '1px solid var(--sand)', borderBottom: '1px solid var(--sand)', marginBottom: 30 }}>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 38, fontWeight: 300, color: 'var(--ink)', lineHeight: 1 }}>
-                {hasSelected && price > 0 ? fmt(price) : minPrice > 0 ? <span style={{ fontSize: 24 }}>From {fmt(minPrice)}</span> : '—'}
+                {hasSelected && price > 0 ? fmt(price) : minPrice > 0 ? <span style={{ fontSize: 24 }}><T>From</T> {fmt(minPrice)}</span> : '—'}
               </div>
               <p style={{ fontSize: 10, color: 'var(--taupe)', letterSpacing: '.06em', marginTop: 6, lineHeight: 1.6 }}>
-                Tax included. Shipping calculated at checkout.
+                <T>Tax included. Shipping calculated at checkout.</T>
               </p>
             </div>
 
@@ -329,7 +331,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             {attributeOptions.map((attr, attrIndex) => (
               <div key={attr.name} style={{ marginBottom: 24 }}>
                 <label htmlFor={`product-option-${attrIndex}`} style={{ display: 'block', fontSize: 9, letterSpacing: '.3em', textTransform: 'uppercase', color: 'var(--taupe)', marginBottom: 10 }}>
-                  {attr.name}
+                  <T>{attr.name}</T>
                 </label>
                 <div style={{ position: 'relative' }}>
                   <select id={`product-option-${attrIndex}`}
@@ -343,7 +345,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                       WebkitAppearance: 'none', borderRadius: 0,
                     }}
                   >
-                    <option value="__placeholder__">Please select</option>
+                    <option value="__placeholder__">{t("Please select")}</option>
                     {attr.options.map(opt => {
                       const val = typeof opt === 'object' ? opt.value : opt
                       return <option key={val} value={val}>{val}</option>
@@ -355,20 +357,20 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             ))}
 
             <section className="selection-summary" aria-label="Selected product option" aria-live="polite" aria-atomic="true">
-              <p className="selection-summary-title">Your selection</p>
+              <p className="selection-summary-title"><T>Your selection</T></p>
               {hasSelected && selectionComplete ? <>
                 <dl>
-                  {optionRows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+                  {optionRows.map(row => <div key={row.label}><dt><T>{row.label}</T></dt><dd>{row.value}</dd></div>)}
                   {activeColour && selectedSku.length_m && !optionRows.some(row => row.label === 'Length') &&
-                    <div><dt>Length</dt><dd>{selectedSku.length_m}m per spool</dd></div>}
-                  <div><dt>Quantity</dt><dd>{orderQty}</dd></div>
-                  <div><dt>Items total</dt><dd>{fmt(price * orderQty)}</dd></div>
+                    <div><dt><T>Length</T></dt><dd>{t('{length}m per spool',{ length:selectedSku.length_m })}</dd></div>}
+                  <div><dt><T>Quantity</T></dt><dd>{orderQty}</dd></div>
+                  <div><dt><T>Items total</T></dt><dd>{fmt(price * orderQty)}</dd></div>
                 </dl>
-                <p className="selection-summary-note">{ribbonProduct ? 'Check the listed length for your selected option; width and length are different measurements.' : 'Check the dimensions and what is included in the product description.'}</p>
+                <p className="selection-summary-note"><T>{ribbonProduct ? 'Check the listed length for your selected option; width and length are different measurements.' : 'Check the dimensions and what is included in the product description.'}</T></p>
               </> : <p className="selection-summary-note">Choose each option above to confirm your selection.</p>}
               {ribbonProduct && <nav className="buying-help-links" aria-label="Ribbon selection help">
-                <Link href="/ribbon-guide#guide-project">Help choosing a width</Link>
-                <Link href="/ribbon-guide#guide-length">Estimate your ribbon length</Link>
+                <Link href="/ribbon-guide#guide-project"><T>Help choosing a width</T></Link>
+                <Link href="/ribbon-guide#guide-length"><T>Estimate your ribbon length</T></Link>
               </nav>}
             </section>
 
@@ -392,7 +394,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 cursor: canPurchase ? 'pointer' : 'not-allowed',
                 opacity: !canPurchase ? 0.5 : 1,
               }}>
-                {added ? '✓  Added to Basket' : !hasSelected || !selectionComplete ? 'Please Select Options' : !inStock ? 'Sold Out' : !availableQty ? 'All Available Stock in Basket' : 'Add to Basket'}
+                <T>{added ? '✓  Added to Basket' : !hasSelected || !selectionComplete ? 'Please Select Options' : !inStock ? 'Sold Out' : !availableQty ? 'All Available Stock in Basket' : 'Add to Basket'}</T>
               </button>
             </div>
 
@@ -404,23 +406,23 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
               cursor: canPurchase && !buyingNow ? 'pointer' : 'not-allowed',
               opacity: !canPurchase ? 0.5 : 1,
             }}>
-              {buyingNow ? 'Redirecting…' : !hasSelected || !selectionComplete ? 'Please Select Options' : 'Buy Now'}
+              <T>{buyingNow ? 'Redirecting…' : !hasSelected || !selectionComplete ? 'Please Select Options' : 'Buy Now'}</T>
             </button>
 
             <section className="purchase-delivery" aria-labelledby="purchase-delivery-title">
-              <h2 id="purchase-delivery-title">Delivery before you order</h2>
-              <p>Ships from our workshop in China. Usually dispatched within 2 business days after payment.</p>
-              <p>Estimated transit: 5–14 days after dispatch. Delivery times are estimates.</p>
-              <p>{shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, fmt)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
+              <h2 id="purchase-delivery-title"><T>Delivery before you order</T></h2>
+              <p><T>Ships from our workshop in China. Usually dispatched within 2 business days after payment.</T></p>
+              <p><T>Estimated transit: 5–14 days after dispatch. Delivery times are estimates.</T></p>
+              <p>{shippingSettings && lang !== "en" ? translatedDelivery(t,shippingSettings,fmt) : shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, fmt)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
               {shippingError && <button type="button" onClick={retryShipping}>Retry delivery charges</button>}
-              <p>Standard products, including fixed ribbon options: request a return within {STANDARD_RETURN_DAYS} days of delivery. Faulty-item rights are unaffected.</p>
-              <Link href="/shipping-returns">Delivery, customs &amp; returns details</Link>
+              <p>{t('Standard products, including fixed ribbon options: request a return within {days} days of delivery. Faulty-item rights are unaffected.',{ days:STANDARD_RETURN_DAYS })}</p>
+              <Link href="/shipping-returns"><T>Delivery, customs &amp; returns details</T></Link>
             </section>
 
             {/* Trust badges */}
             <div style={{ display: 'flex', justifyContent: 'center', gap: 28, marginTop: 24, flexWrap: 'wrap' }}>
               {['🔒 Secure Checkout', '📦 Tracked Delivery'].map(t => (
-                <span key={t} style={{ fontSize: 10, color: 'var(--taupe)', letterSpacing: '0.06em' }}>{t}</span>
+                <span key={t} style={{ fontSize: 10, color: 'var(--taupe)', letterSpacing: '0.06em' }}><T>{t}</T></span>
               ))}
             </div>
           </div>
@@ -437,7 +439,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                   color: tab === id ? 'var(--ink)' : 'var(--taupe)', cursor: 'pointer',
                   borderBottom: tab === id ? '1px solid var(--gold)' : '1px solid transparent',
                   marginBottom: -1, transition: 'color .2s',
-                }}>{label}</button>
+                }}><T>{label}</T></button>
               ))}
             </div>
 
@@ -446,7 +448,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 <div style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--taupe)' }}>
                   {colourNote && <p style={{ marginBottom: 16 }}>{colourNote}</p>}
                   {safe(product.description) ? (
-                    <div dangerouslySetInnerHTML={{ __html: product.descriptionHtml || '' }} />
+                    <ProductDescription id={product.id}><div dangerouslySetInnerHTML={{ __html: product.descriptionHtml || '' }} /></ProductDescription>
                   ) : (
                     <p><span style={{ color: 'var(--gold)' }}>✦</span>{' '}A beautiful silk ribbon, handcrafted with care.</p>
                   )}
@@ -531,7 +533,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             <Link href="/care-guide">Caring for silk ribbon</Link>
           </>}
           {collectionSlug === 'fine-silk-ribbons' && <Link href="/collections/studio-tools">Studio tools for embroidery</Link>}
-          <Link href={`/collections/${collectionSlug}`}>Browse {collectionName}</Link>
+          <Link href={`/collections/${collectionSlug}`}>Browse <T>{collectionName}</T></Link>
           <Link href="/shipping-returns">Delivery &amp; returns</Link>
         </nav>
 
@@ -540,7 +542,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
           <div style={{ borderTop: '1px solid var(--sand)', padding: '80px 60px 100px' }} className="related-pad">
             <div style={{ maxWidth: 1360, margin: '0 auto' }}>
               <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--gold)', marginBottom: 12, textAlign: 'center' }}>
-                {collectionName}
+                <T>{collectionName}</T>
               </p>
               <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 300, color: 'var(--ink)', textAlign: 'center', marginBottom: 48 }}>
                 More from this Collection
@@ -553,7 +555,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                         <NextImage src={p.images[0]} alt={imageAlt(p)} fill sizes="(max-width: 768px) 50vw, (max-width: 1120px) 25vw, 280px" style={{ objectFit: 'cover' }} loading="lazy" />
                       )}
                     </div>
-                    <p style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 400, color: 'var(--ink)', marginBottom: 4 }}>{safe(p.name)}</p>
+                    <p style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 400, color: 'var(--ink)', marginBottom: 4 }}><ProductName id={p.id} name={safe(p.name)} /></p>
                     <p style={{ fontSize: 12, color: 'var(--taupe)' }}>{p.price > 0 ? fmt(p.price) : ''}</p>
                   </Link>
                 ))}

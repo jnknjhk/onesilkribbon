@@ -1,4 +1,5 @@
 'use client'
+import { T, ProductName, ProductDescription } from '@/components/Language'
 import { useMarket } from '@/components/Market'
 
 import '../../app/fabric.css'
@@ -28,9 +29,9 @@ function preloadColourImage(src) {
 function FabricBreadcrumb({ typePage }) {
   return (
     <nav className="fabric-crumb" aria-label="Breadcrumb">
-      <Link href="/collections">Collections</Link>
+      <Link href="/collections"><T>Collections</T></Link>
       <span aria-hidden="true">—</span>
-      <Link href="/collections/silk-fabric">Silk Fabric by the Metre</Link>
+      <Link href="/collections/silk-fabric"><T>Silk Fabric by the Metre</T></Link>
       {typePage && <>
         <span aria-hidden="true">—</span>
         <Link href={typePage.path}>{typePage.title}</Link>
@@ -66,7 +67,7 @@ function FabricCatalogueDetail({ product, typePage }) {
       <div className="fabric-detail-panel">
         <FabricBreadcrumb typePage={typePage} />
         <span className="osr-eyebrow">Catalogue preview</span>
-        <h1>{product.name}</h1>
+        <h1><ProductName id={product.id} name={product.name} /></h1>
         <p className="fabric-detail-desc">Browse the specifications and colour options. Online ordering is not yet open for this fabric.</p>
         {cataloguePrice > 0 && (
           <div className="fabric-detail-price">
@@ -161,7 +162,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
     return (
       <div className="fabric-detail fabric-detail--empty">
         <FabricBreadcrumb typePage={typePage} />
-        <h1>{product.name}</h1>
+        <h1><ProductName id={product.id} name={product.name} /></h1>
         <p>This fabric has no available colour at the moment.</p>
         <Link className="osr-textlink" href="/collections/silk-fabric">Back to the fabric library</Link>
       </div>
@@ -256,12 +257,12 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
 
       <div className="fabric-detail-panel">
         <FabricBreadcrumb typePage={typePage} />
-        <span className="osr-eyebrow">Silk Fabric by the Metre</span>
-        <h1>{product.name}</h1>
+        <span className="osr-eyebrow"><T>Silk Fabric by the Metre</T></span>
+        <h1><ProductName id={product.id} name={product.name} /></h1>
         {product.descriptionHtml ? (
-          <div className="fabric-detail-desc" dangerouslySetInnerHTML={{ __html: product.descriptionHtml }} />
+          <ProductDescription id={product.id}><div className="fabric-detail-desc" dangerouslySetInnerHTML={{ __html: product.descriptionHtml }} /></ProductDescription>
         ) : (
-          <p className="fabric-detail-desc">{product.description}</p>
+          <ProductDescription id={product.id}><p className="fabric-detail-desc">{product.description}</p></ProductDescription>
         )}
 
         <div className="fabric-detail-price">
@@ -279,7 +280,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
 
         <div className="fabric-option-group">
           <div className="fabric-option-head">
-            <strong>Colour</strong>
+            <strong><T>Colour</T></strong>
             <span>{colour.name}</span>
           </div>
           <div className="fabric-swatches">
@@ -328,7 +329,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
         </div>
 
         <div className="fabric-total" aria-live="polite" aria-atomic="true">
-          <span>Total</span>
+          <span><T>Total</T></span>
           <div>
             <strong>{valid ? formatGBP(total) : '—'}</strong>
             <small>{valid ? `${parsed} m × ${formatGBP(colour.price)} per metre` : 'Choose a length in 0.1 m increments'}</small>
@@ -336,12 +337,12 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
         </div>
 
         <button type="button" className="fabric-add" onClick={addCut} disabled={!canBuy}>
-          {added ? '✓ Added to Basket' : !maxCut ? 'Cut length not configured' : limit === 0 ? 'Sold Out' : 'Add to Basket'}
+          <T>{added ? '✓ Added to Basket' : !maxCut ? 'Cut length not configured' : limit === 0 ? 'Sold Out' : 'Add to Basket'}</T>
         </button>
         {error && <p className="fabric-error" role="alert">{error}</p>}
 
         <section className="fabric-delivery" aria-label="Delivery and cutting">
-          <h2>Delivery before you order</h2>
+          <h2><T>Delivery before you order</T></h2>
           <p>{shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, formatGBP)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
           <p>Ships from our workshop in China. Usually dispatched within 2 business days after payment; estimated transit 5–14 days after dispatch.</p>
           <p>Multiple metres of the same fabric and colour are cut in one continuous length, up to the maximum shown. Standard products: request a return within {STANDARD_RETURN_DAYS} days of delivery. Faulty-item rights are unaffected.</p>
@@ -380,7 +381,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
                     ) : <div className="fabric-media-fallback" aria-hidden="true" />}
                   </div>
                   <div>
-                    <h3>{item.name}</h3>
+                    <h3><ProductName id={item.id} name={item.name} /></h3>
                     <p>{item.price > 0 ? `From ${formatGBP(item.price)} per metre` : 'View the cloth'}</p>
                   </div>
                 </Link>

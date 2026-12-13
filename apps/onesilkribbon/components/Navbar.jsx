@@ -1,4 +1,5 @@
 'use client'
+import { T, ProductName, useLanguage } from '@/components/Language'
 import { MarketSelector } from './Market'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -33,6 +34,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
   const shopWasOpen = useRef(false)
   const shopRestoreFocus = useRef(true)
   const shopOpenRef = useRef(false)
+  const { t } = useLanguage()
   const pathname = usePathname()
 
   const toggleCart = useCart(state => state.toggleCart)
@@ -255,13 +257,13 @@ export function Navbar({ fabricAvailable = false } = {}) {
               setAccountOpen(false)
             }}
           >
-            Shop <span className="osr-chevron" aria-hidden="true">⌄</span>
+            <T>Shop</T> <span className="osr-chevron" aria-hidden="true">⌄</span>
           </button>
           {directLinks.map(link => {
             const active = pathname.startsWith(link.href)
             return (
               <Link key={link.href} href={link.href} className={`osr-nav-link ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined}>
-                {link.label}
+                <T>{link.label}</T>
               </Link>
             )
           })}
@@ -340,7 +342,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                       onClick={() => setAccountOpen(false)}
                       style={{ display: 'block', padding: '10px 16px', fontSize: 12, color: 'var(--osr-ink-soft)', letterSpacing: '.03em', borderBottom: '1px solid var(--osr-line-soft)' }}
                     >
-                      {item.label}
+                      <T>{item.label}</T>
                     </Link>
                   ))}
                   <button
@@ -408,13 +410,13 @@ export function Navbar({ fabricAvailable = false } = {}) {
           {groups.map(group => (
             <div key={group.id} className="osr-mega-group">
               <Link href={group.href} onClick={() => setShopOpen(false)}>
-                {group.label} <span>{group.note}</span>
+                <T>{group.label}</T> <span>{group.note}</span>
               </Link>
               <ul className="osr-mega-list">
                 {group.links.map(link => (
                   <li key={link.href}>
                     <Link href={link.href} onClick={() => setShopOpen(false)}>
-                      <strong>{link.label}</strong>
+                      <strong><T>{link.label}</T></strong>
                       <small>{link.note}</small>
                     </Link>
                   </li>
@@ -431,7 +433,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
           </Link>
         </div>
         <div className="osr-mega-foot">
-          <Link className="osr-textlink" href="/collections" onClick={() => setShopOpen(false)}>Browse all collections</Link>
+          <Link className="osr-textlink" href="/collections" onClick={() => setShopOpen(false)}><T>Browse all collections</T></Link>
         </div>
       </div>
 
@@ -447,7 +449,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
       >
         <div className="osr-mobile-top">
           <Link href="/" onClick={() => setMenuOpen(false)}>Home</Link>
-          <Link href="/collections" onClick={() => setMenuOpen(false)}>Shop all collections</Link>
+          <Link href="/collections" onClick={() => setMenuOpen(false)}><T>Shop all collections</T></Link>
         </div>
 
         {groups.map((group, index) => (
@@ -455,16 +457,16 @@ export function Navbar({ fabricAvailable = false } = {}) {
         ))}
 
         <div className="osr-mobile-footer">
-          <Link href="/about" onClick={() => setMenuOpen(false)}>Our Story</Link>
+          <Link href="/about" onClick={() => setMenuOpen(false)}><T>Our Story</T></Link>
           <Link href="/bespoke" onClick={() => setMenuOpen(false)}>Bespoke &amp; Trade</Link>
-          <Link href="/journal" onClick={() => setMenuOpen(false)}>Journal</Link>
-          <Link href="/contact" onClick={() => setMenuOpen(false)}>Contact</Link>
-          <Link href="/track-order" onClick={() => setMenuOpen(false)}>Track Order</Link>
-          <Link href="/faq" onClick={() => setMenuOpen(false)}>FAQ &amp; Help</Link>
+          <Link href="/journal" onClick={() => setMenuOpen(false)}><T>Journal</T></Link>
+          <Link href="/contact" onClick={() => setMenuOpen(false)}><T>Contact</T></Link>
+          <Link href="/track-order" onClick={() => setMenuOpen(false)}><T>Track Order</T></Link>
+          <Link href="/faq" onClick={() => setMenuOpen(false)}><T>FAQ &amp; Help</T></Link>
           {user ? (
             <>
-              <Link href="/account" onClick={() => setMenuOpen(false)}>My Account</Link>
-              <Link href="/account/orders" onClick={() => setMenuOpen(false)}>My Orders</Link>
+              <Link href="/account" onClick={() => setMenuOpen(false)}><T>My Account</T></Link>
+              <Link href="/account/orders" onClick={() => setMenuOpen(false)}><T>My Orders</T></Link>
               <button
                 type="button"
                 onClick={() => { setMenuOpen(false); signOut() }}
@@ -474,7 +476,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
               </button>
             </>
           ) : (
-            <Link href="/login" onClick={() => setMenuOpen(false)}>Sign in / Register</Link>
+            <Link href="/login" onClick={() => setMenuOpen(false)}><T>Sign in / Register</T></Link>
           )}
         </div>
       </div>
@@ -496,7 +498,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                   maxLength={100}
                   value={searchQuery}
                   onChange={event => setSearchQuery(event.target.value)}
-                  placeholder="Search products…"
+                  placeholder={t("Search products…")}
                   className="osr-search-input"
                 />
                 <button
@@ -509,7 +511,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                 </button>
               </div>
               <div className="osr-search-results" aria-live="polite" aria-busy={searching}>
-                {searching && <p style={{ padding: '20px 0', fontSize: 12, color: 'var(--osr-muted)', textAlign: 'center' }}>Searching…</p>}
+                {searching && <p style={{ padding: '20px 0', fontSize: 12, color: 'var(--osr-muted)', textAlign: 'center' }}><T>Searching…</T></p>}
                 {searchError && (
                   <div role="alert" style={{ padding: '16px 0', fontSize: 13, color: 'var(--osr-ink)' }}>
                     <p>{searchError}</p>
@@ -551,7 +553,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                         {image ? <Image src={image} alt="" fill sizes="48px" style={{ objectFit: 'cover' }} /> : null}
                       </div>
                       <div>
-                        <p style={{ fontSize: 13, color: 'var(--osr-ink)', marginBottom: 3, textAlign: 'left' }}>{product.name}</p>
+                        <p style={{ fontSize: 13, color: 'var(--osr-ink)', marginBottom: 3, textAlign: 'left' }}><ProductName id={product.id} name={product.name} /></p>
                         <p style={{ fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.08em', textTransform: 'uppercase', textAlign: 'left' }}>
                           {(product.collection || '').replace(/-/g, ' ')}
                         </p>
@@ -581,7 +583,7 @@ function MobileGroup({ group, index, onNavigate }) {
         onClick={() => setOpen(value => !value)}
       >
         <span>
-          {group.label}
+          <T>{group.label}</T>
           <small>{group.note}</small>
         </span>
         <span className="osr-mobile-plus" aria-hidden="true" />
@@ -591,14 +593,14 @@ function MobileGroup({ group, index, onNavigate }) {
           <ul>
             <li>
               <Link href={group.href} onClick={onNavigate}>
-                All {group.label}
-                <small>View the collection</small>
+                <T>All</T> <T>{group.label}</T>
+                <small><T>View the collection</T></small>
               </Link>
             </li>
             {group.links.map(link => (
               <li key={link.href}>
                 <Link href={link.href} onClick={onNavigate}>
-                  {link.label}
+                  <T>{link.label}</T>
                   <small>{link.note}</small>
                 </Link>
               </li>

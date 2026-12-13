@@ -1,4 +1,5 @@
 'use client'
+import { T } from '@/components/Language'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@osr/core/lib/auth'
@@ -103,7 +104,7 @@ function LoginContent() {
           <Link href="/"><Image src="/images/logo.png" alt="One Silk Ribbon" width={52} height={52} style={{ borderRadius: '50%', objectFit: 'cover', margin: '0 auto 16px', display: 'block' }} /></Link>
           <p style={{ fontSize: 9, letterSpacing: '.42em', textTransform: 'uppercase', color: C.gold, marginBottom: 8 }}>One Silk Ribbon</p>
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 300, color: C.ink }}>
-            {mode === 'login' ? 'Sign in to your account' : 'Create an account'}
+            <T>{mode === 'login' ? 'Sign in to your account' : 'Create an account'}</T>
           </h1>
         </div>
 
@@ -114,16 +115,16 @@ function LoginContent() {
           <div style={{ background: '#fff', border: '1px solid var(--warm)', padding: '32px 28px', marginBottom: 16 }}>
             {mode === 'signup' && (
               <div style={{ marginBottom: 14 }}>
-                <label htmlFor="login-name" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}>Full Name</label>
+                <label htmlFor="login-name" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}><T>Full Name</T></label>
                 <input id="login-name" name="name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="Jane Smith" className="input" style={{ width: '100%', boxSizing: 'border-box' }} />
               </div>
             )}
             <div style={{ marginBottom: 14 }}>
-              <label htmlFor="login-email" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}>Email Address</label>
+              <label htmlFor="login-email" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}><T>Email Address</T></label>
               <input id="login-email" name="email" autoComplete="email" type="email" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleEmailSubmit()} placeholder="you@example.com" className="input" style={{ width: '100%', boxSizing: 'border-box' }} />
             </div>
             <div style={{ marginBottom: 24 }}>
-              <label htmlFor="login-password" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}>Password</label>
+              <label htmlFor="login-password" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}><T>Password</T></label>
               <input id="login-password" name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} type="password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleEmailSubmit()} placeholder="••••••••" className="input" style={{ width: '100%', boxSizing: 'border-box' }} />
             </div>
 
@@ -132,18 +133,18 @@ function LoginContent() {
                 <button onClick={() => { setShowForgot(true); setForgotMsg(''); setForgotEmail(email) }}
                   className="account-text-link"
                   style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, letterSpacing: '.04em', minHeight:44, padding:'0 8px' }}>
-                  Forgot password?
+                  <T>Forgot password?</T>
                 </button>
               </div>
             )}
 
             <button onClick={handleEmailSubmit} disabled={submitting} aria-busy={submitting} className="btn-primary" style={{ width: '100%' }}>
-              {submitting ? 'Please wait…' : mode === 'login' ? 'Sign In' : 'Create Account'}
+              <T>{submitting ? 'Please wait…' : mode === 'login' ? 'Sign In' : 'Create Account'}</T>
             </button>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0' }}>
               <div style={{ flex: 1, height: 1, background: 'var(--warm)' }} />
-              <span style={{ fontSize: 11, color: C.taupe }}>or</span>
+              <span style={{ fontSize: 11, color: C.taupe }}><T>or</T></span>
               <div style={{ flex: 1, height: 1, background: 'var(--warm)' }} />
             </div>
 
@@ -158,7 +159,7 @@ function LoginContent() {
                 <path d="M3.964 10.71c-.18-.54-.282-1.117-.282-1.71s.102-1.17.282-1.71V4.958H.957C.347 6.173 0 7.548 0 9s.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
                 <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.958L3.964 6.29C4.672 4.162 6.656 3.58 9 3.58z" fill="#EA4335"/>
               </svg>
-              Continue with Google
+              <T>Continue with Google</T>
             </button>
           </div>
         )}
@@ -167,7 +168,7 @@ function LoginContent() {
           <div className="forgot-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             <div ref={forgotRef} className="forgot-dialog" role="dialog" aria-modal="true" aria-labelledby="forgot-title" style={{ background: '#fff', padding: 32, width: '100%', maxWidth: 380, borderRadius: 4 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
-                <p id="forgot-title" style={{ fontSize: 15, color: C.ink }}>Reset Password</p>
+                <p id="forgot-title" style={{ fontSize: 15, color: C.ink }}><T>Reset Password</T></p>
                 <button aria-label="Close password reset" className="account-icon-btn" onClick={() => { setShowForgot(false); setForgotMsg('') }} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', minWidth:44, minHeight:44 }}>×</button>
               </div>
               <p style={{ fontSize: 13, color: C.muted, marginBottom: 20, lineHeight: 1.7 }}>Enter your email address and we&apos;ll send you a link to reset your password.</p>
@@ -179,7 +180,7 @@ function LoginContent() {
                     onKeyDown={e => e.key === 'Enter' && handleForgotPassword()}
                     placeholder="your@email.com" className="input" style={{ width: '100%', boxSizing: 'border-box', marginBottom: 16 }} />
                   <button onClick={handleForgotPassword} disabled={forgotLoading} aria-busy={forgotLoading} className="btn-primary" style={{ width: '100%' }}>
-                    {forgotLoading ? 'Sending…' : 'Send Reset Link'}
+                    <T>{forgotLoading ? 'Sending…' : 'Send Reset Link'}</T>
                   </button>
                 </>
               )}

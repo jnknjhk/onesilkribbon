@@ -1,3 +1,4 @@
+import { T } from '@/components/Language'
 import { cache } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -73,14 +74,14 @@ export default async function SilkRibbonHub() {
     <div className="collections-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />
       <header className="osr-collections-head osr-container">
-        <nav aria-label="Breadcrumb"><Link className="osr-textlink" href="/collections">All collections</Link></nav>
-        <h1 className="osr-title">{title}</h1>
-        <p>{description}</p>
+        <nav aria-label="Breadcrumb"><Link className="osr-textlink" href="/collections"><T>All collections</T></Link></nav>
+        <h1 className="osr-title"><T>{title}</T></h1>
+        <p><T>{description}</T></p>
       </header>
 
       <section className="osr-houses-section osr-container" aria-labelledby="silk-ribbon-finishes">
         <div className="osr-houses-section-head">
-          <h2 id="silk-ribbon-finishes">Choose a ribbon for your project</h2>
+          <h2 id="silk-ribbon-finishes"><T>Choose a ribbon for your project</T></h2>
           <p>Use fine ribbon for small stitches, a hand-frayed edge for bouquet tails, or crinkle ribbon when you want texture in a bow.</p>
         </div>
         <RibbonHouseCards houses={houses} />

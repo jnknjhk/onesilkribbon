@@ -1,5 +1,6 @@
 'use client'
 
+import { ProductName } from '@/components/Language'
 import '../../app/fabric.css'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -226,7 +227,7 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
                       <span className="osr-badge osr-badge--ink">{product.fabric.catalogueOnly ? 'Catalogue preview' : 'Sold by the metre'}</span>
                     </div>
                     <div className="fabric-card-body">
-                      <h3>{product.name}</h3>
+                      <h3><ProductName id={product.id} name={product.name} /></h3>
                       <div className="fabric-card-specs">
                         <span>{product.fabric.type}</span>
                         {product.fabric.weight && <span>{product.fabric.weight}</span>}

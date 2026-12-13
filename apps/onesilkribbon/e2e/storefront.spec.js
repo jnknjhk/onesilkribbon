@@ -1,7 +1,7 @@
 const { test, expect: baseExpect } = require('@playwright/test')
 const expect = baseExpect.configure({ timeout: 15000 })
 
-test.use({ serviceWorkers: 'block' })
+test.use({ serviceWorkers: 'block', locale: 'en-GB' })
 
 const collection = '/collections/fine-silk-ribbons'
 
@@ -119,4 +119,23 @@ test('desktop guest can add a ribbon and reach checkout', checkShoppingFlow)
 test.describe('mobile storefront', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   test('mobile guest can add a ribbon and reach checkout', checkShoppingFlow)
+})
+
+test('language switches persist without changing the chosen delivery region', async ({ page }) => {
+  await page.route('**/*',r => ['GET','HEAD'].includes(r.request().method()) ? r.continue() : r.abort())
+  await page.goto(collection,{ waitUntil:'domcontentloaded' })
+  await page.getByRole('button',{ name:'Decline',exact:true }).click()
+  const trigger = page.getByRole('button',{ name:/Delivery country and currency/ })
+  await trigger.click()
+  const dialog = page.locator('dialog[open]')
+  await dialog.getByRole('combobox',{ name:'Deliver to',exact:true }).selectOption('GB')
+  await dialog.getByRole('button',{ name:'Apply preferences' }).click()
+  await trigger.click()
+  await dialog.getByLabel('Language',{ exact:true }).selectOption('fr')
+  await expect(page.locator('html')).toHaveAttribute('lang','fr')
+  await page.keyboard.press('Escape')
+  await page.reload({ waitUntil:'domcontentloaded' })
+  await expect(page.locator('html')).toHaveAttribute('lang','fr')
+  await expect(trigger).toHaveAccessibleName(/GB \/ GBP/)
+  await expect(page.locator('a.coll-card').first()).toContainText('£')
 })

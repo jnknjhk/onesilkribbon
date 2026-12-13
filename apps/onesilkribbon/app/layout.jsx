@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/components/Language'
 import { MarketProvider } from '@/components/Market'
 import './globals.css'
 import './gallery.css'
@@ -113,6 +114,7 @@ export default function RootLayout({ children }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
         />
+        <LanguageProvider>
         <MarketProvider>
         <CartProvider>
           <AuthProvider>
@@ -125,6 +127,7 @@ export default function RootLayout({ children }) {
           </AuthProvider>
         </CartProvider>
         </MarketProvider>
+        </LanguageProvider>
         <Analytics />
       </body>
     </html>

@@ -1,5 +1,6 @@
 'use client'
 
+import { T, ProductName, useLanguage } from '@/components/Language'
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -24,6 +25,7 @@ export default function CollectionClient({
   initialProducts, slug: initialSlug, initialHeroImage = null, relatedArticle = null,
   fabricFilterOptions, initialFabricFilters,
 }) {
+  const { t } = useLanguage()
   const { money: formatGBP } = useMarket()
   const slug = initialSlug || ''
   const products = initialProducts || []
@@ -57,13 +59,13 @@ export default function CollectionClient({
         <div className="coll-hero-overlay" />
         <div className="coll-hero-inner">
           <p className="coll-crumb">
-            <Link href="/collections">Collections</Link>
+            <Link href="/collections"><T>Collections</T></Link>
             <span style={{ margin: '0 10px', opacity: 0.5 }}>—</span>
-            {meta.name}
+            <T>{meta.name}</T>
           </p>
-          <h1>{meta.name}</h1>
+          <h1><T>{meta.name}</T></h1>
           <div className="coll-hero-rule" />
-          <p className="coll-hero-desc">{meta.desc}</p>
+          <p className="coll-hero-desc"><T>{meta.desc}</T></p>
         </div>
       </header>
 
@@ -84,21 +86,21 @@ export default function CollectionClient({
                 href={house.href}
                 aria-current={house.slug === slug ? 'page' : undefined}
               >
-                {house.label}
+                <T>{house.label}</T>
               </Link>
             ))}
           </nav>
         )}
 
         <div className="coll-toolbar">
-          <span>{sorted.length} {sorted.length === 1 ? 'product' : 'products'}</span>
+          <span>{sorted.length} {t(sorted.length === 1 ? 'product' : 'products')}</span>
           <div className="coll-sort">
-            <label htmlFor="collection-sort">Sort</label>
+            <label htmlFor="collection-sort"><T>Sort</T></label>
             <select id="collection-sort" aria-label="Sort products" value={sort} onChange={event => setSort(event.target.value)}>
-              <option value="default">Featured</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-              <option value="name">Name A–Z</option>
+              <option value="default">{t("Featured")}</option>
+              <option value="price-asc">{t("Price: Low to High")}</option>
+              <option value="price-desc">{t("Price: High to Low")}</option>
+              <option value="name">{t("Name A–Z")}</option>
             </select>
           </div>
         </div>
@@ -128,8 +130,8 @@ export default function CollectionClient({
                     )}
                   </div>
                   <div className="coll-card-body">
-                    <h3>{name}</h3>
-                    {price > 0 && <p>From {formatGBP(price)}</p>}
+                    <h3><ProductName id={product.id} name={name} /></h3>
+                    {price > 0 && <p><T>From</T> {formatGBP(price)}</p>}
                   </div>
                 </Link>
               )

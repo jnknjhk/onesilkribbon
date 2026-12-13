@@ -1,4 +1,5 @@
 'use client'
+import { T } from '@/components/Language'
 import { useRef, useState } from 'react'
 import { sendContactMessage } from '@/lib/contact-request'
 
@@ -50,7 +51,7 @@ export default function Contact() {
         {/* Hero */}
         <div className="contact-hero" style={{ maxWidth: 780, margin: '0 auto', padding: '80px 60px 0' }}>
           <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--gold)', marginBottom: 14 }}>Get In Touch</p>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 42, fontWeight: 300, color: 'var(--ink)', lineHeight: 1.12, marginBottom: 20 }}>Contact Us</h1>
+          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 42, fontWeight: 300, color: 'var(--ink)', lineHeight: 1.12, marginBottom: 20 }}><T>Contact Us</T></h1>
           <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.1, color: 'var(--taupe)', marginBottom: 56, paddingBottom: 48, borderBottom: '1px solid var(--sand)' }}>
             We would love to hear from you — whether you have a question about an order, need help choosing a ribbon, or are interested in a bespoke commission. We aim to respond within 2 working days.
           </p>
@@ -64,13 +65,13 @@ export default function Contact() {
             {fields.map(({ name, label, ...attributes }) => (
               <div key={name} style={{ marginBottom: 20 }}>
                 <label htmlFor={`contact-${name}`} className="input-label">
-                  {label}{!attributes.required && <> <span style={{ color: 'var(--warm)' }}>(optional)</span></>}
+                  <T>{label}</T>{!attributes.required && <> <span style={{ color: 'var(--warm)' }}><T>(optional)</T></span></>}
                 </label>
                 <input id={`contact-${name}`} className="input" name={name} value={form[name]} onChange={handleChange} {...attributes} />
               </div>
             ))}
             <div style={{ marginBottom: 28 }}>
-              <label htmlFor="contact-message" className="input-label">Message</label>
+              <label htmlFor="contact-message" className="input-label"><T>Message</T></label>
               <textarea id="contact-message" className="input" name="message" required value={form.message} onChange={handleChange}
                 placeholder="Tell us how we can help…" maxLength={5000}
                 style={{ minHeight: 140, resize: 'vertical' }} />
@@ -91,7 +92,7 @@ export default function Contact() {
               cursor: status === 'sending' ? 'wait' : 'pointer',
               transition: 'background .28s',
             }}>
-              {status === 'sending' ? 'Sending…' : status === 'sent' ? '✓  Message Sent' : 'Send Message'}
+              <T>{status === 'sending' ? 'Sending…' : status === 'sent' ? '✓  Message Sent' : 'Send Message'}</T>
             </button>
             {status === 'error' && (
               <p role="alert" style={{ fontSize: 11, color: '#991B1B', marginTop: 12, lineHeight: 1.8 }}>
@@ -114,7 +115,7 @@ export default function Contact() {
               { label: 'Bespoke & Wholesale', value: 'We welcome custom and trade enquiries' },
             ].map(({ label, value, href }) => (
               <div key={label} style={{ padding: '18px 0', borderBottom: '1px solid var(--sand)' }}>
-                <p style={{ fontSize: 9, letterSpacing: '.22em', textTransform: 'uppercase', color: 'var(--taupe)', marginBottom: 6 }}>{label}</p>
+                <p style={{ fontSize: 9, letterSpacing: '.22em', textTransform: 'uppercase', color: 'var(--taupe)', marginBottom: 6 }}><T>{label}</T></p>
                 {href
                   ? <a href={href} style={{ fontSize: 15, color: 'var(--gold)', textDecoration: 'none' }}>{value}</a>
                   : <p style={{ fontSize: 15, color: 'var(--ink)', lineHeight: 1.7 }}>{value}</p>

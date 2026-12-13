@@ -1,4 +1,5 @@
 'use client'
+import { T, ProductName, LanguageSelect, useLanguage } from '@/components/Language'
 import { useMarket } from '@/components/Market'
 import { storefrontCopy } from '@/lib/storefront-copy'
 import { useState, useEffect, useRef, Suspense } from 'react'
@@ -72,6 +73,7 @@ function CheckoutContent() {
   const subtotalValue = getSubtotal ? getSubtotal() : 0
 
   // ── 所有 state 必须在 useEffect 之前定义 ──────────────────────────────────
+  const { t, lang } = useLanguage()
   const market = useMarket()
   const [form, setForm] = useState({
     email:'', firstName:'', lastName:'',
@@ -173,8 +175,8 @@ function CheckoutContent() {
     return (
       <div style={{ paddingTop:160, textAlign:'center', minHeight:'70vh' }}>
         {paymentMessage && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', maxWidth:520, margin:'0 auto 20px', color:'#B91C1C', fontSize:13, lineHeight:1.6 }}>{paymentMessage}</p>}
-        <h1 style={{ fontFamily:'var(--font-display)', fontSize:32, fontStyle:'italic', color:'var(--taupe)', marginBottom:32 }}>Your basket is empty</h1>
-        <Link href="/collections" className="btn-primary" style={{ display:'inline-flex', width:'auto', padding:'16px 48px' }}>Continue Shopping</Link>
+        <h1 style={{ fontFamily:'var(--font-display)', fontSize:32, fontStyle:'italic', color:'var(--taupe)', marginBottom:32 }}><T>Your basket is empty</T></h1>
+        <Link href="/collections" className="btn-primary" style={{ display:'inline-flex', width:'auto', padding:'16px 48px' }}><T>Continue Shopping</T></Link>
       </div>
     )
   }
@@ -368,7 +370,8 @@ function CheckoutContent() {
 
         {/* Left */}
         <div>
-          <h1 className="checkout-title">Checkout</h1>
+          <h1 className="checkout-title"><T>Checkout</T></h1>
+          <div style={{maxWidth:210,marginBottom:18}}><LanguageSelect /></div>
           {paymentMessage && (
             <div role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', marginBottom:24, fontSize:13, color:'#B91C1C', lineHeight:1.6 }}>
               {paymentMessage}
@@ -379,52 +382,52 @@ function CheckoutContent() {
             {[['details','1. Your Details'],['payment','2. Payment']].map(([id, label]) => (
               <button type="button" key={id} disabled={step!=='payment' || id!=='details'} aria-current={step===id ? 'step' : undefined} onClick={() => { if (step==='payment' && id==='details') setStep('details') }}
                 style={{ background:'none', border:0, borderBottom: step===id ? '1px solid currentColor' : '1px solid transparent', padding:0, minHeight:44, textAlign:'left', fontSize:11, letterSpacing:'0.2em', textTransform:'uppercase', color: step===id ? 'var(--ink)' : 'var(--deep)', cursor: step==='payment' && id==='details' ? 'pointer' : 'default' }}>
-                {label}
+                <T>{label}</T>
               </button>
             ))}
           </div>
 
           {step === 'details' && (
             <>
-              <h2 ref={stepHeading} tabIndex={-1} className="checkout-step-heading" style={{ fontFamily:'var(--font-display)', fontSize:28, fontWeight:300, marginBottom:32, color:'var(--ink)' }}>Contact & Delivery</h2>
+              <h2 ref={stepHeading} tabIndex={-1} className="checkout-step-heading" style={{ fontFamily:'var(--font-display)', fontSize:28, fontWeight:300, marginBottom:32, color:'var(--ink)' }}><T>Contact & Delivery</T></h2>
 
               {/* 未登录提示 */}
               {!user && (
                 <div className="checkout-signin" style={{ background:'var(--mist)', padding:'14px 18px', marginBottom:24, fontSize:12, color:'var(--taupe)', display:'flex', justifyContent:'space-between', alignItems:'center', gap:12, flexWrap:'wrap' }}>
-                  <span>Have an account? Sign in to auto-fill your details.</span>
-                  <Link href={`/login?next=/checkout`} className="checkout-text-link" style={{ fontSize:12, letterSpacing:'.06em' }}>Sign In</Link>
+                  <span><T>Have an account? Sign in to auto-fill your details.</T></span>
+                  <Link href={`/login?next=/checkout`} className="checkout-text-link" style={{ fontSize:12, letterSpacing:'.06em' }}><T>Sign In</T></Link>
                 </div>
               )}
 
               <div className="checkout-fields" style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:16, marginBottom:40 }}>
                 {deliveryFields.map(({ id, label, half, ...attributes }) => (
                   <div key={id} style={{ gridColumn: half ? 'span 1' : 'span 2' }}>
-                    <label htmlFor={`checkout-${id}`} className="input-label">{label}</label>
+                    <label htmlFor={`checkout-${id}`} className="input-label"><T>{label}</T></label>
                     <DeliveryInput id={id} delivery={delivery} {...attributes} />
                     {!errors[id] && touched[id] && <p style={{ fontSize:11, color:'#5a8a5a', marginTop:4 }}>✓</p>}
                   </div>
                 ))}
 
                 <div style={{ gridColumn:'span 1' }}>
-                  <label htmlFor="checkout-postcode" className="input-label">{country.noPostcode ? 'Postcode (not required)' : `Postcode — e.g. ${country.postcodeTip}`}</label>
+                  <label htmlFor="checkout-postcode" className="input-label">{country.noPostcode ? 'Postcode (not required)' : t('Postcode — e.g. {example}',{ example:country.postcodeTip })}</label>
                   <DeliveryInput id="postcode" delivery={delivery} autoComplete="postal-code" disabled={country.noPostcode}
                     placeholder={country.noPostcode ? 'N/A' : country.postcodeTip} opacity={country.noPostcode ? 0.5 : 1} />
                 </div>
 
                 <div style={{ gridColumn:'span 2' }}>
-                  <label htmlFor="checkout-country" className="input-label">Country</label>
+                  <label htmlFor="checkout-country" className="input-label"><T>Country</T></label>
                   <select id="checkout-country" name="country" autoComplete="country" className="input" value={form.country} onChange={e => handleCountryChange(e.target.value)}>
                     {closed && <option disabled value={form.country}>Choose another destination</option>}
                     {CONTINENTS.map(cont => (
                       <optgroup key={cont} label={cont}>
-                        {COUNTRIES.filter(c => c.continent === cont && market.data?.rules[c.code]?.mode !== 'closed').map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
+                        {COUNTRIES.filter(c => c.continent === cont && market.data?.rules[c.code]?.mode !== 'closed').map(c => <option key={c.code} value={c.code}>{lang === 'en' ? c.name : new Intl.DisplayNames([lang],{ type:'region' }).of(c.code)}</option>)}
                       </optgroup>
                     ))}
                   </select>
                 </div>
 
                 <div style={{ gridColumn:'span 2' }}>
-                  <label htmlFor="checkout-phone" className="input-label">Phone Number</label>
+                  <label htmlFor="checkout-phone" className="input-label"><T>Phone Number</T></label>
                   <div style={{ display:'flex', gap:8 }}>
                     <select aria-label="Telephone country calling code" name="dialCode" autoComplete="tel-country-code" value={form.dialCode} onChange={e => handleChange('dialCode', e.target.value)}
                       style={{ width:120, padding:'12px 10px', background:'var(--cream)', border:'1px solid var(--warm)', fontFamily:'var(--font-body)', fontSize:13, color:'var(--ink)', minHeight:48, flexShrink:0 }}>
@@ -437,15 +440,15 @@ function CheckoutContent() {
                 </div>
               </div>
               {closed && <p role="alert">Delivery is unavailable to this address. Please select another country.</p>}
-              <button className="btn-primary" onClick={handleContinue} disabled={continuing || !shippingSettings} aria-busy={continuing}>{continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : 'Continue to Payment'}</button>
+              <button className="btn-primary" onClick={handleContinue} disabled={continuing || !shippingSettings} aria-busy={continuing}>{continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : t('Continue to Payment')}</button>
             </>
           )}
 
           {step === 'payment' && (
             <>
-              <h2 ref={stepHeading} tabIndex={-1} className="checkout-step-heading" style={{ fontFamily:'var(--font-display)', fontSize:28, fontWeight:300, marginBottom:32, color:'var(--ink)' }}>Payment Method</h2>
+              <h2 ref={stepHeading} tabIndex={-1} className="checkout-step-heading" style={{ fontFamily:'var(--font-display)', fontSize:28, fontWeight:300, marginBottom:32, color:'var(--ink)' }}><T>Payment Method</T></h2>
               <div className="checkout-delivery-summary" style={{ background:'var(--mist)', padding:28, marginBottom:36, fontSize:13, color:'var(--deep)', lineHeight:1.7, borderRadius:0, boxShadow:'none' }}>
-                <p style={{ fontSize:10, letterSpacing:'0.2em', textTransform:'uppercase', color:'var(--taupe)', marginBottom:8 }}>Delivering to</p>
+                <p style={{ fontSize:10, letterSpacing:'0.2em', textTransform:'uppercase', color:'var(--taupe)', marginBottom:8 }}><T>Delivering to</T></p>
                 <p><strong style={{ fontWeight:400 }}>{form.firstName} {form.lastName}</strong></p>
                 <p>{form.line1}{form.line2 ? `, ${form.line2}` : ''}, {form.city}{form.postcode ? `, ${form.postcode}` : ''}</p>
                 <p>{country.name}</p>
@@ -462,8 +465,8 @@ function CheckoutContent() {
                     <input type="radio" name="payment" value={opt.id} checked={paymentMethod===opt.id} onChange={() => setPaymentMethod(opt.id)} style={{ accentColor:'var(--gold)' }} />
                     <span style={{ fontSize:20 }}>{opt.icon}</span>
                     <div>
-                      <p style={{ fontSize:13, color:'var(--ink)', marginBottom:3 }}>{opt.label}</p>
-                      <p style={{ fontSize:11, color:'var(--taupe)' }}>{opt.sub}</p>
+                      <p style={{ fontSize:13, color:'var(--ink)', marginBottom:3 }}><T>{opt.label}</T></p>
+                      <p style={{ fontSize:11, color:'var(--taupe)' }}><T>{opt.sub}</T></p>
                     </div>
                   </label>
                 ))}
@@ -475,14 +478,14 @@ function CheckoutContent() {
                 </div>
               )}
               {paymentRequestError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:13, lineHeight:1.6, marginBottom:16 }}>{paymentRequestError}</p>}
-              {shippingSettings && currency !== 'GBP' && <p style={{ marginBottom: 12 }}>Approx. {money(totals.total)} · You’ll pay {formatGBP(totals.total)} GBP.</p>}
+              {shippingSettings && currency !== 'GBP' && <p style={{ marginBottom: 12 }}>{t('Approx. {estimate} · You’ll pay {amount} GBP.',{ estimate:money(totals.total),amount:formatGBP(totals.total) })}</p>}
               <button className="btn-primary" onClick={handleSubmit} disabled={loading || !shippingSettings} aria-busy={loading}>
-                {loading ? 'Processing…' : !shippingSettings ? 'Loading delivery charges…' : `Place Order · ${formatGBP(totals.total)}`}
+                {loading ? 'Processing…' : !shippingSettings ? 'Loading delivery charges…' : t('Place Order · {amount}',{ amount:formatGBP(totals.total) })}
               </button>
               <p style={{ fontSize:11, color:'var(--taupe)', textAlign:'center', marginTop:16, lineHeight:1.8 }}>
-                By placing your order you agree to our{' '}
-                <Link href="/terms" className="checkout-text-link">Terms of Service</Link>{' '}and{' '}
-                <Link href="/privacy" className="checkout-text-link">Privacy Policy</Link>.
+                <T>By placing your order you agree to our</T>{' '}
+                <Link href="/terms" className="checkout-text-link"><T>Terms of Service</T></Link>{' '}<T>and</T>{' '}
+                <Link href="/privacy" className="checkout-text-link"><T>Privacy Policy</T></Link>.
               </p>
             </>
           )}
@@ -491,7 +494,7 @@ function CheckoutContent() {
         {/* Right: Order Summary */}
         <div id="checkout-summary" className="checkout-summary" style={{ position:'sticky', top:120 }}>
           <div style={{ background:'var(--sand)', padding:28, borderRadius:0, boxShadow:'none' }}>
-            <h3 style={{ fontFamily:'var(--font-display)', fontSize:22, fontWeight:300, marginBottom:24, color:'var(--ink)' }}>Order Summary</h3>
+            <h3 style={{ fontFamily:'var(--font-display)', fontSize:22, fontWeight:300, marginBottom:24, color:'var(--ink)' }}><T>Order Summary</T></h3>
             <div style={{ display:'flex', flexDirection:'column', gap:16, marginBottom:24, paddingBottom:24, borderBottom:'1px solid var(--warm)' }}>
               {items.map(item => (
                 <div key={item.skuId} style={{ display:'flex', gap:14 }}>
@@ -500,7 +503,7 @@ function CheckoutContent() {
                     <span className="cart-badge">{item.qty}{item.unit || ''}</span>
                   </div>
                   <div style={{ flex:1 }}>
-                    <p style={{ fontSize:13, color:'var(--ink)', marginBottom:4, fontFamily:'var(--font-display)', fontWeight:400 }}>{storefrontCopy(item.name)}</p>
+                    <p style={{ fontSize:13, color:'var(--ink)', marginBottom:4, fontFamily:'var(--font-display)', fontWeight:400 }}><ProductName id={item.productId} name={storefrontCopy(item.name)} /></p>
                     <p style={{ fontSize:11, color:'var(--deep)' }}>{fabricCartItemDescription(item)}</p>
                   </div>
                   <p style={{ fontFamily:'var(--font-display)', fontSize:16, color:'var(--deep)', flexShrink:0, whiteSpace:'nowrap' }}>{formatGBP(penceToGBP(lineSubtotalPence({
@@ -516,11 +519,11 @@ function CheckoutContent() {
                   aria-invalid={!!couponError} aria-describedby={couponError ? 'checkout-coupon-error' : undefined}
                   onChange={e => { setCouponCode(e.target.value); setCouponError(''); setCoupon(null) }}
                   onKeyDown={e => e.key === 'Enter' && applyCoupon()}
-                  placeholder="Promo code"
+                  placeholder={t("Promo code")}
                   style={{ flex:1, minWidth:0, minHeight:48, padding:'10px 12px', background:'var(--cream)', border:'1px solid var(--warm)', borderColor: couponError ? '#C0392B' : 'var(--warm)', fontSize:12, fontFamily:'var(--font-body)', color:'var(--ink)' }} />
                 <button onClick={applyCoupon} disabled={couponLoading} className="checkout-coupon-apply" aria-busy={couponLoading}
                   style={{ minHeight:48, minWidth:76, padding:'10px 16px', background:'var(--ink)', border:'none', color:'#fff', fontSize:11, letterSpacing:'.1em', cursor:'pointer', whiteSpace:'nowrap' }}>
-                  {couponLoading ? '…' : 'Apply'}
+                  {couponLoading ? '…' : t('Apply')}
                 </button>
               </div>
               {couponError && <p id="checkout-coupon-error" role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', fontSize:11, color:'#B91C1C', marginTop:8, lineHeight:1.6 }}>{couponError}</p>}
@@ -529,7 +532,7 @@ function CheckoutContent() {
                   ✓ {coupon.description || coupon.code} applied{' '}
                   <button type="button" onClick={removeCoupon}
                     style={{ background:'none', border:0, padding:0, color:'var(--gold)', fontSize:11, textDecoration:'underline', cursor:'pointer' }}>
-                    Remove
+                    <T>Remove</T>
                   </button>
                 </p>
               )}
@@ -540,17 +543,17 @@ function CheckoutContent() {
               {coupon && <SummaryRow label={`Promo: ${coupon.code}`} value={`-${formatGBP(totals.discount)}`} highlight />}
               <SummaryRow
                 label="Shipping"
-                value={!shippingSettings ? '—' : totals.freeShipping ? 'Free' : formatGBP(totals.shipping)}
+                value={!shippingSettings ? '—' : totals.freeShipping ? t('Free') : formatGBP(totals.shipping)}
               />
               <div style={{ height:1, background:'var(--warm)', margin:'8px 0' }} />
               <SummaryRow label="Total" value={!shippingSettings ? 'Calculating…' : formatGBP(totals.total)} bold />
-              {shippingSettings && currency !== 'GBP' && <p style={{ fontSize: 13, lineHeight: 1.6 }}>Approximately {money(totals.total)}. Payment will be taken in GBP. Your provider’s exchange rate may differ.</p>}
+              {shippingSettings && currency !== 'GBP' && <p style={{ fontSize: 13, lineHeight: 1.6 }}>{t('Approximately {amount}. Payment will be taken in GBP. Your provider’s exchange rate may differ.',{ amount:money(totals.total) })}</p>}
               {shippingError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:12, lineHeight:1.6 }}>{shippingError}</p>}
             </div>
 
             {!totals.freeShipping && shippingSettings?.freeShippingEnabled && (
               <div style={{ marginTop:20, padding:'12px 16px', background:'var(--cream)', fontSize:11, color:'var(--deep)' }}>
-                Add {formatGBP(totals.amountToFreeShipping)} more for free shipping
+                {t('Add {amount} more for free shipping',{ amount:formatGBP(totals.amountToFreeShipping) })}
               </div>
             )}
           </div>
@@ -617,7 +620,7 @@ export default function CheckoutPage() {
 function SummaryRow({ label, value, bold, highlight }) {
   return (
     <div style={{ display:'flex', justifyContent:'space-between', gap:12, fontSize: bold ? 14 : 12, color: highlight ? '#2E7D32' : bold ? 'var(--ink)' : 'var(--taupe)' }}>
-      <span style={{ letterSpacing:'0.04em', minWidth:0 }}>{label}</span>
+      <span style={{ letterSpacing:'0.04em', minWidth:0 }}><T>{label}</T></span>
       <span style={{ flexShrink:0, fontFamily: bold ? 'var(--font-display)' : 'inherit', fontSize: bold ? 20 : 12 }}>{value}</span>
     </div>
   )

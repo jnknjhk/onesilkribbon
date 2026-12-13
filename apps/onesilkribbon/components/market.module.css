@@ -11,4 +11,4 @@
 .quote { padding: 12px; background: #f4eee5; }
 @media(max-width: 1170px) { .trigger span { display:none; } }
 @media(max-width: 520px) { .trigger { font-size: 10px; padding-inline: 0; } .trigger small { display:none; } }
-@media(max-width: 375px) { :global(.site-nav.osr-nav):has(.trigger) { gap: 4px; padding-inline: 8px; } }
+@media(max-width: 420px) { :global(.site-nav.osr-nav):has(.trigger) { gap: 4px; padding-inline: 8px; } .trigger { letter-spacing:0; font-size:9px; } }

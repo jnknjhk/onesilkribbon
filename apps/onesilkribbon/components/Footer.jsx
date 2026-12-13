@@ -1,5 +1,6 @@
 'use client'
 
+import { T, LanguageSelect } from '@/components/Language'
 import Link from 'next/link'
 import { useState } from 'react'
 import { footerShopLinksFor } from '@/lib/storefront-nav'
@@ -23,6 +24,7 @@ export function Footer({ fabricAvailable = false }) {
             <p className="osr-footer-tagline">
               &apos;Silk ribbons and carefully chosen materials, made to last.&apos;
             </p>
+            <div style={{ maxWidth:190, marginBlock:16 }}><LanguageSelect /></div>
             <div className="osr-footer-social">
               {SOCIAL_LINKS.map(social => (
                 <a key={social.label} href={social.href} target="_blank" rel="noopener noreferrer" aria-label={social.label}>
@@ -59,9 +61,9 @@ export function Footer({ fabricAvailable = false }) {
         <div className="osr-footer-bottom">
           <p>© {new Date().getFullYear()} One Silk Ribbon. All rights reserved. · VAT Registered</p>
           <div className="osr-footer-legal">
-            <Link href="/privacy">Privacy Policy</Link>
-            <Link href="/terms">Terms</Link>
-            <Link href="/cookies">Cookies</Link>
+            <Link href="/privacy"><T>Privacy Policy</T></Link>
+            <Link href="/terms"><T>Terms</T></Link>
+            <Link href="/cookies"><T>Cookies</T></Link>
           </div>
         </div>
       </div>
@@ -73,16 +75,16 @@ function FooterCol({ title, links }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="osr-footer-col">
-      <h3 className="osr-footer-col-title">{title}</h3>
+      <h3 className="osr-footer-col-title"><T>{title}</T></h3>
       <button type="button" className="osr-footer-col-header" onClick={() => setOpen(value => !value)} aria-expanded={open}>
-        <span>{title}</span>
+        <span><T>{title}</T></span>
         <span aria-hidden="true" style={{ color: 'var(--osr-muted)', fontSize: 14, transform: open ? 'rotate(180deg)' : 'none' }}>⌄</span>
       </button>
       <div className={`osr-footer-col-collapse ${open ? 'is-open' : ''}`}>
         <ul>
           {links.map(link => (
             <li key={link.href}>
-              <Link href={link.href}>{link.label}</Link>
+              <Link href={link.href}><T>{link.label}</T></Link>
             </li>
           ))}
         </ul>

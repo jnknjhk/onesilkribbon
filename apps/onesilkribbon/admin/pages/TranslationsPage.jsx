@@ -1,0 +1,109 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { targets, languages, validTranslation } from '@/lib/languages'
+import { api } from '../lib/api'
+import { PageHeader, Card, Field, Select, Input, Textarea, Notice, Button, SaveBar, Badge, SkeletonRows, useToast, useUnsavedWarning, styles as s } from '../ui'
+
+const endpoint = '/api/admin/translations'
+const pageSize = 10
+export default function TranslationsPage() {
+  const [lang,setLang] = useState('zh')
+  const [data,setData] = useState(null)
+  const [changes,setChanges] = useState({})
+  const [error,setError] = useState('')
+  const [saving,setSaving] = useState(false)
+  const [query,setQuery] = useState('')
+  const [group,setGroup] = useState('')
+  const [filter,setFilter] = useState('')
+  const [page,setPage] = useState(0)
+  const toast = useToast()
+  const dirty = Object.keys(changes).length
+  useUnsavedWarning(!!dirty)
+  useEffect(() => {
+    const controller = new AbortController()
+    api(endpoint + '?lang=' + lang,{ signal:controller.signal, cache:'no-store' })
+      .then(result => { if (!controller.signal.aborted) setData(result) })
+      .catch(err => { if (!controller.signal.aborted) setError(err.message) })
+    return () => controller.abort()
+  },[lang])
+  function resetFilters() {
+    setPage(0)
+    setGroup('')
+    setFilter('')
+    setQuery('')
+  }
+  function switchLanguage(next) {
+    if (dirty && !window.confirm('切换语言将放弃未发布的译文，确认继续？')) return
+    setChanges({})
+    setData(null)
+    setError('')
+    resetFilters()
+    setLang(next)
+  }
+  const rows = data?.rows || []
+  const saved = row => data.overrides[row.id] || ''
+  const current = row => changes[row.id] ?? saved(row)
+  const invalid = row => current(row) !== '' && !validTranslation(row.source,current(row),row.id.startsWith('description:'))
+  const bad = rows.find(row => Object.hasOwn(changes,row.id) && invalid(row))
+  const missing = rows.filter(row => !saved(row) && !row.base).length
+  const results = rows.filter(row => (!group || row.group === group) &&
+    (!filter || (filter === 'missing' ? !saved(row) && !row.base : filter === 'edited' ? saved(row) : Object.hasOwn(changes,row.id))) &&
+    [row.title,row.source,row.base,saved(row)].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const last = Math.max(0,Math.ceil(results.length / pageSize)-1)
+  const index = Math.min(last,page)
+  function update(row,value) {
+    const next = { ...changes, [row.id]:value }
+    if (value === saved(row)) delete next[row.id]
+    setChanges(next)
+  }
+  async function save() {
+    if (!dirty || bad || !window.confirm('将发布 ' + dirty + ' 项' + languages[lang] + '译文。清空的词条会恢复默认或英文。确认发布？')) return
+    setSaving(true)
+    try {
+      const result = await api(endpoint,{ method:'POST',body:{ lang, revision:data.revision, changes } })
+      setData({ ...data,...result })
+      setChanges({})
+      toast.success('译文已发布，刷新前台即可查看')
+    } catch (err) { toast.error(err.message) }
+    finally { setSaving(false) }
+  }
+  return <div className={s.stack}>
+    <PageHeader title="翻译管理" subtitle="英文为原文。手动译文优先，清空后恢复默认译文或英文。发布不会修改商品、价格或历史订单。" />
+    <Card title="选择翻译内容" subtitle={data ? '共 ' + rows.length + ' 项 · 已有译文 ' + (rows.length-missing) + ' 项 · 待翻译 ' + missing + ' 项' : ''}>
+      <div className={s.grid3}>
+        <Field label="目标语言"><Select disabled={saving} value={lang} onChange={e => switchLanguage(e.target.value)}>
+          {targets.map(code => <option key={code} value={code}>{languages[code]}</option>)}
+        </Select></Field>
+        <Field label="内容分类"><Select value={group} onChange={e => {setPage(0);setGroup(e.target.value)}}>
+          <option value="">全部分类</option>{[...new Set(rows.map(row => row.group))].map(name => <option key={name}>{name}</option>)}
+        </Select></Field>
+        <Field label="翻译状态"><Select value={filter} onChange={e => {setPage(0);setFilter(e.target.value)}}>
+          <option value="">全部状态</option><option value="missing">待翻译</option><option value="edited">已手动发布</option><option value="dirty">未发布修改</option>
+        </Select></Field>
+      </div>
+      <Field label="搜索"><Input placeholder="商品名、英文原文或已发布译文" value={query} onChange={e => {setPage(0);setQuery(e.target.value)}} /></Field>
+    </Card>
+    {error ? <Notice tone="danger">{error} <Button onClick={() => window.location.reload()}>重新加载</Button></Notice> : !data ? <SkeletonRows rows={5}/> :
+      <Card title={'匹配 ' + results.length + ' 项'} subtitle="仅限纯文本。请原样保留花括号内的变量，例如 {amount}。商品介绍为纯文本，换行会保留。">
+        {!results.length && <Button onClick={resetFilters}>清除筛选</Button>}
+        {results.slice(index*pageSize,(index+1)*pageSize).map(row => <div key={row.id} style={{ paddingBlock:16, borderBottom:'1px solid #ddd',overflowWrap:'anywhere' }}>
+          <div className={s.toolbar}><strong>{row.title || row.group}</strong>
+            <Badge tone={Object.hasOwn(changes,row.id) ? 'warning' : 'neutral'}>{Object.hasOwn(changes,row.id) ? '未发布' : saved(row) ? '手动译文' : row.base ? '默认译文' : '待翻译'}</Badge>
+          </div>
+          <p lang="en" style={{ whiteSpace:'pre-wrap',maxHeight:170,overflow:'auto' }}>{row.source}</p>
+          <div className={s.cellSub}>默认显示 · {row.base || '沿用英文原文'}</div>
+          <Field label="手动译文"><Textarea disabled={saving} lang={lang} rows={row.title ? 5 : 2} value={current(row)}
+            placeholder={row.base || '请输入译文'} onChange={e => update(row,e.target.value)} /></Field>
+          {invalid(row) && <Notice tone="danger">请保留所有变量，不要输入 HTML、空白或过长的译文。</Notice>}
+          <div className={s.toolbar}>
+            {current(row) && <Button size="sm" disabled={saving} onClick={() => update(row,'')}>恢复默认</Button>}
+            {Object.hasOwn(changes,row.id) && <Button size="sm" disabled={saving} onClick={() => update(row,saved(row))}>撤销修改</Button>}
+          </div>
+        </div>)}
+        <div className={s.toolbar}><Button disabled={!index} onClick={() => setPage(index-1)}>上一页</Button>
+          {index+1} / {last+1}<Button disabled={index >= last} onClick={() => setPage(index+1)}>下一页</Button></div>
+      </Card>}
+    <SaveBar dirty={!!dirty} saving={saving} disabled={!dirty || !!bad} error={bad ? '请检查译文 · ' + bad.source.slice(0,45) : ''} onSave={save}>发布译文（{dirty}）</SaveBar>
+  </div>
+}

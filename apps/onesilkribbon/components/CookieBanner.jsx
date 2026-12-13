@@ -1,4 +1,5 @@
 'use client'
+import { T } from '@/components/Language'
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { CONSENT_KEY, setConsent } from '@/lib/consent'
@@ -58,17 +59,17 @@ export default function CookieBanner() {
           fontSize: 12, color: 'rgba(255,255,255,0.75)', lineHeight: 1.8,
           flex: 1, minWidth: 0,
         }}>
-          We use cookies to keep your basket and understand how you use our site.{' '}
+          <T>We use cookies to keep your basket and understand how you use our site.</T>{' '}
           <Link href="/cookies" className="cookie-policy-link">
-            Cookie Policy
+            <T>Cookie Policy</T>
           </Link>
         </p>
         <div className="cookie-actions">
           <button type="button" className="cookie-decline" onClick={decline}>
-            Decline
+            <T>Decline</T>
           </button>
           <button type="button" className="cookie-accept" onClick={accept}>
-            Accept
+            <T>Accept</T>
           </button>
         </div>
       </div>

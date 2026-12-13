@@ -27,7 +27,7 @@ function navbar({ initial = {}, fetch = async () => Response.json([]), window = 
   const cart = { isOpen: false, toggleCart() {}, getItemCount: () => 0, ...cartOverrides }
   const source = read('components/Navbar.jsx').split('\n  return (')[0] + '\n}'
   const render = compile(source, { ...h.bindings, fetch, window, document, AbortController, loopTabFocus,
-    useBodyScrollLock() {}, usePathname: () => '/', useRouter: () => ({}),
+    useBodyScrollLock() {}, useLanguage: () => ({ t:String }), usePathname: () => '/', useRouter: () => ({}),
     useCart: selector => (typeof selector === 'function' ? selector(cart) : cart),
     useAuth: () => ({}),
     shopGroupsFor: () => [],

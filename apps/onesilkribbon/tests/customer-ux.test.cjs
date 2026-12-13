@@ -276,7 +276,7 @@ test('collection props update the displayed collection without hidden headings o
   const section = source.split('export default function CollectionClient(')[1].split('\n  return (')[0]
   const h = hooks()
   const run = compile(`function Component(${section}\nreturn {slug,products,heroImg,sorted};}`, {
-    ...h.bindings, useMarket: () => ({ money: String }), COLLECTION_META: {}, safe: String,
+    ...h.bindings, useLanguage: () => ({ t:String }), useMarket: () => ({ money: String }), COLLECTION_META: {}, safe: String,
   }, 'Component')
   h.begin()
   assert.equal(run({ slug: 'first', initialProducts: [{ id: 'first' }], initialHeroImage: 'first.jpg' }).products[0].id, 'first')

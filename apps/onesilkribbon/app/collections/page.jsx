@@ -1,3 +1,4 @@
+import { T } from '@/components/Language'
 import { pageMetadata } from '@/lib/page-metadata'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -49,7 +50,7 @@ export default async function CollectionsPage() {
     <div className="collections-page">
       <header className="osr-collections-head osr-container">
         <span className="osr-eyebrow">One Silk Ribbon</span>
-        <h1 className="osr-title">All <em>Collections</em></h1>
+        <h1 className="osr-title"><T fallback={<>All <em>Collections</em></>}>All collections</T></h1>
         <div style={{ width: 40, height: 1, background: 'var(--osr-gold)', margin: '24px auto 0' }} />
         <p>
           Compare ribbon finishes, find a colour for your next project, or explore handcrafted details and the wooden tools of the studio.
@@ -61,14 +62,14 @@ export default async function CollectionsPage() {
         <section className="osr-houses-section osr-container" id="ribbons">
           <div className="osr-houses-section-head">
             <div>
-              <span className="osr-eyebrow">Silk Ribbons</span>
-              <h2>Three ribbon houses.</h2>
+              <span className="osr-eyebrow"><T>Silk Ribbons</T></span>
+              <h2><T>Three ribbon houses.</T></h2>
             </div>
             <p>Ultra-fine embroidery ribbon, hand-torn crepe satin and a vintage crinkle — each house has its own hand and its own use.</p>
           </div>
 
           <RibbonHouseCards houses={ribbonHouseItems()} />
-          <Link href={RIBBON_HUB_PATH} className="osr-textlink">Shop all silk ribbons</Link>
+          <Link href={RIBBON_HUB_PATH} className="osr-textlink"><T>Shop all silk ribbons</T></Link>
         </section>
       )}
 
@@ -84,13 +85,13 @@ export default async function CollectionsPage() {
               <span className="osr-badge osr-badge--ink">Live collection · {fabricItem.count} {fabricItem.count === 1 ? 'cloth' : 'cloths'}</span>
             </Link>
             <div className="osr-fabric-entry-body">
-              <span className="osr-eyebrow">Silk Fabric by the Metre</span>
+              <span className="osr-eyebrow"><T>Silk Fabric by the Metre</T></span>
               <h2>Cloth, cut to order.</h2>
-              <p>{fabricItem.desc}</p>
+              <p><T>{fabricItem.desc}</T></p>
               <div className="osr-fabric-entry-links">
-                <Link href="/collections/silk-fabric#by-type">By fabric type</Link>
-                <Link href="/collections/silk-fabric#by-use">By use</Link>
-                <Link href="/collections/silk-fabric#by-weight">By weight</Link>
+                <Link href="/collections/silk-fabric#by-type"><T>By fabric type</T></Link>
+                <Link href="/collections/silk-fabric#by-use"><T>By use</T></Link>
+                <Link href="/collections/silk-fabric#by-weight"><T>By weight</T></Link>
               </div>
               <Link className="osr-textlink" href="/collections/silk-fabric">Browse the fabric library</Link>
             </div>
@@ -117,11 +118,11 @@ export default async function CollectionsPage() {
                 </Link>
                 <div className="osr-collection-card-body">
                   <div className="osr-collection-card-head">
-                    <h3><Link href={`/collections/${collection.slug}`}>{collection.name}</Link></h3>
-                    <span>{collection.count} {collection.count === 1 ? 'product' : 'products'}</span>
+                    <h3><Link href={`/collections/${collection.slug}`}><T>{collection.name}</T></Link></h3>
+                    <span>{collection.count} <T>{collection.count === 1 ? 'product' : 'products'}</T></span>
                   </div>
-                  <p>{collection.desc}</p>
-                  <Link className="osr-textlink" href={`/collections/${collection.slug}`}>Shop the collection</Link>
+                  <p><T>{collection.desc}</T></p>
+                  <Link className="osr-textlink" href={`/collections/${collection.slug}`}><T>Shop the collection</T></Link>
                 </div>
               </Reveal>
             ))}

@@ -1,5 +1,6 @@
 'use client'
 
+import { T, LanguageSelect, useLanguage, translatedDelivery } from '@/components/Language'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
@@ -62,6 +63,7 @@ export function MarketDelivery({ fallback, destinations }) {
 
 export function MarketSelector() {
   const { country, currency, available, data, choose, preference } = useMarket()
+  const { t, lang } = useLanguage()
   const dialog = useRef(null)
   const [target, setTarget] = useState('GB')
   const [unit, setUnit] = useState('')
@@ -71,31 +73,32 @@ export function MarketSelector() {
   const local = unit || currencies[target]
   const rate = data?.rates[local]
   return <>
-    <button type="button" className={styles.trigger} aria-haspopup="dialog" aria-label={'Delivery country and currency: ' + country + ' / ' + currency}
+    <button type="button" className={styles.trigger} aria-haspopup="dialog" title="Language / Delivery / Currency" aria-label={'Delivery country and currency: ' + country + ' / ' + currency}
       onClick={() => { setTarget(country); setUnit(preference); dialog.current.showModal() }}>
-      <span>{country} / </span>{currency} <small aria-hidden="true">⌄</small>
+      {lang.toUpperCase()}<span> · {country}</span> / {currency} <small aria-hidden="true">⌄</small>
     </button>
     <dialog className={styles.dialog} ref={dialog} aria-labelledby="market-title">
       <form onSubmit={e => { e.preventDefault(); choose(target, unit); dialog.current.close() }}>
         <button type="button" className={styles.close} aria-label="Close region settings" onClick={() => dialog.current.close()}>×</button>
         <p className={styles.kicker}>ONE SILK RIBBON</p>
-        <h2 id="market-title">Delivery &amp; currency</h2>
+        <h2 id="market-title"><T>Delivery &amp; currency</T></h2>
+        <LanguageSelect />
         {data ? <>
-          <label>Deliver to
+          <label><T>Deliver to</T>
             <select value={target} onChange={e => { setTarget(e.target.value); setUnit('') }}>
-              {available.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
+              {available.map(c => <option key={c.code} value={c.code}>{lang === 'en' ? c.name : new Intl.DisplayNames([lang],{type:'region'}).of(c.code)}</option>)}
             </select>
           </label>
-          <label>Display currency
+          <label><T>Display currency</T>
             <select value={unit} onChange={e => setUnit(e.target.value)}>
-              <option value="">Local currency ({currencies[target]})</option>
+              <option value="">{t("Local currency")} ({currencies[target]})</option>
               {['GBP', ...foreignCurrencies.filter(c => data.rates[c])].map(c => <option key={c}>{c}</option>)}
             </select>
           </label>
-          <p className={styles.quote}>{delivery ? 'Delivery is ' + shippingDescription(delivery) + '.' : 'Please choose another destination.'}
+          <p className={styles.quote}>{delivery ? lang === 'en' ? 'Delivery is ' + shippingDescription(delivery) + '.' : translatedDelivery(t,delivery,formatGBP) : 'Please choose another destination.'}
             {rate ? ' £1 ≈ ' + localPrice(1, local, rate) + '.' : local !== 'GBP' ? ' Local rate unavailable. Showing GBP.' : ''}</p>
-          <p>Converted prices are estimates. You’ll pay in British pounds (GBP) at checkout.</p>
-          <button type="submit" disabled={!delivery} className="btn-primary">Apply preferences</button>
+          <p><T>Converted prices are estimates. You’ll pay in British pounds (GBP) at checkout.</T></p>
+          <button type="submit" disabled={!delivery} className="btn-primary"><T>Apply preferences</T></button>
         </> : <p>Currency options are unavailable. You can still shop in GBP and select a destination at checkout.</p>}
       </form>
     </dialog>

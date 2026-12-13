@@ -76,6 +76,12 @@ async function checkShoppingFlow({ page, context, baseURL }) {
   await test.step('Open the ribbon collection from the homepage', async () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await page.getByRole('button', { name: 'Decline', exact: true }).click()
+    // Keep the UK checkout regression independent of the runner's region.
+    const market = page.getByRole('button', { name: /Delivery country and currency/ })
+    await market.click()
+    await page.getByRole('combobox', { name: 'Deliver to', exact: true }).selectOption('GB')
+    await page.getByRole('button', { name: 'Apply preferences' }).click()
+    await expect(market).toHaveAccessibleName(/GB \/ GBP/)
     await page.locator('a.osr-house-card[href="' + collection + '"]').click()
     await expect(page).toHaveURL(new URL(collection, baseURL).href)
   })
@@ -88,7 +94,7 @@ async function checkShoppingFlow({ page, context, baseURL }) {
   await expect(amount(basket, 'Subtotal')).toHaveText(item.price)
   await expect(amount(basket, 'Total')).toHaveText(/^£\d+\.\d{2}$/, { timeout: 18000 })
   const total = await amount(basket, 'Total').innerText()
-  const shipping = await amount(basket, 'Shipping').innerText()
+  const shipping = await amount(basket, 'Shipping · GB').innerText()
   expect(shipping).toMatch(/^(Free|£\d+\.\d{2})$/)
   expect(pence(total)).toBe(pence(item.price) + pence(shipping))
 

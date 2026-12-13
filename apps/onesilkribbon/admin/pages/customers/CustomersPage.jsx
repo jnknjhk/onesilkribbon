@@ -76,15 +76,16 @@ function CustomerList({ get, set }) {
           columns={[
             { key: 'who', header: '客户', primary: true, render: c => (
               <>
-                <div className={s.cellMain}>{c.name || c.email}</div>
+                <div className={s.cellMain}>{c.name || c.email} {c.orders > 1 && <Badge tone="brand">回购</Badge>}</div>
                 {c.name && <div className={s.cellSub}>{c.email}</div>}
               </>
             ) },
             { key: 'type', header: '类型', render: c => c.user_id ? <Badge tone="brand">已注册</Badge> : <Badge>访客</Badge> },
             { key: 'subscription', header: '邮件订阅', render: c => c.subscribed ? <Badge tone="success">已订阅</Badge> : <Badge>未订阅</Badge> },
-            { key: 'loc', header: '位置', hideMobile: true, render: c => [c.city, c.country].filter(Boolean).join(', ') || '—' },
+            { key: 'loc', header: '位置', render: c => [c.city, c.country].filter(Boolean).join(', ') || '—' },
             { key: 'orders', header: '订单', align: 'right', render: c => <span className={s.num}>{c.orders}</span> },
             { key: 'spent', header: '累计消费', align: 'right', render: c => <span className={s.num}>{money(c.spent)}</span> },
+            { key: 'contact', header: '联系', render: c => <ButtonLink size="sm" icon="mail" href={'/admin/marketing?tab=email&to=' + encodeURIComponent(c.email)}>写邮件</ButtonLink> },
             { key: 'last', header: '最近下单', align: 'right', render: c => <span className={s.muted} title={date(c.lastOrder)}>{ago(c.lastOrder)}</span> },
           ]}
         />

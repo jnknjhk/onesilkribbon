@@ -108,7 +108,7 @@ export default function ProfitSettings({ catalog = false, onDirty, initialSearch
   return <div className={s.stack}>
     {data.migrated === false && <Notice tone="warning">目前使用兼容模式，订单按当前成本试算。数据库升级后，新付款订单将保留成本快照。</Notice>}
     {catalog ? <Notice>同一规格共用一份成本。<ButtonLink href="/admin/profit" size="sm">设置汇率及物流参数</ButtonLink></Notice> :
-    <Card title="成本与利润" subtitle="仅供后台试算。售价和向顾客收取的运费沿用店铺设置，修改此处不会调价。">
+    <Card title="成本与利润" subtitle="成本可稍后补填，不影响英镑售价与货币换算。售价和向顾客收取的运费沿用店铺设置，修改此处不会调价。">
       <div className={s.grid3}>
         {fields.map(([key, label]) => <Field key={key} label={label}>
           <Input inputMode="decimal" value={model[key]} placeholder={key === 'target' ? '可选' : '待填写'}
@@ -117,6 +117,11 @@ export default function ProfitSettings({ catalog = false, onDirty, initialSearch
       </div>
     </Card>}
     <Card title="在售规格" subtitle={'当前筛选共 ' + filtered.length + ' 个规格，已填 ' + (filtered.length - missing.length) + ' 个。面料按米计，其他商品按销售单位计。'}>
+      {!!filtered.length && <div className={s.summaryLine}>
+        <strong>成本填写进度</strong>
+        <progress aria-label="成本填写进度" max={filtered.length} value={filtered.length - missing.length}/>
+        <span>尚未填写 {missing.length} 个规格</span>
+      </div>}
       <div className={s.toolbar}>
         <Select aria-label="系列" value={collection} style={{ width: 220 }} onChange={e => { setCollection(e.target.value); filterBy('all') }}>
           <option value="">全部系列</option>

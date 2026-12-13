@@ -227,7 +227,7 @@ export function Notice({ tone = 'info', children, style }) {
 }
 
 // ── 弹窗 ─────────────────────────────────────────────────────────────────────
-export function Modal({ open, title, onClose, children, footer, width = 480 }) {
+export function Modal({ open, title, onClose, children, footer, drawer = false, width = 480 }) {
   const modalRef = useRef(null)
   const titleId = useId()
   const onCloseRef = useRef(onClose)
@@ -268,7 +268,7 @@ export function Modal({ open, title, onClose, children, footer, width = 480 }) {
 
   if (!open) return null
   return (
-    <div className={s.modalBack} onMouseDown={e => { if (e.target === e.currentTarget) onCloseRef.current?.() }}>
+    <div className={cx(s.modalBack, drawer && s.drawerBack)} onMouseDown={e => { if (e.target === e.currentTarget) onCloseRef.current?.() }}>
       <div ref={modalRef} className={s.modal} style={{ maxWidth: width }} role="dialog" aria-modal="true"
         aria-labelledby={title ? titleId : undefined} tabIndex={-1}>
         <div className={s.modalHead}>

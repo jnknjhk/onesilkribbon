@@ -1,6 +1,13 @@
 // 后台用的线性图标（24×24，描边），替代原来混用的 emoji 和特殊符号。
 // 不引外部图标库：只有这二十几个，内联 SVG 足够，也不增加依赖。
 const PATHS = {
+  panel: <><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></>,
+  bell: <path d="M4 17h16l-2-4V9a6 6 0 1 0-12 0v4zM10 20q2 3 4 0"/>,
+  grid: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>,
+  list: <path d="M4 6h16M4 12h16M4 18h16"/>,
+  trend: <path d="m3 17 6-6 4 4 8-9m-6 0h6v6"/>,
+  globe: <><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></>,
+  languages: <path d="M3 6h12M9 3v3m3 0q-1 8-9 11m2-8 6 6m1 6 5-12 5 12m-8-4h6"/>,
   home:      <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
   package:   <><path d="M21 8 12 3 3 8v8l9 5 9-5z" /><path d="m3 8 9 5 9-5" /><path d="M12 13v8" /></>,
   tag:       <><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" /><circle cx="7.5" cy="7.5" r="1.5" /></>,

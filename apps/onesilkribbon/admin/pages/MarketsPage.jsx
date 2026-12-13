@@ -128,15 +128,19 @@ function Editor({ data, onSaved }) {
             </div>
           </div>}
       </Card>
-      <Card title="全部市场" padded={false}>
-        <DataTable rows={countries.map(code => ({ code, delivery: deliveryFor(base, rules, code) }))} rowKey="code" columns={[
-          { key: 'region', header: '市场', primary: true, render: r => title(r.code) },
-          { key: 'unit', header: '默认货币', render: r => currencies[r.code] },
-          { key: 'mode', header: '配送方式', render: r => <Badge tone={!r.delivery ? 'danger' : rules[r.code]?.mode === 'custom' ? 'success' : 'neutral'}>{modeLabel[rules[r.code]?.mode || 'inherit']}</Badge> },
-          { key: 'shipping', header: '运费', render: r => r.delivery ? '£' + r.delivery.shippingRate : '—' },
-          { key: 'threshold', header: '免邮门槛', render: r => r.delivery?.freeShippingEnabled ? '£' + r.delivery.freeShippingThreshold : '—' },
-          { key: 'action', header: '操作', render: r => <Button size="sm" onClick={() => { setSelected(r.code); window.scrollTo(0, 0) }}>{selected === r.code ? '当前市场' : '选择'}</Button> },
-        ]} />
+      <Card title="全部市场" subtitle="选择市场，查看上方试算与配送设置。金额以英镑计。">
+        <div className={s.tiles}>
+          {countries.map(code => {
+            const shipping = deliveryFor(base, rules, code)
+            const mode = rules[code]?.mode || 'inherit'
+            return <button className={s.market} key={code} aria-pressed={selected === code}
+              onClick={() => { setSelected(code); window.scrollTo(0, 0) }}>
+              <strong>{title(code)} · {currencies[code]}</strong>
+              <Badge tone={!shipping ? 'danger' : mode === 'custom' ? 'success' : 'neutral'}>{modeLabel[mode]}</Badge>
+              <span>{shipping ? '运费 £' + shipping.shippingRate + (shipping.freeShippingEnabled ? ' · 满 £' + shipping.freeShippingThreshold + ' 免邮' : ' · 无免邮') : '暂停配送'}</span>
+            </button>
+          })}
+        </div>
       </Card>
     </> :
       <Card title="1 英镑可兑换的当地货币" subtitle="同一货币共用汇率。清空手动值后恢复自动换算，只改变参考显示。">

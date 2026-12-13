@@ -24,6 +24,7 @@ export default function ProductList({ data, loading, reload, get, set }) {
   const collection = get('collection')
   const status = get('status')
   const isFabric = collection === FABRIC_COLLECTION
+  const grid = get('layout') === 'grid'
   const catalog = isFabric ? data?.fabricCatalog : null
   const fabricCategory = loading ? get('fabricCategory') : catalog?.category || ''
   const fabricType = loading ? get('fabricType') : catalog?.type || ''
@@ -96,6 +97,7 @@ export default function ProductList({ data, loading, reload, get, set }) {
           <option value="active">上架中</option>
           <option value="inactive">已下架</option>
         </Select>
+        <Button icon={grid ? 'list' : 'grid'} onClick={() => set({layout:grid ? '' : 'grid'})}>{grid ? '列表视图' : '图片视图'}</Button>
       </div>
       {isFabric && data?.fabricCatalog === null && (
         <Notice tone="warning" style={{ marginBottom: 14 }}>面料类目尚未启用。</Notice>
@@ -140,7 +142,24 @@ export default function ProductList({ data, loading, reload, get, set }) {
         </Card>
       )}
       <Card padded={false}>
-        <DataTable
+        {grid && products.length > 0 && !loading ? <div className={s.tiles}>
+          {products.map(p => <article className={s.productTile} key={p.id}>
+            <button onClick={() => router.push('/admin/products/' + p.id)}>
+              {p.images?.[0] ? <img src={displayImageUrl(p.images[0], 480)} loading="lazy" alt=""/> : <span><Icon name="image"/></span>}
+              <strong>{p.internal_name || p.name}</strong>
+              {p.internal_name && <small>{p.name}</small>}
+            </button>
+            <div>{p.min_price == null ? '未定价' : money(p.min_price) + (p.min_price !== p.max_price ? ' 起' : '')}　<Badge tone={p.is_active === false ? 'neutral' : 'success'}>{p.is_active === false ? '已下架' : '上架中'}</Badge></div>
+            <div>库存 {p.stock_total} · {p.sku_count} 个规格</div>
+            {!!(p.out_count || p.low_count) && <div className={s.textDanger}>售罄 {p.out_count} · 偏低 {p.low_count}</div>}
+            {catalog && <Checkbox checked={selected.has(p.id)} onChange={v => selectProducts([p.id],v)}>选择此款</Checkbox>}
+            <footer>
+              <ButtonLink size="sm" href={'/admin/products/' + p.id}>编辑</ButtonLink>
+              <ButtonLink size="sm" href={'/admin/products?view=stock&q=' + encodeURIComponent(p.slug || p.name)}>库存</ButtonLink>
+              {p.is_active !== false && p.slug && <a href={cfg.siteUrl + '/collections/' + p.collection + '/' + p.slug} target="_blank" rel="noreferrer">预览</a>}
+            </footer>
+          </article>)}
+        </div> : <DataTable
           loading={loading && (!data || isFabric)}
           rows={products}
           onRowClick={p => router.push(`/admin/products/${p.id}`)}
@@ -186,7 +205,7 @@ export default function ProductList({ data, loading, reload, get, set }) {
               </span>
             ) },
           ]}
-        />
+        />}
         {(!isFabric || !loading) && (
           <Pager page={page} totalPages={data?.totalPages} total={data?.total} unit="个" onChange={p => set({ page: p })} />
         )}

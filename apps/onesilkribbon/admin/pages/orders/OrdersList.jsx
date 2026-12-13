@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
+import { isErased } from '../../lib/erasure'
 import { api } from '../../lib/api'
 import { money, ago, daysSince, date } from '../../lib/format'
 import { ORDER_STATUS, ORDER_TABS, DEFAULT_ORDER_TAB } from '../../lib/status'
@@ -8,12 +10,13 @@ import { useDebouncedQuery, useUrlState } from '../../lib/url-state'
 import { useListRequest } from '../../lib/use-list-request'
 import {
   PageHeader, Card, Tabs, SearchInput, DataTable, Pager, Badge, Button, ButtonLink, Checkbox, EmptyState,
-  Notice, Modal, Field, Input, useToast, styles as s,
+  Notice, Select, Modal, Field, Input, useToast, styles as s,
 } from '../../ui'
 import { CarrierSelect, carrierName, initialShipValue } from './ShipFields'
 import { trackingUrlFor } from '../../lib/carriers'
 import { useAdminCounts } from '../../shell/AdminCounts'
 
+const regions = new Intl.DisplayNames(['zh-CN'], {type:'region'})
 const DEFAULTS = { tab: DEFAULT_ORDER_TAB, page: '1', q: '' }
 
 export default function OrdersList() {
@@ -30,11 +33,17 @@ export default function OrdersList() {
   const [selected, setSelected] = useState([])
   const [batchOpen, setBatchOpen] = useState(false)
 
+  const [preview, setPreview] = useState(null)
+  const country = get('country')
+  const payment = get('payment')
+  const filtered = !!(q || country || payment)
   const params = new URLSearchParams({ tab, page: String(page) })
+  if (country) params.set('country', country)
+  if (payment) params.set('payment', payment)
   if (q) params.set('q', q)
   const { data, loading, error, reload } = useListRequest(`/api/admin/orders?${params}`, { keepDataOnReload: true })
   useEffect(() => { if (error) toast.error('订单加载失败：' + error) }, [error, toast])
-  useEffect(() => { setSelected([]) }, [tab, page, q])
+  useEffect(() => { setSelected([]) }, [tab, page, q, country, payment])
 
   const orders = useMemo(() => data?.orders || [], [data])
   const selectable = tab === 'to_ship' || tab === 'shipped'
@@ -54,7 +63,7 @@ export default function OrdersList() {
       </>
     ) },
     { key: 'items', header: '商品', render: o => <span style={{ color: 'var(--text-2)' }}>{o.item_summary || <span className={s.muted}>无明细</span>}</span> },
-    { key: 'country', header: '寄往', hideMobile: true, render: o => [o.shipping_city, o.shipping_country].filter(Boolean).join(', ') || '—' },
+    { key: 'country', header: '寄往', render: o => [o.shipping_city, o.shipping_country].filter(Boolean).join(', ') || '—' },
     { key: 'total', header: '金额', align: 'right', render: o => <span className={s.num}>{money(o.total_gbp)}</span> },
     { key: 'status', header: '状态', render: o => <Badge tone={ORDER_STATUS[o.status]?.tone}>{ORDER_STATUS[o.status]?.label || o.status}</Badge> },
     tab === 'to_ship'
@@ -63,6 +72,7 @@ export default function OrdersList() {
           return <span className={d >= 2 ? s.textDanger : s.muted}>{d <= 0 ? '今天' : `${d} 天`}</span>
         } }
       : { key: 'date', header: '下单', align: 'right', render: o => <span className={s.muted} title={date(o.created_at)}>{ago(o.created_at)}</span> },
+    { key: 'preview', header: '', render: o => <Button size="sm" onClick={() => setPreview(o)}>速览</Button> },
   ]
 
   const tabs = ORDER_TABS.map(t => ({ key: t.key, label: t.label, count: counts?.[t.key] }))
@@ -89,7 +99,14 @@ export default function OrdersList() {
 
       <div className={s.toolbar}>
         <SearchInput value={search} onChange={setSearch} placeholder="搜索订单号、顾客姓名或邮箱" style={{ flex: 1, minWidth: 220 }} />
-        <Button icon="refresh" onClick={reload} loading={loading && !!data}>刷新</Button>
+        <Select aria-label="收货国家" value={country} style={{flex:"1 1 140px",maxWidth:210}} onChange={e => set({country:e.target.value,page:1})}>
+          <option value="">全部国家</option>
+          {CHECKOUT_COUNTRIES.map(({code}) => <option key={code} value={code}>{regions.of(code)} · {code}</option>)}
+        </Select>
+        <Select aria-label="付款方式" value={payment} style={{flex:"1 1 145px",maxWidth:190}} onChange={e => set({payment:e.target.value,page:1})}>
+          <option value="">全部付款方式</option><option value="stripe">Stripe</option><option value="paypal">PayPal</option>
+        </Select>
+        <Button icon="refresh" onClick={reload} title="刷新订单" loading={loading && !!data}>刷新</Button>
       </div>
 
       <Card padded={false}>
@@ -101,12 +118,13 @@ export default function OrdersList() {
           rowClassName={o => selected.includes(o.order_number) && s.rowSelected}
           onRowClick={o => router.push(`/admin/orders/${encodeURIComponent(o.order_number)}`)}
           empty={<EmptyState icon={tab === 'to_ship' ? 'check' : 'package'}
-            title={q ? '没有找到匹配的订单' : tab === 'to_ship' ? '没有待发货的订单' : '这里还没有订单'}
-            text={tab === 'to_ship' && !q ? '新订单付款后会出现在这里' : null} />}
+            title={filtered ? '没有找到匹配的订单' : tab === 'to_ship' ? '没有待发货的订单' : '这里还没有订单'}
+            text={tab === 'to_ship' && !filtered ? '新订单付款后会出现在这里' : null} />}
         />
         <Pager page={page} totalPages={data?.totalPages} total={data?.total} unit="单" onChange={p => set({ page: p })} />
       </Card>
 
+      {preview && <Preview order={preview} close={() => setPreview(null)} />}
       <BatchShip open={batchOpen} orders={selectedOrders} onClose={() => setBatchOpen(false)}
         onDone={() => { setBatchOpen(false); setSelected([]); reload(); refreshCounts() }} />
     </div>
@@ -185,4 +203,34 @@ function BatchShip({ open, orders, onClose, onDone }) {
       </div>
     </Modal>
   )
+}
+
+function Preview({ order, close }) {
+  const toast = useToast()
+  const erased = isErased(order)
+  const address = [order.shipping_name, order.shipping_line1, order.shipping_line2, order.shipping_city,
+    order.shipping_state, order.shipping_postcode, order.shipping_country].filter(Boolean).join('\n')
+  async function copy(value) {
+    try {
+      await navigator.clipboard.writeText(value)
+      toast.success('已复制')
+    } catch { toast.error('无法访问剪贴板，请长按或选中文字复制') }
+  }
+  return <Modal drawer open title={order.order_number} onClose={close} footer={
+    <ButtonLink variant="primary" href={'/admin/orders/' + encodeURIComponent(order.order_number)}>查看完整订单</ButtonLink>}>
+    <div className={s.stack}>
+      <div><Badge tone={ORDER_STATUS[order.status]?.tone}>{ORDER_STATUS[order.status]?.label || order.status}</Badge>　{money(order.total_gbp)} · {order.payment_method || '—'}</div>
+      <div>{date(order.created_at)} 下单</div>
+      <Card title="商品">{order.item_summary || '无商品明细'}</Card>
+      {erased ? <Notice>客户资料已删除</Notice> : <>
+        <Card title="收货信息" actions={address && <Button size="sm" icon="copy" onClick={() => copy(address)}>复制地址</Button>}>
+          <div style={{whiteSpace:'pre-line'}}>{address || '暂无地址'}</div>
+          <div className={s.cellSub}>{order.customer_email}</div>
+        </Card>
+        {order.tracking_number && <Card title={order.tracking_carrier || '物流'} actions={<Button size="sm" icon="copy" onClick={() => copy(order.tracking_number)}>复制单号</Button>}>
+          {order.tracking_number}
+        </Card>}
+      </>}
+    </div>
+  </Modal>
 }

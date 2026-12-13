@@ -82,7 +82,7 @@ export default function StockView({ data, setData, loading, reload, get, set, on
     <>
       <div className={s.toolbar}>
         <SearchInput value={search} onChange={setSearch} placeholder="搜索商品、颜色或 SKU 编号" style={{ flex: 1, minWidth: 220 }} />
-        <Select value={filter} onChange={e => set({ filter: e.target.value, page: 1 })} style={{ width: 170 }}>
+        <Select aria-label="库存状态" value={filter} onChange={e => set({ filter: e.target.value, page: 1 })} style={{ width: 170 }}>
           <option value="">全部 SKU</option>
           <option value="low">库存 ≤ {threshold}（在售）</option>
           <option value="out">已售罄（在售）</option>
@@ -94,6 +94,12 @@ export default function StockView({ data, setData, loading, reload, get, set, on
           {dirtyIds.length ? `保存 ${dirtyIds.length} 处修改` : '没有修改'}
         </Button>
       </div>
+      {skus.length > 0 && <div className={s.summaryLine}>
+        <strong>本页 {skus.length} 个规格</strong>
+        <span>库存为零 {skus.filter(k => Number(k.stock_qty) === 0).length}</span>
+        <span>库存偏低 {skus.filter(k => k.stock_qty > 0 && k.stock_qty <= threshold).length}</span>
+        {!!dirtyIds.length && <span>全部页面待保存 {dirtyIds.length}</span>}
+      </div>}
       {dirtyIds.length > 500 && <Notice tone="danger">一次最多保存 500 个规格，请减少修改数量。</Notice>}
       {Object.keys(conflicts).map(id => <Notice key={id} tone="danger">{edits[id]?.code} · {conflicts[id]}，请重新核对后编辑，或
         <Button size="sm" disabled={saving} onClick={() => update({ id, stock_qty: edits[id].expected }, String(edits[id].expected ?? 0))}>放弃此项</Button></Notice>)}

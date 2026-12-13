@@ -20,7 +20,7 @@ export default function MarketingPage() {
   const tab = TABS.some(t => t.key === get('tab')) ? get('tab') : 'coupons'
   return (
     <div>
-      <PageHeader title="营销与邮件中心" />
+      <PageHeader title="营销" subtitle="优惠码与邮件中心" />
       <Tabs value={tab} onChange={v => {
         if (tab === v || (tab === 'email' && dirty && !window.confirm('邮件尚未发送，放弃草稿？'))) return
         setDirty(false)

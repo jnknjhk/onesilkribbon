@@ -148,6 +148,10 @@ export async function GET(req) {
 
     let query = supabaseAdmin.from('orders').select('*', { count: 'exact' })
     const statuses = tabStatuses(tab)
+    const country = searchParams.get('country')
+    const payment = searchParams.get('payment')
+    if (country && /^[A-Z]{2}$/.test(country)) query = query.eq('shipping_country', country)
+    if (payment === 'stripe' || payment === 'paypal') query = query.eq('payment_method', payment)
     if (statuses) query = query.in('status', statuses)
     if (q) query = query.or(`order_number.ilike.%${q}%,customer_email.ilike.%${q}%,shipping_name.ilike.%${q}%,tracking_number.ilike.%${q}%`)
     // 待发货按"等得最久的在前"，其它按最新在前

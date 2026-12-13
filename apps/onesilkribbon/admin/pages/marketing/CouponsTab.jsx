@@ -28,6 +28,12 @@ export default function CouponsTab({ get, set }) {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
+    if (get('create') === '1') {
+      setEditing('new')
+      set({ create: '' })
+    }
+  }, [get, set])
+  useEffect(() => {
     if (data && page > data.totalPages) set({ page: data.totalPages })
   }, [data, page, set])
 

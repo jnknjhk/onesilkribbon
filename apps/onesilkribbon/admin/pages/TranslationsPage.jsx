@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { targets, languages, validTranslation } from '@/lib/languages'
 import { api } from '../lib/api'
 import { PageHeader, Card, Field, Select, Input, Textarea, Notice, Button, SaveBar, Badge, SkeletonRows, useToast, useUnsavedWarning, styles as s } from '../ui'
@@ -8,6 +10,7 @@ import { PageHeader, Card, Field, Select, Input, Textarea, Notice, Button, SaveB
 const endpoint = '/api/admin/translations'
 const pageSize = 10
 export default function TranslationsPage() {
+  const product = useSearchParams().get('product')
   const [lang,setLang] = useState('zh')
   const [data,setData] = useState(null)
   const [changes,setChanges] = useState({})
@@ -41,11 +44,12 @@ export default function TranslationsPage() {
     resetFilters()
     setLang(next)
   }
-  const rows = data?.rows || []
+  const allRows = data?.rows || []
+  const rows = product ? allRows.filter(row => row.id === 'name:' + product || row.id === 'description:' + product) : allRows
   const saved = row => data.overrides[row.id] || ''
   const current = row => changes[row.id] ?? saved(row)
   const invalid = row => current(row) !== '' && !validTranslation(row.source,current(row),row.id.startsWith('description:'))
-  const bad = rows.find(row => Object.hasOwn(changes,row.id) && invalid(row))
+  const bad = allRows.find(row => Object.hasOwn(changes,row.id) && invalid(row))
   const missing = rows.filter(row => !saved(row) && !row.base).length
   const results = rows.filter(row => (!group || row.group === group) &&
     (!filter || (filter === 'missing' ? !saved(row) && !row.base : filter === 'edited' ? saved(row) : Object.hasOwn(changes,row.id))) &&
@@ -70,7 +74,13 @@ export default function TranslationsPage() {
   }
   return <div className={s.stack}>
     <PageHeader title="翻译管理" subtitle="英文为原文。手动译文优先，清空后恢复默认译文或英文。发布不会修改商品、价格或历史订单。" />
+    {product && <Notice tone="info">{data && !rows.length ? '未找到此商品，请确认商品已上架' : '只显示当前商品的名称和介绍'}　<Link href="/admin/translations">查看全部翻译</Link></Notice>}
     <Card title="选择翻译内容" subtitle={data ? '共 ' + rows.length + ' 项 · 已有译文 ' + (rows.length-missing) + ' 项 · 待翻译 ' + missing + ' 项' : ''}>
+      {!!rows.length && <div className={s.summaryLine}>
+        <strong>翻译覆盖率 {Math.floor((rows.length - missing) * 100 / rows.length)}%</strong>
+        <progress aria-label="翻译覆盖率" value={rows.length - missing} max={rows.length}/>
+        <Button size="sm" onClick={() => {resetFilters();setFilter('missing')}}>查看待翻译</Button>
+      </div>}
       <div className={s.grid3}>
         <Field label="目标语言"><Select disabled={saving} value={lang} onChange={e => switchLanguage(e.target.value)}>
           {targets.map(code => <option key={code} value={code}>{languages[code]}</option>)}
@@ -91,15 +101,17 @@ export default function TranslationsPage() {
           <div className={s.toolbar}><strong>{row.title || row.group}</strong>
             <Badge tone={Object.hasOwn(changes,row.id) ? 'warning' : 'neutral'}>{Object.hasOwn(changes,row.id) ? '未发布' : saved(row) ? '手动译文' : row.base ? '默认译文' : '待翻译'}</Badge>
           </div>
+          <div className={s.grid2}><div className={s.source}><strong>英文原文</strong>
           <p lang="en" style={{ whiteSpace:'pre-wrap',maxHeight:170,overflow:'auto' }}>{row.source}</p>
           <div className={s.cellSub}>默认显示 · {row.base || '沿用英文原文'}</div>
-          <Field label="手动译文"><Textarea disabled={saving} lang={lang} rows={row.title ? 5 : 2} value={current(row)}
+          </div><div><Field label="手动译文"><Textarea disabled={saving} lang={lang} rows={row.title ? 5 : 2} value={current(row)}
             placeholder={row.base || '请输入译文'} onChange={e => update(row,e.target.value)} /></Field>
           {invalid(row) && <Notice tone="danger">请保留所有变量，不要输入 HTML、空白或过长的译文。</Notice>}
           <div className={s.toolbar}>
             {current(row) && <Button size="sm" disabled={saving} onClick={() => update(row,'')}>恢复默认</Button>}
             {Object.hasOwn(changes,row.id) && <Button size="sm" disabled={saving} onClick={() => update(row,saved(row))}>撤销修改</Button>}
           </div>
+          </div></div>
         </div>)}
         <div className={s.toolbar}><Button disabled={!index} onClick={() => setPage(index-1)}>上一页</Button>
           {index+1} / {last+1}<Button disabled={index >= last} onClick={() => setPage(index+1)}>下一页</Button></div>

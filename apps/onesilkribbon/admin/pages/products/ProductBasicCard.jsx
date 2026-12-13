@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { api } from '../../lib/api'
 import { slugify } from '../../lib/format'
-import { Button, Card, Field, Input, Notice, Textarea, useToast, styles as s } from '../../ui'
+import { Button, ButtonLink, Card, Field, Input, Notice, Textarea, useToast, styles as s } from '../../ui'
 
 function InternalNameField({ productId, initialName }) {
   const toast = useToast()
@@ -42,7 +42,8 @@ export default function ProductBasicCard({ form, isNew, setForm, product }) {
   const setF = patch => setForm(p => ({ ...p, ...patch }))
 
   return (
-    <Card title="基本信息">
+    <Card title="基本信息" actions={!isNew && product.is_active !== false &&
+      <ButtonLink href={'/admin/translations?product=' + encodeURIComponent(product.id)} size="sm" icon="languages">查看商品翻译</ButtonLink>}>
       <div className={s.stack}>
         <Field label="商品名称" required>
           <Input value={form.name} placeholder="Mulberry Silk Ribbon"
@@ -55,6 +56,12 @@ export default function ProductBasicCard({ form, isNew, setForm, product }) {
         <Field label="商品描述" hint="显示在商品详情页，写材质、特点、用途">
           <Textarea rows={6} value={form.description} onChange={e => setF({ description: e.target.value })} />
         </Field>
+        <div className={s.summaryLine}>
+          <strong>搜索展示资料</strong>
+          <span>{form.name.trim() ? '已填名称' : '缺少名称'}</span>
+          <span>{form.slug.trim() ? '已填网址' : '缺少网址'}</span>
+          <span>{form.description.replace(/<[^>]+>/g, '').trim() ? '已填介绍' : '缺少介绍'}</span>
+        </div>
       </div>
     </Card>
   )

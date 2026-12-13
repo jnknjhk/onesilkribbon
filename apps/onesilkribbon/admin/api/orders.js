@@ -1,3 +1,4 @@
+import { recordAdminAction } from '../lib/audit'
 // /api/admin/orders —— 订单接口（app/api/admin/orders/route.js 只是转出这里的 GET / PATCH）
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
@@ -199,6 +200,7 @@ export async function PATCH(req) {
       if (error) return errorResponse(error, { tag: 'admin-orders-deliver' })
       if (!data) return Response.json({ error: '订单状态已变化，请刷新后再操作' }, { status: 409 })
 
+      await recordAdminAction(admin, 'order.deliver', { targetType: 'order', targetId: id })
       let historySaved = true
       try {
         const { error: historyError } = await supabaseAdmin.from('tracking_events').insert({
@@ -226,6 +228,7 @@ export async function PATCH(req) {
       const { data, error } = await supabaseAdmin.from('orders')
         .update({ notes: text || null }).eq('id', id).select().single()
       if (error) return errorResponse(error, { tag: 'admin-orders-note' })
+      await recordAdminAction(admin, 'order.note', { targetType: 'order', targetId: id })
       return Response.json({ success: true, order: data })
     }
 

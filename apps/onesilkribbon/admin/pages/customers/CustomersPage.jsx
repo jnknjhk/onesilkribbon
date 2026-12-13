@@ -4,6 +4,7 @@
 //   · 订阅者 —— 邮件订阅名单，可以导出 CSV
 // 原来的"订阅者"是单独一个菜单，现在并到客户里。
 import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
@@ -80,6 +81,7 @@ function CustomerList({ get, set }) {
               </>
             ) },
             { key: 'type', header: '类型', render: c => c.user_id ? <Badge tone="brand">已注册</Badge> : <Badge>访客</Badge> },
+            { key: 'subscription', header: '邮件订阅', render: c => c.subscribed ? <Badge tone="success">已订阅</Badge> : <Badge>未订阅</Badge> },
             { key: 'loc', header: '位置', hideMobile: true, render: c => [c.city, c.country].filter(Boolean).join(', ') || '—' },
             { key: 'orders', header: '订单', align: 'right', render: c => <span className={s.num}>{c.orders}</span> },
             { key: 'spent', header: '累计消费', align: 'right', render: c => <span className={s.num}>{money(c.spent)}</span> },
@@ -353,7 +355,7 @@ function SubscriberList({ get, set }) {
           rows={data?.subscribers || []}
           empty={<EmptyState icon="mail" title={q || source ? '没有匹配的订阅者' : '还没有订阅者'} />}
           columns={[
-            { key: 'email', header: '邮箱', primary: true, render: r => <span className={s.cellMain}>{r.email}</span> },
+            { key: 'email', header: '邮箱', primary: true, render: r => <Link className={s.cellMain} href={'/admin/customers?email=' + encodeURIComponent(r.email)}>{r.email}</Link> },
             { key: 'source', header: '来源', render: r => sourceLabel(r.source) },
             { key: 'status', header: '状态', render: r => <SubscriberStatus sub={r} /> },
             { key: 'date', header: '订阅时间', align: 'right', render: r => <span className={s.muted}>{date(r.subscribed_at || r.created_at)}</span> },

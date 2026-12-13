@@ -33,7 +33,7 @@ export const resendOrderEmail = resendEmail({
   tag: 'admin-resend-order-email',
   select: '*',
   notFound: 'Order not found',
-  async deliver(order, _admin, orderId) {
+  async deliver(order, admin, orderId) {
     if (isErased(order) || !CAN.resend(order.status)) {
       return Response.json({ error: '该订单无法重发确认邮件' }, { status: 409 })
     }
@@ -50,6 +50,7 @@ export const resendOrderEmail = resendEmail({
       order, items,
       ...orderMailDetails(order, { discount: order.discount_gbp, freeShipping: parseFloat(order.shipping_gbp) === 0 }),
     })
+    await recordAdminAction(admin, 'order.resend_confirmation', { targetType: 'order', targetId: orderId })
   },
 })
 

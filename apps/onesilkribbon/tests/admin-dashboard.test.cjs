@@ -76,7 +76,8 @@ test('dashboard aggregation keeps the previous counts and paid-only sales rules'
 test('admin dashboard route returns the aggregate and fails closed', async () => {
   const payload = { todo: { toShip: 2 }, sales: { today: { revenue: 10, orders: 1 } }, productsActive: 1, recent: [] }
   const GET = load('admin/api/dashboard.js', {
-    supabaseAdmin: { rpc: async name => { assert.equal(name, 'admin_dashboard'); return { data: payload, error: null } } },
+    isMissingRpc: e => e?.code === 'PGRST202',
+    supabaseAdmin: { rpc: async name => { if (name === 'admin_paid_dashboard') return { error: { code: 'PGRST202' } }; assert.equal(name, 'admin_dashboard'); return { data: payload, error: null } } },
     verifyAdmin: async () => ({ email: 'admin@example.com' }),
     errorResponse: () => Response.json({ error: 'retry' }, { status: 500 }),
   }, 'GET')

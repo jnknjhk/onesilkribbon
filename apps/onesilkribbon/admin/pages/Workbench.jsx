@@ -46,7 +46,7 @@ export default function Workbench() {
 
   return (
     <div className={s.stack}>
-      <PageHeader title={greeting} subtitle={new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })} />
+      <PageHeader title={greeting} subtitle={new Date().toLocaleDateString('zh-CN', { timeZone: 'Europe/London', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }) + ' · 伦敦时间'} />
 
       {error && <Notice tone="danger">工作台数据加载失败：{error}</Notice>}
 
@@ -55,12 +55,13 @@ export default function Workbench() {
           label="待发货" sub={t?.toShipOverdue ? `${t.toShipOverdue} 单已等超过 2 天` : t ? '没有积压' : null} />
         <Todo href="/admin/products?view=stock&filter=low" icon="layers" tone="danger" count={t?.lowStock}
           label="库存预警" sub={t ? `库存 ≤ ${t.lowStockThreshold} 的在售 SKU` : null} />
-        <Todo href="/admin/marketing?tab=log&status=failed" icon="mail" tone="danger" count={t?.failedEmails}
+        <Todo href="/admin/marketing?tab=log&status=failed&days=7" icon="mail" tone="danger" count={t?.failedEmails}
           label="发送失败的邮件" sub="近 7 天" />
-        <Todo href="/admin/settings?tab=maintenance" icon="alert" tone="info" count={t?.needsReview}
+        <Todo href="/admin/orders/review" icon="alert" tone="info" count={t?.needsReview}
           label="需要核对的订单" sub="已付款但没有商品明细" />
       </div>
 
+      <div className={s.muted}>按伦敦日期统计已付款且未全额退款的订单，含运费。{data?.salesBasis === 'paid' ? '按付款日归属，缺失时按下单日。' : '按下单日归属。'}</div>
       <div className={s.grid3}>
         <Stat label="今天" value={data ? money(data.sales.today.revenue) : '…'} sub={data ? `${data.sales.today.orders} 单` : null} />
         <Stat label="近 7 天" value={data ? money(data.sales.d7.revenue) : '…'} sub={data ? `${data.sales.d7.orders} 单` : null} />

@@ -1,3 +1,4 @@
+import { recordAdminAction } from '@/admin/lib/audit'
 import { verifyAdmin } from '@/admin/auth'
 import { fetchAll, isMissingRelation, isMissingRpc } from '@/admin/api/_helpers'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
@@ -85,7 +86,8 @@ export async function GET() {
 }
 
 export async function POST(req) {
-  if (!await verifyAdmin()) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const admin = await verifyAdmin()
+  if (!admin) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const body = await req.json()
     if (body?.provider && body?.disputeId) {
@@ -94,6 +96,7 @@ export async function POST(req) {
         .eq('provider', body.provider).eq('dispute_id', body.disputeId).maybeSingle()
       if (error) throw error
       if (!dispute) return Response.json({ error: 'Dispute not found' }, { status: 404 })
+      await recordAdminAction(admin, 'dispute.retry', { targetType: 'dispute', targetId: dispute.dispute_id })
       const result = await retryDisputeAlert(dispute)
       return Response.json({
         success: result.sent === true,
@@ -107,6 +110,7 @@ export async function POST(req) {
     const { data: order, error: orderError } = await supabaseAdmin.from('orders').select('payment_method,status')
       .eq('order_number',orderNumber).single()
     if (orderError) throw orderError
+    await recordAdminAction(admin, 'payment.review', { targetType: 'order', targetId: orderNumber })
     if (order.payment_method === 'stripe' && order.status === 'pending') {
       // Preserve the original recovery path for durable, already-verified receipts,
       // including historical orders that never had a checkout-attempt record.

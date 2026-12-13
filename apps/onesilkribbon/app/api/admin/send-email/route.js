@@ -1,3 +1,4 @@
+import { isErased } from '@/admin/lib/erasure'
 import { verifyAdmin } from '@/admin/auth'
 import { siteConfig } from '@/admin/site-config'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
@@ -86,7 +87,14 @@ export async function POST(req) {
     const linkedOrder = typeof orderNumber === 'string' && orderNumber.trim() ? orderNumber.trim() : null
 
     // 营销邮件必须尊重退订。带订单号的邮件视为交易类（订单回复/通知），仍然允许发送。
-    if (!linkedOrder) {
+    if (linkedOrder) {
+      const { data: order, error } = await supabaseAdmin.from('orders').select('customer_email')
+        .eq('order_number', linkedOrder).maybeSingle()
+      if (error) return errorResponse(error, { tag: 'admin-email-order' })
+      if (!order || isErased(order) || normalizeEmail(order.customer_email) !== recipient) {
+        return Response.json({ error: '收件人和订单不匹配，请重新打开订单核对' }, { status: 409 })
+      }
+    } else {
       const { data: subscriber, error: subError } = await supabaseAdmin.from('subscribers')
         .select('status').eq('email', recipient).maybeSingle()
       if (subError) return errorResponse(subError, { tag: 'admin-send-email-subscriber' })

@@ -7,9 +7,9 @@ import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
 import { EMAIL_ATTACHMENT_ACCEPT, MAX_EMAIL_ATTACHMENT_MB, validateEmailAttachments } from '../../lib/email-attachments'
 import { sendAdminEmail } from '../../lib/upload-email-attachments'
-import { Card, Field, Input, Textarea, Button, Notice, useToast, styles as s } from '../../ui'
+import { Card, Field, Input, Textarea, Button, Notice, useUnsavedWarning, useToast, styles as s } from '../../ui'
 
-export default function ComposeTab({ get, set }) {
+export default function ComposeTab({ get, set, onDirty }) {
   const cfg = useAdminConfig()
   const toast = useToast()
   const orderNumber = get('order')
@@ -24,24 +24,37 @@ export default function ComposeTab({ get, set }) {
   const [attachmentError, setAttachmentError] = useState('')
   const [customers, setCustomers] = useState([])
 
+  const dirty = !!(subject || body || attachments.length)
+  useUnsavedWarning(dirty)
+  useEffect(() => { onDirty(dirty) }, [dirty, onDirty])
+
   useEffect(() => {
-    api('/api/admin/customers?all=1').then(d => setCustomers(d.customers || [])).catch(() => {})
-  }, [])
+    if (orderNumber || !to.trim()) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      api('/api/admin/customers?all=1&q=' + encodeURIComponent(to.trim()), { signal: controller.signal })
+        .then(d => { if (!controller.signal.aborted) setCustomers(d.customers || []) })
+        .catch(() => { if (!controller.signal.aborted) setCustomers([]) })
+    }, 280)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [to, orderNumber])
 
   useEffect(() => {
     if (!orderNumber) return
-    api(`/api/admin/orders?number=${encodeURIComponent(orderNumber)}`)
+    const controller = new AbortController()
+    api(`/api/admin/orders?number=${encodeURIComponent(orderNumber)}`, { signal: controller.signal })
       .then(d => {
         const o = d.order
         setCtx({ to: o.customer_email, name: (o.shipping_name || '').split(' ')[0], order: o })
         setTo(o.customer_email)
       })
-      .catch(e => toast.error('读取订单失败：' + e.message))
+      .catch(e => { if (!controller.signal.aborted) toast.error('读取订单失败：' + e.message) })
+    return () => controller.abort()
   }, [orderNumber]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const fill = useCallback(text => {
     const o = ctx.order
-    const name = ctx.name || (to && customers.find(c => c.email === to)?.name?.split(' ')[0]) || ''
+    const name = (ctx.to === to && ctx.name) || (to && customers.find(c => c.email === to)?.name?.split(' ')[0]) || ''
     const values = {
       '姓名': name,
       '订单号': o?.order_number || '',
@@ -81,6 +94,8 @@ export default function ComposeTab({ get, set }) {
       toast.success(`邮件已发送给 ${to.trim()}`)
       setSubject(''); setBody(''); setTemplate('')
       setAttachments([])
+      setCtx({ to: '', name: '', order: null })
+      setTo('')
       if (orderNumber || get('to')) set({ order: '', to: '', name: '' })
     } catch (e) {
       setError(e.status === 413 ? '附件和邮件内容合计过大，请减小附件后重试' : '发送失败：' + e.message)
@@ -99,9 +114,9 @@ export default function ComposeTab({ get, set }) {
             </Notice>
           )}
           <Field label="收件人" required>
-            <Input type="email" list="osr-customer-emails" value={to} placeholder="customer@example.com" onChange={e => setTo(e.target.value)} />
+            <Input type="email" readOnly={!!orderNumber} list="osr-customer-emails" value={to} placeholder="customer@example.com" onChange={e => setTo(e.target.value)} />
             <datalist id="osr-customer-emails">
-              {customers.slice(0, 500).map(c => <option key={c.email} value={c.email}>{c.name || ''}</option>)}
+              {customers.map(c => <option key={c.email} value={c.email}>{c.name || ''}</option>)}
             </datalist>
           </Field>
           <Field label="主题" required>

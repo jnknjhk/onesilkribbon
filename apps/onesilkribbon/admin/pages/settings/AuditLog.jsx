@@ -5,6 +5,14 @@ import { dateTime } from '../../lib/format'
 import { Card, DataTable, Pager, Badge, EmptyState, Notice, styles as s } from '../../ui'
 
 const ACTIONS = {
+  'profit.actual': { label: '修改订单实际费用', tone: 'info' },
+  'stock.update': { label: '批量更新库存', tone: 'info' },
+  'order.deliver': { label: '确认送达', tone: 'success' },
+  'order.cancel': { label: '取消订单', tone: 'warning' },
+  'order.note': { label: '修改订单备注', tone: 'info' },
+  'order.resend_confirmation': { label: '重发订单确认', tone: 'info' },
+  'payment.review': { label: '发起付款核对', tone: 'info' },
+  'dispute.retry': { label: '请求重发争议通知', tone: 'warning' },
   'product.create':          { label: '新建商品', tone: 'success' },
   'product.update':          { label: '更新商品', tone: 'info' },
   'product.delete':          { label: '删除商品', tone: 'danger' },

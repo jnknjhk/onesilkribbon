@@ -1,13 +1,13 @@
 'use client'
 // 内容：文章、网站图片、媒体库。原来是三个分开的菜单。
 import { displayImageUrl } from '@/lib/display-image'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
 import { date } from '../../lib/format'
 import { useDebouncedQuery, useUrlState } from '../../lib/url-state'
 import { useListRequest } from '../../lib/use-list-request'
-import { uploadMedia } from '../../lib/upload-media'
+import { uploadImages, useMedia } from '../../lib/use-media'
 import MediaPicker from '../../MediaPicker'
 import JournalEditor from './JournalEditor'
 import {
@@ -168,31 +168,18 @@ function MediaLibrary({ get, set }) {
   const page = parseInt(get('page'), 10) || 1
   const q = get('q')
   const [search, setSearch] = useDebouncedQuery(q, set)
-  const [data, setData] = useState(null)
+  const { data, error, reload: load } = useMedia(page, q)
   const [uploading, setUploading] = useState(false)
   const [confirm, setConfirm] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [blocked, setBlocked] = useState('')
   const fileRef = useRef(null)
 
-  const load = useCallback(async () => {
-    const params = new URLSearchParams({ page: String(page) })
-    if (q) params.set('search', q)
-    try { setData(await api(`/api/admin/media?${params}`)) } catch (e) { toast.error('加载失败：' + e.message); setData({ media: [] }) }
-  }, [page, q]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { load() }, [load])
-
   async function upload(e) {
     const files = Array.from(e.target.files || [])
     if (!files.length) return
     setUploading(true)
-    let ok = 0
-    for (const file of files) {
-      try {
-        await uploadMedia(file, 'general')
-        ok++
-      } catch (err) { toast.error(`${file.name}：${err.message}`) }
-    }
+    const { length: ok } = await uploadImages(files, 'general', msg => toast.error(msg))
     setUploading(false)
     if (fileRef.current) fileRef.current.value = ''
     if (ok) { toast.success(`已上传 ${ok} 张`); if (page !== 1) set({ page: 1 }); else load() }
@@ -216,6 +203,7 @@ function MediaLibrary({ get, set }) {
     try { await navigator.clipboard.writeText(url); toast.success('图片链接已复制') } catch { toast.error('复制失败') }
   }
 
+  if (error) return <Notice tone="danger">{error} <Button onClick={load}>重试</Button></Notice>
   const items = data?.media || []
   return (
     <>

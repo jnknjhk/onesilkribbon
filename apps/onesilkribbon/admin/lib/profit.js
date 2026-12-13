@@ -1,4 +1,4 @@
-import { calculateTotals, gbpToPence } from '../../lib/pricing.js'
+import { calculateTotals, gbpToPence, lineSubtotalPence } from '../../lib/pricing.js'
 
 export const initialProfit = {
   rate: '', packaging: '', fee: '', fixed: '', target: '',
@@ -24,40 +24,42 @@ export function profitError(model) {
 // 按一笔同规格、无折扣的订单试算。英镑先按结账规则算运费，再转换为人民币分。
 export function estimateProfit(sku, model, shipping, usa, quantity) {
   const cost = model.costs[sku.id]
-  if (!validCost(cost) || !model.rate || !Number.isInteger(quantity) || quantity < 1 || quantity > 999) return null
-  const goods = gbpToPence(sku.price_gbp) * quantity
+  const fabric = sku.products?.collection === 'silk-fabric'
+  if (!validCost(cost) || !model.rate || !Number.isInteger(quantity * (fabric ? 10 : 1)) || quantity <= 0 || quantity > 999) return null
+  const goods = lineSubtotalPence({ price: sku.price_gbp, qty: quantity })
   const goodsCny = Math.round(goods * Number(model.rate))
   if (!goodsCny) return null
-  const purchase = Math.round(Number(cost) * 100) * quantity
+  const purchase = lineSubtotalPence({ price: cost, qty: quantity })
   const gross = 100 * (goodsCny - purchase) / goodsCny
   if ([model.packaging, model.fee, model.fixed].includes('')) return { gross }
   const totals = calculateTotals((goods / 100).toFixed(2), shipping)
   return { gross, shipping: Number(totals.shipping), ...orderRange(totals.total, purchase, model, usa) }
 }
 
-function orderRange(total, purchase, model, usa) {
+function orderRange(total, purchase, model, usa, actual) {
   const revenue = Math.round(gbpToPence(total) * Number(model.rate))
   if (revenue <= 0) return null
-  const base = revenue - purchase - Math.round(model.packaging * 100) - Math.round(model.fixed * 100)
-    - Math.round(revenue * model.fee / 100)
-  const low = base - Math.round((usa ? model.usHigh : model.delivery) * 100)
-  const high = base - Math.round((usa ? model.usLow : model.delivery) * 100)
+  const fees = actual?.actual_fee != null ? Math.round(actual.actual_fee * 100) :
+    Math.round(model.fixed * 100) + Math.round(revenue * model.fee / 100)
+  const base = revenue - purchase - Math.round(model.packaging * 100) - fees
+  const low = base - Math.round((actual?.actual_shipping ?? (usa ? model.usHigh : model.delivery)) * 100)
+  const high = base - Math.round((actual?.actual_shipping ?? (usa ? model.usLow : model.delivery)) * 100)
   return { low: low / 100, high: high / 100,
     minMargin: low * 100 / revenue, maxMargin: high * 100 / revenue }
 }
 
 // 已成交订单直接用折后含运费的订单总额，不重新套用当前免邮规则。
-export function estimateOrder(order, items, model) {
+export function estimateOrder(order, items, model, actual) {
   if (!['paid', 'shipped', 'delivered'].includes(order.status) || !(Number(order.total_gbp) > 0)) return { error: '此订单无法试算' }
   const country = order.shipping_country?.trim()
   if (!country || !items.length) return { error: '缺少配送地区或商品明细' }
   const missing = items.filter(item => !validCost(model.costs[item.sku_id]))
   if (missing.length) return { error: '还有 ' + missing.length + ' 项商品缺少成本，请先补齐' }
-  if (!model.rate || [model.packaging, model.fee, model.fixed].includes('')) return { error: '请先补齐汇率、包装和支付费用' }
+  if (!model.rate || model.packaging === '' || (actual?.actual_fee == null && [model.fee, model.fixed].includes(''))) return { error: '请先补齐汇率、包装和支付费用' }
   if (items.some(item => !(Number(item.quantity) > 0))) return { error: '商品数量无效' }
-  const purchase = items.reduce((sum, item) => sum + Math.round(Math.round(Number(model.costs[item.sku_id]) * 100) * item.quantity), 0)
+  const purchase = items.reduce((sum, item) => sum + lineSubtotalPence({ price: model.costs[item.sku_id], qty: item.quantity }), 0)
   const usa = /^(US|USA|United States( of America)?|美国)$/i.test(country)
-  const result = orderRange(order.total_gbp, purchase, model, usa)
+  const result = orderRange(order.total_gbp, purchase, model, usa, actual)
   return result ? { ...result, usa, purchase: purchase / 100 } : { error: '订单金额过小' }
 }
 
@@ -72,4 +74,14 @@ export function matchesProfitSearch(label, query, sku) {
   const source = [...attrs.matchAll(/(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/g)].some(m => m[2] === unit) ? attrs : text
   return [...source.matchAll(/(\d+(?:\.\d+)?)\s*(mm|cm|m)\b/g)]
     .some(([, n, unit]) => Number(n) === Number(measure[1]) && unit === measure[2])
+}
+
+export function orderCostReport(order, items, current, captured) {
+  if (!captured) return { ...estimateOrder(order, items, current), basis: '无付款快照 · 按当前参数估算' }
+  const snap = captured.snapshot
+  const costs = Object.fromEntries(snap.items.map(i => [i.sku_id, i.cost]))
+  const model = { ...initialProfit, ...snap.model, costs }
+  const report = estimateOrder({ ...order, ...snap }, snap.items, model, captured)
+  if (report.error) return { ...estimateOrder(order, items, current, captured), basis: '付款时资料不全 · 按当前参数估算' }
+  return { ...report, basis: '按付款时快照计算' }
 }

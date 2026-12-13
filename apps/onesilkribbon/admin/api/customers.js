@@ -65,9 +65,9 @@ async function customerList(params) {
     return query
   }
 
-  // 发邮件页的收件人候选：不参与分页，只取前 500 个邮箱和姓名
+  // 发邮件页的收件人候选：按输入搜索邮箱和姓名
   if (params.get('all') === '1') {
-    const { data, error } = await queryFor('all', 'email, name').order('email').limit(500)
+    const { data, error } = await queryFor('all', 'email, name').order('email').limit(q ? 30 : 500)
     if (error) return errorResponse(error, { tag: 'admin-customers-all' })
     return Response.json({ customers: data || [] })
   }

@@ -70,7 +70,7 @@ const RESTORE_ORDER = [
   'payment_disputes', 'refund_requests', 'paypal_sessions',
   'checkout_reservations', 'checkout_stock_reservations', 'checkout_requests', 'stripe_checkout_attempts',
   'subscription_email_requests', 'subscription_email_attempts',
-  'email_log', 'admin_audit_log',
+  'email_log', 'admin_audit_log', 'admin_sku_costs', 'admin_order_costs',
 ]
 
 function printHelp() {

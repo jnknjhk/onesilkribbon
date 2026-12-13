@@ -43,12 +43,13 @@ function mailRoute(admin = { email: 'owner@example.test' }, storageBindings = {}
     verifyAdmin: async () => admin,
     siteConfig: { brand: 'Test Shop', ownerEmail: 'owner@example.test', siteUrl: 'https://shop.example.test' },
     escapeHtml: value => value.replace(/</g, '&lt;'),
+    isErased: o => o.customer_email === 'deleted-customer@invalid',
     supabaseAdmin: {
-      from: () => ({
+      from: table => ({
         select: () => ({
           eq: () => ({
             maybeSingle: async () => ({
-              data: options.subscriberStatus ? { status: options.subscriberStatus } : null,
+              data: table === 'orders' ? options.order : options.subscriberStatus ? { status: options.subscriberStatus } : null,
               error: null,
             }),
           }),
@@ -100,7 +101,12 @@ test('admin marketing mail refuses an unsubscribed recipient unless it is tied t
   assert.equal(refused.status, 409)
   assert.equal(blocked.messages.length, 0)
 
-  const allowed = mailRoute(undefined, {}, { subscriberStatus: 'unsubscribed' })
+  for (const order of [null, { customer_email: 'different@example.test' }]) {
+    const mismatch = mailRoute(undefined, {}, { order })
+    assert.equal((await mismatch.POST(request(JSON.stringify({ ...fields, orderNumber: 'OSR-1001' })))).status, 409)
+    assert.equal(mismatch.messages.length, 0)
+  }
+  const allowed = mailRoute(undefined, {}, { subscriberStatus: 'unsubscribed', order: { customer_email: fields.to } })
   const sent = await allowed.POST(request(JSON.stringify({ ...fields, orderNumber: 'OSR-1001' })))
   assert.equal(sent.status, 200)
   assert.equal(allowed.messages.length, 1)

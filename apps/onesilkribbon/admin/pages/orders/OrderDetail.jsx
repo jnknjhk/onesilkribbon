@@ -2,24 +2,20 @@
 // 订单详情：有自己的网址（刷新不丢、能发给别人），顶部固定的操作栏只显示当前状态下该做的事。
 import { useCallback, useEffect, useState } from 'react'
 import EmailDeliveryStatus from '../EmailDeliveryStatus'
-import { estimateOrder } from '../../lib/profit'
+import { orderCostReport } from '../../lib/profit'
 import { api } from '../../lib/api'
 import { money, dateTime } from '../../lib/format'
 import { ORDER_STATUS, ORDER_TABS, CAN } from '../../lib/status'
 import { isErased } from '../../lib/erasure'
 import { useAdminCounts } from '../../shell/AdminCounts'
 import {
-  PageHeader, Card, Badge, Button, ButtonLink, Modal, ConfirmDialog, Field, Textarea, Checkbox,
-  Notice, SkeletonRows, Segmented, useToast, styles as s, cx,
+  PageHeader, Card, Badge, Button, ButtonLink, Modal, ConfirmDialog, Field, Input, Textarea, Checkbox,
+  Notice, SkeletonRows, Segmented, useUnsavedWarning, useToast, styles as s, cx,
 } from '../../ui'
 import ShipFields, { initialShipValue, carrierName, shipValueValid } from './ShipFields'
 import { carrierKey } from '../../../lib/tracking-parcels'
 
-const EMAIL_KIND = {
-  order_confirmation: '订单确认邮件', owner_notification: '新订单通知（发给你）', shipping: '发货通知',
-  marketing: '后台手动发送', contact: '联系表单', contact_autoreply: '留言自动回复',
-  dispute_alert: '支付争议提醒（发给你）',
-}
+import { EMAIL_KIND } from '../../lib/email-kinds'
 
 function backHref(status) {
   const tab = ORDER_TABS.find(t => t.statuses?.includes(status))?.key
@@ -265,9 +261,10 @@ function NoteCard({ order, onSaved }) {
   const [saving, setSaving] = useState(false)
   useEffect(() => { setText(order.notes || '') }, [order.notes])
   const dirty = (text || '') !== (order.notes || '')
+  useUnsavedWarning(dirty)
   return (
     <Card title="内部备注" subtitle="只有后台能看到，顾客看不到">
-      <Textarea value={text} onChange={e => setText(e.target.value)} placeholder="比如：顾客要求周五前寄出、包装加一张卡片…" style={{ minHeight: 80 }} />
+      <Textarea disabled={saving} maxLength={4000} value={text} onChange={e => setText(e.target.value)} placeholder="比如：顾客要求周五前寄出、包装加一张卡片…" style={{ minHeight: 80 }} />
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
         <Button size="sm" variant={dirty ? 'primary' : 'secondary'} disabled={!dirty} loading={saving}
           onClick={async () => {
@@ -382,26 +379,46 @@ function CancelModal({ order, onClose, onDone }) {
 }
 
 function OrderProfit({ order, items }) {
-  const [result, setResult] = useState(null)
+  const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
-  async function calculate() {
+  const [freight, setFreight] = useState('')
+  const [fee, setFee] = useState('')
+  const toast = useToast()
+  const saved = data?.captured
+  const dirty = !!saved && (freight !== String(saved.actual_shipping ?? '') || fee !== String(saved.actual_fee ?? ''))
+  useUnsavedWarning(dirty)
+  async function calculate(save = false) {
+    if (!save && dirty && !window.confirm('放弃未保存的费用？')) return
     setLoading(true)
     try {
-      const { model } = await api('/api/admin/profit?view=model', { cache: 'no-store' })
-      setResult(estimateOrder(order, items, model))
-    } catch { setResult({ error: '试算失败，请重试' }) }
+      const next = save ? { ...data, ...await api('/api/admin/profit', {
+        method: 'PATCH', body: { orderId: order.id, revision: saved.revision, freight, fee },
+      }) } : await api('/api/admin/profit?order=' + encodeURIComponent(order.id), { cache: 'no-store' })
+      setData(next)
+      setFreight(String(next.captured?.actual_shipping ?? ''))
+      setFee(String(next.captured?.actual_fee ?? ''))
+      if (save) toast.success('本单费用已保存，原始快照保留')
+    } catch (err) { toast.error(err.message) }
     finally { setLoading(false) }
   }
+  const result = data && orderCostReport(order, items, data.model, saved)
   const display = (a, b, format) => a === b ? format(a) : format(a) + ' 至 ' + format(b)
-  return <Card title="预计订单利润" subtitle="按折后含运费总额和当前成本试算，未计税费、广告、退款和汇兑损益。">
+  return <Card title="预计订单利润" subtitle="按折后含运费总额计算，未计税费、广告、退款和汇兑损益。">
+    {result && <Notice>{result.basis}{saved && ' · ' + dateTime(saved.captured_at)}
+      {saved?.actual_shipping != null && ' · 已用实际物流费'}{saved?.actual_fee != null && ' · 已用实际手续费'}</Notice>}
     {result?.error && <Notice tone="warning">{result.error}</Notice>}
     {result?.low != null && <div className={s.stack}>
       <div>商品成本 ¥{result.purchase.toFixed(2)} · {result.usa ? '美国物流' : '普通地区物流'}</div>
       <div><Badge tone={result.low < 0 ? 'danger' : 'success'}>{display(result.low, result.high, v => '¥' + v.toFixed(2))}</Badge>
         {'  利润率 ' + display(result.minMargin, result.maxMargin, v => v.toFixed(1) + '%')}</div>
     </div>}
+    {saved && <div className={s.grid2} style={{ marginBlock: 12 }}>
+      <Field label="实际物流费（元）"><Input disabled={loading} inputMode="decimal" value={freight} placeholder="留空用预估" onChange={e => setFreight(e.target.value)} /></Field>
+      <Field label="实际支付手续费合计（元）"><Input disabled={loading} inputMode="decimal" value={fee} placeholder="留空用预估" onChange={e => setFee(e.target.value)} /></Field>
+    </div>}
     <div className={s.toolbar}>
-      <Button loading={loading} onClick={calculate}>{result ? '重新试算' : '查看利润'}</Button>
+      {dirty && <Button variant="primary" disabled={loading} onClick={() => calculate(true)}>保存费用并重算</Button>}
+      <Button loading={loading} onClick={() => calculate()}>{result ? '重新载入' : '查看利润'}</Button>
       <ButtonLink href="/admin/profit">利润管理</ButtonLink>
     </div>
   </Card>

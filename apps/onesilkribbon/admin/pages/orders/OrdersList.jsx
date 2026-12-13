@@ -7,7 +7,7 @@ import { ORDER_STATUS, ORDER_TABS, DEFAULT_ORDER_TAB } from '../../lib/status'
 import { useDebouncedQuery, useUrlState } from '../../lib/url-state'
 import { useListRequest } from '../../lib/use-list-request'
 import {
-  PageHeader, Card, Tabs, SearchInput, DataTable, Pager, Badge, Button, Checkbox, EmptyState,
+  PageHeader, Card, Tabs, SearchInput, DataTable, Pager, Badge, Button, ButtonLink, Checkbox, EmptyState,
   Notice, Modal, Field, Input, useToast, styles as s,
 } from '../../ui'
 import { CarrierSelect, carrierName, initialShipValue } from './ShipFields'
@@ -70,7 +70,7 @@ export default function OrdersList() {
   return (
     <div>
       <PageHeader title="订单" subtitle={tab === 'to_ship' ? '等得最久的排在最前面' : null}
-        actions={selected.length > 0 && (
+        actions={selected.length === 0 ? <ButtonLink href="/admin/orders/review">异常订单与付款核对</ButtonLink> : (
           <>
             <span className={s.muted} style={{ fontSize: 13 }}>已选 {selected.length} 单</span>
             <Button icon="printer" onClick={() => window.open(`/admin/orders/print?numbers=${encodeURIComponent(selected.join(','))}`, '_blank')}>打印装箱单</Button>
@@ -83,7 +83,7 @@ export default function OrdersList() {
       {tab === 'unpaid' && (
         <Notice tone="info" style={{ marginBottom: 14 }}>
           这里是打开了付款页但没付款的订单（不需要发货）。如果顾客之后完成付款，订单会自动变成“待发货”。
-          放了很久的可以在「设置 → 数据维护」里清理。
+          放了很久的可以在「订单 → 异常订单与付款核对」里清理。
         </Notice>
       )}
 

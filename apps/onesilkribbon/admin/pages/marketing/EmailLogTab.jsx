@@ -8,14 +8,9 @@ import {
   Card, SearchInput, Select, DataTable, Pager, Badge, Button, EmptyState, Notice, styles as s,
 } from '../../ui'
 
-const KINDS = [
-  { value: 'order_confirmation', label: '订单确认（给顾客）' },
-  { value: 'owner_notification', label: '新订单通知（给你）' },
-  { value: 'shipping', label: '发货通知' },
-  { value: 'contact', label: '联系表单留言' },
-  { value: 'contact_autoreply', label: '留言自动回复' },
-  { value: 'marketing', label: '后台手动发送' },
-]
+import { EMAIL_KIND } from '../../lib/email-kinds'
+
+const KINDS = Object.entries(EMAIL_KIND).map(([value, label]) => ({ value, label }))
 const kindLabel = v => KINDS.find(k => k.value === v)?.label || v || '—'
 
 export default function EmailLogTab({ get, set }) {
@@ -24,6 +19,7 @@ export default function EmailLogTab({ get, set }) {
   const [search, setSearch] = useDebouncedQuery(q, set)
 
   const params = new URLSearchParams({ page: String(page) })
+  if (get('days') === '7') params.set('days', '7')
   if (q) params.set('search', q)
   if (kind) params.set('kind', kind)
   if (status) params.set('status', status)
@@ -38,6 +34,9 @@ export default function EmailLogTab({ get, set }) {
       )}
       <div className={s.toolbar}>
         <SearchInput value={search} onChange={setSearch} placeholder="搜索收件人、主题或订单号" style={{ flex: 1, minWidth: 220 }} />
+        <Select aria-label="发送时间" value={get('days')} style={{ width: 130 }} onChange={e => set({ days: e.target.value, page: 1 })}>
+          <option value="">全部时间</option><option value="7">近 7 天</option>
+        </Select>
         <Select value={kind} onChange={e => set({ kind: e.target.value, page: 1 })} style={{ width: 190 }}>
           <option value="">全部类型</option>
           {KINDS.map(k => <option key={k.value} value={k.value}>{k.label}</option>)}

@@ -1,6 +1,6 @@
 'use client'
-// 设置：店铺设置（运费、低库存提醒）、数据维护和付款恢复。
-// 运费原来在"营销"里，数据维护原来是单独一个菜单。
+import { redirect } from 'next/navigation'
+import { SHIPPING_RATE, FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { api } from '../../lib/api'
@@ -11,43 +11,40 @@ import {
   EmptyState, Notice, SkeletonRows, SaveBar, useToast, useUnsavedWarning, styles as s,
 } from '../../ui'
 import { ORDER_STATUS } from '../../lib/status'
-import PaymentRecovery from './PaymentRecovery'
-import ProfitSettings from './ProfitSettings'
 import AuditLog from './AuditLog'
 
 // 没设置过时前台用的默认值（和旧版后台一致）
-const SHIPPING_DEFAULTS = { shipping_rate: '3.95', free_shipping_threshold: '45.00', free_shipping_enabled: 'true' }
+const SHIPPING_DEFAULTS = { shipping_rate: SHIPPING_RATE.toFixed(2), free_shipping_threshold: FREE_SHIPPING_THRESHOLD.toFixed(2), free_shipping_enabled: 'true' }
 const TABS = [
   { key: 'store', label: '店铺设置' },
-  { key: 'profit', label: '成本与利润' },
   { key: 'maintenance', label: '数据维护' },
-  { key: 'payment-recovery', label: '付款恢复' },
   { key: 'audit', label: '操作记录' },
 ]
 const DEFAULTS = { tab: 'store' }
 
 export default function SettingsPage() {
-  const [profitDirty, setProfitDirty] = useState(false)
+  const [dirty, setDirty] = useState(false)
   const [get, set] = useUrlState(DEFAULTS)
+  if (get('tab') === 'profit') redirect('/admin/profit')
+  if (get('tab') === 'payment-recovery') redirect('/admin/orders/review?tab=payment')
   const tab = TABS.some(t => t.key === get('tab')) ? get('tab') : 'store'
   return (
     <div>
       <PageHeader title="设置" />
       <Tabs value={tab} onChange={v => {
         if (v === tab) return
-        if (tab === 'profit' && profitDirty && !window.confirm('成本修改未保存，确定离开？')) return
-        set({ tab: v })
+        if (tab === 'store' && dirty && !window.confirm('店铺设置未保存，确定离开？')) return
+        setDirty(false)
+        set({ tab: v, page: 1 })
       }} tabs={TABS} />
-      {tab === 'profit' ? <ProfitSettings onDirty={setProfitDirty} />
-        : tab === 'payment-recovery' ? <PaymentRecovery />
-        : tab === 'maintenance' ? <Maintenance />
+      {tab === 'maintenance' ? <Maintenance />
         : tab === 'audit' ? <AuditLog />
-        : <StoreSettings />}
+        : <StoreSettings onDirty={setDirty} />}
     </div>
   )
 }
 
-function StoreSettings() {
+function StoreSettings({ onDirty }) {
   const toast = useToast()
   const [form, setForm] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -74,6 +71,7 @@ function StoreSettings() {
 
   const dirty = form && JSON.stringify(form) !== baseline.current
   useUnsavedWarning(dirty)
+  useEffect(() => { onDirty(Boolean(dirty)) }, [dirty, onDirty])
   if (error) return <Card><Notice tone="danger">{error}</Notice><Button onClick={() => setRetry(value => value + 1)}>重新加载设置</Button></Card>
   if (!form) return <Card><SkeletonRows rows={5} /></Card>
 
@@ -116,6 +114,7 @@ function StoreSettings() {
           <Notice tone="info">
             现在：每单运费 {money(form.shipping_rate)}，{freeOn ? `满 ${money(form.free_shipping_threshold)} 免运费` : '免运费活动关闭，所有订单都收运费'}
           </Notice>
+          <Link href="/admin/profit">查看每单物流成本与利润试算</Link>
         </div>
       </Card>
       <Card title="库存提醒" subtitle="工作台和商品库存页按这个数提醒你补货">
@@ -130,7 +129,7 @@ function StoreSettings() {
 }
 
 // ── 数据维护 ──────────────────────────────────────────────────────────────────
-function Maintenance() {
+export function Maintenance({ review = false }) {
   const toast = useToast()
   const [data, setData] = useState(null)
   const [selOrders, setSelOrders] = useState([])
@@ -139,7 +138,7 @@ function Maintenance() {
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
-    try { setData(await api('/api/admin/maintenance')) } catch (e) { toast.error('加载失败：' + e.message); setData({}) }
+    try { setData(await api('/api/admin/maintenance')) } catch (e) { toast.error('加载失败：' + e.message); setData({ error: e.message }) }
     setSelOrders([]); setSelSessions([])
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [load])
@@ -160,6 +159,7 @@ function Maintenance() {
   }
 
   if (!data) return <Card><SkeletonRows rows={6} /></Card>
+  if (data.error) return <Notice tone="danger">{data.error} <Button onClick={load}>重试</Button></Notice>
   const missing = data.missingItems || []
   const stale = data.stalePending || []
   const sessions = data.expiredSessions || []
@@ -169,6 +169,8 @@ function Maintenance() {
     <div className={s.stack}>
       <Notice tone="info">这里列出需要你判断的数据。系统不会自动删除任何东西，所有操作都要你手动确认；关闭订单不会删除历史记录，删除过期临时数据后无法恢复。</Notice>
 
+      {!review && <Link href="/admin/orders/review">核对缺明细、长期未付款和异常付款订单</Link>}
+      {review && <>
       <Card title="缺少商品明细的订单" subtitle="不知道顾客买了什么，没法发货。请联系顾客或到支付平台核对。这些是真实交易，不提供删除。"
         actions={<Badge tone={missing.length ? 'danger' : 'success'}>{missing.length}</Badge>} padded={false}>
         <DataTable rows={missing} empty={<EmptyState icon="check" title="没有这类订单" />}
@@ -197,7 +199,8 @@ function Maintenance() {
           ]} />
       </Card>
 
-      {(sessions.length > 0 || data.expiredSessions) && (
+      </>}
+      {!review && (sessions.length > 0 || data.expiredSessions) && (
         <Card title="过期的 PayPal 临时数据" subtitle="顾客用 PayPal 结账中途放弃留下的临时记录，已过期，可以放心删除。" padded={false}
           actions={selSessions.length > 0
             ? <Button size="sm" variant="danger" icon="trash" onClick={() => setConfirm({ action: 'deleteSessions', ids: selSessions, title: '清理过期数据', message: `将删除选中的 ${selSessions.length} 条过期临时记录。` })}>删除选中的 {selSessions.length} 条</Button>

@@ -21,6 +21,7 @@ export async function GET(req) {
 
   let query = supabaseAdmin.from('email_log').select('*', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id')
+  if (searchParams.get('days') === '7') query = query.gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString())
   if (search) query = query.or(`to_email.ilike.%${search}%,subject.ilike.%${search}%,order_number.ilike.%${search}%`)
   if (kind) query = query.eq('kind', kind)
   if (status) query = query.eq('status', status)

@@ -90,11 +90,50 @@ test('paid orders use discounted total, mixed lines and fractional quantities wi
 
 test('order read skips the catalog and returns uncached saved assumptions', async () => {
   const { GET } = routes({
-    verifyAdmin: async () => ({}), db: {}, shippingSettingsFromApi: () => shipping,
+    verifyAdmin: async () => ({}), db: { rpc: async () => ({ error: { code: 'PGRST202' } }) }, isMissingRpc: e => e.code === 'PGRST202', shippingSettingsFromApi: () => shipping,
     readSettings: async () => ({ admin_profit_v1: JSON.stringify({ revision: 'saved', model }) }),
   })
   const response = await GET({ nextUrl: new URL('https://example.org/?view=model') })
   assert.equal(response.status, 200)
   assert.match(response.headers.get('cache-control'), /no-store/)
   assert.deepEqual((await response.json()).model, model)
+})
+
+test('a frozen paid order ignores later exchange and price changes, preserving zero actual fees', () => {
+  const { orderCostReport } = require('../admin/lib/profit.js')
+  const order = { status: 'paid', total_gbp: '30', shipping_country: 'GB' }
+  const items = [{ sku_id: sku.id, quantity: 2, cost: '18.00' }]
+  const captured = { snapshot: { ...order, model: { ...model, costs: undefined }, items } }
+  const changed = { ...model, rate: '8' }
+  assert.equal(orderCostReport(order, items, changed, captured).low, 139.9)
+  assert.equal(orderCostReport(order, items, changed, null).low, 110.8)
+  assert.equal(orderCostReport(order, items, changed, { ...captured, actual_shipping: 0, actual_fee: 0 }).low, 229)
+  assert.match(orderCostReport(order, items, changed, { snapshot: { ...captured.snapshot, items: [] } }).basis, /资料不全/)
+})
+
+test('fabric accepts tenths only and unit goods still require integers', () => {
+  const fabric = { ...sku, products: { collection: 'silk-fabric' } }
+  assert.equal(estimateProfit(fabric, model, shipping, false, 1.5).low, 69.46)
+  assert.equal(estimateProfit(fabric, model, shipping, false, 1.05), null)
+  assert.equal(calc({}, false, 1.5), null)
+})
+
+test('order expense updates reject unknown admins, invalid amounts and stale versions', async () => {
+  const patch = admin => loadPaymentModule('app/api/admin/profit/route.js', {
+    verifyAdmin: async () => admin, validCost: require('../admin/lib/profit.js').validCost,
+    randomUUID: require('node:crypto').randomUUID,
+    db: { from: () => ({ update() { return this }, eq() { return this }, select() { return this }, maybeSingle: async () => ({ data: null }) }) },
+  }, 'PATCH')
+  const req = fee => ({ json: async () => ({ orderId: sku.id, revision: sku.id, freight: '80', fee }) })
+  assert.equal((await patch(null)(req('0'))).status, 401)
+  assert.equal((await patch({})(req('-1'))).status, 400)
+  assert.equal((await patch({})(req('0'))).status, 409)
+})
+
+test('store settings reject unrelated keys and malformed amounts before writing', async () => {
+  const post = loadPaymentModule('admin/api/settings.js', { verifyAdmin: async () => true })
+  for (const body of [{ admin_profit_v1: 'test' }, { shipping_rate: '-1' }, { low_stock_threshold: '2.1' },
+    { free_shipping_enabled: 'yes' }, { free_shipping_threshold: '9.999' }, { other: 'x' }]) {
+    assert.equal((await post({ json: async () => body })).status, 400)
+  }
 })

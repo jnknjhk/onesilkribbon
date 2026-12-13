@@ -49,7 +49,7 @@ function shipping(respond, authorized = true, mailFails = false) {
 }
 function adminOrders(respond) {
   const db = database(respond)
-  const routes = load(ordersFile, { supabaseAdmin: db, verifyAdmin: async () => true,
+  const routes = load(ordersFile, { recordAdminAction: async () => {}, supabaseAdmin: db, verifyAdmin: async () => true,
     errorResponse: safeError, cleanSearch: text => text || '', isMissingRpc: () => false, ...status }, '({GET,PATCH})')
   return { db, get: query => routes.GET({ url: `https://example.test/api/admin/orders?${query}` }),
     patch: body => routes.PATCH({ json: async () => body }) }
@@ -347,6 +347,7 @@ test('confirmation resend preserves the saved discount and stops if reading item
   const db = database(call => call.table==='orders' ? {data:saved} : itemsFail ? {error:Error('read failed')} :
     {data:[{product_name:'Silk',sku_description:'Soft Pink',unit_price_gbp:'20',quantity:1}]})
   const POST = load('apps/onesilkribbon/admin/api/resend-email.js', {
+    recordAdminAction: async () => {},
     ...status, orderMailDetails, verifyAdmin:async()=>true, supabaseAdmin:db, isErased:()=>false, errorResponse:safeError,
     sendOrderConfirmation:async payload=> sent.push(payload),
   }, 'resendOrderEmail')

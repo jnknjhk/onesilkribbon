@@ -12,14 +12,16 @@ export function auditEmail(email) {
 
 export async function recordAdminAction(admin, action, { targetType, targetId, detail } = {}) {
   try {
-    await supabaseAdmin.from('admin_audit_log').insert({
+    const { error } = await supabaseAdmin.from('admin_audit_log').insert({
       actor_email: admin?.email || 'unknown',
       action,
       target_type: targetType || null,
       target_id: targetId != null ? String(targetId) : null,
       detail: detail && typeof detail === 'object' && !Array.isArray(detail) ? detail : {},
     })
+    if (error) console.warn('Admin audit write failed', action, error.code)
   } catch {
+    console.warn('Admin audit unavailable', action)
     // 审计表还没建或写入失败时跳过，不影响已经完成的业务操作
   }
 }

@@ -1,3 +1,4 @@
+import { recordAdminAction } from '../lib/audit'
 // PATCH /api/admin/stock —— 库存视图里直接改数字用
 // body: { updates: [{ id, stock_qty, expected }] }
 //
@@ -56,6 +57,7 @@ export async function PATCH(req) {
     }
     const outcomes = Array.isArray(results) ? results : []
     if (outcomes.some(result => result?.ok)) {
+      await recordAdminAction(admin, 'stock.update', { targetType: 'sku', detail: { saved: outcomes.filter(r => r.ok).length, requested: payload.length } })
       try { revalidateProductDetails() } catch {}
     }
     return Response.json({ results: outcomes })

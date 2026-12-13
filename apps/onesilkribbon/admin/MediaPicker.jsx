@@ -5,9 +5,8 @@
 // props: open, onClose, multiple, namespace（'product'|'journal'|'site'|'general'），onSelect(urls[])
 import { displayImageUrl } from '@/lib/display-image'
 import { useEffect, useRef, useState } from 'react'
-import { uploadMedia } from './lib/upload-media'
+import { uploadImages, useMedia } from './lib/use-media'
 import { useDebouncedValue } from './lib/use-debounced-value'
-import { useListRequest } from './lib/use-list-request'
 import { Modal, Button, SearchInput, Tabs, Notice, EmptyState, Icon, styles as s, cx } from './ui'
 
 const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif,image/gif'
@@ -27,11 +26,7 @@ export default function MediaPicker({ open, onClose, multiple = false, namespace
     if (open) { setPicked([]); setUploadError('') }
   }, [open])
 
-  const params = new URLSearchParams({ page: String(page) })
-  if (debouncedSearch) params.set('search', debouncedSearch)
-  const { data, loading, error: loadError, reload } = useListRequest(
-    open ? `/api/admin/media?${params.toString()}` : null
-  )
+  const { data, loading, error: loadError, reload } = useMedia(page, debouncedSearch, open)
   const items = data?.media || []
   const totalPages = data?.totalPages || 1
 
@@ -46,13 +41,7 @@ export default function MediaPicker({ open, onClose, multiple = false, namespace
     const files = Array.from(e.target.files || [])
     if (!files.length) return
     setUploading(true); setUploadError('')
-    const done = []
-    for (const file of files) {
-      try {
-        const media = await uploadMedia(file, namespace)
-        if (media) done.push(media)
-      } catch (err) { setUploadError(err.message) }
-    }
+    const done = await uploadImages(files, namespace, setUploadError)
     setUploading(false)
     if (fileRef.current) fileRef.current.value = ''
     if (!done.length) return

@@ -16,6 +16,8 @@ export const TABLES = [
   { name: 'journal_posts', order: ['id'] },
   { name: 'site_images', order: ['key'] },
   { name: 'media', order: ['id'] },
+  { name: 'admin_sku_costs', order: ['sku_id'] },
+  { name: 'admin_order_costs', order: ['order_id'] },
   { name: 'settings', order: ['key'] },
   { name: 'email_log', order: ['id'] },
   { name: 'payment_checkouts', order: ['order_number'] },

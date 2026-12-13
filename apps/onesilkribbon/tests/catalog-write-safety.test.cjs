@@ -38,7 +38,7 @@ function stock({ rpcResult = [], rpcError = null, authorized = true } = {}) {
       return rpcError ? { data: null, error: rpcError } : { data: rpcResult, error: null }
     },
   }
-  const PATCH = load('apps/onesilkribbon/admin/api/stock.js', { supabaseAdmin,
+  const PATCH = load('apps/onesilkribbon/admin/api/stock.js', { supabaseAdmin, recordAdminAction: async () => {},
     verifyAdmin: async () => authorized, errorResponse, parseStockQuantity,
     revalidateProductDetails: () => { invalidations++ } }, 'PATCH')
   return { calls, get invalidations() { return invalidations }, patch: body => PATCH({ json: async () => body }) }
@@ -237,7 +237,7 @@ test('pagination exhaustion and malformed pages are errors, never successful par
 
 test('settings loading preserves individual zero/missing values and supports recoverable failure', async () => {
   const source = read('apps/onesilkribbon/admin/pages/settings/SettingsPage.jsx')
-  const prefix = source.split('function StoreSettings() {')[1].split('  const dirty')[0]
+  const prefix = source.split('function StoreSettings({ onDirty }) {')[1].split('  const dirty')[0]
   const render = api => {
     const states = [], effects = []
     new Function('useToast', 'useState', 'useRef', 'useEffect', 'api', 'SHIPPING_DEFAULTS',

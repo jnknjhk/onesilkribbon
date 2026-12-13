@@ -1,3 +1,4 @@
+import { alternateLinks, indexedPaths, origin } from '@/lib/locale-paths'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { FINE_SILK_CONTENT_UPDATED_AT, fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
 import { handFrayedColourNoteUpdatedAt } from '@/lib/hand-frayed-colour-notes'
@@ -47,7 +48,7 @@ async function readPublishedRows(table, fields, activeField) {
 }
 
 export default async function sitemap() {
-  const baseUrl = 'https://onesilkribbon.com'
+  const baseUrl = origin
 
   // Static pages
   const staticPages = [
@@ -125,5 +126,13 @@ export default async function sitemap() {
     ? [{ url: `${baseUrl}/journal`, changeFrequency: 'weekly', priority: 0.7 }]
     : []
 
-  return [...staticPages, ...journalIndex, ...collectionPages, ...ribbonHub, ...fabricPages, ...productPages, ...journalPages]
+  const pages = [...staticPages, ...journalIndex, ...collectionPages, ...ribbonHub, ...fabricPages, ...productPages, ...journalPages]
+  return pages.flatMap(page => {
+    const path = new URL(page.url).pathname
+    if (!indexedPaths.includes(path)) return [page]
+    const { languages } = alternateLinks(path)
+    return Object.entries(languages).filter(([tag]) => tag !== 'x-default').map(([tag,url]) => ({
+      ...(tag === 'en' ? page : {}), url, alternates:{ languages },
+    }))
+  })
 }

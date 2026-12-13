@@ -1,21 +1,44 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState } from 'react'
-import { usePathname } from 'next/navigation'
-import { languages, detectLanguage, translate, productTitle } from '@/lib/languages'
+import { indexedPaths, languageTag, localPath } from '@/lib/locale-paths'
+import { useParams, usePathname, useRouter } from 'next/navigation'
+import { targets, languages, detectLanguage, translate, productTitle } from '@/lib/languages'
 
 const key = 'osr-language-v1'
 const Context = createContext({ lang:'en', entries:{} })
 
+export function StoreDocument({ children, className }) {
+  const { lang } = useParams()
+  return <html lang={targets.includes(lang) ? languageTag(lang) : 'en-GB'} data-scroll-behavior="smooth" className={className}>{children}</html>
+}
+
+export function LocalizedContent({ children, lang, words }) {
+  const state = useContext(Context)
+  return <Context.Provider value={{ ...state, lang, entries:words }}>
+    <div lang={languageTag(lang)}>{children}</div>
+  </Context.Provider>
+}
+
 export function LanguageProvider({ children }) {
-  const admin = usePathname().startsWith('/admin')
+  const pathname = usePathname()
+  const router = useRouter()
+  const admin = pathname.startsWith('/admin')
+  const param = useParams().lang
+  const route = targets.includes(param) ? param : ''
+  const path = route ? pathname.slice(route.length+1) || '/' : pathname
   const [choice, setChoice] = useState(null)
   const [loaded, setLoaded] = useState(null)
+  useEffect(() => {
+    if (route) {
+      try { localStorage.setItem(key,route) } catch {}
+    }
+  }, [route])
   useEffect(() => {
     if (admin) return
     let saved
     try { saved = localStorage.getItem(key) } catch {}
-    const code = choice?.code || detectLanguage(saved, navigator.languages || [navigator.language])
+    const code = route || detectLanguage(saved || choice?.code, navigator.languages || [navigator.language])
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10000)
     let active = true
@@ -34,8 +57,8 @@ export function LanguageProvider({ children }) {
     }
     load().finally(() => clearTimeout(timeout))
     return () => { active = false; clearTimeout(timeout); controller.abort() }
-  }, [admin, choice])
-  const lang = admin ? 'zh' : loaded?.lang || 'en'
+  }, [admin, choice, route])
+  const lang = admin ? 'zh' : route || loaded?.lang || 'en'
   useEffect(() => {
     document.documentElement.lang = lang === 'en' ? 'en-GB' : lang === 'zh' ? 'zh-Hans' : lang
   }, [lang])
@@ -43,8 +66,12 @@ export function LanguageProvider({ children }) {
     if (!Object.hasOwn(languages,code)) return
     try { localStorage.setItem(key,code) } catch {}
     setChoice({ code })
+    const destination = localPath(path,code)
+    if (indexedPaths.includes(path) && destination !== pathname) {
+      router.replace(destination + window.location.search + window.location.hash, { scroll:false })
+    }
   }
-  return <Context.Provider value={{ lang, entries:loaded?.entries || {}, choose, failed:loaded?.failed }}>
+  return <Context.Provider value={{ lang, entries:loaded?.lang === lang ? loaded.entries : {}, choose, failed:loaded?.failed }}>
     {children}
   </Context.Provider>
 }

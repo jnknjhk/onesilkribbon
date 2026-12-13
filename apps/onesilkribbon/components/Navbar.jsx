@@ -1,4 +1,5 @@
 'use client'
+import { localPath } from '@/lib/locale-paths'
 import { T, ProductName, useLanguage } from '@/components/Language'
 import { MarketSelector } from './Market'
 
@@ -34,7 +35,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
   const shopWasOpen = useRef(false)
   const shopRestoreFocus = useRef(true)
   const shopOpenRef = useRef(false)
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const pathname = usePathname()
 
   const toggleCart = useCart(state => state.toggleCart)
@@ -228,7 +229,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
   return (
     <>
       <nav ref={navRef} className={`site-nav osr-nav is-solid ${scrolled ? 'is-scrolled' : ''}`} aria-label="Main navigation">
-        <Link href="/" onClick={closeAll} className="osr-brand">
+        <Link href={localPath("/",lang)} onClick={closeAll} className="osr-brand">
           <Image
             src="/images/logo.png"
             alt="One Silk Ribbon"
@@ -262,7 +263,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
           {directLinks.map(link => {
             const active = pathname.startsWith(link.href)
             return (
-              <Link key={link.href} href={link.href} className={`osr-nav-link ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined}>
+              <Link key={link.href} href={localPath(link.href,lang)} className={`osr-nav-link ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined}>
                 <T>{link.label}</T>
               </Link>
             )
@@ -409,13 +410,13 @@ export function Navbar({ fabricAvailable = false } = {}) {
         <div className={`osr-mega-inner ${groups.length > 3 ? 'has-fabric' : ''}`}>
           {groups.map(group => (
             <div key={group.id} className="osr-mega-group">
-              <Link href={group.href} onClick={() => setShopOpen(false)}>
+              <Link href={localPath(group.href,lang)} onClick={() => setShopOpen(false)}>
                 <T>{group.label}</T> <span>{group.note}</span>
               </Link>
               <ul className="osr-mega-list">
                 {group.links.map(link => (
                   <li key={link.href}>
-                    <Link href={link.href} onClick={() => setShopOpen(false)}>
+                    <Link href={localPath(link.href,lang)} onClick={() => setShopOpen(false)}>
                       <strong><T>{link.label}</T></strong>
                       <small>{link.note}</small>
                     </Link>
@@ -448,7 +449,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
         aria-hidden={!menuOpen}
       >
         <div className="osr-mobile-top">
-          <Link href="/" onClick={() => setMenuOpen(false)}>Home</Link>
+          <Link href={localPath("/",lang)} onClick={() => setMenuOpen(false)}>Home</Link>
           <Link href="/collections" onClick={() => setMenuOpen(false)}><T>Shop all collections</T></Link>
         </div>
 
@@ -571,6 +572,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
 }
 
 function MobileGroup({ group, index, onNavigate }) {
+  const { lang } = useLanguage()
   const [open, setOpen] = useState(false)
   const panelId = `osr-mobile-group-${index}`
   return (
@@ -592,14 +594,14 @@ function MobileGroup({ group, index, onNavigate }) {
         <div>
           <ul>
             <li>
-              <Link href={group.href} onClick={onNavigate}>
+              <Link href={localPath(group.href,lang)} onClick={onNavigate}>
                 <T>All</T> <T>{group.label}</T>
                 <small><T>View the collection</T></small>
               </Link>
             </li>
             {group.links.map(link => (
               <li key={link.href}>
-                <Link href={link.href} onClick={onNavigate}>
+                <Link href={localPath(link.href,lang)} onClick={onNavigate}>
                   <T>{link.label}</T>
                   <small>{link.note}</small>
                 </Link>

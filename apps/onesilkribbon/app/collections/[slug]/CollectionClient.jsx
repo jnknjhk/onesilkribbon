@@ -1,5 +1,6 @@
 'use client'
 
+import { localPath, ribbonGuides } from '@/lib/locale-paths'
 import { T, ProductName, useLanguage } from '@/components/Language'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -22,7 +23,7 @@ function safeNum(value) {
 }
 
 export default function CollectionClient({
-  initialProducts, slug: initialSlug, initialHeroImage = null, relatedArticle = null,
+  locale, initialProducts, slug: initialSlug, initialHeroImage = null, relatedArticle = null,
   fabricFilterOptions, initialFabricFilters,
 }) {
   const { t } = useLanguage()
@@ -59,7 +60,7 @@ export default function CollectionClient({
         <div className="coll-hero-overlay" />
         <div className="coll-hero-inner">
           <p className="coll-crumb">
-            <Link href="/collections"><T>Collections</T></Link>
+            <Link href={locale ? localPath("/collections/silk-ribbons",locale) : "/collections"}><T>{locale ? "Mulberry Silk Ribbons" : "Collections"}</T></Link>
             <span style={{ margin: '0 10px', opacity: 0.5 }}>—</span>
             <T>{meta.name}</T>
           </p>
@@ -83,7 +84,7 @@ export default function CollectionClient({
             {RIBBON_HOUSES.map(house => (
               <Link
                 key={house.slug}
-                href={house.href}
+                href={localPath(house.href,locale)}
                 aria-current={house.slug === slug ? 'page' : undefined}
               >
                 <T>{house.label}</T>
@@ -139,7 +140,7 @@ export default function CollectionClient({
           </div>
         )}
 
-        {slug === 'fine-silk-ribbons' && (
+        {!locale && slug === 'fine-silk-ribbons' && (
           <aside className="coll-cross" aria-labelledby="coll-cross-title">
             <div>
               <span className="osr-eyebrow">The workbench</span>
@@ -152,7 +153,11 @@ export default function CollectionClient({
           </aside>
         )}
 
-        {products.length > 0 && <CollectionGuide meta={meta} relatedArticle={relatedArticle} slug={slug} />}
+        {locale ? <section className="coll-guide">
+          <h2><T>How to choose silk ribbon</T></h2>
+          <p><T>{ribbonGuides[slug]}</T></p>
+          <Link className="osr-textlink" href={localPath('/collections/silk-ribbons',locale)}><T>See all ribbons</T></Link>
+        </section> : products.length > 0 && <CollectionGuide meta={meta} relatedArticle={relatedArticle} slug={slug} />}
           </>
         )}
       </div>

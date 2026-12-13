@@ -1,0 +1,27 @@
+import { notFound } from 'next/navigation'
+import CollectionPage, { generateMetadata as collectionMetadata } from '../../../collections/[slug]/page'
+import SilkRibbonHub, { generateMetadata as hubMetadata } from '../../../collections/silk-ribbons/page'
+import { COLLECTION_META } from '@/lib/collections'
+import { localizedMetadata, localizedPage } from '@/lib/localized-seo'
+import { hubDescription } from '@/lib/locale-paths'
+import { LocalizedContent } from '@/components/Language'
+
+export const revalidate = 60
+export async function generateMetadata({ params }) {
+  const { lang, slug } = await params
+  const path = '/collections/' + slug
+  await localizedPage(lang,path)
+  const hub = slug === 'silk-ribbons'
+  const original = await (hub ? hubMetadata() : collectionMetadata({params}))
+  if (original.robots?.index === false) notFound()
+  return localizedMetadata(lang,path,hub ? 'Mulberry Silk Ribbons' : COLLECTION_META[slug].seoTitle,
+    hub ? hubDescription : COLLECTION_META[slug].desc,original.openGraph.images?.[0]?.url)
+}
+
+export default async function InternationalCollection({ params }) {
+  const { lang, slug } = await params
+  const { words } = await localizedPage(lang,'/collections/' + slug)
+  return <LocalizedContent lang={lang} words={words}>
+    {slug === 'silk-ribbons' ? <SilkRibbonHub params={params} /> : <CollectionPage params={params} />}
+  </LocalizedContent>
+}

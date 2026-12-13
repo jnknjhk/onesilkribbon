@@ -1,12 +1,14 @@
 'use client'
 
-import { T } from '@/components/Language'
+import { localPath } from '@/lib/locale-paths'
+import { T, useLanguage } from '@/components/Language'
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { useMarket } from '@/components/Market'
 import { RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 
 export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) {
+  const { lang } = useLanguage()
   const { shipping, money, available } = useMarket()
   const sectionRef = useRef(null)
 
@@ -106,7 +108,7 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
           </p>
           <div className="osr-hero-actions">
             <a className="osr-btn osr-btn--light" href="#rooms"><T>Enter the gallery</T></a>
-            <Link className="osr-textlink osr-textlink--light" href={RIBBON_HUB_PATH}><T>Explore the ribbons</T></Link>
+            <Link className="osr-textlink osr-textlink--light" href={localPath(RIBBON_HUB_PATH,lang)}><T>Explore the ribbons</T></Link>
           </div>
         </div>
 

@@ -1,0 +1,26 @@
+import { targets } from './languages.js'
+import { RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from './storefront-nav.js'
+
+export const origin = 'https://onesilkribbon.com'
+export const indexedPaths = ['/', RIBBON_HUB_PATH, ...RIBBON_HOUSE_SLUGS.map(slug => '/collections/' + slug)]
+export const languageTag = code => code === 'zh' ? 'zh-Hans' : code
+export function localPath(path, lang) {
+  return targets.includes(lang) && indexedPaths.includes(path) ? '/' + lang + (path === '/' ? '' : path) : path
+}
+
+export function alternateLinks(path, lang = 'en') {
+  const canonical = localPath(path,lang)
+  if (!indexedPaths.includes(path)) return { canonical }
+  const languages = Object.fromEntries(['en',...targets].map(code =>
+    [languageTag(code), new URL(localPath(path,code),origin).href]))
+  return { canonical, languages:{ ...languages,'x-default':languages.en } }
+}
+
+export const ribbonGuides = {
+  'fine-silk-ribbons': 'Try a narrow ribbon for small stitches. For a fuller shape, test a wider ribbon on a scrap of the same fabric before starting.',
+  'hand-frayed-silk-ribbons': 'Wrap a sample around the stems and tie the bow first. Measure the knot and both tails before choosing the length for your bouquet.',
+  'vintage-inspired-ribbons': 'Tie a sample bow without pulling the folds flat. Compare the colour against your wrapping paper in daylight.',
+}
+export const hubDescription = 'Compare mulberry silk ribbons for embroidery, bridal bouquets and gifts. Choose fine, hand-frayed or vintage crinkle silk by width, colour and finish.'
+export const homeTitle = 'Handmade Silk Ribbons & Mulberry Silk Fabric'
+export const homeDescription = 'Shop handmade mulberry silk ribbons for embroidery and bouquets, and explore silk fabric by the metre.'

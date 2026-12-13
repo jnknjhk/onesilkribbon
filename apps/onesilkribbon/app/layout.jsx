@@ -1,4 +1,4 @@
-import { LanguageProvider } from '@/components/Language'
+import { LanguageProvider, StoreDocument } from '@/components/Language'
 import { MarketProvider } from '@/components/Market'
 import './globals.css'
 import './gallery.css'
@@ -76,29 +76,22 @@ const organizationSchema = {
 
 export const metadata = {
   title: {
-    default: 'One Silk Ribbon — Handmade Mulberry Silk Ribbons UK',
+    default: 'Handmade Silk Ribbons & Mulberry Silk Fabric | One Silk Ribbon',
     template: '%s | One Silk Ribbon'
   },
-  description: 'Shop handmade mulberry silk ribbons for embroidery, bridal bouquets and gifts, plus silk fabric by the metre. Prices in GBP, with tracked UK delivery.',
-  keywords: [
-    'silk ribbon UK', 'mulberry silk ribbon', 'hand-dyed silk ribbon', 'handmade silk ribbon',
-    'wedding ribbon UK', 'bridal ribbon', 'florist ribbon supplies', 'hand frayed ribbon',
-    'silk ribbon for bouquets', 'wedding stationery ribbon',
-  ],
+  description: 'Shop handmade mulberry silk ribbons for embroidery, bridal bouquets and gifts, plus silk fabric by the metre. Choose by colour, width and finish.',
   openGraph: {
-    title: 'One Silk Ribbon — Handmade Silk Ribbon UK',
+    title: 'Handmade Silk Ribbons & Mulberry Silk Fabric | One Silk Ribbon',
     description: 'Handmade mulberry silk ribbons for embroidery and bouquets, plus silk fabric by the metre.',
     url: 'https://onesilkribbon.com',
     siteName: 'One Silk Ribbon',
     locale: 'en_GB',
     type: 'website',
-    // 全站兜底分享图——没有自己声明 openGraph 的页面（/about、/contact 等）都会用这张。
-    // 图片文件本身还没放进去，路径先接好：把 1200x630 的品牌图放到 public/og-image.jpg 即可生效。
-    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'One Silk Ribbon — Handmade Mulberry Silk Ribbons UK' }],
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'Handmade Silk Ribbons & Mulberry Silk Fabric | One Silk Ribbon' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'One Silk Ribbon — Handmade Silk Ribbon UK',
+    title: 'Handmade Silk Ribbons & Mulberry Silk Fabric | One Silk Ribbon',
     description: 'Handmade mulberry silk ribbons for embroidery and bouquets, plus silk fabric by the metre.',
     images: ['/og-image.jpg'],
   },
@@ -108,7 +101,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en-GB" data-scroll-behavior="smooth" className={`${playfairDisplay.variable} ${lora.variable} ${jost.variable}`}>
+    <StoreDocument className={`${playfairDisplay.variable} ${lora.variable} ${jost.variable}`}>
       <body>
         <script
           type="application/ld+json"
@@ -130,6 +123,6 @@ export default function RootLayout({ children }) {
         </LanguageProvider>
         <Analytics />
       </body>
-    </html>
+    </StoreDocument>
   )
 }

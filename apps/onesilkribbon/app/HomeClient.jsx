@@ -1,3 +1,4 @@
+import { localPath } from '@/lib/locale-paths'
 import { T, ProductName } from '@/components/Language'
 import { MarketPrice } from '@/components/Market'
 import Link from 'next/link'
@@ -25,7 +26,7 @@ function ProductImage({ src, alt, sizes, className = '' }) {
   return <Image src={src} alt={alt} fill sizes={sizes} className={className} style={{ objectFit: 'cover' }} />
 }
 
-export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabinet = [], studioTools = [], storyImage, journalPosts = [], freeThreshold = FREE_SHIPPING_THRESHOLD, freeEnabled = true }) {
+export default function HomeClient({ lang, doors = [], ribbonHouses = [], ribbonCabinet = [], studioTools = [], storyImage, journalPosts = [], freeThreshold = FREE_SHIPPING_THRESHOLD, freeEnabled = true }) {
   const fourDoors = doors.length > 3
   const doorImageSizes = fourDoors
     ? '(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 25vw'
@@ -35,7 +36,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
     <div className="osr-home">
       <GalleryHero freeThreshold={freeThreshold} freeEnabled={freeEnabled} />
 
-      <WelcomeInvite />
+      {!lang && <WelcomeInvite />}
 
       <section className="osr-doors" id="rooms">
         <div className="osr-container">
@@ -48,7 +49,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
           <div className={`osr-doors-grid ${fourDoors ? 'osr-doors-grid--four' : ''}`}>
             {doors.map((door, index) => (
               <Reveal key={door.href} className="osr-door" delay={index * 90}>
-                <Link href={door.href} className="osr-door-link">
+                <Link href={localPath(door.href,lang)} className="osr-door-link">
                   <div className="osr-door-media">
                     <ProductImage src={door.image} alt={door.alt} sizes={doorImageSizes} />
                   </div>
@@ -78,7 +79,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
             <div className="osr-houses-grid">
               {ribbonHouses.map((house, index) => (
                 <Reveal key={house.slug} delay={index * 80}>
-                  <Link href={house.href} className="osr-house-card" aria-labelledby={`house-title-${house.slug}`}>
+                  <Link href={localPath(house.href,lang)} className="osr-house-card" aria-labelledby={`house-title-${house.slug}`}>
                     <div className="osr-house-media">
                       <ProductImage src={house.image} alt="" sizes="(max-width: 960px) 100vw, 33vw" />
                     </div>
@@ -88,13 +89,13 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                       <div className="osr-house-meta">
                         {house.slug === 'vintage-inspired-ribbons' ? (
                           <>
-                            <span>{house.count} ribbon</span>
+                            <span>{house.count} <T>ribbon</T></span>
                             <span>{house.skuCount} <T>colourways</T></span>
                           </>
                         ) : (
                           <>
                             <span>{house.count} <T>colourways</T></span>
-                            <span>{house.note}</span>
+                            <span><T>{house.note}</T></span>
                           </>
                         )}
                         {house.minPrice > 0 && <span><T>From</T> <MarketPrice amount={house.minPrice} /></span>}
@@ -116,7 +117,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                 <span className="osr-eyebrow"><T>From the ribbon cabinet</T></span>
                 <h2 className="osr-title osr-title--sm" style={{ marginTop: 14 }}><T>A few ends to begin with.</T></h2>
               </div>
-              <Link className="osr-textlink" href={RIBBON_HUB_PATH}><T>See all ribbons</T></Link>
+              <Link className="osr-textlink" href={localPath(RIBBON_HUB_PATH,lang)}><T>See all ribbons</T></Link>
             </Reveal>
 
             <div className="osr-strip">
@@ -128,8 +129,8 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                     </div>
                     <h3><ProductName id={product.id} name={product.name} /></h3>
                     <p>
-                      {COLLECTION_LABEL[product.collection] || 'Silk ribbon'}
-                      {product.minPrice > 0 ? <> · from <MarketPrice amount={product.minPrice} /></> : ''}
+                      {lang ? <T>{ribbonHouses.find(h => h.slug === product.collection)?.label}</T> : COLLECTION_LABEL[product.collection] || 'Silk ribbon'}
+                      {product.minPrice > 0 ? <> · <T>From</T> <MarketPrice amount={product.minPrice} /></> : ''}
                     </p>
                     {product.hexes.length > 0 && (
                       <div className="osr-swatch-dots" aria-hidden="true">
@@ -144,7 +145,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
         </section>
       )}
 
-      {studioTools.length > 0 && (
+      {!lang && studioTools.length > 0 && (
         <section className="osr-tools-feature">
           <div className="osr-container">
             <Reveal className="osr-tools-feature-grid">
@@ -177,6 +178,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
         </section>
       )}
 
+      {!lang && <>
       <section className="osr-story">
         <div className="osr-story-grid">
           <div className="osr-story-media">
@@ -201,6 +203,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
       <JournalSection posts={journalPosts} />
 
       <NewsletterSection />
+      </>}
 
       <style dangerouslySetInnerHTML={{ __html: `
         .osr-welcome-invite { display: none; }

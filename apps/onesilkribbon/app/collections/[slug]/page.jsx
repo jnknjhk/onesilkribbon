@@ -1,3 +1,6 @@
+import { alternateLinks, localPath } from '@/lib/locale-paths'
+import { localizedPage } from '@/lib/localized-seo'
+import { productTitle } from '@/lib/languages'
 import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { storefrontProduct } from '@/lib/storefront-copy'
@@ -60,7 +63,7 @@ export async function generateMetadata({ params }) {
   return {
     title,
     description: meta.desc,
-    alternates: { canonical: `/collections/${slug}` },
+    alternates: products.length ? alternateLinks('/collections/' + slug) : { canonical:'/collections/' + slug },
     ...(products.length === 0 ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: socialTitle,
@@ -156,17 +159,23 @@ export default async function CollectionPage({ params, searchParams }) {
   ])
   const initialFilters = isFabric ? parseFabricFilters(query, filterOptions) : undefined
 
+  const { lang } = await params
+  const path = '/collections/' + slug
+  if (lang && !products.length) notFound()
+  const { t, words, tag } = lang ? await localizedPage(lang,path) : { t:value => value, words:{}, tag:'en' }
+  const url = 'https://onesilkribbon.com' + localPath(path,lang)
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: meta?.name || slug,
-    description: meta?.desc || '',
-    url: `https://onesilkribbon.com/collections/${slug}`,
+    name: t(meta.name),
+    inLanguage:tag,
+    description:t(meta.desc),
+    url,
     breadcrumb: {
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Collections', item: 'https://onesilkribbon.com/collections' },
-        { '@type': 'ListItem', position: 2, name: meta?.name || slug, item: `https://onesilkribbon.com/collections/${slug}` },
+        { '@type': 'ListItem', position: 1, name:lang ? t('Mulberry Silk Ribbons') : 'Collections', item:'https://onesilkribbon.com' + (lang ? localPath('/collections/silk-ribbons',lang) : '/collections') },
+        { '@type': 'ListItem', position: 2, name:t(meta.name), item:url },
       ],
     },
     // 列出这个系列里实际有哪些商品。少了它，Google 只知道"这是一个系列页"，
@@ -179,7 +188,7 @@ export default async function CollectionPage({ params, searchParams }) {
           '@type': 'ListItem',
           position: i + 1,
           url: `https://onesilkribbon.com/collections/${slug}/${p.slug}`,
-          name: p.name,
+          name: productTitle(words,p.id,p.name),
         })),
       },
     } : {}),
@@ -191,7 +200,7 @@ export default async function CollectionPage({ params, searchParams }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
-      <CollectionClient initialProducts={products || []} slug={slug} initialHeroImage={hero} relatedArticle={relatedArticle}
+      <CollectionClient locale={lang} initialProducts={products || []} slug={slug} initialHeroImage={hero} relatedArticle={relatedArticle}
         fabricFilterOptions={filterOptions} initialFabricFilters={initialFilters} />
     </>
   )

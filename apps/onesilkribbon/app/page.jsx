@@ -1,3 +1,4 @@
+import { alternateLinks } from '@/lib/locale-paths'
 import { storefrontCopy } from '@/lib/storefront-copy'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { COLLECTION_SLUGS } from '@/lib/collections'
@@ -7,14 +8,15 @@ import { RIBBON_HOUSES, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import HomeClient from './HomeClient'
 
 export const revalidate = 60
-export const metadata = { alternates: { canonical: '/' } }
+export const metadata = { alternates: alternateLinks('/') }
 
 const firstImage = product => {
   const images = Array.isArray(product?.images) ? product.images : []
   return images.find(image => typeof image === 'string' && image.trim()) || null
 }
 
-export default async function HomePage() {
+export default async function HomePage({ params }) {
+  const { lang } = await params
   const [siteImageResult, productResult, journalResult, { settings: settingsMap }] = await Promise.all([
     supabaseServer.from('site_images').select('key, url'),
     supabaseServer
@@ -183,6 +185,7 @@ export default async function HomePage() {
 
   return (
     <HomeClient
+      lang={lang}
       doors={doors}
       ribbonHouses={ribbonHouses}
       ribbonCabinet={ribbonCabinet}

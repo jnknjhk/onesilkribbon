@@ -1,3 +1,4 @@
+import { MarketDelivery } from '@/components/Market'
 import PolicyPage from '@/components/PolicyPage'
 import { pageMetadata } from '@/lib/page-metadata'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
@@ -30,7 +31,7 @@ export default async function ShippingReturns() {
       <p>Every order from One Silk Ribbon is carefully prepared by hand — wrapped in tissue, rolled onto a vintage wooden spool, and sealed with our wax stamp. Here is everything you need to know about how it reaches you.</p>
 
       <h2>Shipping</h2>
-      <p>We ship orders from our workshop in China to the destinations available at checkout: {destinations}. This is the complete list of destinations the storefront can currently accept. Shipping is {shippingDesc}.</p>
+      <p><MarketDelivery fallback={shippingDesc} destinations={destinations} /></p>
 
       <h2>Order Processing</h2>
       <p>Orders are usually dispatched within 2 business days after payment has been successfully received.</p>

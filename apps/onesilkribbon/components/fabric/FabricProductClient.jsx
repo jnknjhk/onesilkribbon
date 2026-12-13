@@ -1,11 +1,12 @@
 'use client'
+import { useMarket } from '@/components/Market'
 
 import '../../app/fabric.css'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image, { getImageProps } from 'next/image'
 import { useCart } from '@/lib/cart'
-import { formatGBP, lineSubtotalPence, penceToGBP, shippingDescription } from '@/lib/pricing'
+import { lineSubtotalPence, penceToGBP, shippingDescription } from '@/lib/pricing'
 import { FABRIC_METRE_STEP, addFabricLengths, fabricGreigeContactRequired, fabricQuantityLimit, fabricSkuDescription, fabricSpecRows, isFabricLength } from '@/lib/fabric'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
@@ -39,6 +40,7 @@ function FabricBreadcrumb({ typePage }) {
 }
 
 function FabricCatalogueDetail({ product, typePage }) {
+  const { money: formatGBP } = useMarket()
   const { colours, image: cover, width, cataloguePrice } = product.fabric
   const [selected, setSelected] = useState('')
   const colour = colours.find(item => item.rawName === selected)
@@ -104,6 +106,7 @@ export default function FabricProductClient(props) {
 }
 
 function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialShippingSettings, related = [] }) {
+  const { money: formatGBP, shipping: marketShipping } = useMarket()
   const colours = product.fabric?.colours || EMPTY_COLOURS
   const initialColour = colours.find(item => item.skuId === initialSkuId) || colours[0]
   const hasColourPhotos = colours.some(item => item.image)
@@ -119,7 +122,8 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
   const lastWarmedColour = useRef(null)
   const addItem = useCart(state => state.addItem)
   const items = useCart(state => state.items)
-  const { settings: shippingSettings, error: shippingError } = useShippingSettings(initialShippingSettings)
+  const { settings: baseShipping, error: shippingError } = useShippingSettings(initialShippingSettings)
+  const shippingSettings = marketShipping || baseShipping
   const colour = colours.find(item => item.skuId === colourId) || colours[0]
   const image = colour?.image || fallbackImage
   const greigeContact = fabricGreigeContactRequired(product, colour)
@@ -338,7 +342,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
 
         <section className="fabric-delivery" aria-label="Delivery and cutting">
           <h2>Delivery before you order</h2>
-          <p>{shippingSettings ? `Shipping is ${shippingDescription(shippingSettings)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
+          <p>{shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, formatGBP)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
           <p>Ships from our workshop in China. Usually dispatched within 2 business days after payment; estimated transit 5–14 days after dispatch.</p>
           <p>Multiple metres of the same fabric and colour are cut in one continuous length, up to the maximum shown. Standard products: request a return within {STANDARD_RETURN_DAYS} days of delivery. Faulty-item rights are unaffected.</p>
           <Link className="osr-textlink" href="/shipping-returns">Delivery, customs &amp; returns</Link>

@@ -1,3 +1,4 @@
+import { MarketProvider } from '@/components/Market'
 import './globals.css'
 import './gallery.css'
 import { Suspense } from 'react'
@@ -112,6 +113,7 @@ export default function RootLayout({ children }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
         />
+        <MarketProvider>
         <CartProvider>
           <AuthProvider>
             <ShellWrapper navbar={<StorefrontNavbar />} cartDrawer={<CartDrawer />} footer={<StorefrontFooter />} cookieBanner={<CookieBanner />}>
@@ -122,6 +124,7 @@ export default function RootLayout({ children }) {
             </Suspense>
           </AuthProvider>
         </CartProvider>
+        </MarketProvider>
         <Analytics />
       </body>
     </html>

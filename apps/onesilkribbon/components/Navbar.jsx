@@ -1,4 +1,5 @@
 'use client'
+import { MarketSelector } from './Market'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -267,6 +268,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
         </div>
 
         <div className="osr-nav-tools">
+          <MarketSelector />
           <button
             type="button"
             className="osr-icon-btn"

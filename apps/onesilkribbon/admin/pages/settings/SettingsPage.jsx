@@ -114,6 +114,7 @@ function StoreSettings({ onDirty }) {
           <Notice tone="info">
             现在：每单运费 {money(form.shipping_rate)}，{freeOn ? `满 ${money(form.free_shipping_threshold)} 免运费` : '免运费活动关闭，所有订单都收运费'}
           </Notice>
+          <Link href="/admin/markets">管理各国运费和免邮门槛</Link>
           <Link href="/admin/profit">查看每单物流成本与利润试算</Link>
         </div>
       </Card>

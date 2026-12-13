@@ -62,8 +62,8 @@ test('the FAQ and home hero do not promise worldwide delivery and use the checko
 
   const hero = read('components/home/GalleryHero.jsx')
   assert.doesNotMatch(hero, /Worldwide shipping/i)
-  assert.match(hero, /CHECKOUT_COUNTRIES/)
-  assert.match(hero, /International shipping to \$\{CHECKOUT_COUNTRIES\.length\} destinations/)
+  assert.match(hero, /useMarket/)
+  assert.match(hero, /International shipping to \$\{available\.length\} destinations/)
 })
 
 test('the shipping policy, checkout form and server validator share one destination list', () => {

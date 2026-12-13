@@ -2,11 +2,11 @@
 
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
-import { formatGBP } from '@/lib/pricing'
-import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
+import { useMarket } from '@/components/Market'
 import { RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 
 export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) {
+  const { shipping, money, available } = useMarket()
   const sectionRef = useRef(null)
 
   useEffect(() => {
@@ -114,9 +114,9 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
           <span>No. 01 — Pearl White</span>
           <strong>Hand-torn silk crepe satin, 19 momme</strong>
           <small>
-            {freeEnabled
-              ? `Free shipping on orders of ${formatGBP(freeThreshold)} or more`
-              : `International shipping to ${CHECKOUT_COUNTRIES.length} destinations`}
+            {(shipping?.freeShippingEnabled ?? freeEnabled)
+              ? `Free shipping on orders of ${money(shipping?.freeShippingThreshold ?? freeThreshold)} or more`
+              : `International shipping to ${available.length} destinations`}
           </small>
         </div>
       </div>

@@ -6,7 +6,7 @@ import Image from 'next/image'
 import dynamic from 'next/dynamic'
 import { COLLECTION_META } from '@/lib/collections'
 import { RIBBON_HOUSES, RIBBON_HOUSE_SLUGS } from '@/lib/storefront-nav'
-import { formatGBP } from '@/lib/pricing'
+import { useMarket } from '@/components/Market'
 const FabricCollectionClient = dynamic(() => import('@/components/fabric/FabricCollectionClient'))
 
 function safe(value) {
@@ -24,6 +24,7 @@ export default function CollectionClient({
   initialProducts, slug: initialSlug, initialHeroImage = null, relatedArticle = null,
   fabricFilterOptions, initialFabricFilters,
 }) {
+  const { money: formatGBP } = useMarket()
   const slug = initialSlug || ''
   const products = initialProducts || []
   const [sort, setSort] = useState('default')

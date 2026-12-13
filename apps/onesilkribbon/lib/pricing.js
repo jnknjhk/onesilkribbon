@@ -17,12 +17,12 @@ export function shippingSettingsFromApi(data = {}) {
 }
 
 // Display the same zero values and inclusive threshold used by calculateTotals.
-export function shippingDescription(settings) {
+export function shippingDescription(settings, format = formatGBP) {
   const { shippingRate, freeShippingThreshold, freeShippingEnabled } = settings
   if (gbpToPence(shippingRate) === 0 || (freeShippingEnabled && gbpToPence(freeShippingThreshold) === 0)) return 'free'
-  const standard = `${formatGBP(shippingRate)} per order`
+  const standard = `${format(shippingRate)} per order`
   return freeShippingEnabled
-    ? `free on orders of ${formatGBP(freeShippingThreshold)} or more, otherwise ${standard}`
+    ? `free on orders of ${format(freeShippingThreshold)} or more, otherwise ${standard}`
     : standard
 }
 

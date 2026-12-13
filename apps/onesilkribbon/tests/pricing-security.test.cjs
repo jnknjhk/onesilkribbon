@@ -227,3 +227,39 @@ test('both checkout providers return a quote without reserving stock when the di
     assert.equal(prepared,0)
   }
 })
+
+test('market rules use delivery address, never the requested display currency or client totals', async () => {
+  const model = {
+    rules: {
+      US: { mode: 'custom', shipping: '9.90', threshold: '79', free: true },
+      FR: { mode: 'closed', shipping: '0', threshold: '0', free: false },
+    }, manual: { USD: '1.25' },
+  }
+  const price = pricingMock({ settings: [
+    { key: 'shipping_rate', value: '5.90' }, { key: 'free_shipping_threshold', value: '49' },
+    { key: 'store_markets_v1', value: JSON.stringify({ model }) },
+  ] })
+  const compute = (country, qty, displayCurrency) => price({ country, items: [{ skuId: 'sku', qty }], displayCurrency })
+  assert.equal((await compute('GB', 1)).totals.shipping, '5.90')
+  assert.equal((await compute('GB', 50)).totals.shipping, '0.00')
+  assert.equal((await compute('US', 50, 'GBP')).totals.shipping, '9.90')
+  const us = await compute('US', 50)
+  assert.equal(us.totals.total, '60.40')
+  assert.equal(us.lineItems[0].displayQuote.rate, 1.25)
+  assert.equal((await compute('US', 79)).totals.shipping, '0.00')
+  assert.equal((await compute('FR', 1)).ok, false)
+  assert.equal((await compute('ZZ', 1)).ok, false)
+  for (const file of ['app/api/paypal/create-order/route.js','app/api/stripe/create-checkout-session/route.js']) {
+    const { POST } = load(file, {
+      claimCheckout: async () => ({ key: 'test' }), discardUnusedCheckoutClaim: async () => {},
+      newOrderNumber: () => 'test', checkoutForm: f => f, refreshCheckoutReservations: async () => {},
+      getAuthUser: async () => null, computeAuthoritativeOrder: price,
+      ...load('lib/order-pricing.js', {}, 'checkoutPriceChange,checkoutPricingFailure'),
+    }, 'POST')
+    const run = country => POST({ json: async () => ({ items: [{ skuId: 'sku', qty: 50 }], form: { country }, totals: { total: '50.50' } }) })
+    const response = await run('US')
+    assert.equal(response.status, 409)
+    assert.equal((await response.json()).totals.shipping, '9.90')
+    assert.match((await (await run('FR')).json()).error, /Delivery/)
+  }
+})

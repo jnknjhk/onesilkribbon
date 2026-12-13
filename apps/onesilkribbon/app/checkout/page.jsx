@@ -1,4 +1,5 @@
 'use client'
+import { useMarket } from '@/components/Market'
 import { storefrontCopy } from '@/lib/storefront-copy'
 import { useState, useEffect, useRef, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
@@ -71,10 +72,11 @@ function CheckoutContent() {
   const subtotalValue = getSubtotal ? getSubtotal() : 0
 
   // ── 所有 state 必须在 useEffect 之前定义 ──────────────────────────────────
+  const market = useMarket()
   const [form, setForm] = useState({
     email:'', firstName:'', lastName:'',
-    line1:'', line2:'', city:'', postcode:'', country:'GB',
-    dialCode:'+44', phone:'',
+    line1:'', line2:'', city:'', postcode:'', country:market.country,
+    dialCode:getCountry(market.country).dialCode, phone:'',
   })
   const [touched, setTouched] = useState({})
   const [errors, setErrors] = useState({})
@@ -85,7 +87,11 @@ function CheckoutContent() {
   const [coupon, setCoupon] = useState(null)
   const [couponError, setCouponError] = useState('')
   const [couponLoading, setCouponLoading] = useState(false)
-  const [shippingSettings, setShippingSettings] = useState(null)
+  const [deliveryQuote, setDeliveryQuote] = useState(null)
+  const { currency, money } = useMarket(form.country)
+  const closed = market.data?.rules[form.country]?.mode === 'closed'
+  const shippingSettings = !closed && deliveryQuote?.country === form.country ? deliveryQuote.settings : null
+  const savedAddress = useRef(false)
   const [shippingError, setShippingError] = useState('')
   const [paymentRequestError, setPaymentRequestError] = useState('')
   const prefilledUser = useRef(null)
@@ -105,17 +111,25 @@ function CheckoutContent() {
     stepHeading.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
   }, [step])
 
+  useEffect(() => {
+    if (!market.data || step !== 'details' || savedAddress.current || paymentError) return
+    setForm(prev => mergeCheckoutAutofill(prev, {
+      country: market.country, dialCode: getCountry(market.country).dialCode,
+    }, editedFields.current))
+  }, [market.data, market.country, paymentError, step])
+
   // ── 加载运费设置 ──────────────────────────────────────────────────────────
   useEffect(() => {
     const controller = new AbortController()
     let active = true
     const timeout = setTimeout(() => controller.abort(), 15000)
-    fetchShippingSettings(controller.signal)
-      .then(settings => { if (!controller.signal.aborted) setShippingSettings(settings) })
-      .catch(() => { if (active) setShippingError('We could not load delivery charges. Please refresh this page before paying.') })
+    setShippingError('')
+    fetchShippingSettings(controller.signal, form.country)
+      .then(settings => { if (!controller.signal.aborted) setDeliveryQuote({ country: form.country, settings }) })
+      .catch(() => { if (active) setShippingError('We could not load delivery charges. Please check your delivery country or refresh this page before paying.') })
       .finally(() => clearTimeout(timeout))
     return () => { active = false; clearTimeout(timeout); controller.abort() }
-  }, [])
+  }, [form.country])
 
   useEffect(() => {
     if (!paymentError) return
@@ -141,6 +155,7 @@ function CheckoutContent() {
         const savedCountry = def?.country && isCheckoutCountry(String(def.country).toUpperCase())
           ? String(def.country).toUpperCase() : ''
         if (!savedCountry) return
+        savedAddress.current = true
         setForm(prev => mergeCheckoutAutofill(prev, {
           email: user.email, firstName: def?.first_name, lastName: def?.last_name,
           line1: def?.line1, line2: def?.line2, city: def?.city,
@@ -166,6 +181,8 @@ function CheckoutContent() {
 
   const handleCountryChange = code => {
     for (const field of ['country', 'dialCode', 'postcode']) editedFields.current.add(field)
+    setUpdatedQuote(null)
+    market.choose(code)
     const c = getCountry(code)
     setForm(p => ({ ...p, country:code, dialCode:c.dialCode, postcode:'' }))
     setErrors(p => ({ ...p, postcode:'', phone:'' }))
@@ -216,7 +233,7 @@ function CheckoutContent() {
     if (!couponCode.trim()) return
     setCouponLoading(true); setCouponError('')
     try {
-      const res = await fetch('/api/coupon', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ code:couponCode, items }) })
+      const res = await fetch('/api/coupon', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ code:couponCode, country: form.country, items }) })
       const data = await res.json()
       if (data.valid) { setCoupon(data); setCouponError('') }
       else { setCouponError(data.error || 'Invalid promo code'); setCoupon(null) }
@@ -225,7 +242,7 @@ function CheckoutContent() {
   }
 
   const discountAmount = coupon ? coupon.discountAmount : 0
-  const quote = updatedQuote?.basket === items && updatedQuote.couponCode === (coupon?.code || '') ? updatedQuote : null
+  const quote = updatedQuote?.country === form.country && updatedQuote.basket === items && updatedQuote.couponCode === (coupon?.code || '') ? updatedQuote : null
   const totals = quote?.totals || {
     ...calculateTotals(subtotalValue, shippingSettings, discountAmount),
     discount: discountAmount.toFixed(2),
@@ -239,7 +256,7 @@ function CheckoutContent() {
     // 重新验证优惠码，等待结果后再跳转，避免价格闪变
     if (coupon) {
       try {
-        const res = await fetch('/api/coupon', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ code:coupon.code, items }) })
+        const res = await fetch('/api/coupon', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ code:coupon.code, country: form.country, items }) })
         const data = await res.json()
         if (!data.valid) {
           setCoupon(null)
@@ -254,7 +271,7 @@ function CheckoutContent() {
   }
 
   const showNewQuote = (data, couponCode = coupon?.code || '') => {
-    setUpdatedQuote({ basket: items, couponCode, totals: data.totals, lineItems: data.lineItems })
+    setUpdatedQuote({ country: form.country, basket: items, couponCode, totals: data.totals, lineItems: data.lineItems })
     setPaymentRequestError(data.error)
   }
 
@@ -282,7 +299,7 @@ function CheckoutContent() {
 
   const preparePaymentRequest = async () => {
     const contact = splitCheckoutPhone(form.phone, form.dialCode, dialCodes)
-    const data = { items, form: { ...form, ...contact }, totals, coupon }
+    const data = { items, form: { ...form, ...contact }, totals: { ...totals, displayCurrency: currency }, coupon }
     const material = JSON.stringify([paymentMethod, user?.id, data])
     let attempt
     try { attempt = await checkoutRequestKey(material) }
@@ -397,9 +414,10 @@ function CheckoutContent() {
                 <div style={{ gridColumn:'span 2' }}>
                   <label htmlFor="checkout-country" className="input-label">Country</label>
                   <select id="checkout-country" name="country" autoComplete="country" className="input" value={form.country} onChange={e => handleCountryChange(e.target.value)}>
+                    {closed && <option disabled value={form.country}>Choose another destination</option>}
                     {CONTINENTS.map(cont => (
                       <optgroup key={cont} label={cont}>
-                        {COUNTRIES.filter(c => c.continent === cont).map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
+                        {COUNTRIES.filter(c => c.continent === cont && market.data?.rules[c.code]?.mode !== 'closed').map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
                       </optgroup>
                     ))}
                   </select>
@@ -418,6 +436,7 @@ function CheckoutContent() {
                   </div>
                 </div>
               </div>
+              {closed && <p role="alert">Delivery is unavailable to this address. Please select another country.</p>}
               <button className="btn-primary" onClick={handleContinue} disabled={continuing || !shippingSettings} aria-busy={continuing}>{continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : 'Continue to Payment'}</button>
             </>
           )}
@@ -456,6 +475,7 @@ function CheckoutContent() {
                 </div>
               )}
               {paymentRequestError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:13, lineHeight:1.6, marginBottom:16 }}>{paymentRequestError}</p>}
+              {shippingSettings && currency !== 'GBP' && <p style={{ marginBottom: 12 }}>Approx. {money(totals.total)} · You’ll pay {formatGBP(totals.total)} GBP.</p>}
               <button className="btn-primary" onClick={handleSubmit} disabled={loading || !shippingSettings} aria-busy={loading}>
                 {loading ? 'Processing…' : !shippingSettings ? 'Loading delivery charges…' : `Place Order · ${formatGBP(totals.total)}`}
               </button>
@@ -524,6 +544,7 @@ function CheckoutContent() {
               />
               <div style={{ height:1, background:'var(--warm)', margin:'8px 0' }} />
               <SummaryRow label="Total" value={!shippingSettings ? 'Calculating…' : formatGBP(totals.total)} bold />
+              {shippingSettings && currency !== 'GBP' && <p style={{ fontSize: 13, lineHeight: 1.6 }}>Approximately {money(totals.total)}. Payment will be taken in GBP. Your provider’s exchange rate may differ.</p>}
               {shippingError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:12, lineHeight:1.6 }}>{shippingError}</p>}
             </div>
 

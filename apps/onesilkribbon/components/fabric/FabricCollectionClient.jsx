@@ -4,7 +4,7 @@ import '../../app/fabric.css'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useEffect, useMemo, useState } from 'react'
-import { formatGBP } from '@/lib/pricing'
+import { useMarket } from '@/components/Market'
 import { buildFabricFilters, EMPTY_FABRIC_FILTERS, filterFabricProducts, parseFabricFilters } from '@/lib/fabric'
 import Reveal from '@/components/home/Reveal'
 import { fabricTypePages } from '@/lib/fabric-seo'
@@ -18,6 +18,7 @@ function FabricMedia({ src, alt, sizes, className = '' }) {
 }
 
 export default function FabricCollectionClient({ products = [], initialOptions, initialFilters }) {
+  const { money: formatGBP } = useMarket()
   const fabricProducts = useMemo(() => (products || []).filter(product => product.fabric), [products])
   const options = useMemo(() => initialOptions ?? buildFabricFilters(fabricProducts), [initialOptions, fabricProducts])
   const [filters, setFilters] = useState(initialFilters ?? EMPTY_FABRIC_FILTERS)

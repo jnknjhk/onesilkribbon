@@ -47,7 +47,7 @@ export async function POST(req) {
       recovering = false
     }
 
-    const { response, lineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals })
+    const { response, lineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals, country: form.country })
     if (response) return response
     // Never prepare after losing the claim (another tab/retry may own it now).
     if (!await assertCheckoutClaim(claimKey, orderNumber)) return checkoutRestarted()

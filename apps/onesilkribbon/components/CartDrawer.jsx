@@ -1,9 +1,10 @@
 'use client'
+import { useMarket } from './Market'
 import { storefrontCopy } from '@/lib/storefront-copy'
 import React from 'react'
 import { useCart, basketItemCount, basketQuantityLimit } from '@/lib/cart'
 import { FABRIC_METRE_STEP, addFabricLengths, fabricCartItemDescription } from '@/lib/fabric'
-import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP } from '@/lib/pricing'
+import { formatGBP as pounds, calculateTotals, lineSubtotalPence, penceToGBP } from '@/lib/pricing'
 import { fetchShippingSettings } from '@/lib/shipping-settings-request'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -18,7 +19,9 @@ export function CartDrawer() {
     const updateQty = useCart(state => state.updateQty)
     const subtotal = useCart(state => state.getSubtotal())
     const drawerRef = React.useRef(null)
-    const [shippingSettings, setShippingSettings] = React.useState(null)
+    const { country, money: formatGBP, currency } = useMarket()
+    const [delivery, setDelivery] = React.useState(null)
+    const shippingSettings = delivery?.country === country ? delivery.settings : null
     const [imagesReady, setImagesReady] = React.useState(false)
 
     // Only mount line-item thumbnails once the drawer has been opened. The
@@ -33,11 +36,11 @@ export function CartDrawer() {
     React.useEffect(() => {
       if (!isOpen) return
       const controller = new AbortController()
-      fetchShippingSettings(controller.signal)
-        .then(settings => { if (!controller.signal.aborted) setShippingSettings(settings) })
+      fetchShippingSettings(controller.signal, country)
+        .then(settings => { if (!controller.signal.aborted) setDelivery({ country, settings }) })
         .catch(() => {})
       return () => controller.abort()
-    }, [isOpen])
+    }, [isOpen, country])
 
     useBodyScrollLock(isOpen)
     React.useEffect(() => {
@@ -135,10 +138,10 @@ export function CartDrawer() {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
               <Row label="Subtotal" value={formatGBP(totals.subtotal)} />
-              <Row label="Shipping" value={!shippingSettings ? 'Calculated at checkout' : totals.freeShipping ? 'Free' : formatGBP(totals.shipping)} />
+              <Row label={'Shipping · ' + country} value={!shippingSettings ? 'Calculated at checkout' : totals.freeShipping ? 'Free' : formatGBP(totals.shipping)} />
               <div style={{ height: 1, background: 'var(--sand)', margin: '4px 0' }} />
               <Row label="Total" value={!shippingSettings ? 'Calculating…' : formatGBP(totals.total)} bold />
-              <p style={{ fontSize: 10, color: 'var(--taupe)', letterSpacing: '.04em' }}>All prices include tax</p>
+              <p style={{ fontSize: 10, color: 'var(--taupe)', letterSpacing: '.04em' }}>{currency !== 'GBP' && shippingSettings ? 'Estimate only · Charged in GBP (' + pounds(totals.total) + ')' : 'All prices include tax'}</p>
             </div>
 
             <Link href="/checkout" onClick={closeCart} className="btn-primary" style={{ marginBottom: 10 }}>Proceed to Checkout</Link>
@@ -172,6 +175,7 @@ export function CartDrawer() {
 }
 
 function CartItem({ item, onRemove, onQtyChange, showImage }) {
+  const { money: formatGBP } = useMarket()
   const metres = item.unit === 'm'
   const decRef = React.useRef(null)
   const incRef = React.useRef(null)

@@ -276,7 +276,7 @@ test('collection props update the displayed collection without hidden headings o
   const section = source.split('export default function CollectionClient(')[1].split('\n  return (')[0]
   const h = hooks()
   const run = compile(`function Component(${section}\nreturn {slug,products,heroImg,sorted};}`, {
-    ...h.bindings, COLLECTION_META: {}, safe: String,
+    ...h.bindings, useMarket: () => ({ money: String }), COLLECTION_META: {}, safe: String,
   }, 'Component')
   h.begin()
   assert.equal(run({ slug: 'first', initialProducts: [{ id: 'first' }], initialHeroImage: 'first.jpg' }).products[0].id, 'first')
@@ -316,7 +316,7 @@ test('delayed checkout autofill and cancelled requests respect edits made while 
     let form = empty()
     const editedFields = { current: new Set() }, prefilledUser = { current: null }
     const run = compile(`function Setup() {${section}\n}`, {
-      user: { id: 'test-user', email: 'test@example.test' }, editedFields, prefilledUser,
+      user: { id: 'test-user', email: 'test@example.test' }, editedFields, prefilledUser, savedAddress: { current: false },
       accountRequest: () => new Promise(done => { resolve = done }),
       mergeCheckoutAutofill: merge, getCountry: () => ({ dialCode: '+1' }),
       isCheckoutCountry: code => ['GB', 'US'].includes(code),

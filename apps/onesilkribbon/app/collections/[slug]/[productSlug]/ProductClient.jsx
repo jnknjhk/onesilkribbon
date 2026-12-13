@@ -1,4 +1,5 @@
 'use client'
+import { useMarket } from '@/components/Market'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import Link from 'next/link'
@@ -35,7 +36,6 @@ function imageAlt(product, i = 0, total = 1) {
   const base = collection ? `${name} — ${collection}` : name
   return total > 1 ? `${base}, photo ${i + 1} of ${total}` : base
 }
-function fmt(amount) { return '£' + safeNum(amount).toFixed(2) }
 
 function ProductFamilyNav({ active, choices, className, label, heading, attribute, optionsKey, navigate, swatches }) {
   if (!active) return null
@@ -66,11 +66,13 @@ function ProductFamilyNav({ active, choices, className, label, heading, attribut
 }
 
 export default function ProductClient({ initialProduct, initialSkus, initialSku, initialShippingSettings, slug, related, colours = EMPTY_LIST, colourNote, spoolSizes = EMPTY_LIST }) {
+  const { money: fmt, shipping: marketShipping } = useMarket()
   const router = useRouter()
   const product = initialProduct || null
   const skus = initialSkus || EMPTY_LIST
   const relatedProducts = related || []
-  const { settings: shippingSettings, error: shippingError, retry: retryShipping } = useShippingSettings(initialShippingSettings)
+  const { settings: baseShipping, error: shippingError, retry: retryShipping } = useShippingSettings(initialShippingSettings)
+  const shippingSettings = marketShipping || baseShipping
   const [imgIdx, setImgIdx] = useState(0)
   const [qty, setQty] = useState(1)
   const [added, setAdded] = useState(false)
@@ -409,7 +411,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
               <h2 id="purchase-delivery-title">Delivery before you order</h2>
               <p>Ships from our workshop in China. Usually dispatched within 2 business days after payment.</p>
               <p>Estimated transit: 5–14 days after dispatch. Delivery times are estimates.</p>
-              <p>{shippingSettings ? `Shipping is ${shippingDescription(shippingSettings)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
+              <p>{shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, fmt)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
               {shippingError && <button type="button" onClick={retryShipping}>Retry delivery charges</button>}
               <p>Standard products, including fixed ribbon options: request a return within {STANDARD_RETURN_DAYS} days of delivery. Faulty-item rights are unaffected.</p>
               <Link href="/shipping-returns">Delivery, customs &amp; returns details</Link>
@@ -485,7 +487,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                   <button type="button" onClick={retryShipping} style={{ minHeight: 44, padding: '10px 16px', marginTop: 8, cursor: 'pointer' }}>Retry delivery charges</button>
                 </div>}
                 {[
-                  { title: 'Delivery', items: [shippingSettings ? `Shipping is ${shippingDescription(shippingSettings)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…', 'Shipped by air, typically arriving within 5–14 days of dispatch'] },
+                  { title: 'Delivery', items: [shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, fmt)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…', 'Shipped by air, typically arriving within 5–14 days of dispatch'] },
                   { title: 'Packaging & Dispatch', items: ['All orders are carefully wrapped in tissue paper and sealed with our wax stamp. Dispatched within 2 business days of payment being received.'] },
                 ].map(({ title, items }) => (
                   <div key={title}>

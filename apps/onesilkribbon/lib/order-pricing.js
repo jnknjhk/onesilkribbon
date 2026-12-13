@@ -7,7 +7,7 @@ import { FABRIC_COLLECTION, addFabricLengths, fabricQuantityError, fabricSkuDesc
 
 // 服务端权威计价：绝不信任客户端传来的 price / totals，一切以数据库为准。
 // 返回 { ok:true, lineItems, totals } 或 { ok:false, error, unavailable }
-export async function computeAuthoritativeOrder({ items, couponCode, shippingSettings } = {}) {
+export async function computeAuthoritativeOrder({ items, couponCode, shippingSettings, country, displayCurrency } = {}) {
   if (couponCode !== undefined && (typeof couponCode !== 'string' || couponCode.length > 100)) return { ok: false, error: 'Invalid promo code' }
   if (!Array.isArray(items) || items.length === 0) {
     return { ok: false, error: 'Your basket is empty' }
@@ -107,7 +107,10 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
   // 运费设置：调用方可以传入已查好的 shippingSettings，否则这里自己查
   let resolvedShippingSettings = shippingSettings
   if (!resolvedShippingSettings) {
-    const { settings: map, error: settingsError } = await readShippingSettings(supabaseAdmin)
+    const { settings: map, error: settingsError, blocked, quote } = await readShippingSettings(supabaseAdmin, undefined, country, displayCurrency)
+    if (blocked) return { ok: false, error: 'Delivery to this country is unavailable. Please choose another destination.' }
+    // Retained in payment_checkouts.snapshot.items, never used for GBP payment arithmetic.
+    if (quote) lineItems[0].displayQuote = quote
     if (settingsError) return { ok: false, error: 'Could not verify shipping, please try again' }
     resolvedShippingSettings = {
       shippingRate: map.shipping_rate ?? SHIPPING_RATE,

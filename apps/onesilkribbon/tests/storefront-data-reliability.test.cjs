@@ -138,7 +138,7 @@ test('the FAQ shows the delivery policy’s shipping terms in both the answer an
     const visible = faqs.flatMap(group => group.items).find(item => item.q === question).a
     const structured = jsonLd.mainEntity.find(item => item.name === question).acceptedAnswer.text
     assert.equal(await policy(result), expected)
-    assert.equal(visible, `Shipping is ${expected}.`)
+    assert.equal(visible, `UK shipping is ${expected}. For other destinations, select your delivery country to see rates and free shipping thresholds.`)
     assert.equal(structured, visible)
   }
 })

@@ -5,7 +5,7 @@ import { readShippingSettings } from '@/lib/read-shipping-settings'
 import FAQContent from './FAQContent'
 import { getFaqs } from './faq-data'
 
-export const revalidate = 3600
+export const dynamic = 'force-dynamic'
 
 export const metadata = pageMetadata({
   title: 'Silk Ribbon FAQ: Orders, Delivery & Care',
@@ -14,8 +14,8 @@ export const metadata = pageMetadata({
 })
 
 export default async function FAQPage() {
-  const { settings } = await readShippingSettings(supabaseServer)
-  const faqs = getFaqs(shippingDescription(shippingSettingsFromApi(settings)))
+  const { settings } = await readShippingSettings(supabaseServer, ['shipping_rate', 'free_shipping_threshold', 'free_shipping_enabled', 'store_markets_v1'])
+  const faqs = getFaqs(shippingDescription(shippingSettingsFromApi(settings)), settings.store_markets_v1 ? JSON.parse(settings.store_markets_v1).model.rules : {})
 
   // FAQPage 结构化数据。这一页有 13 组真实问答，却一直没有标记——
   // 带 FAQPage 的结果在 Google 里可以直接展开问答，在搜索页上占的面积比普通蓝链大得多。

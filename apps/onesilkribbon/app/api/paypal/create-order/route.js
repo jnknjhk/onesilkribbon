@@ -49,7 +49,7 @@ export async function POST(req) {
       recovering = false
     }
 
-    const { response, lineItems: orderLineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals })
+    const { response, lineItems: orderLineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals, country: form.country })
     if (response) return response
 
     const itemsTotal     = Number(totals.subtotal)

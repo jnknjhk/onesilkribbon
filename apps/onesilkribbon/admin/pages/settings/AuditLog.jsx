@@ -5,6 +5,7 @@ import { dateTime } from '../../lib/format'
 import { Card, DataTable, Pager, Badge, EmptyState, Notice, styles as s } from '../../ui'
 
 const ACTIONS = {
+  'markets.update': { label: '修改全球市场', tone: 'warning' },
   'profit.actual': { label: '修改订单实际费用', tone: 'info' },
   'stock.update': { label: '批量更新库存', tone: 'info' },
   'order.deliver': { label: '确认送达', tone: 'success' },

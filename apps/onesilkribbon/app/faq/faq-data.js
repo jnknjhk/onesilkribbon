@@ -5,15 +5,14 @@
 // 运费相关的答案依赖后台 settings，所以做成函数而不是常量。
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
 
-const DESTINATIONS = CHECKOUT_COUNTRIES.map(country => country.name).join(', ')
-
-export function getFaqs(shippingDesc) {
+export function getFaqs(shippingDesc, rules = {}) {
+const DESTINATIONS = CHECKOUT_COUNTRIES.filter(c => rules[c.code]?.mode !== 'closed').map(country => country.name).join(', ')
 return [
   {
     category: 'Orders & Delivery',
     items: [
       { q: 'How long will my order take to arrive?', a: 'We dispatch orders within 2 business days of payment being received. Orders are shipped by air from our workshop and typically arrive within 5–14 days of dispatch, depending on your destination and local customs clearance.' },
-      { q: 'Do you offer free shipping?', a: `Shipping is ${shippingDesc}.` },
+      { q: 'Do you offer free shipping?', a: `UK shipping is ${shippingDesc}. For other destinations, select your delivery country to see rates and free shipping thresholds.` },
       { q: 'Can I track my order?', a: 'Yes. Once your order is dispatched you will receive a confirmation email with tracking information. Tracking may take a little time to become active after dispatch.' },
       { q: 'Do you ship internationally?', a: `We ship to the destinations available at checkout: ${DESTINATIONS}. This is the complete list of destinations the storefront can currently accept, and we do not currently ship to other countries. International orders may be subject to customs duties, import taxes, or VAT, which are the responsibility of the customer unless otherwise stated at checkout.` },
     ],

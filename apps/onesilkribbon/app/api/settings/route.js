@@ -15,8 +15,10 @@ export const dynamic = 'force-dynamic'
 // 结果后台改了运费，购物车里显示的还是旧运费，而结账按新运费收钱。这里强制每次都查库。
 export const fetchCache = 'force-no-store'
 
-export async function GET() {
-  const { settings, error } = await readShippingSettings(supabaseAdmin)
+export async function GET(req) {
+  const country = req?.nextUrl?.searchParams.get('country') || 'GB'
+  const { settings, error, blocked } = await readShippingSettings(supabaseAdmin, undefined, country)
+  if (blocked) return NextResponse.json({ error: 'Delivery unavailable' }, { status: 422 })
   if (error) return errorResponse(error, { tag: 'settings-get' })
   return NextResponse.json(settings)
 }

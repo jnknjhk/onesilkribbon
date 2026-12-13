@@ -21,7 +21,7 @@ export default function Terms() {
 
       <h2>2. Ordering</h2>
       <p>All orders are subject to availability and acceptance. We reserve the right to refuse or cancel any order. Once you place an order, you will receive a confirmation email — this constitutes acceptance of your order.</p>
-      <p>Prices are displayed in GBP (£) and include UK VAT at 20% where applicable. We reserve the right to update prices at any time without prior notice.</p>
+      <p>Prices are set and charged in GBP (£). Other currencies are displayed as estimates. Prices include UK VAT at 20% where applicable. We reserve the right to update prices at any time without prior notice.</p>
 
       <h2>3. Payment</h2>
       <p>We accept payment via PayPal and major credit/debit cards via Stripe. All transactions are processed securely. We do not store any card details.</p>

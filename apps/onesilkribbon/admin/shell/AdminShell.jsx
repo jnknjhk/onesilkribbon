@@ -15,6 +15,7 @@ const NAV = [
   { href: '/admin/orders',    label: '订单',   icon: 'package', badge: 'toShip' },
   { href: '/admin/products',  label: '商品',   icon: 'tag' },
   { href: '/admin/profit',    label: '利润管理', icon: 'layers' },
+  { href: '/admin/markets',   label: '全球市场', icon: 'truck' },
   { href: '/admin/customers', label: '客户',   icon: 'users' },
   { href: '/admin/content',   label: '内容',   icon: 'file' },
   { href: '/admin/marketing', label: '营销',   icon: 'megaphone' },

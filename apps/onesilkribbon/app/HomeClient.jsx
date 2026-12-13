@@ -1,6 +1,7 @@
+import { MarketPrice } from '@/components/Market'
 import Link from 'next/link'
 import Image from 'next/image'
-import { formatGBP, FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
+import { FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
 import { NewsletterSection, WelcomeInvite } from '@/components/home/HomeInteractions'
 import { COLLECTIONS } from '@/lib/collections'
 import { formatJournalDate } from '@/lib/journal-text'
@@ -95,7 +96,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                             <span>{house.note}</span>
                           </>
                         )}
-                        {house.minPrice > 0 && <span>From {formatGBP(house.minPrice)}</span>}
+                        {house.minPrice > 0 && <span>From <MarketPrice amount={house.minPrice} /></span>}
                       </div>
                     </div>
                   </Link>
@@ -127,7 +128,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                     <h3>{product.name}</h3>
                     <p>
                       {COLLECTION_LABEL[product.collection] || 'Silk ribbon'}
-                      {product.minPrice > 0 ? ` · from ${formatGBP(product.minPrice)}` : ''}
+                      {product.minPrice > 0 ? <> · from <MarketPrice amount={product.minPrice} /></> : ''}
                     </p>
                     {product.hexes.length > 0 && (
                       <div className="osr-swatch-dots" aria-hidden="true">
@@ -163,7 +164,7 @@ export default function HomeClient({ doors = [], ribbonHouses = [], ribbonCabine
                   {studioTools.map(tool => (
                     <Link key={tool.slug} href={`/collections/${tool.collection}/${tool.slug}`}>
                       {tool.name}
-                      <span>{tool.minPrice > 0 ? `from ${formatGBP(tool.minPrice)}` : ''}</span>
+                      <span>{tool.minPrice > 0 ? <>from <MarketPrice amount={tool.minPrice} /></> : ''}</span>
                     </Link>
                   ))}
                 </div>

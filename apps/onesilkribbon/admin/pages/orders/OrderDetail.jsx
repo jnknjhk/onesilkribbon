@@ -2,6 +2,7 @@
 // 订单详情：有自己的网址（刷新不丢、能发给别人），顶部固定的操作栏只显示当前状态下该做的事。
 import { useCallback, useEffect, useState } from 'react'
 import EmailDeliveryStatus from '../EmailDeliveryStatus'
+import { estimateOrder } from '../../lib/profit'
 import { api } from '../../lib/api'
 import { money, dateTime } from '../../lib/format'
 import { ORDER_STATUS, ORDER_TABS, CAN } from '../../lib/status'
@@ -118,6 +119,9 @@ export default function OrderDetail({ number }) {
               <div className={s.totalGrand}><span>合计</span><span className={s.num}>{money(order.total_gbp)}</span></div>
             </div>
           </Card>
+
+          {!erased && ['paid', 'shipped', 'delivered'].includes(order.status) &&
+            <OrderProfit key={order.id} order={order} items={items} />}
 
           <Card title="进度">
             <Timeline order={order} events={events} emails={emails} />
@@ -375,4 +379,30 @@ function CancelModal({ order, onClose, onDone }) {
       </div>
     </Modal>
   )
+}
+
+function OrderProfit({ order, items }) {
+  const [result, setResult] = useState(null)
+  const [loading, setLoading] = useState(false)
+  async function calculate() {
+    setLoading(true)
+    try {
+      const { model } = await api('/api/admin/profit?view=model', { cache: 'no-store' })
+      setResult(estimateOrder(order, items, model))
+    } catch { setResult({ error: '试算失败，请重试' }) }
+    finally { setLoading(false) }
+  }
+  const display = (a, b, format) => a === b ? format(a) : format(a) + ' 至 ' + format(b)
+  return <Card title="预计订单利润" subtitle="按折后含运费总额和当前成本试算，未计税费、广告、退款和汇兑损益。">
+    {result?.error && <Notice tone="warning">{result.error}</Notice>}
+    {result?.low != null && <div className={s.stack}>
+      <div>商品成本 ¥{result.purchase.toFixed(2)} · {result.usa ? '美国物流' : '普通地区物流'}</div>
+      <div><Badge tone={result.low < 0 ? 'danger' : 'success'}>{display(result.low, result.high, v => '¥' + v.toFixed(2))}</Badge>
+        {'  利润率 ' + display(result.minMargin, result.maxMargin, v => v.toFixed(1) + '%')}</div>
+    </div>}
+    <div className={s.toolbar}>
+      <Button loading={loading} onClick={calculate}>{result ? '重新试算' : '查看利润'}</Button>
+      <ButtonLink href="/admin/profit">利润管理</ButtonLink>
+    </div>
+  </Card>
 }

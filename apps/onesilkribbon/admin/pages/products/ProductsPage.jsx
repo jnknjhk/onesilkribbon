@@ -22,6 +22,7 @@ export default function ProductsPage() {
   const filter = get('filter')
   const isFabricList = view === 'list' && collection === FABRIC_COLLECTION
 
+  const profitFilters = new URLSearchParams({ q, collection: view === 'stock' ? '' : collection })
   const params = new URLSearchParams({ view, page: String(page) })
   if (q) params.set('q', q)
   if (view === 'stock') {
@@ -42,7 +43,10 @@ export default function ProductsPage() {
   return (
     <div>
       <PageHeader title="商品" subtitle={`共 ${data?.total ?? '…'} ${view === 'stock' ? '个 SKU' : '个商品'}`}
-        actions={<ButtonLink href="/admin/products/new" variant="primary" icon="plus">新建商品</ButtonLink>} />
+        actions={<>
+          <ButtonLink href={'/admin/profit?' + profitFilters}>利润管理</ButtonLink>
+          <ButtonLink href="/admin/products/new" variant="primary" icon="plus">新建商品</ButtonLink>
+        </>} />
       <Tabs value={view} onChange={v => set({ view: v, page: 1, filter: '' })}
         tabs={[{ key: 'list', label: '商品列表' }, { key: 'stock', label: '库存' }]} />
       {error && (

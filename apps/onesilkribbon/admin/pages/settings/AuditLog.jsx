@@ -15,6 +15,7 @@ const ACTIONS = {
   'order.refund':            { label: '退款',     tone: 'danger' },
   'order.resend_shipping_email': { label: '重发发货通知', tone: 'info' },
   'order.ship':              { label: '发货',     tone: 'info' },
+  'profit.update':           { label: '更新成本与利润参数', tone: 'warning' },
   'settings.update':         { label: '修改设置', tone: 'warning' },
   'maintenance.close_orders':{ label: '关闭未付款订单', tone: 'warning' },
   'maintenance.delete_sessions': { label: '清理临时数据', tone: 'danger' },

@@ -1,5 +1,5 @@
 'use client'
-// 后台外框：左侧 7 个入口（按你每天做的事分，而不是按数据库表分）、顶栏、手机端抽屉菜单、轻提示。
+// 后台外框：左侧入口（按你每天做的事分，而不是按数据库表分）、顶栏、手机端抽屉菜单、轻提示。
 import { Suspense, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -14,6 +14,7 @@ const NAV = [
   { href: '/admin',           label: '工作台', icon: 'home', exact: true },
   { href: '/admin/orders',    label: '订单',   icon: 'package', badge: 'toShip' },
   { href: '/admin/products',  label: '商品',   icon: 'tag' },
+  { href: '/admin/profit',    label: '利润管理', icon: 'layers' },
   { href: '/admin/customers', label: '客户',   icon: 'users' },
   { href: '/admin/content',   label: '内容',   icon: 'file' },
   { href: '/admin/marketing', label: '营销',   icon: 'megaphone' },

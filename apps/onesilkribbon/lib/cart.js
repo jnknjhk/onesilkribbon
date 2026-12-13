@@ -13,7 +13,6 @@ export const useCart = create(
       items: [],
       isOpen: false,
 
-      openCart:   () => set({ isOpen: true }),
       closeCart:  () => set({ isOpen: false }),
       toggleCart: () => set(s => ({ isOpen: !s.isOpen })),
 

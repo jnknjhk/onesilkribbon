@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import PolicyPage from '@/components/PolicyPage'
 import { pageMetadata } from '@/lib/page-metadata'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
@@ -34,7 +35,7 @@ export default function Terms() {
       <p>You may notify us that you wish to cancel or return standard products, including fixed catalogue ribbon options, within {STANDARD_RETURN_DAYS} calendar days after delivery. You then have a further {STANDARD_RETURN_DAYS} days to send them back. Please contact us for return instructions; prior approval is not a condition of exercising your statutory cancellation rights.</p>
       <p>Goods made to your individual specifications or clearly personalised for you may be excluded from change-of-mind returns. Choosing from standard catalogue colours, widths or lengths does not by itself make an item bespoke. These exclusions and the standard return period do not limit your statutory rights regarding faulty, damaged or incorrectly supplied goods.</p>
       <p>To initiate a return, email <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a> with your order number. Return postage is at your expense unless the item is faulty or the return is due to an error on our part.</p>
-      <p>For statutory cancellations, refunds are issued within {STANDARD_RETURN_DAYS} days after we receive the returned goods or evidence of return, whichever is earlier. Standard outbound delivery is refunded when a whole standard order is cancelled under statutory cancellation rights. See our <a href="/shipping-returns">Shipping &amp; Returns</a> page for the full conditions, including reasonable inspection, bespoke exclusions and damaged-item support.</p>
+      <p>For statutory cancellations, refunds are issued within {STANDARD_RETURN_DAYS} days after we receive the returned goods or evidence of return, whichever is earlier. Standard outbound delivery is refunded when a whole standard order is cancelled under statutory cancellation rights. See our <Link href="/shipping-returns">Shipping &amp; Returns</Link> page for the full conditions, including reasonable inspection, bespoke exclusions and damaged-item support.</p>
 
       <h2>6. Product Descriptions</h2>
       <p>We make every effort to ensure product descriptions, colours and images are accurate. However, due to the handcrafted and naturally dyed nature of our products, slight variations in colour and texture are inherent and not considered defects.</p>

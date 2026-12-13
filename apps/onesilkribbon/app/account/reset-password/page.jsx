@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createSupabaseBrowserClient } from '@osr/core/lib/supabase-browser'
@@ -82,7 +83,7 @@ export default function ResetPasswordPage() {
           ) : !ready ? (
             <p role={error ? 'alert' : 'status'} style={{ fontSize: 13, color: C.taupe, textAlign: 'center', lineHeight: 1.7 }}>
               {error || 'Verifying your reset link…'}
-              {error && <><br /><a href="/login" style={{ color: C.gold }}>Request a new reset link</a></>}
+              {error && <><br /><Link href="/login" style={{ color: C.gold }}>Request a new reset link</Link></>}
             </p>
           ) : (
             <>

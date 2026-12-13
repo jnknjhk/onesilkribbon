@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import PolicyPage from '@/components/PolicyPage'
 import { pageMetadata } from '@/lib/page-metadata'
 
@@ -67,7 +68,7 @@ export default function PrivacyPolicy() {
       <p>To exercise any of these rights, email <a href="mailto:hello@onesilkribbon.com">hello@onesilkribbon.com</a>. You also have the right to lodge a complaint with the <a href="https://ico.org.uk" target="_blank" rel="noopener">ICO (Information Commissioner&rsquo;s Office)</a>.</p>
 
       <h2>8. Cookies</h2>
-      <p>We use cookies to keep your basket, remember preferences, and analyse site usage. See our <a href="/cookies">Cookie Policy</a> for full details.</p>
+      <p>We use cookies to keep your basket, remember preferences, and analyse site usage. See our <Link href="/cookies">Cookie Policy</Link> for full details.</p>
 
       <h2>9. Changes to This Policy</h2>
       <p>We may update this policy from time to time. The &ldquo;last updated&rdquo; date at the top of this page will reflect any changes. Continued use of our site after changes constitutes acceptance.</p>

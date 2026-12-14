@@ -4,9 +4,9 @@
 import { useState } from 'react'
 import { Modal, Button, Field, Select, Input, Segmented, Notice, styles as s } from '../../ui'
 
-export default function BatchSkuModal({ open, onClose, skus, attrNames, onApply, fabricMode }) {
+export default function BatchSkuModal({ open, onClose, skus, attrNames, onApply, fabricMode, initialField = 'price_gbp' }) {
   const [filter, setFilter] = useState({})   // attrName -> value（'' = 不限）
-  const [field, setField] = useState('price_gbp')
+  const [field, setField] = useState(initialField)
   const [mode, setMode] = useState('set')    // 'set' | 'add' | 'multiply'
   const [value, setValue] = useState('')
 
@@ -82,7 +82,7 @@ export default function BatchSkuModal({ open, onClose, skus, attrNames, onApply,
           <Segmented value={mode} onChange={setMode} options={[{ value: 'set', label: '设为' }, { value: 'add', label: '增加 / 减少' }, { value: 'multiply', label: '乘以' }]} />
         </Field>
         <Field label="数值">
-          <Input type="number" step={field === 'price_gbp' ? '0.01' : '1'} value={value} onChange={e => setValue(e.target.value)} placeholder={placeholder} />
+          <Input type="number" step={field === 'price_gbp' ? '0.01' : fabricMode ? '0.1' : '1'} value={value} onChange={e => setValue(e.target.value)} placeholder={placeholder} />
         </Field>
 
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>

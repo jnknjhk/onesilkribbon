@@ -26,11 +26,16 @@ export function buildCombos(attrConfig) {
   }, [])
 }
 
+// PostgreSQL JSONB may return attribute keys in a different order than the editor.
+export function attributeKey(attrs) {
+  return JSON.stringify(Object.keys(attrs || {}).sort().map(key => [key,attrs[key]]))
+}
+
 // 按选项生成 SKU：已有组合保留，新组合追加，不在新组合里的旧 SKU 记为待删除。
 export function buildSkuRows(skus, combos) {
   const existing = {}
-  skus.forEach(k => { existing[JSON.stringify(k.attributes || {})] = k })
-  const next = combos.map(attrs => existing[JSON.stringify(attrs)] || {
+  skus.forEach(k => { existing[attributeKey(k.attributes)] = k })
+  const next = combos.map(attrs => existing[attributeKey(attrs)] || {
     _temp_id: Date.now() + Math.random(),
     attributes: attrs,
     colour_hex: '#D4C5B0',
@@ -38,9 +43,9 @@ export function buildSkuRows(skus, combos) {
     stock_qty: 0,
     is_active: true,
   })
-  const keys = new Set(combos.map(c => JSON.stringify(c)))
+  const keys = new Set(combos.map(c => attributeKey(c)))
   const removedIds = skus
-    .filter(k => k.id && !keys.has(JSON.stringify(k.attributes || {})))
+    .filter(k => k.id && !keys.has(attributeKey(k.attributes)))
     .map(k => k.id)
   return { next, removedIds }
 }

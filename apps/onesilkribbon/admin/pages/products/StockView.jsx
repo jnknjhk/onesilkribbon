@@ -124,7 +124,7 @@ export default function StockView({ data, setData, loading, reload, get, set, on
             } },
             { key: 'price', header: '价格', render: k => <span className={s.num}>{money(k.price_gbp)}</span> },
             { key: 'cost', header: '成本（元）', render: k => <ButtonLink size="sm" variant="ghost"
-              href={'/admin/products?view=cost&q=' + encodeURIComponent(k.sku_code)}>
+              href={'/admin/profit?q=' + encodeURIComponent(k.sku_code)}>
               {costError ? '重试' : !profit ? '…' : profit.model.costs[k.id] ?? (k.is_active && k.products?.is_active ? '待补' : '已停用')}</ButtonLink> },
             { key: 'state', header: '状态', render: k => {
               const qty = k.stock_qty || 0

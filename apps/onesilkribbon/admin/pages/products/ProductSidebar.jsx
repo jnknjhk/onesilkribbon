@@ -1,12 +1,12 @@
 'use client'
 import { Card, Field, Input, Select, Segmented, Checkbox, Button, Notice, styles as s } from '../../ui'
 
-export default function ProductSidebar({ form, setForm, onCollectionChange, cfg, isNew, product, slugChanged, onDelete }) {
+export default function ProductSidebar({ more, form, setForm, onCollectionChange, cfg, isNew, product, slugChanged, onDelete }) {
   const setF = patch => setForm(p => ({ ...p, ...patch }))
 
   return (
     <div className={s.stack}>
-      <Card title="状态">
+      {!more ? <><Card title="状态">
         <div className={s.stack}>
           <Segmented value={form.active} onChange={v => setF({ active: v })}
             options={[{ value: true, label: '上架' }, { value: false, label: '下架' }]} />
@@ -28,7 +28,7 @@ export default function ProductSidebar({ form, setForm, onCollectionChange, cfg,
         </div>
       </Card>
 
-      <Card title="网址">
+      </> : <><Card title="网址">
         <Field label="商品网址" required hint={isNew ? '根据商品名称自动生成，一般不用改' : undefined}>
           <Input value={form.slug} onChange={e => setF({ slug: e.target.value })} className={s.mono} />
         </Field>
@@ -41,7 +41,7 @@ export default function ProductSidebar({ form, setForm, onCollectionChange, cfg,
           <p className={s.muted} style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.6 }}>有订单记录的商品不会真的删除，会改为下架，订单历史保留。</p>
           <Button variant="dangerGhost" icon="trash" onClick={onDelete}>删除这个商品</Button>
         </Card>
-      )}
+      )}</>}
     </div>
   )
 }

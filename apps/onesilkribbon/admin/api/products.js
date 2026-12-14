@@ -33,7 +33,7 @@ function summarizeProduct(product, skus, threshold) {
   return {
     ...product,
     sku_count: list.length,
-    stock_total: active.reduce((n, k) => n + (k.stock_qty || 0), 0),
+    stock_total: Math.round(active.reduce((n, k) => n + Number(k.stock_qty || 0), 0) * 10) / 10,
     out_count: active.filter(k => (k.stock_qty || 0) <= 0).length,
     low_count: active.filter(k => (k.stock_qty || 0) > 0 && (k.stock_qty || 0) <= threshold).length,
     min_price: prices.length ? Math.min(...prices) : null,
@@ -41,11 +41,30 @@ function summarizeProduct(product, skus, threshold) {
   }
 }
 
+// Read a complete, stable-ordered set even when the API caps rows per response.
+async function productSkus(makeQuery) {
+  const rows = []
+  let expected
+  while (rows.length < 100000) {
+    const {data, count, error} = await makeQuery().order('id').range(rows.length, rows.length + 999)
+    if (error) return {error}
+    expected ??= count
+    if (!Array.isArray(data) || count == null || expected !== count) break
+    rows.push(...data)
+    if (rows.length === count) return {data:rows}
+    if (!data.length || rows.length > count) break
+  }
+  return {error:new Error('Incomplete SKU read')}
+}
+
 async function productList(searchParams, threshold, includeInternalNames) {
   const { page, pageSize, from, to } = pageRange(searchParams)
   const q = cleanSearch(searchParams.get('q'))
   const collection = searchParams.get('collection') || ''
   const status = searchParams.get('status') || ''
+  const sort = searchParams.get('sort')
+  const extras = (q ? ', sku_match:product_skus()' : '') +
+    (status === 'out' ? ', empty_sku:product_skus!inner()' : '')
 
   const fields = 'id, name, slug, collection, images, is_active, is_featured, created_at'
   const internalFields = q
@@ -53,9 +72,11 @@ async function productList(searchParams, threshold, includeInternalNames) {
     : ', internal:product_internal_names(internal_name)'
   function filteredProducts(selectedFields, options) {
     let query = supabase.from('products')
-      .select(selectedFields + (includeInternalNames ? internalFields : ''), options)
+      .select(selectedFields + extras + (includeInternalNames ? internalFields : ''), options)
     if (q) {
       const filters = [`name.ilike.%${q}%`, `slug.ilike.%${q}%`]
+      query = query.ilike('sku_match.sku_code', `%${q}%`)
+      filters.push('sku_match.not.is.null')
       if (includeInternalNames) {
         query = query.ilike('alias_match.internal_name', `%${q}%`)
         filters.push('alias_match.not.is.null')
@@ -65,7 +86,10 @@ async function productList(searchParams, threshold, includeInternalNames) {
     if (collection) query = query.eq('collection', collection)
     if (status === 'active') query = query.eq('is_active', true)
     if (status === 'inactive') query = query.eq('is_active', false)
-    return query.order('created_at', { ascending: false }).order('id', { ascending: false })
+    if (status === 'out') query = query.eq('is_active', true).eq('empty_sku.is_active', true).lte('empty_sku.stock_qty', 0)
+    if (sort === 'name') return query.order('name').order('id')
+    if (sort === 'position') return query.order('sort_order').order('id')
+    return query.order('created_at', { ascending: sort === 'old' }).order('id', { ascending: false })
   }
 
   let catalog
@@ -99,8 +123,8 @@ async function productList(searchParams, threshold, includeInternalNames) {
   const ids = (data || []).map(p => p.id)
   let skus = []
   if (ids.length) {
-    const res = await supabase.from('product_skus')
-      .select('product_id, stock_qty, price_gbp, is_active').in('product_id', ids)
+    const res = await productSkus(() => supabase.from('product_skus')
+      .select('product_id, stock_qty, price_gbp, is_active', {count:'exact'}).in('product_id', ids))
     if (res.error) return errorResponse(res.error, { tag: 'admin-products-list-skus' })
     skus = res.data || []
   }
@@ -186,7 +210,7 @@ export async function GET(req) {
     if (id) {
       const [{ data: product, error }, { data: skus, error: skuError }, includeInternalNames] = await Promise.all([
         supabase.from('products').select('*').eq('id', id).maybeSingle(),
-        supabase.from('product_skus').select('*').eq('product_id', id).order('created_at').order('id'),
+        productSkus(() => supabase.from('product_skus').select('*',{count:'exact'}).eq('product_id', id).order('created_at')),
         canAccessInternalProductNames(supabase, admin),
       ])
       if (error || skuError) return errorResponse(error || skuError, { tag: 'admin-products-get-one' })
@@ -200,6 +224,17 @@ export async function GET(req) {
       return Response.json({ product, skus: skus || [] })
     }
 
+    if (searchParams.get('view') === 'counts') {
+      const count = (columns = 'id') => supabase.from('products').select(columns, {count:'exact',head:true})
+      const results = await Promise.all([
+        count(), count().eq('is_active', true), count().eq('is_active', false),
+        count('id, empty_sku:product_skus!inner(id)').eq('is_active',true).eq('empty_sku.is_active',true).lte('empty_sku.stock_qty',0),
+      ])
+      const failure = results.find(r => r.error)
+      if (failure) return errorResponse(failure.error, {tag:'admin-product-counts'})
+      const [all,active,inactive,out] = results.map(r => r.count)
+      return Response.json({all,active,inactive,out})
+    }
     if (searchParams.get('view') === 'stock') {
       return await stockList(searchParams, await lowStockThreshold())
     }

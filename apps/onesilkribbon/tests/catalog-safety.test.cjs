@@ -11,6 +11,7 @@ function harness(respond) {
   const calls = []
   const context = vm.createContext({
     Response, URL, Set, Date, Math,
+    canAccessInternalProductNames: async () => false,
     verifyAdmin: async () => ({ email: 'admin@example.com' }),
     errorResponse: () => Response.json({ error: 'Operation failed safely' }, { status: 500 }),
     parseStockQuantity,
@@ -22,6 +23,7 @@ function harness(respond) {
         eq(key, value) { call.filters.push([key, value]); return query },
         in(key, value) { call.filters.push([key, value]); return query },
         is(key, value) { call.filters.push([key, value]); return query },
+        range(from,to) { call.range = [from,to]; return query },
         order() { return query },
         maybeSingle() { return query }, single() { return query },
         then(resolve, reject) { return Promise.resolve(respond(call)).then(resolve, reject) },
@@ -36,4 +38,19 @@ function harness(respond) {
 test('a failed SKU read cannot appear as an empty editable product', async () => {
   const { context } = harness(call => call.table === 'products' ? { data: { id: 'p' } } : { data: null, error: true })
   assert.equal((await context.GET(new Request('https://example.com/api/admin/products?id=p'))).status, 500)
+})
+
+test('editing retrieves every SKU even with a smaller server-side page limit', async () => {
+  const {context} = harness(call => call.table === 'products' ? {data:{id:'p'}} :
+    {data:[{id:'sku-' + call.range[0]}],count:3})
+  const response = await context.GET(new Request('https://example.com/api/admin/products?id=p'))
+  assert.equal(response.status,200)
+  assert.deepEqual((await response.json()).skus.map(row => row.id),['sku-0','sku-1','sku-2'])
+})
+
+test('changing SKU counts while paging block edits instead of returning partial rows', async () => {
+  const {context} = harness(call => call.table === 'products' ? {data:{id:'p'}} :
+    {data:[{id:'sku-' + call.range[0]}],count:call.range[0] ? 2 : 3})
+  const response = await context.GET(new Request('https://example.com/api/admin/products?id=p'))
+  assert.equal(response.status,500)
 })

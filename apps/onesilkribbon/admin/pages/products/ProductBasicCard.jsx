@@ -4,7 +4,7 @@ import { api } from '../../lib/api'
 import { slugify } from '../../lib/format'
 import { Button, ButtonLink, Card, Field, Input, Notice, Textarea, useToast, styles as s } from '../../ui'
 
-function InternalNameField({ productId, initialName }) {
+function InternalNameField({ productId, initialName, onDirty, onSaved }) {
   const toast = useToast()
   const [value, setValue] = useState(initialName)
   const [saved, setSaved] = useState(initialName)
@@ -18,6 +18,8 @@ function InternalNameField({ productId, initialName }) {
       const result = await api('/api/admin/products', { method: 'PATCH', body: { id: productId, internal_name: value.trim() } })
       setValue(result.internal_name)
       setSaved(result.internal_name)
+      onDirty(false)
+      onSaved?.()
       toast.success('内部中文名已保存')
     } catch (err) {
       setError(err.message)
@@ -30,7 +32,10 @@ function InternalNameField({ productId, initialName }) {
     <Field label="内部中文名" hint="仅你的后台账号可见，用于搜索和打包核对。">
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <Input value={value} aria-label="内部中文名" maxLength={100} disabled={saving}
-          onChange={event => setValue(event.target.value)} style={{ flex: '1 1 180px' }} />
+          onChange={event => {
+            setValue(event.target.value)
+            onDirty(event.target.value.trim() !== saved)
+          }} style={{ flex: '1 1 180px' }} />
         <Button size="sm" loading={saving} disabled={value.trim() === saved} onClick={save}>保存中文名</Button>
       </div>
       {error && <Notice tone="danger">{error}</Notice>}
@@ -38,7 +43,7 @@ function InternalNameField({ productId, initialName }) {
   )
 }
 
-export default function ProductBasicCard({ form, isNew, setForm, product }) {
+export default function ProductBasicCard({ form, isNew, setForm, product, onAliasDirty, onAliasSaved }) {
   const setF = patch => setForm(p => ({ ...p, ...patch }))
 
   return (
@@ -52,7 +57,7 @@ export default function ProductBasicCard({ form, isNew, setForm, product }) {
               setForm(p => ({ ...p, name, slug: isNew ? slugify(name) : p.slug }))
             }} />
         </Field>
-        {typeof product?.internal_name === 'string' && <InternalNameField productId={product.id} initialName={product.internal_name} />}
+        {typeof product?.internal_name === 'string' && <InternalNameField onDirty={onAliasDirty} onSaved={onAliasSaved} productId={product.id} initialName={product.internal_name} />}
         <Field label="商品描述" hint="显示在商品详情页，写材质、特点、用途">
           <Textarea rows={6} value={form.description} onChange={e => setF({ description: e.target.value })} />
         </Field>

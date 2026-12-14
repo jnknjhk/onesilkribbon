@@ -8,15 +8,18 @@ import { api } from '../../lib/api'
 import { FABRIC_MOVE_LIMIT, UNCLASSIFIED_CATEGORY } from '../../lib/fabric-categories'
 import { money } from '../../lib/format'
 import { duplicateProduct } from './product-duplicate'
-import FabricCategoryManager from './FabricCategoryManager'
+import { useListRequest } from '../../lib/use-list-request'
+import QuickProduct from './QuickProduct'
+import p from './products.module.css'
 import FabricCategoryMove from './FabricCategoryMove'
 import {
-  Card, SearchInput, Select, DataTable, Pager, Badge, Button, ButtonLink, Checkbox, ConfirmDialog,
+  Card, Modal, SearchInput, Select, DataTable, Pager, Badge, Button, ButtonLink, Checkbox, ConfirmDialog,
   EmptyState, Icon, Notice, useToast, styles as s,
 } from '../../ui'
 import styles from './fabric-categories.module.css'
 
 export default function ProductList({ data, loading, reload, get, set }) {
+  const {data:counts,reload:reloadCounts} = useListRequest('/api/admin/products?view=counts',{keepDataOnReload:true})
   const cfg = useAdminConfig()
   const router = useRouter()
   const toast = useToast()
@@ -32,10 +35,14 @@ export default function ProductList({ data, loading, reload, get, set }) {
   const [search, setSearch] = useState(get('q'))
   const [confirm, setConfirm] = useState(null) // { type: 'delete'|'duplicate', product }
   const [busy, setBusy] = useState(false)
-  const [manageCategories, setManageCategories] = useState(false)
+  const [quick, setQuick] = useState(null)
+  const [menu, setMenu] = useState(null)
+  const [zoom, show] = useState('')
   const [moveProducts, setMoveProducts] = useState(false)
   const [selection, setSelection] = useState(null)
 
+  const queryText = get('q')
+  useEffect(() => { setSearch(queryText) }, [queryText])
   useEffect(() => {
     const t = setTimeout(() => { if (search !== get('q')) set({ q: search, page: 1 }) }, 250)
     return () => clearTimeout(t)
@@ -60,11 +67,6 @@ export default function ProductList({ data, loading, reload, get, set }) {
     setSelection({ scope, ids: [...next] })
   }
 
-  function categoriesSaved(removed) {
-    if (removed && removed === fabricCategory) set({ fabricCategory: '', fabricType: '', page: 1 })
-    reload()
-  }
-
   async function runConfirm() {
     const { type, product } = confirm
     setBusy(true)
@@ -78,141 +80,129 @@ export default function ProductList({ data, loading, reload, get, set }) {
         router.push(`/admin/products/${id}`)
       }
       setConfirm(null)
+      reloadCounts()
       reload()
     } catch (e) { toast.error(e.message) }
     setBusy(false)
   }
 
+  function open(product, start = 'basic') { setQuick({id:product.id,start}) }
+  function thumb(product) {
+    const url = product.images?.[0]
+    return url ? <button className={p.zoom} aria-label={'放大 ' + product.name} onClick={() => show(url)}>
+      <img loading="lazy" src={displayImageUrl(url, grid ? 480 : 160)} alt=""/>
+    </button> : <span className={p.blank}><Icon name="image"/></span>
+  }
+  function name(product) {
+    return <button className={p.name} onClick={() => open(product)}>
+      <strong>{product.internal_name || product.name} {product.is_featured && <Icon name="star" size={14}/>}</strong>
+      {product.internal_name && <small>{product.name}</small>}
+      <small>{collectionLabel(cfg,product.collection)} · {product.sku_count} 个规格</small>
+      {product.fabric && <small>{[product.fabric.category,product.fabric.type,product.fabric.momme && product.fabric.momme + ' 姆米',product.fabric.manual && '手动'].filter(Boolean).join(' · ')}</small>}
+    </button>
+  }
+  function price(product) {
+    return <button className={p.edit} onClick={() => open(product,'price')}>
+      {product.min_price == null ? '未定价' : money(product.min_price) + (product.min_price === product.max_price ? '' : ' – ' + money(product.max_price))}
+      {product.collection === FABRIC_COLLECTION && ' /米'}
+    </button>
+  }
+  function stock(product) {
+    return <button className={p.edit} onClick={() => open(product,'stock')}>
+      {product.stock_total}{product.collection === FABRIC_COLLECTION ? ' 米' : ' 件'}
+      {product.out_count > 0 && <span className={s.textDanger}> · {product.out_count} 售罄</span>}
+      {product.low_count > 0 && <span> · {product.low_count} 偏低</span>}
+    </button>
+  }
+  function state(product) {
+    const active = product.is_active !== false
+    return <button className={p.edit} aria-label={'调整上架状态 ' + product.name} onClick={() => open(product,'status')}>
+      <Badge tone={active ? 'success' : 'neutral'}>{active ? '上架中' : '已下架'}</Badge>
+    </button>
+  }
+  const more = product => <button className={p.more} aria-label={'更多操作 ' + product.name} onClick={() => setMenu(product)}>•••</button>
+  const check = product => catalog && <Checkbox checked={selected.has(product.id)} onChange={v => selectProducts([product.id],v)}>
+    <span className={styles.visuallyHidden}>选择 {product.internal_name || product.name}</span>
+  </Checkbox>
+
   return (
     <>
-      <div className={s.toolbar}>
-        <SearchInput value={search} onChange={setSearch} placeholder="搜索商品名称或网址" style={{ flex: 1, minWidth: 220 }} />
-        <Select aria-label="商品系列" value={collection}
-          onChange={e => set({ collection: e.target.value, fabricCategory: '', fabricType: '', page: 1 })} style={{ width: 210 }}>
+      <div className={s.toolbar + ' ' + p.controls}>
+        <SearchInput value={search} onChange={setSearch} placeholder="名称、网址或 SKU" style={{ flex: '1 1 245px', minWidth: 0 }} />
+        <Select aria-label="商品系列" value={collection} style={{flex:'1 1 150px',maxWidth:240}}
+          onChange={e => set({ collection: e.target.value, fabricCategory: '', fabricType: '', page: 1 })}>
           <option value="">全部系列</option>
           {cfg.collections.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
         </Select>
-        <Select aria-label="商品状态" value={status} onChange={e => set({ status: e.target.value, page: 1 })} style={{ width: 130 }}>
-          <option value="">全部状态</option>
-          <option value="active">上架中</option>
-          <option value="inactive">已下架</option>
+        <Select aria-label="商品排序" value={get('sort')} style={{width:130}} onChange={e => set({sort:e.target.value,page:1})}>
+          <option value="">最新添加</option><option value="old">最早添加</option>
+          <option value="name">名称排序</option><option value="position">店铺顺序</option>
         </Select>
-        <Button icon={grid ? 'list' : 'grid'} onClick={() => set({layout:grid ? '' : 'grid'})}>{grid ? '列表视图' : '图片视图'}</Button>
+        <Button className={p.switchView} icon={grid ? 'list' : 'grid'} onClick={() => set({layout:grid ? '' : 'grid'})}>{grid ? '列表' : '图片'}</Button>
+        {(hasFilters || get('sort')) && <Button variant="ghost" onClick={() => {
+          setSearch('')
+          set({q:'',sort:'',collection:'',status:'',fabricCategory:'',fabricType:'',page:1})
+        }}>重置</Button>}
       </div>
-      {isFabric && data?.fabricCatalog === null && (
-        <Notice tone="warning" style={{ marginBottom: 14 }}>面料类目尚未启用。</Notice>
-      )}
-      {catalog && (
-        <Card title="面料分类" style={{ marginBottom: 14 }}
-          actions={<Button size="sm" onClick={() => setManageCategories(true)}>面料类目管理</Button>}>
-          <div className={s.stack}>
-            <div className={styles.categoryOptions} role="group" aria-label="面料大类">
-              {[
-                { id: '', name: '全部分类', count: catalog.total },
-                ...catalog.categories,
-                { id: UNCLASSIFIED_CATEGORY, name: '待分类', count: catalog.unclassified },
-              ].map(category => (
-                <Button key={category.id} size="sm" variant={fabricCategory === category.id ? 'primary' : 'secondary'}
-                  aria-pressed={fabricCategory === category.id}
-                  onClick={() => {
-                    if (fabricCategory !== category.id) set({ fabricCategory: category.id, fabricType: '', page: 1 })
-                  }}>
-                  {category.name} · {category.count}
-                </Button>
-              ))}
-            </div>
-            <div className={styles.actions}>
-              <Select aria-label="具体布种" value={fabricType} disabled={loading}
-                onChange={e => set({ fabricType: e.target.value, page: 1 })} style={{ width: 220 }}>
-                <option value="">全部布种</option>
-                {catalog.types.map(type => <option key={type.id} value={type.id}>{type.label} · {type.count}</option>)}
-              </Select>
-              <Button size="sm" disabled={loading || !products.length}
-                onClick={() => selectProducts(products.map(product => product.id), !allOnPage)}>
-                {allOnPage && !loading ? '取消选中本页' : '选中本页'}
-              </Button>
-              {selected.size > 0 && <>
-                <Button size="sm" disabled={loading} onClick={() => setMoveProducts(true)}>
-                  调整类目（已选 {selected.size} 款）
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setSelection(null)}>清空选择</Button>
-              </>}
-            </div>
-          </div>
-        </Card>
-      )}
-      <Card padded={false}>
-        {grid && products.length > 0 && !loading ? <div className={s.tiles}>
-          {products.map(p => <article className={s.productTile} key={p.id}>
-            <button onClick={() => router.push('/admin/products/' + p.id)}>
-              {p.images?.[0] ? <img src={displayImageUrl(p.images[0], 480)} loading="lazy" alt=""/> : <span><Icon name="image"/></span>}
-              <strong>{p.internal_name || p.name}</strong>
-              {p.internal_name && <small>{p.name}</small>}
-            </button>
-            <div>{p.min_price == null ? '未定价' : money(p.min_price) + (p.min_price !== p.max_price ? ' 起' : '')}　<Badge tone={p.is_active === false ? 'neutral' : 'success'}>{p.is_active === false ? '已下架' : '上架中'}</Badge></div>
-            <div>库存 {p.stock_total} · {p.sku_count} 个规格</div>
-            {!!(p.out_count || p.low_count) && <div className={s.textDanger}>售罄 {p.out_count} · 偏低 {p.low_count}</div>}
-            {catalog && <Checkbox checked={selected.has(p.id)} onChange={v => selectProducts([p.id],v)}>选择此款</Checkbox>}
-            <footer>
-              <ButtonLink size="sm" href={'/admin/products/' + p.id}>编辑</ButtonLink>
-              <ButtonLink size="sm" href={'/admin/products?view=stock&q=' + encodeURIComponent(p.slug || p.name)}>库存</ButtonLink>
-              {p.is_active !== false && p.slug && <a href={cfg.siteUrl + '/collections/' + p.collection + '/' + p.slug} target="_blank" rel="noreferrer">预览</a>}
-            </footer>
+      <div className={p.filters}>
+        {[['','全部商品'],['active','上架中'],['inactive','已下架'],['out','有缺货']].map(([value,label]) =>
+          <button key={value} aria-pressed={status === value} onClick={() => set({status:value,page:1})}>{label}{!q && !collection && counts?.[value || 'all'] != null && <span className={p.number}>{counts[value || 'all']}</span>}</button>)}
+      </div>
+      {isFabric && data?.fabricCatalog === null && <Notice>面料类目尚未启用。</Notice>}
+      {catalog && <div className={s.toolbar}>
+        <Select aria-label="面料大类" value={fabricCategory} style={{width:175}}
+          onChange={e => set({fabricCategory:e.target.value,fabricType:'',page:1})}>
+          <option value="">全部分类 · {catalog.total}</option>
+          {catalog.categories.map(c => <option key={c.id} value={c.id}>{c.name} · {c.count}</option>)}
+          <option value={UNCLASSIFIED_CATEGORY}>待分类 · {catalog.unclassified}</option>
+        </Select>
+        <Select aria-label="具体布种" value={fabricType} style={{width:165}} onChange={e => set({fabricType:e.target.value,page:1})}>
+          <option value="">全部布种</option>
+          {catalog.types.map(t => <option key={t.id} value={t.id}>{t.label} · {t.count}</option>)}
+        </Select>
+        <Button disabled={loading || !products.length} onClick={() => selectProducts(products.map(item => item.id),!allOnPage)}>
+          {allOnPage ? '取消选中本页' : '选中本页'}
+        </Button>
+        {!!selected.size && <>
+          <Button variant="primary" disabled={loading} onClick={() => setMoveProducts(true)}>调整类目（{selected.size}）</Button>
+          <Button onClick={() => setSelection(null)}>清空选择</Button>
+        </>}
+      </div>}
+      <Card padded={false} className={p.catalog}>
+        {grid && products.length > 0 ? <div className={p.cards}>
+          {products.map(item => <article className={p.tile} key={item.id}>
+            {thumb(item)}
+            <div className={p.row}>{check(item)}{name(item)}{more(item)}</div>
+            <div>{price(item)}</div>
+            <div className={p.row}>{stock(item)}{state(item)}</div>
           </article>)}
-        </div> : <DataTable
-          loading={loading && (!data || isFabric)}
-          rows={products}
-          onRowClick={p => router.push(`/admin/products/${p.id}`)}
+        </div> : <DataTable loading={loading && !data} rows={products} onRowClick={item => open(item)}
           empty={<EmptyState icon="tag" title={hasFilters ? '没有符合条件的商品' : '还没有商品'}
             action={!hasFilters && <ButtonLink href="/admin/products/new" variant="primary" icon="plus">新建第一个商品</ButtonLink>} />}
           columns={[
-            { key: 'name', header: '商品', primary: true, render: p => (
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
-                {catalog && <Checkbox checked={selected.has(p.id)} onChange={checked => selectProducts([p.id], checked)}>
-                  <span className={styles.visuallyHidden}>选择 {p.internal_name || p.name}</span>
-                </Checkbox>}
-                {p.images?.[0] ? <img src={displayImageUrl(p.images[0], 160)} alt="" className={s.thumb} /> : <span className={s.thumb} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-3)' }}><Icon name="image" size={18} /></span>}
-                <div style={{ minWidth: 0 }}>
-                  <div className={s.cellMain}>{p.internal_name || p.name}{p.is_featured && <Icon name="star" size={13} style={{ marginLeft: 6, color: 'var(--brand)', verticalAlign: '-1px' }} />}</div>
-                  {p.internal_name && <div className={s.cellSub}>{p.name}</div>}
-                  <div className={s.cellSub}>{collectionLabel(cfg, p.collection)}</div>
-                </div>
-              </div>
-            ) },
-            ...(catalog ? [{ key: 'fabric', header: '面料', render: p => (
-              <div>
-                <div className={s.cellMain}>{p.fabric?.type || '布种待确认'}{p.fabric?.momme != null && ` · ${p.fabric.momme} 姆米`}</div>
-                <div className={s.cellSub}>{p.fabric?.category}{p.fabric?.manual && ' · 手动'}</div>
-              </div>
-            ) }] : []),
-            { key: 'price', header: '价格', render: p => (
-              p.min_price == null ? <span className={s.muted}>—</span>
-                : <span className={s.num}>{p.min_price === p.max_price ? money(p.min_price) : `${money(p.min_price)} – ${money(p.max_price)}`}</span>
-            ) },
-            { key: 'stock', header: '库存', render: p => (
-              <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                <span className={s.num}>{p.stock_total}</span>
-                <span className={s.muted} style={{ fontSize: 12 }}>/ {p.sku_count} 个 SKU</span>
-                {p.out_count > 0 && <Badge tone="danger">{p.out_count} 个售罄</Badge>}
-                {p.low_count > 0 && <Badge tone="warning">{p.low_count} 个偏低</Badge>}
-              </span>
-            ) },
-            { key: 'status', header: '状态', render: p => p.is_active !== false ? <Badge tone="success">上架中</Badge> : <Badge>已下架</Badge> },
-            { key: 'actions', header: '', align: 'right', render: p => (
-              <span style={{ display: 'inline-flex', gap: 2 }}>
-                <Button size="sm" variant="ghost" iconOnly icon="copy" title="复制" aria-label="复制" onClick={() => setConfirm({ type: 'duplicate', product: p })} />
-                <Button size="sm" variant="ghost" iconOnly icon="trash" title="删除" aria-label="删除" onClick={() => setConfirm({ type: 'delete', product: p })} />
-              </span>
-            ) },
-          ]}
-        />}
-        {(!isFabric || !loading) && (
-          <Pager page={page} totalPages={data?.totalPages} total={data?.total} unit="个" onChange={p => set({ page: p })} />
-        )}
+            {key:'name',header:'商品',primary:true,render:item => <div className={p.row}>{check(item)}{thumb(item)}{name(item)}</div>},
+            {key:'price',header:'价格',render:price},
+            {key:'stock',header:'库存',render:stock},
+            {key:'status',header:'状态',render:state},
+            {key:'more',header:'操作',render:item => <div className={p.row}>
+              <Button size="sm" onClick={() => open(item)}>编辑</Button>{more(item)}
+            </div>},
+          ]}/>}
+        <Pager page={page} totalPages={data?.totalPages} total={data?.total} unit="款" onChange={v => set({page:v})}/>
       </Card>
-
-      {catalog && manageCategories && <FabricCategoryManager categories={catalog.categories}
-        onClose={() => setManageCategories(false)} onSaved={categoriesSaved} />}
+      {quick && <QuickProduct key={quick.id} {...quick} close={() => setQuick(null)} reload={() => {reload();reloadCounts()}}/>}
+      <Modal open={!!zoom} onClose={() => show('')} title="商品图片" width={820}>
+        {zoom && <img src={displayImageUrl(zoom,1200)} alt="商品大图" className={s.zoomImage}/>}
+      </Modal>
+      {menu && <Modal open title={menu.internal_name || menu.name} onClose={() => setMenu(null)}>
+        <div className={s.grid2}>
+          <ButtonLink href={'/admin/products/' + menu.id} icon="edit">完整编辑</ButtonLink>
+          {menu.is_active !== false && <a target="_blank" rel="noreferrer" className={s.btn}
+            href={cfg.siteUrl + '/collections/' + menu.collection + '/' + menu.slug}>在网站上查看</a>}
+          <Button icon="copy" onClick={() => {setConfirm({type:'duplicate',product:menu});setMenu(null)}}>复制商品</Button>
+          <Button variant="dangerGhost" icon="trash" onClick={() => {setConfirm({type:'delete',product:menu});setMenu(null)}}>删除商品</Button>
+        </div>
+      </Modal>}
       {catalog && moveProducts && selected.size > 0 && <FabricCategoryMove categories={catalog.categories}
         productIds={[...selected]} onClose={() => setMoveProducts(false)}
         onSaved={() => {

@@ -1,13 +1,11 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-import { useSearchParams } from 'next/navigation'
-import ProfitSettings from '@/admin/pages/settings/ProfitSettings'
-import { PageHeader } from '@/admin/ui'
-
-export default function ProfitPage() {
-  const params = useSearchParams()
-  return <>
-    <PageHeader title="利润管理" subtitle="按规格录入人民币成本，比较不同地区的订单收益" />
-    <ProfitSettings initialSearch={params.get('q') || ''} initialCollection={params.get('collection') || ''} />
-  </>
+// Keep bookmarks and SKU searches from the former profit page.
+export default async function ProfitPage({ searchParams }) {
+  const params = await searchParams
+  const target = new URLSearchParams({ view: 'cost' })
+  for (const key of ['q','collection']) {
+    if (typeof params?.[key] === 'string' && params[key]) target.set(key,params[key])
+  }
+  redirect('/admin/products?' + target)
 }

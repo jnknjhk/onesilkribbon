@@ -1,6 +1,7 @@
 'use client'
 import { useListRequest } from '../../lib/use-list-request'
 import { Button, Modal, Notice, SkeletonRows } from '../../ui'
+import ProductProfit from './ProductProfit'
 import ProductEditor from './ProductEditor'
 
 export default function QuickProduct({id, start, close, reload}) {
@@ -10,6 +11,7 @@ export default function QuickProduct({id, start, close, reload}) {
       {loading ? <SkeletonRows rows={6}/> : <Notice tone="danger">{error || '商品数据不完整'} <Button onClick={retry}>重试</Button></Notice>}
     </Modal>
   }
+  if (start==='cost') return <ProductProfit scope={{product:data.product,skus:data.skus}} onClose={close}/>
   return <ProductEditor product={data.product} initialSkus={data.skus} start={start} onAliasSaved={reload}
     onClose={close} onSaved={() => {close();reload()}}/>
 }

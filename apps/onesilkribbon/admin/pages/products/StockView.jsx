@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import ProductProfit from './ProductProfit'
 import QuickProduct from './QuickProduct'
 import p from './products.module.css'
 import { useListRequest } from '../../lib/use-list-request'
@@ -7,7 +8,7 @@ import { api } from '../../lib/api'
 import { parseStockQuantity } from '../../lib/stock-quantity'
 import { money } from '../../lib/format'
 import {
-  Card, DataTable, Pager, Badge, Button, ButtonLink, Input,
+  Card, DataTable, Pager, Badge, Button, Input,
   EmptyState, Notice, useToast, styles as s,
 } from '../../ui'
 
@@ -15,7 +16,8 @@ export default function StockView({ data, setData, loading, reload, get, set, ed
   const toast = useToast()
   const page = parseInt(get('page'), 10) || 1
   const [quick,setQuick] = useState(null)
-  const { data: profit, error: costError } = useListRequest('/api/admin/profit?view=model')
+  const [costSku,setCostSku] = useState(null)
+  const { data: profit, error: costError, reload:reloadProfit } = useListRequest('/api/admin/profit?view=model')
   const skus = data?.skus || []
   const threshold = data?.lowStockThreshold ?? 3
   const dirtyIds = Object.keys(edits)
@@ -89,6 +91,7 @@ export default function StockView({ data, setData, loading, reload, get, set, ed
       {dirtyIds.length > 500 && <Notice tone="danger">一次最多保存 500 个规格，请减少修改数量。</Notice>}
       {Object.keys(conflicts).map(id => <Notice key={id} tone="danger">{edits[id]?.code} · {conflicts[id]}，请重新核对后编辑，或
         <Button size="sm" disabled={saving} onClick={() => update({ id, stock_qty: edits[id].expected }, String(edits[id].expected ?? 0))}>放弃此项</Button></Notice>)}
+      {costSku && <ProductProfit scope={{product:costSku.products,skus:[costSku]}} onSaved={reloadProfit} onClose={()=>setCostSku(null)}/>}
       {quick && <QuickProduct key={quick.id} {...quick} close={() => setQuick(null)} reload={reload}/>}
       <div className={p.hint}>可跨页修改后统一保存。偏低指库存大于 0 且不超过 {threshold}。真丝面料按米计。</div>
       <Card padded={false} className={p.stockTable}>
@@ -111,9 +114,9 @@ export default function StockView({ data, setData, loading, reload, get, set, ed
               )
             } },
             { key: 'price', header: '价格', render: k => <button className={p.edit} onClick={() => open(k,'price')}>{money(k.price_gbp)}</button> },
-            { key: 'cost', header: '成本（元）', render: k => <ButtonLink size="sm" variant="ghost"
-              href={'/admin/profit?q=' + encodeURIComponent(k.sku_code)}>
-              {costError ? '重试' : !profit ? '…' : profit.model.costs[k.id] ?? (k.is_active && k.products?.is_active ? '待补' : '已停用')}</ButtonLink> },
+            { key: 'cost', header: '成本（元）', render: k => <Button size="sm" variant="ghost" disabled={saving}
+              aria-label={'编辑成本 ' + k.sku_code} onClick={()=>setCostSku(k)}>
+              {costError ? '重试' : !profit ? '…' : profit.model.costs[k.id] ?? (k.is_active && k.products?.is_active ? '待补' : '已停用')}</Button> },
             { key: 'state', header: '状态', render: k => {
               const qty = k.stock_qty || 0
               if (k.is_active === false) return <Badge>停用</Badge>

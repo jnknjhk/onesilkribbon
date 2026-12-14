@@ -9,6 +9,13 @@ export function validCost(value) {
   return typeof value === 'string' && /^\d{1,7}(?:\.\d{1,2})?$/.test(value)
 }
 
+// 只补齐当前筛选范围中已保存、启用且没有成本的规格。
+export function bulkCostTargets(rows, costs) {
+  const targets = rows.filter(row => row.id && row.is_active !== false && costs[row.id] == null)
+  const units = new Set(targets.map(row => row.products.collection === 'silk-fabric' ? '米' : '件'))
+  return { targets, mixedUnits: units.size > 1 }
+}
+
 export function profitError(model) {
   if (!model || typeof model !== 'object' || Object.keys(model).some(k => !Object.hasOwn(initialProfit, k))) return '无效的试算设置'
   const { costs, rate, packaging, fee, fixed, target, delivery, usLow, usHigh } = model

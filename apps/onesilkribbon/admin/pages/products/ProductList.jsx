@@ -110,6 +110,9 @@ export default function ProductList({ data, loading, reload, get, set, stockMode
       {product.collection === FABRIC_COLLECTION && ' /米'}
     </button>
   }
+  function costs(product) {
+    return <Button size="sm" variant="ghost" onClick={()=>open(product,'cost')}>成本与利润</Button>
+  }
   function stock(product) {
     function locate(kind) {
       setSearch('')
@@ -198,7 +201,7 @@ export default function ProductList({ data, loading, reload, get, set, stockMode
           {products.map(item => <article className={p.tile} key={item.id}>
             {thumb(item)}
             <div className={p.row}>{check(item)}{name(item)}{more(item)}</div>
-            <div>{price(item)}</div>
+            <div className={p.row}>{price(item)}{costs(item)}</div>
             <div className={p.row}>{stock(item)}{state(item)}</div>
           </article>)}
         </div> : <DataTable loading={loading && !data} rows={products} onRowClick={item => open(item)}
@@ -210,7 +213,7 @@ export default function ProductList({ data, loading, reload, get, set, stockMode
             {key:'stock',header:'库存',render:stock},
             {key:'status',header:'状态',render:state},
             {key:'more',header:'操作',render:item => <div className={p.row}>
-              <Button size="sm" onClick={() => open(item)}>编辑</Button>{more(item)}
+              <Button size="sm" onClick={() => open(item)}>编辑</Button>{costs(item)}{more(item)}
             </div>},
           ]}/>}
         <Pager page={page} totalPages={data?.totalPages} total={data?.total} unit="款" onChange={v => set({page:v})}/>

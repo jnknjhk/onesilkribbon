@@ -21,7 +21,7 @@ export async function GET(req) {
     const [settings, skus, captured] = await Promise.all([
       readSettings(db, [...(migrated ? [] : [key]), 'shipping_rate', 'free_shipping_threshold', 'free_shipping_enabled']),
       modelOnly ? { data: [] } : fetchAll(() => db.from('product_skus')
-        .select('id, sku_code, stock_qty, colour, attributes, width_mm, length_m, price_gbp, products!inner(name, collection)')
+        .select('id, product_id, sku_code, stock_qty, colour, attributes, width_mm, length_m, price_gbp, products!inner(name, collection)')
         .eq('is_active', true).eq('products.is_active', true).order('sku_code').order('id')),
       orderId && migrated ? db.from('admin_order_costs').select('*').eq('order_id', orderId).maybeSingle() : null,
     ])

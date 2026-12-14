@@ -12,7 +12,6 @@ export const groups = [
   ]],
   ['跨境经营', [
     ['全球市场', '/admin/markets', 'globe'], ['翻译管理', '/admin/translations', 'languages'],
-    ['利润管理', '/admin/profit', 'trend'],
   ]],
   ['内容与设置', [
     ['内容', '/admin/content', 'file'], ['营销', '/admin/marketing', 'megaphone'],
@@ -78,7 +77,7 @@ function Finder() {
     const timer = setTimeout(() => submit(term), 320)
     return () => clearTimeout(timer)
   }, [term])
-  const items = [...entries, ...actions, ['商品库存表格','/admin/products?view=stock','layers'], ...queues, ['媒体库','/admin/content?tab=media','image']]
+  const items = [...entries, ...actions, ['商品成本与利润管理','/admin/products?view=cost','trend'], ['商品库存表格','/admin/products?view=stock','layers'], ...queues, ['媒体库','/admin/content?tab=media','image']]
     .filter(([name, path]) => name.includes(term) || path.slice(7).includes(term.toLowerCase()))
   return <div className={s.stack}>
     <input className={s.input} type="search" aria-label="搜索后台" placeholder="搜索订单、商品、客户或功能" maxLength={100} value={value} onChange={e => change(e.target.value)}/>

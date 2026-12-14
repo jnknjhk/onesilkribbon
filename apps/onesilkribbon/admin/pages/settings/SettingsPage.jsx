@@ -25,7 +25,7 @@ const DEFAULTS = { tab: 'store' }
 export default function SettingsPage() {
   const [dirty, setDirty] = useState(false)
   const [get, set] = useUrlState(DEFAULTS)
-  if (get('tab') === 'profit') redirect('/admin/profit')
+  if (get('tab') === 'profit') redirect('/admin/products?view=cost')
   if (get('tab') === 'payment-recovery') redirect('/admin/orders/review?tab=payment')
   const tab = TABS.some(t => t.key === get('tab')) ? get('tab') : 'store'
   return (
@@ -115,7 +115,7 @@ function StoreSettings({ onDirty }) {
             现在：每单运费 {money(form.shipping_rate)}，{freeOn ? `满 ${money(form.free_shipping_threshold)} 免运费` : '免运费活动关闭，所有订单都收运费'}
           </Notice>
           <Link href="/admin/markets">管理各国运费和免邮门槛</Link>
-          <Link href="/admin/profit">查看每单物流成本与利润试算</Link>
+          <Link href="/admin/products?view=cost">查看每单物流成本与利润试算</Link>
         </div>
       </Card>
       <Card title="库存提醒" subtitle="工作台和商品库存页按这个数提醒你补货">

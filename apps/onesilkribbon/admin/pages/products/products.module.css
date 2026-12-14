@@ -163,3 +163,12 @@
   .overview>div {flex:1}
   .overview span {display:block;margin:4px 0 0}
 }
+
+.calculation {margin-bottom:12px;color:var(--text-2);font-size:13px;line-height:1.65}
+.calculation summary {cursor:pointer;color:var(--brand)}
+.costName {white-space:normal;overflow-wrap:anywhere;height:auto;text-align:left;padding-inline:0}
+@media(max-width:460px) {
+  .modes [role=radiogroup] {display:grid;grid-template-columns:1fr 1fr}
+  .modes [role=radio] {min-height:40px}
+  .catalog .row {flex-wrap:wrap}
+}

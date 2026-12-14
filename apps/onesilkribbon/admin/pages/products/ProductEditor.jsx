@@ -17,6 +17,7 @@ import { matrixValue } from './sku-matrix'
 import p from './products.module.css'
 import BatchSkuModal from './BatchSkuModal'
 import { duplicateProduct } from './product-duplicate'
+import ProductProfit from './ProductProfit'
 import ProductBasicCard from './ProductBasicCard'
 import { normalizeProductMedia } from '@/lib/media-url.mjs'
 import { collectPhotos, presentation, colourField } from './product-presentation'
@@ -71,6 +72,7 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
   const [deletedSkuIds, setDeletedSkuIds] = useState([])
 
   const [aliasDirty, setAliasDirty] = useState(false)
+  const [costOpen,setCostOpen] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -280,7 +282,10 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
           {isFabric && <span>{[view.fabric.weight,view.fabric.width,view.fabric.maxCutM && '最长连裁 '+view.fabric.maxCutM+' m'].filter(Boolean).join(' · ')}</span>}
           <span>网站显示 · {view.title || '未命名商品'}</span>
         </div>
-        <Button size="sm" onClick={()=>reveal(basicRef)}>{form.active?'已上架':'已下架'} · 修改</Button>
+        <div className={p.binding}>
+          {!isNew && !catalogueOnly && <Button size="sm" icon="trend" onClick={()=>setCostOpen(true)}>成本与利润</Button>}
+          <Button size="sm" onClick={()=>reveal(basicRef)}>{form.active?'已上架':'已下架'} · 修改</Button>
+        </div>
       </div>
       {!isNew && !!view.issues.length && <div className={p.advice}>
         <strong>待核对</strong> {view.issues.join(' · ')}
@@ -350,6 +355,7 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
         <Button disabled={saving || busy} onClick={close}>取消</Button>
         <Button variant="primary" loading={saving} disabled={(!dirty && !aliasDirty) || busy} onClick={trySave}>保存</Button>
       </>}>{body}</Modal> : body}
+      {costOpen && <ProductProfit scope={{product:draftProduct,skus,draft:dirty}} onClose={()=>setCostOpen(false)}/>}
       <BatchSkuModal key={mode} initialField={mode === 'stock_qty' ? mode : 'price_gbp'} open={batchOpen} onClose={() => setBatchOpen(false)} skus={skus} attrNames={attrNames} fabricMode={form.collection === FABRIC_COLLECTION}
         onApply={(next, msg) => { setSkus(next); toast.success(msg) }} />
 

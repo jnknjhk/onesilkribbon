@@ -56,6 +56,13 @@ test('reset form verifies token_hash on the server and handles cross-browser fai
   assert.match(source, /15000/)
 })
 
+test('recovery route is in the global no-referrer header list', () => {
+  const source = read('next.config.js')
+  const list = source.slice(source.indexOf('...['), source.indexOf('].map(source'))
+  assert.match(list, /'\/api\/auth\/recovery'/)
+  assert.match(source, /key:\s*'Referrer-Policy',\s*value:\s*'no-referrer'/)
+})
+
 test('status endpoint verifies scoped cookie, reports pending and never leaks customer data', async () => {
   let order = { status: 'pending', payment_method: 'stripe', payment_intent_id: 'cs_test_abcdefghijklmnopqrstuvwxyz' }
   globalThis.__statusDb = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: order }) }) }) }) }

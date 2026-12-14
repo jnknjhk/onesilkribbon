@@ -170,6 +170,25 @@ test('recovery route verifies token_hash on the server and sets session cookies'
   assert.equal(calls.length, 2)
 })
 
+test('recovery route accepts self-hosted GoTrue token and redirect_to parameters', async () => {
+  const { safeNextPath } = compile(core('lib/safe-next.js'), {}, 'safeNextPath')
+  const calls = []
+  const { GET } = compile(read('app/api/auth/recovery/route.js'), {
+    publicOrigin: require('../lib/public-origin.js').publicOrigin,
+    NextResponse, safeNextPath,
+    createServerClient: (_url, _key, options) => ({ auth: { verifyOtp: async args => {
+      calls.push(args)
+      options.cookies.setAll([{ name: 'test-session', value: 'verified-session', options: { path: '/', httpOnly: true } }])
+      return { data: { session: { access_token: 'verified' } }, error: null }
+    } } }),
+  }, 'GET')
+
+  const response = await GET(new NextRequest('https://localhost:3100/api/auth/recovery?token=good-token&type=recovery&redirect_to=https%3A%2F%2Fevil.example%2Fphish'))
+  assert.equal(response.headers.get('location'), 'https://onesilkribbon.com/account/reset-password')
+  assert.equal(response.cookies.get('test-session').value, 'verified-session')
+  assert.deepEqual(calls, [{ type: 'recovery', token_hash: 'good-token' }])
+})
+
 test('legacy payment links await async searchParams and exchange credentials before HTML is rendered', async () => {
   let location
   const source = read('app/order-confirmed/page.jsx').replace('return <OrderConfirmedClient />', 'return "confirmation"')

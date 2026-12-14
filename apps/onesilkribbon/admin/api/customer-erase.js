@@ -186,6 +186,7 @@ export async function eraseCustomer(email) {
         accounts: deletableAccounts.length,
         closedOrders: Number(data.closedOrders) || 0,
         anonymizedOrders: Number(data.anonymizedOrders) || 0,
+        trackingEvents: Number(data.trackingEvents) || 0,
         subscription: (Number(data.subscribers) || 0) > 0,
       },
       skippedAccounts: plan.summary.skippedAccounts,
@@ -205,7 +206,7 @@ export async function eraseCustomer(email) {
 async function eraseCustomerLegacy(plan) {
   const email = plan.email
   const lower = email.trim().toLowerCase()
-  const done = { accounts: 0, closedOrders: 0, anonymizedOrders: 0, subscription: false }
+  const done = { accounts: 0, closedOrders: 0, anonymizedOrders: 0, trackingEvents: 0, subscription: false }
   const must = (res, what) => { if (res.error) throw new Error(`${what}：${res.error.message}`); return res }
 
   // 1. 先安全关闭待付款订单。有任何一笔关闭不了，就在删除账号之前停下。
@@ -259,6 +260,17 @@ async function eraseCustomerLegacy(plan) {
     const patch = Object.fromEntries(Object.entries(PERSONAL).filter(([k]) => k in o))
     must(await supabaseAdmin.from('orders').update(patch).eq('id', o.id), '抹掉订单上的个人信息失败')
     done.anonymizedOrders++
+  }
+
+  // 5b. 物流轨迹的自由文本可能含姓名/地址；保留状态和时间，逐行替换为唯一占位值。
+  const orderIds = plan.orders.map(o => o.id).filter(Boolean)
+  if (orderIds.length) {
+    const events = must(await supabaseAdmin.from('tracking_events').select('id').in('order_id', orderIds), '读取物流轨迹失败')
+    for (const event of events.data || []) {
+      must(await supabaseAdmin.from('tracking_events')
+        .update({ message: `客户已删除 ${event.id}`, location: null }).eq('id', event.id), '脱敏物流轨迹失败')
+      done.trackingEvents++
+    }
   }
 
   // 6. 旧的 customers 表（订阅确认时写入）。订单上的 customer_id 已经在上一步清空。

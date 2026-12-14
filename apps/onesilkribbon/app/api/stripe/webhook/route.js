@@ -107,7 +107,12 @@ export async function POST(req) {
           try {
             const intentRecord = await stripe.paymentIntents.retrieve(paymentIntent)
             order = await stripeOrderForPayment(paymentIntent, intentRecord.metadata?.orderNumber)
-          } catch { /* Retry via Stripe's webhook redelivery; no refund is recorded yet. */ }
+          } catch (err) {
+            // A missing PaymentIntent is permanent; any other failure (timeout,
+            // 5xx, database error) must reach the outer handler so Stripe
+            // redelivers. Returning 200 here would permanently lose the refund.
+            if (err?.statusCode !== 404 && err?.code !== 'resource_missing') throw err
+          }
         }
         if (!order) continue
         const amountPence = Number(refund.amount)

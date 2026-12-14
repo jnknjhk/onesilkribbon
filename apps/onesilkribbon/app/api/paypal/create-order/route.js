@@ -9,6 +9,7 @@ import { releaseFailedPayPalCreation, recoverPayPalCheckout } from '@/lib/paypal
 import { PAYPAL_BASE, getPayPalToken } from '@/lib/paypal-api'
 import { refreshCheckoutReservations } from '@/lib/stripe-reservations'
 import { claimCheckout, saveCheckoutReply, discardUnusedCheckoutClaim, assertCheckoutClaim, priceCheckout } from '@/lib/checkout-requests'
+import { consumeCheckoutBudget } from '@/lib/checkout-budget'
 import { checkoutInProgress, checkoutAlreadyCompleted, checkoutRestarted, invalidCheckoutDetails, checkoutStockChanged } from '@/lib/checkout-conflicts'
 import { lineSubtotalPence, penceToGBP } from '@/lib/pricing'
 
@@ -19,9 +20,11 @@ export async function POST(req) {
   try {
     const { items, form: rawForm, coupon, totals: reviewedTotals, requestKey } = (await req.json()) || {}
     const form = checkoutForm(rawForm)
-    await refreshCheckoutReservations()
     // userId 绝不信任客户端传的值，从 token/cookie 里解析出真正登录的用户
     const authUser = await getAuthUser(req)
+    const budgetResponse = await consumeCheckoutBudget({ req, form, user: authUser })
+    if (budgetResponse) return budgetResponse
+    await refreshCheckoutReservations()
     const userId = authUser?.id || null
 
     // 服务端重新核算价格与库存，绝不信任客户端传来的 totals/price

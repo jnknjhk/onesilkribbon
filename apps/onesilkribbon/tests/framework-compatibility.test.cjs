@@ -140,6 +140,36 @@ test('login callback writes SDK session cookies and redirects only to the site',
   assert.equal(codes.length, 1)
 })
 
+test('recovery route verifies token_hash on the server and sets session cookies', async () => {
+  const { safeNextPath } = compile(core('lib/safe-next.js'), {}, 'safeNextPath')
+  const calls = []
+  const { GET } = compile(read('app/api/auth/recovery/route.js'), {
+    publicOrigin: require('../lib/public-origin.js').publicOrigin,
+    NextResponse, safeNextPath,
+    createServerClient: (_url, _key, options) => ({ auth: { verifyOtp: async args => {
+      calls.push(args)
+      if (args.token_hash !== 'good-token') return { data: null, error: { message: 'expired' } }
+      options.cookies.setAll([{ name: 'test-session', value: 'verified-session', options: { path: '/', httpOnly: true } }])
+      return { data: { session: { access_token: 'verified' } }, error: null }
+    } } }),
+  }, 'GET')
+
+  const response = await GET(new NextRequest('https://localhost:3100/api/auth/recovery?token_hash=good-token&type=recovery&next=/account/reset-password'))
+  assert.equal(response.headers.get('location'), 'https://onesilkribbon.com/account/reset-password')
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+  assert.equal(response.cookies.get('test-session').value, 'verified-session')
+  assert.deepEqual(calls, [{ type: 'recovery', token_hash: 'good-token' }])
+
+  const expired = await GET(new NextRequest('https://localhost:3100/api/auth/recovery?token_hash=bad-token&type=recovery'))
+  assert.equal(expired.headers.get('location'), 'https://onesilkribbon.com/account/reset-password?error=expired')
+  const missing = await GET(new NextRequest('https://localhost:3100/api/auth/recovery?type=recovery'))
+  assert.equal(missing.headers.get('location'), 'https://onesilkribbon.com/account/reset-password?error=missing_token')
+  const wrongType = await GET(new NextRequest('https://localhost:3100/api/auth/recovery?token_hash=good-token&type=signup'))
+  assert.equal(wrongType.headers.get('location'), 'https://onesilkribbon.com/account/reset-password?error=invalid_type')
+  assert.equal(calls.length, 2)
+})
+
 test('legacy payment links await async searchParams and exchange credentials before HTML is rendered', async () => {
   let location
   const source = read('app/order-confirmed/page.jsx').replace('return <OrderConfirmedClient />', 'return "confirmation"')

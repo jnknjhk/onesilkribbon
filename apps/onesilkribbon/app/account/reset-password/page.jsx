@@ -32,8 +32,18 @@ export default function ResetPasswordPage() {
     // The shared auth client may already have consumed the recovery event.
     const verify = async () => {
       const url = new URL(window.location.href)
-      if (url.searchParams.has('error') || new URLSearchParams(url.hash.slice(1)).has('error')) {
-        throw new Error('This reset link has expired. Please request a new link.')
+      const hash = new URLSearchParams(url.hash.slice(1))
+      if (url.searchParams.has('error') || hash.has('error')) {
+        throw new Error('This reset link has expired or has already been used. Please request a new link.')
+      }
+      const tokenHash = url.searchParams.get('token_hash')
+      if (tokenHash) {
+        // Verify on the server so the link also works in another browser or on
+        // a phone. The PKCE ?code= exchange below only works in the browser
+        // that requested the reset email.
+        const type = url.searchParams.get('type') || 'recovery'
+        window.location.replace(`/api/auth/recovery?token_hash=${encodeURIComponent(tokenHash)}&type=${encodeURIComponent(type)}`)
+        return
       }
       const { data } = await supabase.auth.getSession()
       if (data.session) { accept(); return }
@@ -45,7 +55,7 @@ export default function ResetPasswordPage() {
       }
     }
     verify().catch(() => {
-      if (active) { clearTimeout(timer); setError('This reset link could not be verified. Please request a new link from the login page.') }
+      if (active) { clearTimeout(timer); setError('This reset link could not be verified. It may have expired or been opened in a different browser. Please request a new link from the login page.') }
     })
     return () => { active = false; clearTimeout(timer); subscription.unsubscribe() }
   }, [])

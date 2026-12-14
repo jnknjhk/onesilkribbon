@@ -112,7 +112,11 @@ test('buildProductPayload creates a product without an id and maps legacy option
 
 test('loadAttributeConfig and loadSku normalize persisted values', () => {
   const config = helpers.loadAttributeConfig([{ name: '颜色', options: ['Red', { value: 'Blue', image: 'blue.jpg' }] }])
-  assert.deepEqual(config[0].options, [{ value: 'Red', image: '' }, { value: 'Blue', image: 'blue.jpg' }])
+  assert.equal(config[0]._originalName, '颜色')
+  assert.deepEqual(config[0].options, [
+    { value: 'Red', image: '', _originalValue: 'Red' },
+    { value: 'Blue', image: 'blue.jpg', _originalValue: 'Blue' },
+  ])
   const sku = helpers.loadSku({ id: 'sku-1', stock_qty: 3 })
   assert.deepEqual(sku.attributes, {})
   assert.equal(sku._loaded_stock_qty, 3)

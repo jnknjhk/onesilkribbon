@@ -8,7 +8,7 @@ import { Card, Input, Checkbox, Button, Modal, styles as s } from '../../ui'
 import { colourField, promote } from './product-presentation'
 import p from './products.module.css'
 
-export default function ProductSkuTable({ product, skus, attrNames, fabricMode, deletedSkuIds, onUpdate, onUpdateAttr, onRemove, onAdd, onBatch }) {
+export default function ProductSkuTable({ product, skus, attrNames, fabricMode, deletedSkuIds, onUpdate, onUpdateAttr, onCommitAttr, onRemove, onAdd, onBatch }) {
   const [selected,select] = useState(null)
   const [picking,pick] = useState(false)
   const [query,search] = useState('')
@@ -46,7 +46,9 @@ export default function ProductSkuTable({ product, skus, attrNames, fabricMode, 
           <div className={p.attrs}>
             {names.map((n,j)=><label key={j}>{colourField(n)?'颜色 / 色号':({Width:'宽度',Length:'长度'})[n] || n}
               <Input size="sm" aria-label={n} value={k.attributes[n] ?? attrs[n] ?? (colourField(n)?shade:'')}
-                onChange={e=>onUpdateAttr(i,n,e.target.value)}/>
+                onFocus={e=>{e.currentTarget.dataset.original=e.currentTarget.value}}
+                onChange={e=>onUpdateAttr(i,n,e.target.value)}
+                onBlur={e=>onCommitAttr?.(i,n,e.target.value,e.currentTarget.dataset.original)}/>
             </label>)}
             {!names.length && <strong>{k.sku_code || shade || '规格 ' + (i+1)}</strong>}
             {fabricMode && <div className={p.swatch}>

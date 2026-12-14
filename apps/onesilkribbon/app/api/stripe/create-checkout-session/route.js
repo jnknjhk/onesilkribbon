@@ -9,6 +9,7 @@ import { checkoutForm } from '@/lib/checkout-form'
 import { createCancelProof } from '@/lib/payment-proof'
 import { releaseFailedStripeCreation, refreshCheckoutReservations, prepareStripeOrder, beginStripeCreation, recoverStripeCheckout } from '@/lib/stripe-reservations'
 import { claimCheckout, saveCheckoutReply, discardUnusedCheckoutClaim, assertCheckoutClaim, priceCheckout } from '@/lib/checkout-requests'
+import { consumeCheckoutBudget } from '@/lib/checkout-budget'
 import { checkoutInProgress, checkoutAlreadyCompleted, checkoutRestarted, invalidCheckoutDetails, checkoutStockChanged } from '@/lib/checkout-conflicts'
 
 export async function POST(req) {
@@ -18,8 +19,10 @@ export async function POST(req) {
   try {
     const { items, form: rawForm, coupon, totals: reviewedTotals, requestKey } = (await req.json()) || {}
     const form = checkoutForm(rawForm)
-    await refreshCheckoutReservations()
     const user = await getAuthUser(req)
+    const budgetResponse = await consumeCheckoutBudget({ req, form, user })
+    if (budgetResponse) return budgetResponse
+    await refreshCheckoutReservations()
     const userId = user?.id
     orderNumber = newOrderNumber()
     let claim = await claimCheckout({ provider: 'stripe', requestKey, form, items, coupon, reviewedTotals, userId, orderNumber })

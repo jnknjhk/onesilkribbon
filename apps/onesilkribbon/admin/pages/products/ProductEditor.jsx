@@ -28,7 +28,8 @@ import ProductSpecificationsCard from './ProductSpecificationsCard'
 import ProductSidebar from './ProductSidebar'
 import {
   attributeKey, buildCombos, buildProductPayload, buildSkuRows, createSku,
-  initialSpecifications, loadAttributeConfig, loadSku, optObj,
+  commitSkuOption, initialSpecifications, loadAttributeConfig, loadSku, optObj,
+  removeSkuAttribute, removeSkuOption, renameSkuAttribute, renameSkuOption, unpricedSkus,
 } from './product-editor-helpers'
 import {
   PageHeader, SaveBar, Modal, Segmented, Button, ConfirmDialog, Notice, useToast, useUnsavedWarning, styles as s,
@@ -88,7 +89,7 @@ export default function ProductEditor({ product, initialSkus, onSaved, onClose, 
   const dirty = snapshot !== baseline.current
   useUnsavedWarning((dirty || aliasDirty) && !saving)
 
-  const attrNames = attrConfig.filter(a => a.name.trim()).map(a => a.name)
+  const attrNames = attrConfig.filter(a => a.name.trim()).map(a => a.name.trim())
   if (form.collection===FABRIC_COLLECTION && !attrNames.some(colourField)) attrNames.unshift('Colour')
   const slugChanged = !isNew && product.slug && form.slug.trim() !== product.slug
 
@@ -147,18 +148,32 @@ export default function ProductEditor({ product, initialSkus, onSaved, onClose, 
   function updateSkuAttr(i,name,value) {
     const shade = colourField(name)
     const sku = skus[i]
-    const previous = sku.attributes[name] ?? (shade ? sku.colour || '' : '')
     updateSku(i,{attributes:{...sku.attributes,[name]:value},...(shade ? {colour:value,_shadeEdited:true} : {})})
-    // A fabric row owns one shade. Keep its option image attached when renaming it.
-    if (!isFabric || !shade || (previous && skus.some((k,j)=>i!==j && (k.attributes[name] ?? k.colour)===previous))) return
-    setAttrConfig(list=>{
-      const attr = list.find(a=>a.name===name)
-      if (!attr) return [...list,{name,options:[{value,image:''}]}]
-      const index = attr.options.findIndex(o=>o.value===previous)
-      const options = index<0 ? [...attr.options,{value,image:''}] :
-        attr.options.map((o,j)=>j===index ? {...o,value} : o)
-      return list.map(a=>a===attr ? {...a,options} : a)
-    })
+  }
+
+  // Committing a free-text SKU value must make it selectable on the product
+  // page. Add it to the configured options, or rename the option it replaced
+  // when no other SKU still uses the old value (keeping that option's photo).
+  function commitSkuAttr(i,name,value,previousValue) {
+    setAttrConfig(list => commitSkuOption(list, skus, {
+      rowIndex: i,
+      name,
+      value,
+      previous: previousValue ?? skus[i]?.attributes?.[name] ?? (colourField(name) ? skus[i]?.colour : ''),
+      shade: Boolean(colourField(name)),
+    }))
+  }
+
+  // Renaming or deleting an option inside the options card must update the SKU
+  // attributes that customers actually match against, not only attribute_config.
+  const renameAttribute = (previous, next) => setSkus(list => renameSkuAttribute(list, previous, next))
+  const renameOption = (name, previous, next) => setSkus(list =>
+    renameSkuOption(list, name, previous, next, { colour: Boolean(colourField(name)) }))
+  const removeAttribute = name => setSkus(list => removeSkuAttribute(list, name))
+  function removeOption(name, value) {
+    const { next, removedIds } = removeSkuOption(skus, name, value)
+    if (removedIds.length) setDeletedSkuIds(p => [...p, ...removedIds])
+    setSkus(next)
   }
   function removeSku(i) {
     const sku = skus[i]
@@ -197,8 +212,13 @@ export default function ProductEditor({ product, initialSkus, onSaved, onClose, 
     // Fabric drafts may omit price/stock; the API normalizes blanks and blocks
     // publication until the required fields and at least one sellable SKU exist.
     if (form.collection !== FABRIC_COLLECTION) {
-      const noPrice = skus.filter(k => k.is_active !== false && !(parseFloat(k.price_gbp) > 0))
-      if (noPrice.length) { setConfirm({ kind: 'price', count: noPrice.length }); return }
+      const { blank, zero } = unpricedSkus(skus)
+      if (blank.length) {
+        reveal(variantsRef)
+        setError(`有 ${blank.length} 个启用中的规格还没填价格。请填写价格，或先停用这些规格。`)
+        return
+      }
+      if (zero.length) { setConfirm({ kind: 'price', count: zero.length }); return }
     }
     save()
   }
@@ -206,11 +226,11 @@ export default function ProductEditor({ product, initialSkus, onSaved, onClose, 
   async function save() {
     setConfirm(null)
     setSaving(true); setError('')
-    const payload = buildProductPayload({
-      isNew, product, form, images, attrConfig, specifications, skus, deletedSkuIds,
-    })
     let res
     try {
+      const payload = buildProductPayload({
+        isNew, product, form, images, attrConfig, specifications, skus, deletedSkuIds,
+      })
       res = await api('/api/admin/products', { method: 'POST', body: payload })
       baseline.current = snapshot // 已保存，离开不再提示
       if (res.deactivated) toast.success(`已保存。${res.deactivated} 个删掉的 SKU 有历史订单，改为停用保留`)
@@ -281,17 +301,19 @@ export default function ProductEditor({ product, initialSkus, onSaved, onClose, 
         <div className={s.stack} ref={variantsRef}>
           {catalogueOnly && <Notice>目录展示仅显示色号和面料参数。需要开放购买时，请先完善参数和销售规格。</Notice>}
           {!catalogueOnly && <ProductSkuTable product={draftProduct} skus={skus} attrNames={attrNames} fabricMode={isFabric}
-            deletedSkuIds={deletedSkuIds} onUpdate={updateSku} onUpdateAttr={updateSkuAttr}
+            deletedSkuIds={deletedSkuIds} onUpdate={updateSku} onUpdateAttr={updateSkuAttr} onCommitAttr={commitSkuAttr}
             onRemove={removeSku} onAdd={addSku} onBatch={()=>setBatchOpen(true)}/>}
           {!isNew && !catalogueOnly && <div><Button size="sm" icon="trend" onClick={()=>setCostOpen(true)}>成本与利润</Button></div>}
           <details className={p.options} open={catalogueOnly || (isNew && !skus.length)}>
             <summary>{catalogueOnly ? '目录色号与图片' : '规格选项与批量生成'} · {attrNames.join(' / ') || '添加颜色、宽度或长度'}</summary>
-            <ProductOptionsCard attrConfig={attrConfig} setAttrConfig={setAttrConfig} onGenerate={askGenerate} catalogueOnly={catalogueOnly}/>
+            <ProductOptionsCard attrConfig={attrConfig} setAttrConfig={setAttrConfig} onGenerate={askGenerate} catalogueOnly={catalogueOnly}
+              onRenameAttribute={renameAttribute} onRenameOption={renameOption}
+              onRemoveAttribute={removeAttribute} onRemoveOption={removeOption}/>
           </details>
           {catalogueOnly && <details className={p.options}>
             <summary>准备开放购买 · 销售规格</summary>
             <ProductSkuTable product={draftProduct} skus={skus} attrNames={attrNames} fabricMode
-              deletedSkuIds={deletedSkuIds} onUpdate={updateSku} onUpdateAttr={updateSkuAttr}
+              deletedSkuIds={deletedSkuIds} onUpdate={updateSku} onUpdateAttr={updateSkuAttr} onCommitAttr={commitSkuAttr}
               onRemove={removeSku} onAdd={addSku} onBatch={()=>setBatchOpen(true)}/>
           </details>}
           {!!skus.length && !catalogueOnly && <details className={p.options} ref={matrixRef} onToggle={e=>setMatrixOpen(e.currentTarget.open)}>
@@ -337,8 +359,8 @@ export default function ProductEditor({ product, initialSkus, onSaved, onClose, 
         message={`按现在的选项重新生成后，有 ${confirm?.dropping?.length || 0} 个现有 SKU 不在新组合里，保存时会被删除（有订单记录的改为停用）。确定吗？`}
         danger confirmLabel="生成" onCancel={() => setConfirm(null)}
         onConfirm={() => { generateSkus(confirm.combos); setConfirm(null) }} />
-      <ConfirmDialog open={confirm?.kind === 'price'} title="有 SKU 没填价格"
-        message={`有 ${confirm?.count} 个启用中的 SKU 价格是 0 或没填，这些规格不会出现在商品详情页。仍要保存吗？`}
+      <ConfirmDialog open={confirm?.kind === 'price'} title="有 SKU 价格是 0"
+        message={`有 ${confirm?.count} 个启用中的 SKU 价格是 0，这些规格不会出现在商品详情页。仍要保存吗？`}
         confirmLabel="仍然保存" onCancel={() => setConfirm(null)} onConfirm={save} />
       <ConfirmDialog open={confirm?.kind === 'delete'} title="删除商品" danger confirmLabel="删除" loading={busy}
         message={`确定删除「${product?.name || ''}」吗？没有订单记录的商品删除后无法恢复；有订单记录的会改为下架。`}

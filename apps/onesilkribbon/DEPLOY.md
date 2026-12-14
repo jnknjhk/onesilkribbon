@@ -65,6 +65,13 @@ EMAIL_FROM     = song@onesilkribbon.com
 
 > 没有 `RESEND_API_KEY` 时所有邮件发送都会报错；订单确认、发货通知、订阅验证都会受影响。
 
+### 密码重置邮件模板（Supabase 后台 Authentication → Email Templates → Reset Password）
+把重置链接改成：
+```html
+<a href="{{ .SiteURL }}/api/auth/recovery?token_hash={{ .TokenHash }}&type=recovery">Reset password</a>
+```
+不要使用 `{{ .ConfirmationURL }}`：它依赖发起请求那个浏览器的 PKCE cookie，客户在手机或另一个浏览器打开邮件会失败。`/api/auth/recovery` 会在服务端验证 `token_hash` 并写入会话，任何设备都能继续设置新密码。
+
 ### PayPal（在 developer.paypal.com → My Apps）
 ```
 NEXT_PUBLIC_PAYPAL_CLIENT_ID = AaBbCc...

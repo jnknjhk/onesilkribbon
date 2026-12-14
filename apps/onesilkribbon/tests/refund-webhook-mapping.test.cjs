@@ -320,3 +320,86 @@ test('a partial PayPal refund with a larger running total keeps the real id and 
   assert.equal(h.refunds[1].full, true)
   assert.equal(h.refunds[1].evidence.recovered_from, 'capture')
 })
+
+function stripeRetrieveHarness(retrieve) {
+  const refunds = []
+  const event = {
+    type: 'refund.created',
+    data: { object: { id: 're_lookup', status: 'succeeded', payment_intent: 'pi_lookup', amount: 2000, currency: 'gbp' } },
+  }
+  const supabaseAdmin = { from() {
+    const q = {
+      select: () => q,
+      eq: () => q,
+      maybeSingle: async () => ({ data: null, error: null }),
+    }
+    return q
+  } }
+  const Stripe = class {
+    constructor() {
+      this.webhooks = { constructEvent: () => event }
+      this.paymentIntents = { retrieve }
+    }
+  }
+  const POST = load('app/api/stripe/webhook/route.js', {
+    Stripe, supabaseAdmin,
+    errorResponse: (err, options) => Response.json({ error: err.message }, { status: options.status }),
+    recordExternalRefund: async input => { refunds.push(input) },
+    recordPayment: async () => {}, completeOrder: async () => {}, deliverNotifications: async () => {},
+    stripeProviderScope: () => '0'.repeat(64), mapStripeDispute: () => ({}), recordAndNotifyDispute: async () => {},
+    prepareOrder: async () => {},
+  }, 'POST')
+  return {
+    refunds,
+    send: () => POST({ text: async () => '', headers: new Headers({ 'stripe-signature': 'sig' }) }),
+  }
+}
+
+test('a transient PaymentIntent lookup failure keeps the Stripe refund retryable', async () => {
+  const h = stripeRetrieveHarness(async () => {
+    const error = new Error('Stripe timeout')
+    error.statusCode = 500
+    throw error
+  })
+  const response = await h.send()
+  assert.equal(response.status, 503)
+  assert.equal(h.refunds.length, 0, 'no refund is recorded before the lookup succeeds')
+})
+
+test('a missing PaymentIntent is acknowledged without inventing a refund', async () => {
+  const h = stripeRetrieveHarness(async () => {
+    const error = new Error('No such payment_intent')
+    error.statusCode = 404
+    error.code = 'resource_missing'
+    throw error
+  })
+  const response = await h.send()
+  assert.equal(response.status, 200)
+  assert.equal(h.refunds.length, 0)
+})
+
+test('a PayPal capture reversal is stored once as a cumulative full-refund checkpoint', async () => {
+  const h = paypalWebhookHarness({
+    event: {
+      event_type: 'PAYMENT.CAPTURE.REVERSED',
+      resource: {
+        id: 'PP-REVERSAL',
+        status: 'REVERSED',
+        amount: { value: '20.00', currency_code: 'GBP' },
+        supplementary_data: { related_ids: { capture_id: 'CAP-REV' } },
+      },
+    },
+    lookup: async () => Response.json({}),
+    order: {
+      order_number: 'OSR-REVERSED', total_gbp: '20.00', status: 'paid',
+      payment_method: 'paypal', payment_intent_id: 'CAP-REV',
+    },
+  })
+  assert.equal((await h.send()).status, 200)
+  assert.equal(h.refunds.length, 1)
+  assert.equal(h.refunds[0].refundId, 'CAP-REV:recovered:2000')
+  assert.equal(h.refunds[0].amountPence, 2000)
+  assert.equal(h.refunds[0].full, true)
+  assert.equal(h.refunds[0].evidence.recovered_from, 'capture')
+  assert.equal(h.refunds[0].evidence.capture_status, 'REVERSED')
+})

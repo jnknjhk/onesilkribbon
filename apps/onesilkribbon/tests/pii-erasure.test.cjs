@@ -183,6 +183,8 @@ test('admin erasure and maintenance call the non-destructive database functions'
   assert.match(erase, /close_unpaid_order/)
   assert.match(erase, /anonymize_customer_payment_evidence/)
   assert.match(erase, /admin_erase_customer_data/)
+  assert.match(erase, /from\('tracking_events'\)/)
+  assert.match(erase, /location: null/)
   assert.doesNotMatch(erase, /from\('orders'\)\s*\.delete/)
   assert.match(maintenance, /close_unpaid_order/)
   assert.doesNotMatch(maintenance, /from\('orders'\)\s*\.delete/)

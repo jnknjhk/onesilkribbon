@@ -1,0 +1,117 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { createHmac } = require('node:crypto')
+const { PGlite } = require('@electric-sql/pglite')
+const fs = require('node:fs')
+const path = require('node:path')
+const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
+
+const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')
+const budgetFor = rpc => loadPaymentModule('lib/checkout-budget.js', {
+  supabaseAdmin: { rpc },
+  process: { env: { CHECKOUT_RATE_SALT: 'test-salt' } },
+  createHmac,
+}, 'consumeCheckoutBudget')
+
+const checkoutRequest = () => new Request('https://example.test/api/stripe/create-checkout-session', {
+  method: 'POST',
+  headers: { 'x-forwarded-for': '203.0.113.9, 10.0.0.1' },
+})
+
+test('checkout budget counts, denies and resets fixed windows', async () => {
+  const db = new PGlite()
+  try {
+    await db.exec('create role anon; create role authenticated; create role service_role;')
+    await db.exec(read('supabase/migrations/2026-12-15-checkout-abuse-guard.sql'))
+    const call = async (limit, windowSeconds = 600) => (await db.query(
+      'select consume_checkout_budget($1::jsonb) as data',
+      [JSON.stringify([{ key: 'ip:test:10m', limit, window_seconds: windowSeconds }])]
+    )).rows[0].data
+
+    const first = await call(2)
+    assert.equal(first.allowed, true)
+    assert.equal(first.buckets[0].count, 1)
+    assert.equal((await call(2)).buckets[0].count, 2)
+    const denied = await call(2)
+    assert.equal(denied.allowed, false)
+    assert.equal(denied.buckets[0].count, 3)
+    assert.ok(denied.buckets[0].retry_after > 0)
+
+    await db.exec("update checkout_rate_limits set window_start = now() - interval '11 minutes' where bucket = 'ip:test:10m'")
+    const reset = await call(2)
+    assert.equal(reset.allowed, true)
+    assert.equal(reset.buckets[0].count, 1)
+
+    await assert.rejects(call(0), /invalid_checkout_budget/)
+    await assert.rejects(call(2, 0), /invalid_checkout_budget/)
+    assert.equal((await db.query("select has_table_privilege('anon','checkout_rate_limits','SELECT') as ok")).rows[0].ok, false)
+    assert.equal((await db.query("select has_function_privilege('authenticated','consume_checkout_budget(jsonb)','EXECUTE') as ok")).rows[0].ok, false)
+  } finally { await db.close() }
+})
+
+test('checkout budget sends hashed IP and email buckets and permits checkout', async () => {
+  let invoked
+  const consume = budgetFor(async (name, args) => {
+    invoked = { name, args }
+    return { data: { allowed: true, buckets: [] }, error: null }
+  })
+  const response = await consume({ req: checkoutRequest(), form: { email: 'Buyer@Example.com' } })
+  assert.equal(response, null)
+  assert.equal(invoked.name, 'consume_checkout_budget')
+  const [ipBucket, emailBucket] = invoked.args.p_buckets
+  assert.equal(ipBucket.limit, 5)
+  assert.equal(ipBucket.window_seconds, 600)
+  assert.match(ipBucket.key, /^ip:[0-9a-f]{32}:10m$/)
+  assert.doesNotMatch(ipBucket.key, /203\.0\.113/)
+  assert.equal(emailBucket.limit, 5)
+  assert.equal(emailBucket.window_seconds, 2700)
+  assert.match(emailBucket.key, /^email:[0-9a-f]{32}:45m$/)
+  assert.doesNotMatch(emailBucket.key, /example/i)
+})
+
+test('checkout budget gives signed-in buyers a larger IP allowance', async () => {
+  let buckets
+  const consume = budgetFor(async (_name, args) => {
+    buckets = args.p_buckets
+    return { data: { allowed: true }, error: null }
+  })
+  await consume({ req: checkoutRequest(), form: { email: 'buyer@example.com' }, user: { id: 'user-1' } })
+  assert.equal(buckets[0].limit, 10)
+})
+
+test('checkout budget returns 429 with Retry-After when a bucket is exhausted', async () => {
+  const consume = budgetFor(async () => ({
+    data: {
+      allowed: false,
+      buckets: [
+        { key: 'ip:x', allowed: true, retry_after: 10 },
+        { key: 'email:y', allowed: false, retry_after: 123.4 },
+      ],
+    },
+    error: null,
+  }))
+  const response = await consume({ req: checkoutRequest(), form: { email: 'buyer@example.com' } })
+  assert.equal(response.status, 429)
+  assert.equal(response.headers.get('retry-after'), '124')
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.match((await response.json()).error, /Too many checkout attempts/)
+})
+
+test('checkout budget allows checkout while the migration is still rolling out', async () => {
+  const original = console.error
+  console.error = () => {}
+  try {
+    for (const code of ['PGRST202', '42883']) {
+      const consume = budgetFor(async () => ({ data: null, error: { code } }))
+      assert.equal(await consume({ req: checkoutRequest(), form: { email: 'buyer@example.com' } }), null)
+    }
+  } finally { console.error = original }
+})
+
+test('checkout budget fails closed when the database call fails', async () => {
+  const consume = budgetFor(async () => ({ data: null, error: { code: '57014', message: 'canceling statement' } }))
+  await assert.rejects(
+    consume({ req: checkoutRequest(), form: { email: 'buyer@example.com' } }),
+    /canceling statement/
+  )
+})

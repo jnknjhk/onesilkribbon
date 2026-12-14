@@ -19,6 +19,7 @@ import readline from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
 import { TABLES } from './backup-tables.mjs'
+import { backupManifestProblems, missingStorageFiles } from './backup-utils.mjs'
 
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const STORAGE_BUCKET = 'media'
@@ -61,9 +62,10 @@ async function naturalKeyConflicts(client, loaded) {
 
 // 父表在前，避免外键在恢复途中找不到目标。
 const RESTORE_ORDER = [
-  'settings', 'site_images', 'media', 'coupons', 'journal_posts',
+  'settings', 'product_internal_name_access', 'site_images', 'media', 'coupons', 'journal_posts',
+  'admin_fabric_categories', 'admin_fabric_category_types',
   'customers', 'user_profiles', 'user_addresses', 'subscribers', 'newsletter_subscribers',
-  'products', 'product_skus',
+  'products', 'product_skus', 'product_internal_names', 'admin_fabric_category_overrides',
   'orders', 'order_items', 'tracking_events',
   'welcome_coupon_claims',
   'payment_checkouts', 'payment_receipts', 'payment_notifications', 'payment_refunds',
@@ -80,12 +82,17 @@ function printHelp() {
   --apply             真正写入数据库（默认 dry-run）
   --yes               跳过交互确认（非交互环境必须带）
   --force             目标库已有订单时仍然恢复
+  --allow-incomplete  备份 manifest 有失败项或缺少表时仍继续（不推荐）
+  --allow-same-project 允许恢复到备份来源所在的同一个 Supabase 项目
   --include-storage   同时把 storage/media 里的文件上传回 Supabase Storage
   -h, --help          显示帮助`)
 }
 
 function parseArgs(argv) {
-  const opts = { dir: null, apply: false, yes: false, force: false, includeStorage: false }
+  const opts = {
+    dir: null, apply: false, yes: false, force: false, includeStorage: false,
+    allowIncomplete: false, allowSameProject: false,
+  }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--dir') {
@@ -94,6 +101,8 @@ function parseArgs(argv) {
     } else if (arg === '--apply') opts.apply = true
     else if (arg === '--yes') opts.yes = true
     else if (arg === '--force') opts.force = true
+    else if (arg === '--allow-incomplete') opts.allowIncomplete = true
+    else if (arg === '--allow-same-project') opts.allowSameProject = true
     else if (arg === '--include-storage') opts.includeStorage = true
     else if (arg === '-h' || arg === '--help') { printHelp(); process.exit(0) }
     else throw new Error(`未知参数: ${arg}`)
@@ -168,7 +177,16 @@ async function main() {
 
   const dir = path.resolve(APP_DIR, opts.dir)
   const manifest = JSON.parse(await fs.readFile(path.join(dir, 'manifest.json'), 'utf8'))
-  const manifestTables = new Map((manifest.tables || []).map(t => [t.name, t]))
+  const problems = backupManifestProblems(manifest, TABLES.map(table => table.name))
+  if (problems.length) {
+    if (!opts.allowIncomplete) {
+      throw new Error(`备份不完整或无效，已停止：\n- ${problems.join('\n- ')}\n如确认要恢复这份备份，请加 --allow-incomplete。`)
+    }
+    for (const problem of problems) console.warn(`警告: ${problem}`)
+  }
+  const manifestTables = new Map(
+    (Array.isArray(manifest?.tables) ? manifest.tables : []).map(table => [table.name, table])
+  )
 
   console.log(`备份目录: ${dir}`)
   console.log(`备份时间: ${manifest.createdAt || '未知'}`)
@@ -206,6 +224,21 @@ async function main() {
     console.log(`  ${table.name.padEnd(32)} ${String(rows.length).padStart(7)} 行  校验通过`)
   }
 
+  if (!loaded.length) throw new Error('备份中没有可恢复的表；请检查 manifest.json 和表文件。')
+
+  for (const { table, rows } of loaded) {
+    for (const row of rows) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        throw new Error(`${table.name}: 备份中有无效行（不是对象）`)
+      }
+      for (const column of table.order) {
+        if (row[column] === undefined || row[column] === null) {
+          throw new Error(`${table.name}: 备份行缺少排序列 ${column}，无法安全 upsert`)
+        }
+      }
+    }
+  }
+
   console.log('')
   console.log(`共 ${loaded.length} 张表，${totalRows} 行。`)
   console.log('注意：JSON 备份不含 auth.users 登录账号；恢复后客户需要重新登录/邀请，密码无法从备份恢复。')
@@ -213,6 +246,11 @@ async function main() {
   if (!opts.apply) {
     console.log('dry-run 完成；加 --apply --yes 才会写入数据库。')
     return
+  }
+
+  const normalizedUrl = value => String(value || '').replace(/\/+$/, '')
+  if (manifest.supabaseUrl && normalizedUrl(manifest.supabaseUrl) === normalizedUrl(url) && !opts.allowSameProject) {
+    throw new Error(`备份来源和恢复目标是同一个项目（${url}）。这会用旧数据覆盖当前库；如确认要回滚，请加 --allow-same-project。`)
   }
 
   const client = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -235,37 +273,58 @@ async function main() {
 
   if (!opts.yes) await confirm(`即将把 ${totalRows} 行写入 ${url}。`)
 
-  for (const { table, rows } of loaded) {
-    if (!rows.length) continue
-    const conflict = table.order.join(',')
-    // bigserial 主键不写死，否则会和新记录的序列冲突；审计日志本身就是追加表。
-    const appendOnly = table.name === 'admin_audit_log'
-    for (let i = 0; i < rows.length; i += CHUNK) {
-      const chunk = rows.slice(i, i + CHUNK).map(row => {
-        if (!appendOnly) return row
-        const { id, ...rest } = row
-        return rest
-      })
-      const { error } = appendOnly
-        ? await client.from(table.name).insert(chunk)
-        : await client.from(table.name).upsert(chunk, { onConflict: conflict })
-      if (error) throw new Error(`${table.name} 写入失败: ${error.message}`)
+  const written = []
+  try {
+    for (const { table, rows } of loaded) {
+      if (!rows.length) continue
+      const conflict = table.order.join(',')
+      // bigserial 主键不写死，否则会和新记录的序列冲突；审计日志本身就是追加表。
+      const appendOnly = table.name === 'admin_audit_log'
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        const chunk = rows.slice(i, i + CHUNK).map(row => {
+          if (!appendOnly) return row
+          const { id, ...rest } = row
+          return rest
+        })
+        const { error } = appendOnly
+          ? await client.from(table.name).insert(chunk)
+          : await client.from(table.name).upsert(chunk, { onConflict: conflict })
+        if (error) throw new Error(`${table.name} 写入失败: ${error.message}`)
+      }
+      written.push(table.name)
+      console.log(`  ${table.name.padEnd(32)} ${String(rows.length).padStart(7)} 行  已写入`)
     }
-    console.log(`  ${table.name.padEnd(32)} ${String(rows.length).padStart(7)} 行  已写入`)
+  } catch (error) {
+    throw new Error(
+      `${error.message}\n已写入：${written.join(', ') || '无'}。` +
+      '恢复不是单个事务，目标库可能处于部分恢复状态；修复后重新运行即可（upsert 可重复执行）。'
+    )
   }
 
   if (opts.includeStorage) {
+    if (manifest.includeStorage === false) {
+      throw new Error('这份备份导出时没有包含 storage；请去掉 --include-storage，或改用带存储文件的备份。')
+    }
     const root = path.join(dir, 'storage', STORAGE_BUCKET)
     const files = await listLocalFiles(root)
     let storageManifest = []
     try {
       storageManifest = JSON.parse(await fs.readFile(path.join(dir, 'storage-manifest.json'), 'utf8'))
     } catch { /* 旧备份可能没有 storage-manifest；仍可上传 */ }
-    const expected = new Map(storageManifest.map(entry => [entry.path, entry.sha256]))
+    const missing = missingStorageFiles(storageManifest, files)
+    if (missing.length) {
+      const detail = `${missing.slice(0, 10).join(', ')}${missing.length > 10 ? ' …' : ''}`
+      if (!opts.allowIncomplete) throw new Error(`备份缺少 ${missing.length} 个存储文件：${detail}`)
+      console.warn(`警告: 备份缺少 ${missing.length} 个存储文件：${detail}`)
+    }
+    const expected = new Map((Array.isArray(storageManifest) ? storageManifest : [])
+      .filter(entry => entry?.path && entry?.sha256)
+      .map(entry => [entry.path, entry.sha256]))
 
     console.log('')
     console.log(`恢复存储桶 ${STORAGE_BUCKET}: ${files.length} 个文件`)
     for (const [index, file] of files.entries()) {
+      if (file.split('/').includes('..')) throw new Error(`非法存储路径: ${file}`)
       const buffer = await fs.readFile(path.join(root, file))
       if (expected.has(file) && expected.get(file) !== sha256(buffer)) {
         throw new Error(`storage SHA-256 不匹配: ${file}`)

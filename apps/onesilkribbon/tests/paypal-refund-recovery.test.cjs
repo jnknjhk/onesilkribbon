@@ -111,7 +111,8 @@ function paymentHarness(adapter, gate) {
     recordExternalRefund,
     fetch: async url => {
       if (String(url).endsWith('/v1/oauth2/token')) return Response.json({ access_token: 'token' })
-      return Response.json(await gate())
+      const result = await gate(url)
+      return result instanceof Response ? result : Response.json(result)
     },
     process: { env: { PAYPAL_MODE: 'sandbox' } },
   }, '({ recoverPayPal })')
@@ -507,4 +508,74 @@ test('a refund for another payment channel or another order charge is rejected',
     `select record_external_refund('paypal','REF-wrong-charge',$1,$2,1000,'GBP',false)`,
     [number, `CAP-${other}`]),
   /refund_charge_order_mismatch/)
+})
+
+const approvedOrder = (number, value = '20.00') => ({
+  id: `PP-${number}`, status: 'APPROVED',
+  purchase_units: [{ reference_id: number, amount: { currency_code: 'GBP', value } }],
+})
+const payerActionOrder = (number, value = '20.00') => ({
+  ...approvedOrder(number, value), status: 'PAYER_ACTION_REQUIRED',
+  links: [{ rel: 'payer-action', href: `https://paypal.test/retry/PP-${number}` }],
+})
+const declinedCapture = () => new Response(JSON.stringify({
+  name: 'UNPROCESSABLE_ENTITY', details: [{ issue: 'INSTRUMENT_DECLINED' }],
+}), { status: 422, headers: { 'content-type': 'application/json' } })
+
+test('a declined PayPal capture releases the reservation instead of leaving it capturing', async () => {
+  const number = 'pp-declined-capture'
+  const initial = await stock()
+  await prepare(number)
+
+  const harness = paymentHarness(admin(db), async url =>
+    String(url).endsWith('/capture') ? declinedCapture() : approvedOrder(number))
+
+  const outcome = await harness.recoverPayPal(number, `PP-${number}`)
+  assert.equal(outcome.status, 'declined')
+  assert.equal((await order(number)).status, 'cancelled')
+  assert.equal((await reservation(number)).state, 'released')
+  assert.equal(await stock(), initial, 'the reserved stock is returned exactly once')
+})
+
+test('a PayPal payer-action requirement keeps the reservation and returns the retry link', async () => {
+  const number = 'pp-payer-action'
+  const initial = await stock()
+  await prepare(number)
+  let captureAttempted = false
+
+  const harness = paymentHarness(admin(db), async url => {
+    if (String(url).endsWith('/capture')) {
+      captureAttempted = true
+      return declinedCapture()
+    }
+    return captureAttempted ? payerActionOrder(number) : approvedOrder(number)
+  })
+
+  const outcome = await harness.recoverPayPal(number, `PP-${number}`)
+  assert.equal(outcome.status, 'payer_action')
+  assert.equal(outcome.approvalUrl, `https://paypal.test/retry/PP-${number}`)
+  assert.equal((await order(number)).status, 'pending')
+  assert.equal((await reservation(number)).state, 'capturing')
+  assert.equal(await stock(), initial - 2, 'the reservation is kept for the retry')
+})
+
+test('a reversed capture is recovered as a full refund checkpoint', async () => {
+  const number = 'pp-reversed-recovery'
+  const initial = await stock()
+  await prepare(number)
+
+  const harness = paymentHarness(admin(db), async () => paypalOrder(number, 'REVERSED'))
+  const outcome = await harness.recoverPayPal(number, `PP-${number}`, { capture: false })
+
+  assert.equal(outcome.status, 'refunded')
+  assert.equal((await order(number)).status, 'refunded')
+  assert.equal((await reservation(number)).state, 'released')
+  assert.equal(await stock(), initial)
+  const rows = await refundRows(number)
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].refund_id, `CAP-${number}:recovered:2000`)
+  assert.equal(rows[0].refund_kind, 'cumulative')
+  assert.equal(Number(rows[0].amount_pence), 2000)
+  assert.equal(rows[0].full_refund, true)
+  assert.equal(await effectiveRefund(number), 2000)
 })

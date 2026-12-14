@@ -92,6 +92,13 @@ test('CI builds against an isolated Supabase database without production credent
   assert.match(ci, /migrations\/MANIFEST\.md/)
   assert.match(ci, /run: npm run build -w apps\/onesilkribbon/)
   assert.match(ci, /run: npm test/)
+  // 定时巡检只测公开页，不把生产后台账号或失败快照放进 CI。
+  assert.doesNotMatch(ci, /E2E_ADMIN_(EMAIL|PASSWORD)/)
+  assert.doesNotMatch(ci, /upload-artifact/)
+  assert.match(ci, /E2E_PROD_SMOKE/)
+  const playwright = read('playwright.config.js')
+  assert.match(playwright, /trace: prodSmoke \? 'off' : 'on-first-retry'/)
+  assert.match(playwright, /screenshot: prodSmoke \? 'off' : 'only-on-failure'/)
 })
 
 test('deployment docs cover the required environment variables', () => {

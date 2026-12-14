@@ -61,12 +61,7 @@ export default function ProductBasicCard({ form, isNew, setForm, product, onAlia
         <Field label="商品描述" hint="显示在商品详情页，写材质、特点、用途">
           <Textarea rows={6} value={form.description} onChange={e => setF({ description: e.target.value })} />
         </Field>
-        <div className={s.summaryLine}>
-          <strong>搜索展示资料</strong>
-          <span>{form.name.trim() ? '已填名称' : '缺少名称'}</span>
-          <span>{form.slug.trim() ? '已填网址' : '缺少网址'}</span>
-          <span>{form.description.replace(/<[^>]+>/g, '').trim() ? '已填介绍' : '缺少介绍'}</span>
-        </div>
+
       </div>
     </Card>
   )

@@ -18,6 +18,7 @@ import p from './products.module.css'
 import BatchSkuModal from './BatchSkuModal'
 import { duplicateProduct } from './product-duplicate'
 import ProductBasicCard from './ProductBasicCard'
+import { collectPhotos, presentation, colourField } from './product-presentation'
 import ProductImagesCard from './ProductImagesCard'
 import ProductOptionsCard from './ProductOptionsCard'
 import ProductSkuTable from './ProductSkuTable'
@@ -28,12 +29,21 @@ import {
   initialSpecifications, loadAttributeConfig, loadSku, optObj,
 } from './product-editor-helpers'
 import {
-  PageHeader, SaveBar, Modal, Tabs, Segmented, ButtonLink, Button, Badge, ConfirmDialog, Icon, Notice, useToast, useUnsavedWarning, styles as s, cx,
+  PageHeader, SaveBar, Modal, Segmented, ButtonLink, Button, Badge, ConfirmDialog, Icon, Notice, useToast, useUnsavedWarning, styles as s, cx,
 } from '../../ui'
-import { FABRIC_COLLECTION, fabricDraftTemplate, isFabricCatalogueListing } from '@/lib/fabric'
+import { FABRIC_COLLECTION, fabricDraftTemplate, fabricSkuColour, isFabricCatalogueListing } from '@/lib/fabric'
 
 export default function ProductEditor({ product, initialSkus, onSaved, start, onClose, onAliasSaved }) {
-  const [tab, setTab] = useState(start === 'stock' || start === 'price' ? 'variants' : 'basic')
+  const basicRef = useRef(null)
+  const moreRef = useRef(null)
+  const matrixRef = useRef(null)
+  const variantsRef = useRef(null)
+  const [matrixOpen,setMatrixOpen] = useState(false)
+  function reveal(ref) {
+    if (!ref.current) return
+    if (ref.current.tagName==='DETAILS') ref.current.open = true
+    ref.current.scrollIntoView({block:'start'})
+  }
   const [mode, setMode] = useState(start === 'stock' ? 'stock_qty' : 'price_gbp')
   const cfg = useAdminConfig()
   const router = useRouter()
@@ -75,6 +85,7 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
   useUnsavedWarning((dirty || aliasDirty) && !saving)
 
   const attrNames = attrConfig.filter(a => a.name.trim()).map(a => a.name)
+  if (form.collection===FABRIC_COLLECTION && !attrNames.some(colourField)) attrNames.unshift('Colour')
   const slugChanged = !isNew && product.slug && form.slug.trim() !== product.slug
 
   function selectCollection(collection) {
@@ -93,14 +104,6 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
       return [...entered, ...draft.specifications.filter(spec => !keys.has(spec.key.toLowerCase()))]
     })
   }
-
-  // 从商品里移除图片只是去掉引用，文件还在媒体库里（别处可能也在用）
-  const moveImage = (i, d) => setImages(p => {
-    const a = [...p]; const t = i + d
-    if (t < 0 || t >= a.length) return a
-    ;[a[i], a[t]] = [a[t], a[i]]
-    return a
-  })
 
   // ── SKU ────────────────────────────────────────────────────────────────
   function askGenerate() {
@@ -133,11 +136,26 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
   }
 
   function addSku() {
-    setMode('list')
-    setSkus(p => [...p, createSku(attrConfig)])
+    setSkus(p => [...p, {...createSku(attrConfig),_shadeEdited:isFabric}])
+    requestAnimationFrame(()=>variantsRef.current?.querySelectorAll('[data-variant]')?.item(skus.length)?.scrollIntoView({block:'center'}))
   }
   const updateSku = (i, patch) => setSkus(p => p.map((k, j) => (j === i ? { ...k, ...patch } : k)))
-  const updateSkuAttr = (i, name, value) => setSkus(p => p.map((k, j) => (j === i ? { ...k, attributes: { ...k.attributes, [name]: value } } : k)))
+  function updateSkuAttr(i,name,value) {
+    const shade = colourField(name)
+    const sku = skus[i]
+    const previous = sku.attributes[name] ?? (shade ? sku.colour || '' : '')
+    updateSku(i,{attributes:{...sku.attributes,[name]:value},...(shade ? {colour:value,_shadeEdited:true} : {})})
+    // A fabric row owns one shade. Keep its option image attached when renaming it.
+    if (!isFabric || !shade || (previous && skus.some((k,j)=>i!==j && (k.attributes[name] ?? k.colour)===previous))) return
+    setAttrConfig(list=>{
+      const attr = list.find(a=>a.name===name)
+      if (!attr) return [...list,{name,options:[{value,image:''}]}]
+      const index = attr.options.findIndex(o=>o.value===previous)
+      const options = index<0 ? [...attr.options,{value,image:''}] :
+        attr.options.map((o,j)=>j===index ? {...o,value} : o)
+      return list.map(a=>a===attr ? {...a,options} : a)
+    })
+  }
   function removeSku(i) {
     const sku = skus[i]
     if (sku.id) setDeletedSkuIds(p => [...p, sku.id])
@@ -147,16 +165,28 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
   // ── 保存 ────────────────────────────────────────────────────────────────
   function trySave() {
     setError('')
-    if (aliasDirty) { setTab('basic'); setError('请先保存内部中文名，或将它改回原值'); return }
-    if (!form.name.trim()) { setTab('basic'); setError('请填写商品名称'); return }
-    if (!form.slug.trim()) { setTab('more'); setError('请填写网址'); return }
+    if (aliasDirty) { reveal(basicRef); setError('请先保存内部中文名，或将它改回原值'); return }
+    if (!form.name.trim()) { reveal(basicRef); setError('请填写商品名称'); return }
+    if (!form.slug.trim()) { reveal(moreRef); setError('请填写网址'); return }
+    if (isFabric && form.active) {
+      const altered = skus.filter(k=>k.is_active!==false && k._shadeEdited)
+      const shades = skus.filter(k=>k.is_active!==false).map(k=>fabricSkuColour(k).trim().toLowerCase())
+      if (altered.some(k=>!fabricSkuColour(k) || shades.filter(v=>v===fabricSkuColour(k).trim().toLowerCase()).length>1)) {
+        reveal(variantsRef)
+        setError('请为每个启用的颜色填写不同的色号或名称')
+        return
+      }
+      if (attrConfig.some(a=>a.options.some(o=>o.image && !String(o.value ?? '').trim()))) {
+        setError('有图片的选项缺少名称，请填写选项值或移除该位置的图片')
+        return
+      }
+    }
     const draft = form.collection === FABRIC_COLLECTION && !form.active
     const invalid = skus.find(k => (String(k.price_gbp ?? '').trim() && matrixValue(k.price_gbp,'price_gbp') == null &&
       !initialSkus?.some(original => original.id === k.id && original.price_gbp === k.price_gbp)) ||
       (k.stock_qty !== k._loaded_stock_qty && !(draft && k.stock_qty === '') && matrixValue(k.stock_qty,'stock_qty',form.collection === FABRIC_COLLECTION) == null))
     if (invalid) {
-      setTab('variants')
-      setMode('list')
+      reveal(variantsRef)
       setError('请检查规格的价格与库存精度，价格最多两位小数，库存按件或 0.1 米填写')
       return
     }
@@ -221,6 +251,10 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
     if ((!dirty && !aliasDirty) || window.confirm('有修改还未保存，确定放弃吗？')) onClose()
   }
 
+  const isFabric = form.collection===FABRIC_COLLECTION
+  const draftProduct = useMemo(()=>({...form,images,specifications,attribute_config:attrConfig}),[form,images,specifications,attrConfig])
+  const view = useMemo(()=>presentation(draftProduct,skus),[draftProduct,skus])
+  const photos = useMemo(()=>collectPhotos(draftProduct,skus),[draftProduct,skus])
   const sidebar = <ProductSidebar form={form} setForm={setForm} onCollectionChange={selectCollection} cfg={cfg} isNew={isNew} product={product} />
   const body = (
     <div className={p.editor} inert={saving || busy}>
@@ -238,62 +272,76 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
 
         </>}
       />}
-      <Tabs value={tab} onChange={setTab} tabs={[
-        { key:'basic',label:'基本信息' }, { key:'variants',label:'价格与库存' },
-        { key:'images',label:'图片管理' }, { key:'more',label:'更多设置' },
-      ]}/>
-      {form.collection === FABRIC_COLLECTION && (
-        <Notice style={{ marginBottom: 14 }}>
-          {catalogueOnly ? '目录展示只公开面料规格和色号。开放购买前，请补齐销售资料，再启用可售的颜色 SKU。' : <>
-            面料 1 米起售，每次增加 0.1 米。SKU 价格填<strong>每米价</strong>，库存填<strong>可用米数</strong>。开放购买前请填齐面料品类、姆米、门幅和最大连续裁剪长度，并启用至少一个填写了每米价的颜色 SKU。
-          </>}
-        </Notice>
-      )}
-
-      <div hidden={tab !== 'basic'}>
-        <div className={onClose ? s.stack : s.split}>
-          {start === 'status' && sidebar}
-          <ProductBasicCard form={form} isNew={isNew} setForm={setForm} product={product} onAliasSaved={onAliasSaved}
-            onAliasDirty={v => { setAliasDirty(v);setError('') }}/>
-          {start !== 'status' && sidebar}
+      <div className={p.overview}>
+        <div>
+          <strong>{catalogueOnly ? '目录展示' : isFabric ? '真丝面料' : form.collection.includes('ribbon') ? '丝带' : '商品'}</strong>
+          {isFabric && <span>{[view.fabric.weight,view.fabric.width,view.fabric.maxCutM && '最长连裁 '+view.fabric.maxCutM+' m'].filter(Boolean).join(' · ')}</span>}
+          <span>网站显示 · {view.title || '未命名商品'}</span>
         </div>
+        <Button size="sm" onClick={()=>reveal(basicRef)}>{form.active?'已上架':'已下架'} · 修改</Button>
       </div>
-      {tab === 'variants' && <div className={s.stack}>
-        <details className={p.options} open={!skus.length}>
-          <summary>规格选项 · {attrNames.join(' / ') || '添加颜色、宽度或长度'}</summary>
-          <ProductOptionsCard attrConfig={attrConfig} setAttrConfig={setAttrConfig} onGenerate={askGenerate} />
+      {!isNew && !!view.issues.length && <div className={p.advice}>
+        <strong>待核对</strong> {view.issues.join(' · ')}
+      </div>}
+      <div className={p.sections}>
+        <details ref={basicRef} className={p.options} open={isNew || start==='status'} style={{order:isNew || start==='status' ? 0 : 3}}>
+          <summary>商品信息 · 名称、描述与上架设置</summary>
+          <div className={onClose ? s.stack : s.split}>
+            {start==='status' && sidebar}
+            <ProductBasicCard form={form} isNew={isNew} setForm={setForm} product={product} onAliasSaved={onAliasSaved}
+              onAliasDirty={v=>{setAliasDirty(v);setError('')}}/>
+            {start!=='status' && sidebar}
+          </div>
         </details>
-        {!!skus.length && <Segmented value={mode} onChange={setMode} options={[
-          {value:'price_gbp',label:'价格矩阵'}, {value:'stock_qty',label:'库存矩阵'}, {value:'list',label:'规格列表'},
-        ]}/>}
-        {mode === 'list' || !skus.length ?
-          <ProductSkuTable skus={skus} attrNames={attrNames} hasAttributes={attrConfig.length > 0}
-            fabricMode={form.collection === FABRIC_COLLECTION}
+        <div style={{order:1}}>
+          <ProductImagesCard photos={photos} images={images} setImages={setImages} setAttrConfig={setAttrConfig} setSkus={setSkus} view={view}/>
+        </div>
+        <div className={s.stack} style={{order:start==='stock' || start==='price' ? 0 : 2}} ref={variantsRef}>
+          {catalogueOnly && <Notice>目录展示仅显示色号和面料参数。需要开放购买时，请先完善参数和销售规格。</Notice>}
+          {!catalogueOnly && <ProductSkuTable product={draftProduct} skus={skus} attrNames={attrNames} fabricMode={isFabric}
             deletedSkuIds={deletedSkuIds} onUpdate={updateSku} onUpdateAttr={updateSkuAttr}
-            onRemove={removeSku} onAdd={addSku} onBatch={() => setBatchOpen(true)} /> :
-          <SkuMatrix skus={skus} names={attrNames} fabric={form.collection === FABRIC_COLLECTION} field={mode}
-            setSkus={setSkus} onUpdate={updateSku} onList={() => setMode('list')} onBatch={() => setBatchOpen(true)}/>}
-      </div>}
-      {tab === 'images' && <ProductImagesCard images={images} onMove={moveImage}
-        onReorder={(from,to) => setImages(prev => {
-          const next = [...prev]
-          next.splice(to,0,...next.splice(from,1))
-          return next
-        })}
-        onRemove={i => setImages(prev => prev.filter((_, j) => j !== i))}
-        onAdd={urls => setImages(prev => [...prev, ...urls])} />}
-      {tab === 'more' && <div className={s.stack}>
-        <ProductSpecificationsCard specifications={specifications} setSpecifications={setSpecifications} collection={form.collection} />
-        <ProductSidebar more form={form} setForm={setForm} cfg={cfg} isNew={isNew} product={product}
-          slugChanged={slugChanged} onDelete={() => setConfirm({ kind: 'delete' })} />
-        {!isNew && <Button icon="copy" onClick={() => setConfirm({ kind: 'duplicate' })}>复制商品</Button>}
-      </div>}
+            onRemove={removeSku} onAdd={addSku} onBatch={()=>setBatchOpen(true)}/>}
+          <details className={p.options} open={catalogueOnly || (isNew && !skus.length)}>
+            <summary>{catalogueOnly ? '目录色号与图片' : '规格选项与批量生成'} · {attrNames.join(' / ') || '添加颜色、宽度或长度'}</summary>
+            <ProductOptionsCard attrConfig={attrConfig} setAttrConfig={setAttrConfig} onGenerate={askGenerate} catalogueOnly={catalogueOnly}/>
+          </details>
+          {catalogueOnly && <details className={p.options}>
+            <summary>准备开放购买 · 销售规格</summary>
+            <ProductSkuTable product={draftProduct} skus={skus} attrNames={attrNames} fabricMode
+              deletedSkuIds={deletedSkuIds} onUpdate={updateSku} onUpdateAttr={updateSkuAttr}
+              onRemove={removeSku} onAdd={addSku} onBatch={()=>setBatchOpen(true)}/>
+          </details>}
+          {!!skus.length && !catalogueOnly && <details className={p.options} ref={matrixRef} onToggle={e=>setMatrixOpen(e.currentTarget.open)}>
+            <summary>高级批量编辑 · 价格与库存矩阵</summary>
+            {matrixOpen && <div className={s.stack}>
+              <Segmented value={mode} onChange={setMode} options={[
+                {value:'price_gbp',label:'价格矩阵'}, {value:'stock_qty',label:'库存矩阵'},
+              ]}/>
+              <SkuMatrix skus={skus} names={attrNames} fabric={isFabric} field={mode}
+                setSkus={setSkus} onUpdate={updateSku} onList={()=>{matrixRef.current.open=false;reveal(variantsRef)}} onBatch={()=>setBatchOpen(true)}/>
+            </div>}
+          </details>}
+        </div>
+        <details className={p.options} style={{order:4}} open={isFabric && (isNew || catalogueOnly)}>
+          <summary>{isFabric?'面料参数 · 品类、姆米、门幅与连裁长度':'商品参数 · 材质与规格说明'}</summary>
+          <ProductSpecificationsCard specifications={specifications} setSpecifications={setSpecifications} collection={form.collection} />
+        </details>
+        <details className={p.options} ref={moreRef} style={{order:5}}>
+          <summary>搜索展示与高级设置 · 网址、复制和删除</summary>
+          <div className={s.stack}>
+            <div className={s.summaryLine}>{view.title} · {form.slug || '缺少网址'} · {form.description.trim()?'已填写介绍':'缺少介绍'}</div>
+            <ProductSidebar more form={form} setForm={setForm} cfg={cfg} isNew={isNew} product={product}
+              slugChanged={slugChanged} onDelete={()=>setConfirm({kind:'delete'})}/>
+            {!isNew && <Button icon="copy" onClick={()=>setConfirm({kind:'duplicate'})}>复制商品</Button>}
+          </div>
+        </details>
+      </div>
       {!onClose && <SaveBar error={error} dirty={dirty || aliasDirty} saving={saving} disabled={!isNew && !dirty && !aliasDirty}
         cleanMessage={isNew ? '填好后点保存' : undefined} onSave={trySave} />}
     </div>
   )
   return <>
-    {onClose ? <Modal drawer open title={product.name} width={790} onClose={saving || busy ? undefined : close}
+    {onClose ? <Modal drawer open title={product.name} width={890} onClose={saving || busy ? undefined : close}
       footer={<>
         {error && <div role="alert" className={s.textDanger}>{error}</div>}
         {!saving && !busy && <ButtonLink href={'/admin/products/' + product.id}>完整页面</ButtonLink>}

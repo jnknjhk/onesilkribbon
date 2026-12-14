@@ -1,95 +1,94 @@
 'use client'
-import { displayImageUrl } from '@/lib/display-image'
 import { useState } from 'react'
+import { displayImageUrl } from '@/lib/display-image'
+import { fabricColourDisplayName, fabricSkuColour } from '@/lib/fabric'
+import { variantImage, skuAttributes } from '@/lib/product-variants'
 import MediaPicker from '../../MediaPicker'
-import { Card, Input, Segmented, Button, EmptyState, Icon, styles as s } from '../../ui'
+import { Card, Input, Checkbox, Button, Modal, styles as s } from '../../ui'
+import { colourField, promote } from './product-presentation'
+import p from './products.module.css'
 
-export default function ProductSkuTable({ skus, attrNames, hasAttributes, fabricMode = false, deletedSkuIds, onUpdate, onUpdateAttr, onRemove, onAdd, onBatch }) {
-  return (
-    <Card title="SKU · 价格与库存" subtitle={`${skus.length} 个 SKU。每个 SKU 是一种可以单独下单的规格`} padded={false}
-      actions={skus.length > 0 && <Button size="sm" icon="edit" onClick={onBatch}>批量调整</Button>}>
-      {skus.length === 0 ? (
-        <EmptyState icon="layers" title="还没有 SKU" text={hasAttributes ? '点上面的"按选项生成 SKU"，或手动添加' : '手动添加一个 SKU，填上价格和库存'} />
-      ) : (
-        <div className={s.tableWrap}>
-          <table className={s.table}>
-            <thead>
-              <tr>
-                {attrNames.map(n => <th key={n} scope="col">{n}</th>)}
-                <th scope="col">图片</th><th scope="col" style={{ width: 120 }}>{fabricMode ? '价格 (£/米)' : '价格 (£)'}</th><th scope="col" style={{ width: 100 }}>{fabricMode ? '库存（米）' : '库存'}</th>{fabricMode && <th scope="col" style={{ width: 150 }}>色值</th>}<th scope="col">状态</th><th scope="col" style={{ width: 44 }} />
-              </tr>
-            </thead>
-            <tbody>
-              {skus.map((k, i) => {
-                const stockChanged = k.id && (Number(k.stock_qty) || 0) !== (Number(k._loaded_stock_qty) || 0)
-                return (
-                  <tr key={k.id || k._temp_id || i} style={k.is_active === false ? { opacity: .6 } : undefined}>
-                    {attrNames.map(n => (
-                      <td key={n} data-label={n}>
-                        <Input size="sm" aria-label={n} value={k.attributes?.[n] || ''} onChange={e => onUpdateAttr(i, n, e.target.value)} style={{ minWidth: 90 }} />
-                      </td>
-                    ))}
-                    <td data-label="图片"><SkuImages images={k.images || []} onChange={imgs => onUpdate(i, { images: imgs })} /></td>
-                    <td data-label={fabricMode ? '价格 (£/米)' : '价格 (£)'}>
-                      <Input size="sm" type="number" step="0.01" min="0" value={k.price_gbp ?? ''} placeholder="0.00"
-                        aria-label={fabricMode ? '价格 (£/米)' : '价格 (£)'}
-                        onChange={e => onUpdate(i, { price_gbp: e.target.value })} style={{ width: 96 }} />
-                    </td>
-                    <td data-label={fabricMode ? '库存（米）' : '库存'}>
-                      <div>
-                        <Input size="sm" type="number" min="0" step={fabricMode ? 0.1 : 1} value={k.stock_qty ?? ''} onChange={e => onUpdate(i, { stock_qty: e.target.value })}
-                          aria-label={fabricMode ? '库存（米）' : '库存'}
-                          aria-describedby={stockChanged ? `sku-stock-orig-${k.id || i}` : undefined}
-                          style={{ width: 80 }} />
-                        {stockChanged && <div id={`sku-stock-orig-${k.id || i}`} className={s.cellSub}>原来 {k._loaded_stock_qty ?? 0}</div>}
-                      </div>
-                    </td>
-                    {fabricMode && (
-                      <td data-label="色值">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span aria-hidden="true" style={{ width: 18, height: 18, borderRadius: '50%', flexShrink: 0, background: k.colour_hex || '#D4C5B0', border: '1px solid var(--border)' }} />
-                          <Input size="sm" value={k.colour_hex || ''} placeholder="#D4C5B0" aria-label="色值"
-                            onChange={e => onUpdate(i, { colour_hex: e.target.value })} style={{ width: 86 }} />
-                        </div>
-                      </td>
-                    )}
-                    <td data-label="状态">
-                      <Segmented value={k.is_active !== false} onChange={v => onUpdate(i, { is_active: v })}
-                        options={[{ value: true, label: '启用' }, { value: false, label: '停用' }]} />
-                    </td>
-                    <td>
-                      <Button iconOnly size="sm" variant="ghost" icon="trash" aria-label="删除 SKU" onClick={() => onRemove(i)} />
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <div style={{ padding: '12px 18px', borderTop: skus.length ? '1px solid var(--border)' : 0 }}>
-        <Button size="sm" icon="plus" onClick={onAdd}>手动添加 SKU</Button>
-        {deletedSkuIds.length > 0 && <span className={s.muted} style={{ fontSize: 13, marginLeft: 12 }}>保存后删除 {new Set(deletedSkuIds).size} 个 SKU（有订单记录的改为停用）</span>}
-      </div>
-    </Card>
-  )
-}
-
-// SKU 图片（可多张）
-function SkuImages({ images, onChange }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', maxWidth: 170 }}>
-      {images.map((url, i) => (
-        <span key={`${i}-${url}`} style={{ position: 'relative' }}>
-          <img src={displayImageUrl(url, 160)} alt="" className={s.thumb} style={{ width: 36, height: 36 }} />
-          <button type="button" className={s.imgRemove} onClick={() => onChange(images.filter((_, j) => j !== i))} aria-label="移除图片">
-            <Icon name="x" size={10} strokeWidth={3} />
+export default function ProductSkuTable({ product, skus, attrNames, fabricMode, deletedSkuIds, onUpdate, onUpdateAttr, onRemove, onAdd, onBatch }) {
+  const [selected,select] = useState(null)
+  const [picking,pick] = useState(false)
+  const [query,search] = useState('')
+  const ribbon = product.collection.includes('ribbon')
+  const names = attrNames.length ? attrNames : ribbon ? ['Colour','Width','Length'] : []
+  const current = skus[selected]
+  const images = current?.images || []
+  const title = fabricMode ? '颜色与库存' : product.collection.includes('ribbon') ? '丝带规格与库存' : '价格与库存'
+  function editImages(next) { onUpdate(selected,{images:next}) }
+  function thumbnail(k) {
+    if (!fabricMode) return variantImage(product,k)
+    const value = fabricSkuColour(k)
+    const option = product.attribute_config.find(a=>colourField(a.name))?.options.find(o=>
+      o.value?.trim().normalize('NFKC').toLowerCase()===value.trim().normalize('NFKC').toLowerCase() && o.image?.trim())
+    return k.images?.find(src=>src?.trim()) || option?.image
+  }
+  const term = query.trim().toLowerCase()
+  const rows = skus.map((k,i)=>({k,i})).filter(({k})=>!term ||
+    [k.colour,k.sku_code,...Object.values(k.attributes),fabricColourDisplayName(fabricSkuColour(k))].join(' ').toLowerCase().includes(term))
+  return <Card title={title + ' · ' + skus.length} subtitle={fabricMode?'按米计价，库存可填至 0.1 米。':'每行对应一种可单独销售的规格。'}
+    actions={<>{skus.length>0 && <Button size="sm" disabled={!!query} title={query?'清除规格搜索后可批量操作':undefined} onClick={onBatch}>批量调整</Button>}
+      <Button size="sm" icon="plus" onClick={()=>{search('');onAdd()}}>{fabricMode?'添加颜色':'添加规格'}</Button></>}>
+    {(skus.length>8 || query) && <Input value={query} type="search" aria-label="搜索规格" placeholder="搜索色号、名称或规格" onChange={e=>search(e.target.value)}/>}
+    {!rows.length && <div className={s.fieldHint}>{skus.length?'没有匹配的规格':'添加单个规格，或展开规格选项批量生成。'}</div>}
+    <div className={p.variants}>
+      {rows.map(({k,i})=>{
+        const src = thumbnail(k)
+        const shade = fabricSkuColour(k)
+        const attrs = ribbon ? skuAttributes(product,k) : k.attributes
+        const changed = k.id && (Number(k.stock_qty)||0)!==(Number(k._loaded_stock_qty)||0)
+        return <div key={k.id || k._temp_id || i} data-variant="" className={p.variant}>
+          <button className={p.skuPhoto} aria-label={'管理规格图片 ' + (shade || i+1)} onClick={()=>select(i)}>
+            {src ? <img loading="lazy" alt="" src={displayImageUrl(src,160)}/> : '＋图'}
           </button>
-        </span>
-      ))}
-      <button type="button" className={s.imgAdd} style={{ width: 36, height: 36 }} onClick={() => setOpen(true)} aria-label="添加 SKU 图片"><Icon name="plus" size={16} /></button>
-      <MediaPicker open={open} multiple namespace="product" onClose={() => setOpen(false)} onSelect={urls => onChange([...images, ...urls])} />
+          <div className={p.attrs}>
+            {names.map((n,j)=><label key={j}>{colourField(n)?'颜色 / 色号':({Width:'宽度',Length:'长度'})[n] || n}
+              <Input size="sm" aria-label={n} value={k.attributes[n] ?? attrs[n] ?? (colourField(n)?shade:'')}
+                onChange={e=>onUpdateAttr(i,n,e.target.value)}/>
+            </label>)}
+            {!names.length && <strong>{k.sku_code || shade || '规格 ' + (i+1)}</strong>}
+            {fabricMode && <div className={p.swatch}>
+              <input type="color" aria-label="选择色值" value={/^#[a-f\d]{6}$/i.test(k.colour_hex)?k.colour_hex:'#D4C5B0'}
+                onChange={e=>onUpdate(i,{colour_hex:e.target.value})}/>
+              <span>{fabricColourDisplayName(shade) || '未命名'}</span>
+              <input aria-label="色值" placeholder="#D4C5B0" maxLength={7} value={k.colour_hex || ''} onChange={e=>onUpdate(i,{colour_hex:e.target.value})}/>
+            </div>}
+          </div>
+          <label>{fabricMode?'价格 (£/米)':'价格 (£)'}
+            <Input size="sm" type="number" min="0" step="0.01" value={k.price_gbp ?? ''} placeholder="未定价"
+              onChange={e=>onUpdate(i,{price_gbp:e.target.value})}/>
+          </label>
+          <label>{fabricMode?'库存（米）':'库存'}
+            <Input size="sm" type="number" min="0" step={fabricMode?0.1:1} value={k.stock_qty ?? ''}
+              onChange={e=>onUpdate(i,{stock_qty:e.target.value})}/>
+            {changed && <small>原来 {k._loaded_stock_qty ?? 0}</small>}
+          </label>
+          <div className={p.skuState}>
+            <Checkbox checked={k.is_active!==false} onChange={v=>onUpdate(i,{is_active:v})}>{k.is_active===false?'停用':'启用'}</Checkbox>
+            <Button iconOnly size="sm" variant="ghost" icon="trash" aria-label="删除 SKU" onClick={()=>onRemove(i)}/>
+          </div>
+        </div>
+      })}
     </div>
-  )
+    {!!deletedSkuIds.length && <span className={s.muted}>保存后删除 {new Set(deletedSkuIds).size} 个规格，有订单记录的改为停用。</span>}
+    <Modal open={!!current} title="规格图片" onClose={()=>select(null)} width={470}>
+      {current && <div className={s.stack}>
+        <strong>{Object.values(current.attributes).join(' / ') || current.colour}</strong>
+        <div className={s.fieldHint}>优先显示第一张规格图。上传只影响当前规格，移除后会重新使用匹配的选项图。</div>
+        {!images.length && thumbnail(current) && <div className={p.binding}>
+          <img width="70" src={displayImageUrl(thumbnail(current),160)} alt="继承图片"/>沿用选项或商品图
+        </div>}
+        {images.map((url,i)=><div key={i} className={p.binding}>
+          <img width="70" src={displayImageUrl(url,160)} alt={'规格图 '+(i+1)}/>
+          {i===0?'首图':<Button size="sm" onClick={()=>editImages(promote(images,url))}>设为首图</Button>}
+          <Button size="sm" onClick={()=>editImages(images.filter((_,j)=>i!==j))}>移除</Button>
+        </div>)}
+        <Button onClick={()=>pick(true)}>上传或从媒体库选择</Button>
+      </div>}
+    </Modal>
+    <MediaPicker open={picking} multiple namespace="product" onClose={()=>pick(false)}
+      onSelect={urls=>editImages([...new Set([...images,...urls])])}/>
+  </Card>
 }

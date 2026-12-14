@@ -11,6 +11,7 @@ import { parseStockQuantity } from '../lib/stock-quantity'
 import { revalidateCatalog } from '../lib/revalidate'
 import { recordAdminAction } from '../lib/audit'
 import { canAccessInternalProductNames } from '../lib/internal-product-names'
+import { presentation } from '../pages/products/product-presentation'
 import { filterFabricCatalog } from '../lib/fabric-categories'
 import { FABRIC_COLLECTION, fabricPublishErrors, normalizeFabricDraftSkus, normalizeFabricSpecifications } from '@/lib/fabric'
 
@@ -30,8 +31,10 @@ function summarizeProduct(product, skus, threshold) {
   const list = skus || []
   const active = list.filter(k => k.is_active !== false)
   const prices = active.map(k => parseFloat(k.price_gbp)).filter(Number.isFinite)
+  const { issues, title } = presentation(product,list)
+  const { attribute_config: _options, specifications: _specs, ...summary } = product
   return {
-    ...product,
+    ...summary, issues, storefrontName:title,
     sku_count: list.length,
     stock_total: Math.round(active.reduce((n, k) => n + Number(k.stock_qty || 0), 0) * 10) / 10,
     out_count: active.filter(k => (k.stock_qty || 0) <= 0).length,
@@ -57,6 +60,16 @@ async function productSkus(makeQuery) {
   return {error:new Error('Incomplete SKU read')}
 }
 
+async function skuGroups(ids) {
+  const groups = {}
+  if (!ids.length) return groups
+  const res = await productSkus(() => supabase.from('product_skus')
+    .select('id, product_id, stock_qty, price_gbp, is_active, colour, colour_hex, attributes, images, sku_code', {count:'exact'}).in('product_id', ids))
+  if (res.error) throw res.error
+  for (const sku of res.data) (groups[sku.product_id] ||= []).push(sku)
+  return groups
+}
+
 async function productList(searchParams, threshold, includeInternalNames) {
   const { page, pageSize, from, to } = pageRange(searchParams)
   const q = cleanSearch(searchParams.get('q'))
@@ -67,7 +80,7 @@ async function productList(searchParams, threshold, includeInternalNames) {
   const extras = (q ? ', sku_match:product_skus(), colour_match:product_skus()' : '') +
     (stockFilter ? ', empty_sku:product_skus!inner()' : '')
 
-  const fields = 'id, name, slug, collection, images, is_active, is_featured, created_at'
+  const fields = 'id, name, slug, collection, images, is_active, is_featured, created_at, specifications, attribute_config'
   const internalFields = q
     ? ', internal:product_internal_names(internal_name), alias_match:product_internal_names()'
     : ', internal:product_internal_names(internal_name)'
@@ -114,6 +127,28 @@ async function productList(searchParams, threshold, includeInternalNames) {
   if (searchParams.get('view') === 'stock') {
     return stockList(searchParams, threshold, includeInternalNames, catalog, filteredProducts)
   }
+  // Filter before pagination only in the health view.
+  if (status === 'attention') {
+    const candidates = await fetchAll(() => filteredProducts(fields))
+    if (candidates.error) throw candidates.error
+    const selected = catalog && new Map(catalog.matched.map(row=>[row.id,row.fabric]))
+    const rows = selected ? candidates.data.filter(p=>selected.has(p.id)) : candidates.data
+    const matches = []
+    for (let start=0; start<rows.length; start+=50) {
+      const group = rows.slice(start,start+50)
+      const byId = await skuGroups(group.map(p=>p.id))
+      for (const {internal, alias_match:_match, ...product} of group) {
+        if (includeInternalNames) product.internal_name = internal?.internal_name ?? null
+        if (selected) product.fabric = selected.get(product.id)
+        const result = summarizeProduct(product,byId[product.id],threshold)
+        if (result.issues.length) matches.push(result)
+      }
+    }
+    const totalPages = Math.max(1,Math.ceil(matches.length/pageSize))
+    const current = Math.min(page,totalPages)
+    return Response.json({ products: matches.slice((current-1)*pageSize,current*pageSize),
+      total:matches.length, page:current, pageSize, totalPages, fabricCatalog:catalog?.fabricCatalog, lowStockThreshold:threshold })
+  }
   const currentPage = catalog ? Math.min(page, Math.max(1, Math.ceil(catalog.matched.length / pageSize))) : page
   const fabricRows = catalog?.matched.slice((currentPage - 1) * pageSize, currentPage * pageSize)
   let pageResult = { data: [] }
@@ -126,15 +161,7 @@ async function productList(searchParams, threshold, includeInternalNames) {
   if (error) return errorResponse(error, { tag: 'admin-products-list' })
 
   const ids = (data || []).map(p => p.id)
-  let skus = []
-  if (ids.length) {
-    const res = await productSkus(() => supabase.from('product_skus')
-      .select('product_id, stock_qty, price_gbp, is_active', {count:'exact'}).in('product_id', ids))
-    if (res.error) return errorResponse(res.error, { tag: 'admin-products-list-skus' })
-    skus = res.data || []
-  }
-  const byProduct = {}
-  for (const sku of skus) (byProduct[sku.product_id] ||= []).push(sku)
+  const byProduct = await skuGroups(ids)
   const fabricByProduct = new Map(fabricRows?.map(({ id, fabric }) => [id, fabric]))
   const total = catalog?.matched.length ?? count ?? 0
   return Response.json({

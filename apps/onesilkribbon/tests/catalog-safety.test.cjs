@@ -54,3 +54,18 @@ test('changing SKU counts while paging block edits instead of returning partial 
   const response = await context.GET(new Request('https://example.com/api/admin/products?id=p'))
   assert.equal(response.status,500)
 })
+
+test('attention view filters the complete result before paging without leaking option details',async()=>{
+  const products = Array.from({length:55},(_,i)=>({id:'p'+i,name:'Product',collection:'other',images:i===2||i===54?[]:['cover'],attribute_config:[],specifications:[]}))
+  const {context} = harness(call=>{
+    if(call.table==='products')return {data:products.slice(call.range[0],call.range[1]+1)}
+    const ids=call.filters[0][1]
+    return {data:ids.map(id=>({id,product_id:id,price_gbp:1,stock_qty:0})),count:ids.length}
+  })
+  Object.assign(context,require('../admin/api/_helpers.js'),require('../admin/pages/products/product-presentation.js'),{FABRIC_COLLECTION:'silk-fabric'})
+  const res=await context.GET(new Request('https://example.com/api/admin/products?status=attention&pageSize=1&page=2'))
+  const result=await res.json()
+  assert.equal(result.total,2)
+  assert.equal(result.products[0].id,'p54')
+  assert.equal(result.products[0].attribute_config,undefined)
+})

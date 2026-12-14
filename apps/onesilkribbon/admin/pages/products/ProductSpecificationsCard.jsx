@@ -23,7 +23,7 @@ export default function ProductSpecificationsCard({ specifications, setSpecifica
   ])
   return (
     <Card title="规格参数" subtitle={fabric
-      ? 'Fabric type 使用中英文对照下拉，保存时写入标准英文值；旧中文名和英文拼写变体会自动归并到同一类型。'
+      ? '选择面料类型，填写姆米、门幅和最大连续裁剪长度。'
       : '显示在商品详情页的 Description 标签里，比如 Material / 100% Pure Mulberry Silk'}>
       <div className={s.stack} style={{ gap: 8 }}>
         {fabric && !hasTypeRow && (

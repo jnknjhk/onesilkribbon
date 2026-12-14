@@ -30,7 +30,7 @@ export default function ProductsPage() {
   const collection = get('collection')
   const productId = stock ? get('productId') : ''
   const legacy = get('filter')
-  const status = get('status') || (legacy === 'low' ? 'warning' : legacy === 'out' ? 'out' : '')
+  const status = stock && get('status') === 'attention' ? '' : get('status') || (legacy === 'low' ? 'warning' : legacy === 'out' ? 'out' : '')
   const sort = stock ? get('stockSort') : get('sort')
   const mode = stock ? 'stock' : get('layout') === 'grid' ? 'grid' : 'list'
 
@@ -77,7 +77,7 @@ export default function ProductsPage() {
       setEdits({})
       setConflicts({})
     }
-    set({view:next === 'grid' ? 'list' : next,layout:next === 'grid' ? 'grid' : '',page:1,productId:'',filter:'',status})
+    set({view:next === 'grid' ? 'list' : next,layout:next === 'grid' ? 'grid' : '',page:1,productId:'',filter:'',status:next === 'stock' && status === 'attention' ? '' : status})
   }
 
   if (view === 'cost') return null

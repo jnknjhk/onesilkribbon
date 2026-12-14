@@ -5,7 +5,7 @@ import MediaPicker from '../../MediaPicker'
 import { Card, Field, Input, Button, Icon, styles as s } from '../../ui'
 import { optObj } from './product-editor-helpers'
 
-export default function ProductOptionsCard({ attrConfig, setAttrConfig, onGenerate }) {
+export default function ProductOptionsCard({ attrConfig, setAttrConfig, onGenerate, catalogueOnly }) {
   const updateAttr = (i, fn) => setAttrConfig(p => p.map((a, j) => (j === i ? fn(a) : a)))
   const updateOpt = (ai, oi, patch) => updateAttr(ai, a => ({
     ...a,
@@ -14,13 +14,13 @@ export default function ProductOptionsCard({ attrConfig, setAttrConfig, onGenera
 
   return (
     <Card title="选项" subtitle="顾客在商品页可以选的项目，比如颜色、宽度、长度"
-      actions={attrConfig.length > 0 && <Button size="sm" variant="primary" icon="layers" onClick={onGenerate}>按选项生成 SKU</Button>}>
+      actions={!catalogueOnly && attrConfig.length > 0 && <Button size="sm" variant="primary" icon="layers" onClick={onGenerate}>按选项生成 SKU</Button>}>
       <div className={s.stack}>
-        {attrConfig.length === 0 && <div className={s.muted} style={{ fontSize: 14 }}>还没有选项。只有一种规格的商品可以不加选项，直接在下面添加一个 SKU。</div>}
+        {attrConfig.length === 0 && <div className={s.muted} style={{ fontSize: 14 }}>还没有选项。只有一种规格的商品可以不加选项，直接添加一个规格。</div>}
         {attrConfig.map((attr, ai) => (
           <div key={ai} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 14 }}>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', marginBottom: 12 }}>
-              <Field label="选项名称" style={{ flex: 1 }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap:'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
+              <Field label="选项名称" style={{ flex: "1 1 140px", minWidth:0 }}>
                 <Input value={attr.name} placeholder="例如：颜色、宽度、长度" onChange={e => updateAttr(ai, a => ({ ...a, name: e.target.value }))} />
               </Field>
               <Button variant="dangerGhost" icon="trash" onClick={() => setAttrConfig(p => p.filter((_, j) => j !== ai))}>删除选项</Button>

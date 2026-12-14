@@ -30,7 +30,7 @@ export default function ProductList({ data, loading, reload, get, set, stockMode
   const catalog = isFabric ? data?.fabricCatalog : null
   const fabricCategory = loading ? get('fabricCategory') : catalog?.category || ''
   const fabricType = loading ? get('fabricType') : catalog?.type || ''
-  const page = catalog && !loading ? data.page : parseInt(get('page'), 10) || 1
+  const page = (catalog || status === 'attention') && data && !loading ? data.page : parseInt(get('page'), 10) || 1
   const [search, setSearch] = useState(get('q'))
   const [confirm, setConfirm] = useState(null) // { type: 'delete'|'duplicate', product }
   const [busy, setBusy] = useState(false)
@@ -98,6 +98,8 @@ export default function ProductList({ data, loading, reload, get, set, stockMode
     return <button className={p.name} onClick={() => open(product)}>
       <strong>{product.internal_name || product.name} {product.is_featured && <Icon name="star" size={14}/>}</strong>
       {product.internal_name && <small>{product.name}</small>}
+      {product.storefrontName && product.storefrontName !== product.name && <small>网站 · {product.storefrontName}</small>}
+      {!!product.issues?.length && <small className={p.issue} title={product.issues.join(' · ')}>{product.issues[0]}{product.issues.length>1 ? ' 等 ' + product.issues.length + ' 项' : ''}</small>}
       <small>{collectionLabel(cfg,product.collection)} · {product.sku_count} 个规格</small>
       {product.fabric && <small>{[product.fabric.category,product.fabric.type,product.fabric.momme && product.fabric.momme + ' 姆米',product.fabric.manual && '手动'].filter(Boolean).join(' · ')}</small>}
     </button>
@@ -155,11 +157,12 @@ export default function ProductList({ data, loading, reload, get, set, stockMode
         }}>重置</Button>}
       </div>
       <div className={p.filters}>
-        {[['',stockMode ? '全部规格' : '全部商品'],['active','上架中'],['inactive','已下架'],['low','库存偏低'],['out','已售罄']].map(([value,label]) =>
+        {[['',stockMode ? '全部规格' : '全部商品'],['active','上架中'],['inactive','已下架'],['low','库存偏低'],['out','已售罄'],...(!stockMode ? [['attention','待完善']] : [])].map(([value,label]) =>
           <button key={value} aria-pressed={status === value} onClick={() => set({status:value,filter:'',page:1})}>
             {label}{!q && !collection && !focused && !stockMode && counts?.[value || 'all'] != null && <span className={p.number}>{counts[value || 'all']}</span>}
           </button>)}
       </div>
+      {status === 'attention' && <div className={p.hint}>按商品资料检查。打开商品时检查图片加载，提示不会影响上架。</div>}
       {focused && <div className={s.summaryLine}>仅看此商品 {data?.skus?.[0]?.products?.name}
         <Button size="sm" onClick={() => set({productId:'',page:1})}>取消限定</Button>
       </div>}

@@ -37,8 +37,6 @@
 .matrix small {display:block;color:var(--warning)}
 .change {justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
 @media(max-width:700px) {
-  .editor>[role=tablist] {gap:1px}
-  .editor>[role=tablist] [role=tab] {justify-content:center;flex:1;padding-inline:2px;font-size:13px}
   .filters {justify-content:space-between;gap:2px}
   .filters button {flex:1;white-space:nowrap;padding:10px 3px;min-height:42px}
   .edit,.more,.matrix button {min-height:40px}
@@ -106,4 +104,62 @@
   .stockTable table tbody tr td:nth-child(3) a {padding-inline:4px}
   .stockTable table tbody tr td .edit {padding-inline:4px}
   .saveStock {top:56px;justify-content:space-between}
+}
+
+.name .issue,.issue {color:var(--warning)}
+.overview,.binding,.skuState,.swatch {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.overview {justify-content:space-between;margin:12px 0}
+.overview>div {min-width:0;overflow-wrap:anywhere}
+.overview span {font-size:13px;color:var(--text-2);margin-left:10px}
+.overview span:last-child {display:block;margin:4px 0 0}
+.advice {background:var(--warning-soft);color:var(--warning);border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.65;margin-bottom:12px}
+.advice strong {margin-right:10px}
+.sections {display:flex;flex-direction:column;gap:14px}
+.sections>* {min-width:0;scroll-margin-top:80px}
+.options[open]>div {padding:0 12px 12px;min-width:0}
+.options summary {line-height:1.6;overflow-wrap:anywhere;font-size:14px}
+.binding strong {margin-right:auto;overflow-wrap:anywhere}
+.large {width:100%;max-height:44vh;object-fit:contain}
+.photos {display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,115px),1fr));max-height:380px;overflow:auto}
+.photo {min-width:0;text-align:center;border:1px solid var(--border);border-radius:10px;padding:4px;overflow:hidden}
+.photo small {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:6px 0;font-size:12px}
+.photoOpen,.skuPhoto {background:var(--bg);cursor:pointer;position:relative;border:0;padding:0;display:block;border-radius:8px;overflow:hidden;width:100%;aspect-ratio:1;color:var(--brand)}
+.photoOpen img,.skuPhoto img {display:block;object-fit:cover;width:100%;height:100%}
+.photoOpen span {position:absolute;top:4px;left:4px;color:white;background:rgba(30,25,22,.76);padding:3px 6px;border-radius:6px;font-size:11px}
+.variants {container-type:inline-size}
+.variant {display:grid;align-items:center;gap:12px;grid-template-columns:58px minmax(0,1fr) 100px 90px 106px;padding:14px 0;scroll-margin:80px}
+.variant+.variant {border-top:1px solid var(--border)}
+.variant:last-child {padding-bottom:0}
+.attrs {display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.attrs label {flex:1 1 84px}
+.attrs label,.variant>label {display:grid;gap:4px;color:var(--text-2);font-size:12px;min-width:0}
+.variant input {min-width:0}
+.swatch {flex-basis:100%;font-size:12px;overflow-wrap:anywhere}
+.swatch input:first-child {background:none;padding:0;border:0;width:25px;height:26px;cursor:pointer}
+.swatch input:last-child {width:72px;padding:4px;background:none;color:var(--text-2);border:1px solid var(--border);border-radius:5px}
+.skuState {justify-content:space-between}
+@container (max-width:620px) {
+  .variant {grid-template-columns:54px minmax(0,1fr) minmax(0,1fr);gap:10px}
+  .attrs {grid-column:2/-1}
+  .variant>label:nth-of-type(1) {grid-column:1/3}
+  .skuState {grid-column:1/-1}
+  .variant input:not([type=color]):not([type=checkbox]) {min-height:40px;font-size:16px}
+  .swatch input:last-child {width:96px}
+  .skuPhoto {align-self:start;margin-top:14px}
+}
+@media(max-width:700px) {
+  .photos {gap:6px;grid-template-columns:repeat(2,minmax(0,1fr));max-height:340px}
+  .options[open]>div {padding:0 4px 6px}
+  .overview {gap:6px}
+  .editor .options summary {padding:12px}
+  .binding strong {flex-basis:100%}
+  .photo button,.skuState button {min-height:40px}
+}
+
+@media(max-width:520px) {
+  .sections section>div:first-child:has(>div>h2) {flex-wrap:wrap;padding:12px;gap:8px}
+  .sections section>div:first-child:has(>div>h2)>div:last-child:not(:first-child) {flex:1 0 100%}
+  .sections section>div:first-child:has(>div>h2)>div:last-child:not(:first-child)>button {flex:1;min-height:38px}
+  .overview>div {flex:1}
+  .overview span {display:block;margin:4px 0 0}
 }

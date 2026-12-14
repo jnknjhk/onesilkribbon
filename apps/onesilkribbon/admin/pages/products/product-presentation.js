@@ -1,6 +1,20 @@
 import { FABRIC_COLLECTION, fabricView, fabricSkuColour, fabricGreigeContactRequired, orderFabricSkus } from '../../../lib/fabric.js'
-import { variantImage, skuAttributes } from '../../../lib/product-variants.js'
+import { validSkus, variantImage, skuAttributes } from '../../../lib/product-variants.js'
 import { storefrontCopy } from '../../../lib/storefront-copy.js'
+
+// The database stores supplier wording, while shoppers see storefrontCopy.
+const supplierTerms = ['Chazi Yanhong', 'China Red', 'Crêpe', 'Cre\u0302pe', 'Cr&ecirc;pe', 'Boutonnière']
+export function supplierSearchTerms(search) {
+  const query = search.trim().toLowerCase()
+  if (!query) return []
+  const terms = []
+  for (const source of supplierTerms) {
+    const displayed = storefrontCopy(source).toLowerCase()
+    if (query.includes(displayed)) terms.push(query.replaceAll(displayed, source))
+    else if (displayed.includes(query) && !source.toLowerCase().includes(query)) terms.push(source)
+  }
+  return terms
+}
 
 export const colourField = name => /^(colou?r|颜色)$/i.test(name?.trim())
 const clean = value => String(value ?? '').trim()
@@ -29,18 +43,19 @@ export function collectPhotos(product, skus) {
 export function presentation(product, skus = []) {
   const isFabric = product.collection === FABRIC_COLLECTION
   const selling = skus.filter(active)
-  const fabric = isFabric ? fabricView(product,orderFabricSkus(product,skus)).fabric : null
+  const visible = validSkus(skus).sort((a,b) => Number(a.price_gbp) - Number(b.price_gbp))
+  const fabric = isFabric ? fabricView(product,orderFabricSkus(product,visible)).fabric : null
   const title = storefrontCopy(product.name)
   const cover = product.images?.[0]
   const colours = fabric?.colours || []
   const hasPhotos = colours.some(c => c.image)
   const previews = fabric ? colours.map(c => ({
-    label:c.name, raw:c.rawName, price:c.price,
+    label:c.name, raw:c.rawName, price:c.price, stock:c.stock,
     image:fabricGreigeContactRequired(product,c) ? '/images/fabric/greige-contact.webp' :
       c.image || (!hasPhotos && !fabric.catalogueOnly ? cover : null),
-  })) : selling.filter(k => Number(k.price_gbp)>0).map((sku,i) => ({
+  })) : visible.map((sku,i) => ({
     label:Object.values(skuAttributes(product,sku)).join(' / ') || '规格 ' + (i+1),
-    price:sku.price_gbp, image:variantImage(product,sku),
+    price:Number(sku.price_gbp), stock:Number(sku.stock_qty || 0), image:variantImage(product,sku),
   }))
   const issues = []
   if (!clean(cover)) issues.push('缺少主图')
@@ -70,7 +85,16 @@ export function presentation(product, skus = []) {
   if ([...hexes.values()].some(set => set.size>1)) issues.push('不同颜色共用色值')
   if (shades.size && isFabric && shades.size < selling.filter(k=>fabricSkuColour(k)).length) issues.push('颜色名称重复')
   if (title !== product.name) issues.push('前台名称不同')
-  return {title, issues, previews, fabric}
+  // Derive the list from the same colours and variants used by the customer preview.
+  const prices = fabric?.catalogueOnly ? [fabric.cataloguePrice].filter(Boolean) : previews.map(row=>row.price)
+  const summary = {
+    catalogueOnly: !!fabric?.catalogueOnly,
+    sku_count: previews.length,
+    stock_total: Math.round(previews.reduce((sum,row)=>sum+(row.stock || 0),0)*10)/10,
+    min_price: prices.length ? Math.min(...prices) : null,
+    max_price: prices.length ? Math.max(...prices) : null,
+  }
+  return {title, issues, previews, fabric, summary}
 }
 
 export function promote(images,url) {

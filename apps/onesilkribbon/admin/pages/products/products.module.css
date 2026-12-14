@@ -1,25 +1,25 @@
 .filters,.row,.change {display:flex;align-items:center;gap:10px}
 .filters {gap:4px;margin-bottom:14px;flex-wrap:wrap}
-.filters button,.zoom,.edit,.name,.more,.matrix button {
+.filters button,.zoom,button.name,.matrix button {
   border:0;background:none;color:inherit;cursor:pointer;padding:0;font:inherit
 }
 .filters button {font-size:13px;border-radius:9px;padding:8px 14px;color:var(--text-2)}
 .filters button[aria-pressed=true] {background:var(--brand);color:white;font-weight:600}
-.filters button:hover:not([aria-pressed=true]),.edit:hover,.more:hover,.matrix button:hover {background:var(--brand-soft)}
+.filters button:hover:not([aria-pressed=true]),.matrix button:hover {background:var(--brand-soft)}
 .row {min-width:0}
 .zoom,.blank {flex:none;width:62px;height:62px;display:grid;place-items:center;overflow:hidden;border-radius:10px;background:var(--surface-2);color:var(--text-3)}
 .zoom {cursor:zoom-in}
 .zoom img {width:100%;height:100%;object-fit:cover}
 .name {text-align:left;flex:1;min-width:0;overflow-wrap:anywhere}
-.name:hover strong {text-decoration:underline;text-underline-offset:3px}
+button.name:hover strong {text-decoration:underline;text-underline-offset:3px}
 .name small {display:block;margin-top:3px;font-size:12px;color:var(--text-3)}
-.edit {text-align:left;padding:7px 4px;border-radius:7px;font-variant-numeric:tabular-nums;overflow-wrap:normal}
-.more {padding:7px;color:var(--text-3);border-radius:8px;letter-spacing:1px}
 .cards {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px;padding:16px}
+.tile .stockLinks {flex:1;min-width:0}
 .tile {display:flex;flex-direction:column;border-radius:12px;padding:10px;border:1px solid var(--border);min-width:0}
 .tile .zoom,.tile .blank {width:100%;height:auto;aspect-ratio:5/4;margin-bottom:12px}
 .tile .zoom img {min-height:0}
-.tile .row:last-child {margin-top:auto;justify-content:space-between;border-top:1px solid var(--border);flex-wrap:wrap}
+.tile .row:nth-last-child(2) {justify-content:space-between;flex-wrap:wrap;margin-block:10px}
+.tile .row:last-child {padding-top:8px;margin-top:auto;justify-content:space-between;border-top:1px solid var(--border);flex-wrap:wrap}
 .editor {min-width:0;}
 .options {border-radius:12px;background:white;border:1px solid var(--border)}
 .options summary {cursor:pointer;padding:14px 18px;font-weight:600}
@@ -39,8 +39,7 @@
 @media(max-width:700px) {
   .filters {justify-content:space-between;gap:2px}
   .filters button {flex:1;white-space:nowrap;padding:10px 3px;min-height:42px}
-  .edit,.more,.matrix button {min-height:40px}
-  .edit {padding:4px 7px;color:var(--brand);background:var(--surface-2)}
+  .matrix button {min-height:40px}
   .cards {padding:9px;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr))}
   .tile .row {gap:3px}
   .tile .name {font-size:13px}
@@ -67,9 +66,8 @@
   .catalog table tbody tr td {display:flex;flex-direction:column;gap:3px;justify-content:center;min-width:0;padding:0}
   .catalog table tbody tr td:first-child {grid-column:1/-1}
   .catalog table tbody tr td:nth-child(n+4)::before {display:none}
+  .catalog table tbody tr td:nth-child(4) {align-items:flex-start}
   .catalog table tbody tr td:last-child {align-items:flex-end}
-  .catalog .edit {overflow-wrap:anywhere}
-  .catalog table td:nth-child(4) .edit {background:none;align-self:flex-start;padding:0}
 }
 @media(max-width:360px){
   .editor .matrix td {min-width:80px}
@@ -80,7 +78,7 @@
 .modes {margin:0 0 14px}
 .modes [role=radio] {height:38px;padding-inline:20px}
 .stockLinks {display:flex;align-items:center;flex-wrap:wrap;gap:5px}
-.stockLinks button:not(.edit) {font-size:12px;border:0;border-radius:8px;padding:7px;cursor:pointer}
+.stockLinks button {font-size:12px;border:0;border-radius:8px;padding:7px;cursor:pointer}
 .out {color:var(--danger);background:var(--danger-soft)}
 .low {color:var(--warning);background:var(--warning-soft)}
 .hint {font-size:13px;color:var(--text-3);margin:0 0 14px}
@@ -88,7 +86,7 @@
 @media(max-width:700px){
   .modes [role=radiogroup] {display:flex;width:100%}
   .modes [role=radio] {flex:1;padding-inline:4px}
-  .stockLinks button:not(.edit) {min-height:38px}
+  .stockLinks button {min-height:38px}
   .saveStock {top:56px}
 }
 
@@ -102,16 +100,11 @@
   .stockTable table tbody tr td:nth-child(4)::before {display:none}
   .stockTable table tbody tr td:last-child {grid-area:2/2;flex-direction:column;align-items:flex-end;gap:4px}
   .stockTable table tbody tr td:nth-child(3) a {padding-inline:4px}
-  .stockTable table tbody tr td .edit {padding-inline:4px}
   .saveStock {top:56px;justify-content:space-between}
 }
 
 .name .issue,.issue {color:var(--warning)}
-.overview,.binding,.skuState,.swatch {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.overview {justify-content:space-between;margin:12px 0}
-.overview>div {min-width:0;overflow-wrap:anywhere}
-.overview span {font-size:13px;color:var(--text-2);margin-left:10px}
-.overview span:last-child {display:block;margin:4px 0 0}
+.binding,.skuState,.swatch {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .advice {background:var(--warning-soft);color:var(--warning);border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.65;margin-bottom:12px}
 .advice strong {margin-right:10px}
 .sections {display:flex;flex-direction:column;gap:14px}
@@ -150,7 +143,6 @@
 @media(max-width:700px) {
   .photos {gap:6px;grid-template-columns:repeat(2,minmax(0,1fr));max-height:340px}
   .options[open]>div {padding:0 4px 6px}
-  .overview {gap:6px}
   .editor .options summary {padding:12px}
   .binding strong {flex-basis:100%}
   .photo button,.skuState button {min-height:40px}
@@ -160,8 +152,6 @@
   .sections section>div:first-child:has(>div>h2) {flex-wrap:wrap;padding:12px;gap:8px}
   .sections section>div:first-child:has(>div>h2)>div:last-child:not(:first-child) {flex:1 0 100%}
   .sections section>div:first-child:has(>div>h2)>div:last-child:not(:first-child)>button {flex:1;min-height:38px}
-  .overview>div {flex:1}
-  .overview span {display:block;margin:4px 0 0}
 }
 
 .calculation {margin-bottom:12px;color:var(--text-2);font-size:13px;line-height:1.65}
@@ -171,4 +161,7 @@
   .modes [role=radiogroup] {display:grid;grid-template-columns:1fr 1fr}
   .modes [role=radio] {min-height:40px}
   .catalog .row {flex-wrap:wrap}
+  .filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .filters button {white-space:normal;min-width:0;padding:6px 2px}
+  .number {display:inline;margin-left:4px}
 }

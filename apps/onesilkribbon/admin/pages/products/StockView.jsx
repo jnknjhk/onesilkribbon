@@ -1,4 +1,5 @@
 'use client'
+import { storefrontCopy } from '@/lib/storefront-copy'
 import { useState } from 'react'
 import ProductProfit from './ProductProfit'
 import QuickProduct from './QuickProduct'
@@ -22,9 +23,9 @@ export default function StockView({ data, setData, loading, reload, get, set, ed
   const threshold = data?.lowStockThreshold ?? 3
   const dirtyIds = Object.keys(edits)
   const dirtySet = new Set(dirtyIds)
-  function open(k,start) {
+  function open(k) {
     if (dirtyIds.length) { toast.error('请先保存或撤销库存修改'); return }
-    setQuick({id:k.product_id,start})
+    setQuick(k.product_id)
   }
 
   function update(k, value) {
@@ -92,7 +93,7 @@ export default function StockView({ data, setData, loading, reload, get, set, ed
       {Object.keys(conflicts).map(id => <Notice key={id} tone="danger">{edits[id]?.code} · {conflicts[id]}，请重新核对后编辑，或
         <Button size="sm" disabled={saving} onClick={() => update({ id, stock_qty: edits[id].expected }, String(edits[id].expected ?? 0))}>放弃此项</Button></Notice>)}
       {costSku && <ProductProfit scope={{product:costSku.products,skus:[costSku]}} onSaved={reloadProfit} onClose={()=>setCostSku(null)}/>}
-      {quick && <QuickProduct key={quick.id} {...quick} close={() => setQuick(null)} reload={reload}/>}
+      {quick && <QuickProduct key={quick} id={quick} onCostSaved={reloadProfit} close={() => setQuick(null)} reload={reload}/>}
       <div className={p.hint}>可跨页修改后统一保存。偏低指库存大于 0 且不超过 {threshold}。真丝面料按米计。</div>
       <Card padded={false} className={p.stockTable}>
         <DataTable
@@ -105,15 +106,16 @@ export default function StockView({ data, setData, loading, reload, get, set, ed
               const product = k.products || {}
               return (
                 <>
-                  <button className={p.name} onClick={() => open(k,'basic')}>
-                    <strong>{product.internal?.internal_name || product.name || '—'}</strong>
+                  <button className={p.name} onClick={() => open(k)}>
+                    <strong>{storefrontCopy(product.name) || '—'}</strong>
+                    {product.internal?.internal_name && <small>内部 · {product.internal.internal_name}</small>}
                     <small>{k.sku_code}</small>
                   </button>
                   <div className={s.cellSub}>{skuLabel(k)}{product.is_active === false ? ' · 商品已下架' : ''}{k.is_active === false ? ' · 此规格已停用' : ''}</div>
                 </>
               )
             } },
-            { key: 'price', header: '价格', render: k => <button className={p.edit} onClick={() => open(k,'price')}>{money(k.price_gbp)}</button> },
+            { key: 'price', header: '价格', render: k => money(k.price_gbp) },
             { key: 'cost', header: '成本（元）', render: k => <Button size="sm" variant="ghost" disabled={saving}
               aria-label={'编辑成本 ' + k.sku_code} onClick={()=>setCostSku(k)}>
               {costError ? '重试' : !profit ? '…' : profit.model.costs[k.id] ?? (k.is_active && k.products?.is_active ? '待补' : '已停用')}</Button> },

@@ -1,5 +1,6 @@
 'use client'
 
+import { storefrontCopy } from '@/lib/storefront-copy'
 import { useEffect, useState } from 'react'
 import p from './products.module.css'
 import { matrixValue } from './sku-matrix'
@@ -62,7 +63,7 @@ export default function ProductProfit({ scope, onClose, onSaved, onDirty, onSavi
     if (!saving && (!dirty || window.confirm('当前成本或试算参数还未保存，确认放弃吗？'))) onClose()
   }
   function display(content, footer) {
-    return scope ? <Modal open drawer width={970} title={'成本与利润 · ' + scope.product.name}
+    return scope ? <Modal open drawer width={970} title={'成本与利润 · ' + storefrontCopy(scope.product.name)}
       onClose={saving ? undefined : close} footer={footer}>{content}</Modal> : content
   }
   if (error) return display(<Notice tone="danger">{error}</Notice>)
@@ -77,7 +78,7 @@ export default function ProductProfit({ scope, onClose, onSaved, onDirty, onSavi
   // Draft rows have no persistent SKU identifier until the product is saved.
   const source = scope ? scope.skus.filter(k=>k.id).map(k=>({...k,products:scope.product})) : data.skus
   const candidates = source.filter(row => (!collection || row.products.collection === collection)
-    && (!query || matchesProfitSearch(row.products.name + ' ' + describe(row), query, row)))
+    && (!query || matchesProfitSearch(row.products.name + ' ' + storefrontCopy(row.products.name) + ' ' + describe(row), query, row)))
     .map(row => ({
       ...row, result: !validation && validQty && matrixValue(row.price_gbp,'price_gbp') > 0 && estimateProfit(row, model, data.shipping, market === 'us', Number(quantity)),
     }))
@@ -181,7 +182,7 @@ export default function ProductProfit({ scope, onClose, onSaved, onDirty, onSavi
       <DataTable rows={rows} columns={[
         { key: 'name', header: '商品 / 规格', primary: true, render: row => <>
           {scope ? <div className={s.cellMain}>{describe(row) || row.products.name}</div> : <>
-            <ButtonLink size="sm" variant="ghost" className={p.costName} href={'/admin/products/' + row.product_id}>{row.products.name}</ButtonLink>
+            <ButtonLink size="sm" variant="ghost" className={p.costName} href={'/admin/products/' + row.product_id}>{storefrontCopy(row.products.name)}</ButtonLink>
             <div className={s.cellSub}>{describe(row)}</div>
           </>}
           {row.is_active===false && <Badge>规格已停用</Badge>}

@@ -17,8 +17,10 @@ function setup({names=false,respond=() => []} = {}) {
       return Response.json(data,{headers:{'Content-Range':'*/'+data.length}})
     }},
   })
-  const get = new Function('verifyAdmin','supabase','canAccessInternalProductNames','FABRIC_COLLECTION','errorResponse',code+';return GET')(
-    async () => ({}),db,async () => names,'silk-fabric',e => {throw e})
+  const get = new Function('verifyAdmin','supabase','canAccessInternalProductNames','FABRIC_COLLECTION','errorResponse','supplierSearchTerms','storefrontCopy',code+';return GET')(
+    async () => ({}),db,async () => names,'silk-fabric',e => {throw e},
+    require('../admin/pages/products/product-presentation.js').supplierSearchTerms,
+    require('../lib/storefront-copy.js').storefrontCopy)
   return {calls,load:async query => (await get(new Request('https://example.invalid/api/admin/products?'+query))).json()}
 }
 
@@ -57,4 +59,12 @@ test('SKU searches span product batches and sort before pagination',async () => 
   assert.equal(data.total,2)
   assert.equal(data.skus[0].sku_code,'Ribbon-100')
   assert.ok(calls.find(c => c.table === 'product_skus').params.get('select').includes('internal_name'))
+})
+
+test('stock search matches a customer-facing title at both query and SKU filtering stages', async () => {
+  const {calls,load} = setup({respond:(table,params) => table === 'products' ? (params.get('offset')==='0' ? [{id:'p'}] : []) :
+    [{id:'a',products:{name:'Chazi Yanhong · 30 Momme'}},{id:'b',products:{name:'Other'}}]})
+  const data = await load('view=stock&q=Vivid+Blossoms')
+  assert.match(calls.find(c=>c.table==='products').params.get('or'),/Chazi Yanhong/)
+  assert.deepEqual(data.skus.map(row=>row.id),['a'])
 })

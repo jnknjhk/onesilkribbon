@@ -1,4 +1,5 @@
 'use client'
+import { storefrontCopy } from '@/lib/storefront-copy'
 import { useState } from 'react'
 import { api } from '../../lib/api'
 import { slugify } from '../../lib/format'
@@ -50,7 +51,7 @@ export default function ProductBasicCard({ form, isNew, setForm, product, onAlia
     <Card title="基本信息" actions={!isNew && product.is_active !== false &&
       <ButtonLink href={'/admin/translations?product=' + encodeURIComponent(product.id)} size="sm" icon="languages">查看商品翻译</ButtonLink>}>
       <div className={s.stack}>
-        <Field label="商品名称" required>
+        <Field label="商品名称" required hint={storefrontCopy(form.name) !== form.name ? '网站显示为 ' + storefrontCopy(form.name) : undefined}>
           <Input value={form.name} placeholder="Mulberry Silk Ribbon"
             onChange={e => {
               const name = e.target.value

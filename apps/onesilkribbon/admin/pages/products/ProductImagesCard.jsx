@@ -8,7 +8,7 @@ import p from './products.module.css'
 
 const sources = { product:'商品图库',option:'选项',sku:'规格' }
 
-export default function ProductImagesCard({ photos, images, setImages, setAttrConfig, setSkus, view }) {
+export default function ProductImagesCard({ photos, images, setImages, setAttrConfig, setSkus, view, liveUrl }) {
   const [picker,setPicker] = useState(null)
   const [current,show] = useState('')
   const [failed,setFailed] = useState({})
@@ -77,7 +77,9 @@ export default function ProductImagesCard({ photos, images, setImages, setAttrCo
         </Select>}
         {(choice ? choice.image : images[0]) ? <img className={p.large} src={displayImageUrl(choice ? choice.image : images[0],1200)} alt={choice?.label || '商品主图'}/> :
           <Notice tone="warning">此规格在商品页没有照片</Notice>}
+        {view.fabric?.cataloguePrice > 0 && <span>目录价 £{view.fabric.cataloguePrice.toFixed(2)} / 米</span>}
         <div className={s.fieldHint}>预览默认英文名称与选中规格的首图。未启用或未定价的销售规格不展示。</div>
+        {liveUrl && <a href={liveUrl} target="_blank" rel="noreferrer">查看网站已发布版本 ↗</a>}
       </div>
     </Modal>
     <MediaPicker open={!!picker} multiple={picker==='add'} namespace="product" onClose={()=>setPicker(null)} onSelect={pick}/>

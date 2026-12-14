@@ -1,6 +1,6 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {collectPhotos,presentation,promote,updatePhoto} = require('../admin/pages/products/product-presentation.js')
+const {supplierSearchTerms,collectPhotos,presentation,promote,updatePhoto} = require('../admin/pages/products/product-presentation.js')
 const {buildProductPayload,loadSku} = require('../admin/pages/products/product-editor-helpers.js')
 const options = [{value:'04#浅香槟',image:'a.jpg'},{value:'81#肉桂粉',image:''},{value:'26#本白色',image:'b.jpg'}]
 const product = {id:'fabric',collection:'silk-fabric',name:'Chazi Yanhong · 30 Momme · 135 cm',slug:'chazi',images:['a.jpg'],
@@ -55,4 +55,28 @@ test('ribbon widths sharing one shade do not create false duplicate warnings',()
   const view = presentation({...ribbon,images:[]},[{...rows[0],stock_qty:0.5,price_gbp:0},{...rows[1],is_active:false}])
   assert.deepEqual(view.issues,['缺少主图','缺少有效价格','库存异常'])
   assert.equal(view.previews.length,0)
+})
+
+test('list prices and stock match customer variants without hiding incomplete rows in the editor',()=>{
+  const rows = [skus[0], {...skus[1],price_gbp:0}, {...skus[2],is_active:false}]
+  const view = presentation(product, rows)
+  assert.deepEqual(view.summary,{catalogueOnly:false,sku_count:1,min_price:10,max_price:10,stock_total:99.9})
+  assert.ok(view.issues.includes('缺少有效价格'))
+  const ribbon = presentation({...product,collection:'fine-silk-ribbons'},[...rows,{...skus[1],price_gbp:4,stock_qty:0}])
+  assert.deepEqual(ribbon.previews.map(p=>p.price),[4,10])
+  assert.equal(ribbon.summary.sku_count,2)
+  assert.equal(rows[0].price_gbp,10)
+})
+
+test('fabric catalogue colours and listed price are visible without sales inventory',()=>{
+  const specifications = [{key:'Catalogue only',value:'Yes'},{key:'Catalogue price per metre (GBP)',value:'25.50'}]
+  const {summary} = presentation({...product,specifications},[])
+  assert.deepEqual(summary,{catalogueOnly:true,sku_count:3,min_price:25.5,max_price:25.5,stock_total:0})
+})
+
+test('customer titles and partial shade names also find the stored product',()=>{
+  assert.deepEqual(supplierSearchTerms('Vivid Blossoms · 30 Momme'),['Chazi Yanhong · 30 momme'])
+  assert.deepEqual(supplierSearchTerms('Blossoms'),['Chazi Yanhong'])
+  assert.deepEqual(supplierSearchTerms('Classic Red'),['China Red'])
+  assert.deepEqual(supplierSearchTerms('Ribbon'),[])
 })

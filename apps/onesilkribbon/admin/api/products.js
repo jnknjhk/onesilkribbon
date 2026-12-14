@@ -11,7 +11,8 @@ import { parseStockQuantity } from '../lib/stock-quantity'
 import { revalidateCatalog } from '../lib/revalidate'
 import { recordAdminAction } from '../lib/audit'
 import { canAccessInternalProductNames } from '../lib/internal-product-names'
-import { presentation } from '../pages/products/product-presentation'
+import { storefrontCopy } from '@/lib/storefront-copy'
+import { presentation, supplierSearchTerms } from '../pages/products/product-presentation'
 import { filterFabricCatalog } from '../lib/fabric-categories'
 import { FABRIC_COLLECTION, fabricPublishErrors, normalizeFabricDraftSkus, normalizeFabricSpecifications } from '@/lib/fabric'
 
@@ -29,18 +30,13 @@ async function lowStockThreshold() {
 
 function summarizeProduct(product, skus, threshold) {
   const list = skus || []
-  const active = list.filter(k => k.is_active !== false)
-  const prices = active.map(k => parseFloat(k.price_gbp)).filter(Number.isFinite)
-  const { issues, title } = presentation(product,list)
+  const { issues, title, summary: storefront, previews } = presentation(product,list)
   const { attribute_config: _options, specifications: _specs, ...summary } = product
   return {
     ...summary, issues, storefrontName:title,
-    sku_count: list.length,
-    stock_total: Math.round(active.reduce((n, k) => n + Number(k.stock_qty || 0), 0) * 10) / 10,
-    out_count: active.filter(k => (k.stock_qty || 0) <= 0).length,
-    low_count: active.filter(k => (k.stock_qty || 0) > 0 && (k.stock_qty || 0) <= threshold).length,
-    min_price: prices.length ? Math.min(...prices) : null,
-    max_price: prices.length ? Math.max(...prices) : null,
+    ...storefront,
+    out_count: previews.filter(k => k.stock <= 0).length,
+    low_count: previews.filter(k => k.stock > 0 && k.stock <= threshold).length,
   }
 }
 
@@ -89,6 +85,7 @@ async function productList(searchParams, threshold, includeInternalNames) {
       .select(selectedFields + extras + (includeInternalNames ? internalFields : ''), options)
     if (q) {
       const filters = [`name.ilike.%${q}%`, `slug.ilike.%${q}%`]
+      for (const term of supplierSearchTerms(q)) filters.push(`name.ilike.%${term}%`)
       query = query.ilike('sku_match.sku_code', `%${q}%`)
       query = query.ilike('colour_match.colour', `%${q}%`)
       filters.push('sku_match.not.is.null','colour_match.not.is.null')
@@ -180,7 +177,7 @@ async function productList(searchParams, threshold, includeInternalNames) {
 // The dashboard includes sold-out variants. The two inventory chips are disjoint.
 function availability(query, status, threshold, prefix = '') {
   const qty = prefix + 'stock_qty'
-  query = query.not(prefix + 'is_active', 'is', false)
+  query = query.not(prefix + 'is_active', 'is', false).gt(prefix + 'price_gbp', 0)
   if (status === 'low') return query.gt(qty, 0).lte(qty, threshold)
   const limit = status === 'out' ? 0 : threshold
   const options = prefix ? { referencedTable: prefix.slice(0,-1) } : undefined
@@ -220,7 +217,7 @@ async function stockList(params, threshold, includeInternalNames, catalog, filte
       if (chunk.error) throw chunk.error
       for (const row of chunk.data) {
         const product = row.products
-        if (!q || [product.name,product.slug,product.internal?.internal_name,row.colour,row.sku_code]
+        if (!q || [product.name,storefrontCopy(product.name),product.slug,product.internal?.internal_name,row.colour,row.sku_code]
           .some(value => String(value || '').toLowerCase().includes(q))) results.push(row)
       }
     }

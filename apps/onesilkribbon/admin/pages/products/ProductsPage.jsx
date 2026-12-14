@@ -97,7 +97,7 @@ export default function ProductsPage() {
     {cost ? <ProductProfit onDirty={setCostDirty} onSaving={setCostSaving} initialSearch={q} initialCollection={collection} setFilters={set}/> :
       categories ? <Categories data={data} loading={loading} reload={reload} set={set}/> :
       <ProductList data={data} loading={loading} reload={refresh} get={get} set={set} stockMode={stock}
-        status={status} counts={counts} dirty={dirty}>
+        status={status} counts={counts}>
         {stock && <StockView data={data} setData={setData} loading={loading} reload={refresh} get={get} set={set}
           edits={edits} setEdits={setEdits} conflicts={conflicts} setConflicts={setConflicts} saving={saving} setSaving={setSaving}/>}
       </ProductList>}

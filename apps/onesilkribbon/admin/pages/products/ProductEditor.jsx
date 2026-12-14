@@ -31,11 +31,11 @@ import {
   initialSpecifications, loadAttributeConfig, loadSku, optObj,
 } from './product-editor-helpers'
 import {
-  PageHeader, SaveBar, Modal, Segmented, ButtonLink, Button, Badge, ConfirmDialog, Icon, Notice, useToast, useUnsavedWarning, styles as s, cx,
+  PageHeader, SaveBar, Modal, Segmented, Button, ConfirmDialog, Notice, useToast, useUnsavedWarning, styles as s,
 } from '../../ui'
 import { FABRIC_COLLECTION, fabricDraftTemplate, fabricSkuColour, isFabricCatalogueListing } from '@/lib/fabric'
 
-export default function ProductEditor({ product, initialSkus, onSaved, start, onClose, onAliasSaved }) {
+export default function ProductEditor({ product, initialSkus, onSaved, onClose, onAliasSaved, onCostSaved }) {
   const basicRef = useRef(null)
   const moreRef = useRef(null)
   const matrixRef = useRef(null)
@@ -46,7 +46,7 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
     if (ref.current.tagName==='DETAILS') ref.current.open = true
     ref.current.scrollIntoView({block:'start'})
   }
-  const [mode, setMode] = useState(start === 'stock' ? 'stock_qty' : 'price_gbp')
+  const [mode, setMode] = useState('price_gbp')
   const cfg = useAdminConfig()
   const router = useRouter()
   const toast = useToast()
@@ -247,7 +247,6 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
     } catch (e) { toast.error('复制失败：' + e.message); setBusy(false); setConfirm(null) }
   }
 
-  const totalStock = useMemo(() => Math.round(skus.filter(k => k.is_active !== false).reduce((n, k) => n + (Number(k.stock_qty) || 0), 0) * 10) / 10, [skus])
   const catalogueOnly = isFabricCatalogueListing({ collection: form.collection, specifications }) &&
     !skus.some(sku => sku.is_active !== false)
 
@@ -262,52 +261,29 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
   const sidebar = <ProductSidebar form={form} setForm={setForm} onCollectionChange={selectCollection} cfg={cfg} isNew={isNew} product={product} />
   const body = (
     <div className={p.editor} inert={saving || busy}>
-      {!onClose && <PageHeader
-        back="/admin/products"
-        title={isNew ? '新建商品' : (form.name || '未命名商品')}
-        subtitle={!isNew && <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <Badge tone={form.active ? 'success' : 'neutral'}>{form.active ? (catalogueOnly ? '目录展示' : '上架中') : '已下架'}</Badge>
-          <span>{skus.length} 个 SKU · 库存共 {totalStock}</span>
-        </span>}
-        actions={!isNew && <>
-          <a className={cx(s.btn, s.btn_secondary)} href={`${cfg.siteUrl}/collections/${product.collection}/${product.slug}`} target="_blank" rel="noreferrer">
-            <Icon name="external" size={16} /><span>在网站上查看</span>
-          </a>
-
-        </>}
-      />}
-      <div className={p.overview}>
-        <div>
-          <strong>{catalogueOnly ? '目录展示' : isFabric ? '真丝面料' : form.collection.includes('ribbon') ? '丝带' : '商品'}</strong>
-          {isFabric && <span>{[view.fabric.weight,view.fabric.width,view.fabric.maxCutM && '最长连裁 '+view.fabric.maxCutM+' m'].filter(Boolean).join(' · ')}</span>}
-          <span>网站显示 · {view.title || '未命名商品'}</span>
-        </div>
-        <div className={p.binding}>
-          {!isNew && !catalogueOnly && <Button size="sm" icon="trend" onClick={()=>setCostOpen(true)}>成本与利润</Button>}
-          <Button size="sm" onClick={()=>reveal(basicRef)}>{form.active?'已上架':'已下架'} · 修改</Button>
-        </div>
-      </div>
+      {!onClose && <PageHeader back="/admin/products" title={isNew ? '新建商品' : view.title || '编辑商品'} />}
       {!isNew && !!view.issues.length && <div className={p.advice}>
         <strong>待核对</strong> {view.issues.join(' · ')}
       </div>}
       <div className={p.sections}>
-        <details ref={basicRef} className={p.options} open={isNew || start==='status'} style={{order:isNew || start==='status' ? 0 : 3}}>
-          <summary>商品信息 · 名称、描述与上架设置</summary>
+        <details ref={basicRef} className={p.options} open={isNew}>
+          <summary>商品信息 · {form.active ? (catalogueOnly ? '目录展示' : '上架中') : '已下架'} · 名称、描述与分类</summary>
           <div className={onClose ? s.stack : s.split}>
-            {start==='status' && sidebar}
             <ProductBasicCard form={form} isNew={isNew} setForm={setForm} product={product} onAliasSaved={onAliasSaved}
               onAliasDirty={v=>{setAliasDirty(v);setError('')}}/>
-            {start!=='status' && sidebar}
+            {sidebar}
           </div>
         </details>
-        <div style={{order:1}}>
-          <ProductImagesCard photos={photos} images={images} setImages={setImages} setAttrConfig={setAttrConfig} setSkus={setSkus} view={view}/>
+        <div>
+          <ProductImagesCard photos={photos} images={images} setImages={setImages} setAttrConfig={setAttrConfig} setSkus={setSkus} view={view}
+            liveUrl={!isNew && product.is_active !== false ? `${cfg.siteUrl}/collections/${product.collection}/${product.slug}` : null}/>
         </div>
-        <div className={s.stack} style={{order:start==='stock' || start==='price' ? 0 : 2}} ref={variantsRef}>
+        <div className={s.stack} ref={variantsRef}>
           {catalogueOnly && <Notice>目录展示仅显示色号和面料参数。需要开放购买时，请先完善参数和销售规格。</Notice>}
           {!catalogueOnly && <ProductSkuTable product={draftProduct} skus={skus} attrNames={attrNames} fabricMode={isFabric}
             deletedSkuIds={deletedSkuIds} onUpdate={updateSku} onUpdateAttr={updateSkuAttr}
             onRemove={removeSku} onAdd={addSku} onBatch={()=>setBatchOpen(true)}/>}
+          {!isNew && !catalogueOnly && <div><Button size="sm" icon="trend" onClick={()=>setCostOpen(true)}>成本与利润</Button></div>}
           <details className={p.options} open={catalogueOnly || (isNew && !skus.length)}>
             <summary>{catalogueOnly ? '目录色号与图片' : '规格选项与批量生成'} · {attrNames.join(' / ') || '添加颜色、宽度或长度'}</summary>
             <ProductOptionsCard attrConfig={attrConfig} setAttrConfig={setAttrConfig} onGenerate={askGenerate} catalogueOnly={catalogueOnly}/>
@@ -329,14 +305,13 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
             </div>}
           </details>}
         </div>
-        <details className={p.options} style={{order:4}} open={isFabric && (isNew || catalogueOnly)}>
+        <details className={p.options} open={isFabric && (isNew || catalogueOnly)}>
           <summary>{isFabric?'面料参数 · 品类、姆米、门幅与连裁长度':'商品参数 · 材质与规格说明'}</summary>
           <ProductSpecificationsCard specifications={specifications} setSpecifications={setSpecifications} collection={form.collection} />
         </details>
-        <details className={p.options} ref={moreRef} style={{order:5}}>
-          <summary>搜索展示与高级设置 · 网址、复制和删除</summary>
+        <details className={p.options} ref={moreRef}>
+          <summary>{isNew ? '高级设置 · 商品网址' : '高级设置 · 网址、复制和删除'}</summary>
           <div className={s.stack}>
-            <div className={s.summaryLine}>{view.title} · {form.slug || '缺少网址'} · {form.description.trim()?'已填写介绍':'缺少介绍'}</div>
             <ProductSidebar more form={form} setForm={setForm} cfg={cfg} isNew={isNew} product={product}
               slugChanged={slugChanged} onDelete={()=>setConfirm({kind:'delete'})}/>
             {!isNew && <Button icon="copy" onClick={()=>setConfirm({kind:'duplicate'})}>复制商品</Button>}
@@ -348,14 +323,13 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
     </div>
   )
   return <>
-    {onClose ? <Modal drawer open title={product.name} width={890} onClose={saving || busy ? undefined : close}
+    {onClose ? <Modal drawer open title={view.title || '编辑商品'} width={890} onClose={saving || busy ? undefined : close}
       footer={<>
         {error && <div role="alert" className={s.textDanger}>{error}</div>}
-        {!saving && !busy && <ButtonLink href={'/admin/products/' + product.id}>完整页面</ButtonLink>}
         <Button disabled={saving || busy} onClick={close}>取消</Button>
         <Button variant="primary" loading={saving} disabled={(!dirty && !aliasDirty) || busy} onClick={trySave}>保存</Button>
       </>}>{body}</Modal> : body}
-      {costOpen && <ProductProfit scope={{product:draftProduct,skus,draft:dirty}} onClose={()=>setCostOpen(false)}/>}
+      {costOpen && <ProductProfit scope={{product:draftProduct,skus,draft:dirty}} onSaved={onCostSaved} onClose={()=>setCostOpen(false)}/>}
       <BatchSkuModal key={mode} initialField={mode === 'stock_qty' ? mode : 'price_gbp'} open={batchOpen} onClose={() => setBatchOpen(false)} skus={skus} attrNames={attrNames} fabricMode={form.collection === FABRIC_COLLECTION}
         onApply={(next, msg) => { setSkus(next); toast.success(msg) }} />
 
@@ -364,7 +338,7 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
         danger confirmLabel="生成" onCancel={() => setConfirm(null)}
         onConfirm={() => { generateSkus(confirm.combos); setConfirm(null) }} />
       <ConfirmDialog open={confirm?.kind === 'price'} title="有 SKU 没填价格"
-        message={`有 ${confirm?.count} 个启用中的 SKU 价格是 0 或没填，顾客会看到 £0.00。确定照这样保存吗？`}
+        message={`有 ${confirm?.count} 个启用中的 SKU 价格是 0 或没填，这些规格不会出现在商品详情页。仍要保存吗？`}
         confirmLabel="仍然保存" onCancel={() => setConfirm(null)} onConfirm={save} />
       <ConfirmDialog open={confirm?.kind === 'delete'} title="删除商品" danger confirmLabel="删除" loading={busy}
         message={`确定删除「${product?.name || ''}」吗？没有订单记录的商品删除后无法恢复；有订单记录的会改为下架。`}

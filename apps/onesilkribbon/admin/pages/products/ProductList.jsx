@@ -8,7 +8,6 @@ import { api } from '../../lib/api'
 import { FABRIC_MOVE_LIMIT, UNCLASSIFIED_CATEGORY } from '../../lib/fabric-categories'
 import { money } from '../../lib/format'
 import { duplicateProduct } from './product-duplicate'
-import { useListRequest } from '../../lib/use-list-request'
 import QuickProduct from './QuickProduct'
 import p from './products.module.css'
 import FabricCategoryMove from './FabricCategoryMove'
@@ -18,14 +17,14 @@ import {
 } from '../../ui'
 import styles from './fabric-categories.module.css'
 
-export default function ProductList({ data, loading, reload, get, set }) {
-  const {data:counts,reload:reloadCounts} = useListRequest('/api/admin/products?view=counts',{keepDataOnReload:true})
+export default function ProductList({ data, loading, reload, get, set, stockMode, status, counts, children, dirty }) {
   const cfg = useAdminConfig()
   const router = useRouter()
   const toast = useToast()
   const q = get('q').toLowerCase()
   const collection = get('collection')
-  const status = get('status')
+  const focused = stockMode && get('productId')
+  const sortKey = stockMode ? 'stockSort' : 'sort'
   const isFabric = collection === FABRIC_COLLECTION
   const grid = get('layout') === 'grid'
   const catalog = isFabric ? data?.fabricCatalog : null
@@ -80,13 +79,15 @@ export default function ProductList({ data, loading, reload, get, set }) {
         router.push(`/admin/products/${id}`)
       }
       setConfirm(null)
-      reloadCounts()
       reload()
     } catch (e) { toast.error(e.message) }
     setBusy(false)
   }
 
-  function open(product, start = 'basic') { setQuick({id:product.id,start}) }
+  function open(product, start = 'basic') {
+    if (dirty) { toast.error('请先保存或撤销库存修改'); return }
+    setQuick({id:product.id,start})
+  }
   function thumb(product) {
     const url = product.images?.[0]
     return url ? <button className={p.zoom} aria-label={'放大 ' + product.name} onClick={() => show(url)}>
@@ -108,11 +109,17 @@ export default function ProductList({ data, loading, reload, get, set }) {
     </button>
   }
   function stock(product) {
-    return <button className={p.edit} onClick={() => open(product,'stock')}>
-      {product.stock_total}{product.collection === FABRIC_COLLECTION ? ' 米' : ' 件'}
-      {product.out_count > 0 && <span className={s.textDanger}> · {product.out_count} 售罄</span>}
-      {product.low_count > 0 && <span> · {product.low_count} 偏低</span>}
-    </button>
+    function locate(kind) {
+      setSearch('')
+      set({view:'stock',productId:product.id,status:kind,filter:'',q:'',page:1,stockSort:'qty'},{replace:false})
+    }
+    return <div className={p.stockLinks}>
+      <button className={p.edit} onClick={() => open(product,'stock')}>
+        {product.stock_total}{product.collection === FABRIC_COLLECTION ? ' 米' : ' 件'}
+      </button>
+      {product.is_active !== false && product.out_count > 0 && <button className={p.out} onClick={() => locate('out')}>{product.out_count} 售罄</button>}
+      {product.is_active !== false && product.low_count > 0 && <button className={p.low} onClick={() => locate('low')}>{product.low_count} 偏低</button>}
+    </div>
   }
   function state(product) {
     const active = product.is_active !== false
@@ -128,26 +135,40 @@ export default function ProductList({ data, loading, reload, get, set }) {
   return (
     <>
       <div className={s.toolbar + ' ' + p.controls}>
-        <SearchInput value={search} onChange={setSearch} placeholder="名称、网址或 SKU" style={{ flex: '1 1 245px', minWidth: 0 }} />
+        <SearchInput value={search} onChange={setSearch} placeholder="名称、颜色、SKU" style={{ flex: '1 1 245px', minWidth: 0 }} />
         <Select aria-label="商品系列" value={collection} style={{flex:'1 1 150px',maxWidth:240}}
-          onChange={e => set({ collection: e.target.value, fabricCategory: '', fabricType: '', page: 1 })}>
+          onChange={e => set({ productId:'', collection: e.target.value, fabricCategory: '', fabricType: '', page: 1 })}>
           <option value="">全部系列</option>
           {cfg.collections.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
         </Select>
-        <Select aria-label="商品排序" value={get('sort')} style={{width:130}} onChange={e => set({sort:e.target.value,page:1})}>
-          <option value="">最新添加</option><option value="old">最早添加</option>
-          <option value="name">名称排序</option><option value="position">店铺顺序</option>
+        <Select aria-label="商品排序" value={get(sortKey)} style={{width:160}} onChange={e => set({[sortKey]:e.target.value,page:1})}>
+          {stockMode ? <>
+            <option value="">按 SKU 编号</option><option value="qty">库存从低到高</option>
+          </> : <>
+            <option value="">最新添加</option><option value="old">最早添加</option>
+            <option value="name">名称排序</option><option value="position">店铺顺序</option>
+          </>}
         </Select>
-        <Button className={p.switchView} icon={grid ? 'list' : 'grid'} onClick={() => set({layout:grid ? '' : 'grid'})}>{grid ? '列表' : '图片'}</Button>
-        {(hasFilters || get('sort')) && <Button variant="ghost" onClick={() => {
+        {(hasFilters || get(sortKey) || focused) && <Button variant="ghost" onClick={() => {
           setSearch('')
-          set({q:'',sort:'',collection:'',status:'',fabricCategory:'',fabricType:'',page:1})
+          set({q:'',sort:'',stockSort:'',filter:'',productId:'',collection:'',status:'',fabricCategory:'',fabricType:'',page:1})
         }}>重置</Button>}
       </div>
       <div className={p.filters}>
-        {[['','全部商品'],['active','上架中'],['inactive','已下架'],['out','有缺货']].map(([value,label]) =>
-          <button key={value} aria-pressed={status === value} onClick={() => set({status:value,page:1})}>{label}{!q && !collection && counts?.[value || 'all'] != null && <span className={p.number}>{counts[value || 'all']}</span>}</button>)}
+        {[['',stockMode ? '全部规格' : '全部商品'],['active','上架中'],['inactive','已下架'],['low','库存偏低'],['out','已售罄']].map(([value,label]) =>
+          <button key={value} aria-pressed={status === value} onClick={() => set({status:value,filter:'',page:1})}>
+            {label}{!q && !collection && !focused && !stockMode && counts?.[value || 'all'] != null && <span className={p.number}>{counts[value || 'all']}</span>}
+          </button>)}
       </div>
+      {focused && <div className={s.summaryLine}>仅看此商品 {data?.skus?.[0]?.products?.name}
+        <Button size="sm" onClick={() => set({productId:'',page:1})}>取消限定</Button>
+      </div>}
+      {status === 'warning' && <div className={s.summaryLine}>库存预警 · 含偏低与售罄的在售规格
+        <Button size="sm" onClick={() => set({status:'',filter:'',page:1})}>清除预警筛选</Button>
+      </div>}
+      {!stockMode && (status === 'low' || status === 'out') && <div className={p.hint}>
+        至少一个在售规格{status === 'low' ? '库存偏低' : '已售罄'}，点提示数字可直接补货。
+      </div>}
       {isFabric && data?.fabricCatalog === null && <Notice>面料类目尚未启用。</Notice>}
       {catalog && <div className={s.toolbar}>
         <Select aria-label="面料大类" value={fabricCategory} style={{width:175}}
@@ -160,15 +181,16 @@ export default function ProductList({ data, loading, reload, get, set }) {
           <option value="">全部布种</option>
           {catalog.types.map(t => <option key={t.id} value={t.id}>{t.label} · {t.count}</option>)}
         </Select>
-        <Button disabled={loading || !products.length} onClick={() => selectProducts(products.map(item => item.id),!allOnPage)}>
+        {!stockMode && <><Button disabled={loading || !products.length} onClick={() => selectProducts(products.map(item => item.id),!allOnPage)}>
           {allOnPage ? '取消选中本页' : '选中本页'}
         </Button>
         {!!selected.size && <>
           <Button variant="primary" disabled={loading} onClick={() => setMoveProducts(true)}>调整类目（{selected.size}）</Button>
           <Button onClick={() => setSelection(null)}>清空选择</Button>
         </>}
+        </>}
       </div>}
-      <Card padded={false} className={p.catalog}>
+      {stockMode ? children : <Card padded={false} className={p.catalog}>
         {grid && products.length > 0 ? <div className={p.cards}>
           {products.map(item => <article className={p.tile} key={item.id}>
             {thumb(item)}
@@ -189,8 +211,8 @@ export default function ProductList({ data, loading, reload, get, set }) {
             </div>},
           ]}/>}
         <Pager page={page} totalPages={data?.totalPages} total={data?.total} unit="款" onChange={v => set({page:v})}/>
-      </Card>
-      {quick && <QuickProduct key={quick.id} {...quick} close={() => setQuick(null)} reload={() => {reload();reloadCounts()}}/>}
+      </Card>}
+      {quick && <QuickProduct key={quick.id} {...quick} close={() => setQuick(null)} reload={reload}/>}
       <Modal open={!!zoom} onClose={() => show('')} title="商品图片" width={820}>
         {zoom && <img src={displayImageUrl(zoom,1200)} alt="商品大图" className={s.zoomImage}/>}
       </Modal>
@@ -203,7 +225,7 @@ export default function ProductList({ data, loading, reload, get, set }) {
           <Button variant="dangerGhost" icon="trash" onClick={() => {setConfirm({type:'delete',product:menu});setMenu(null)}}>删除商品</Button>
         </div>
       </Modal>}
-      {catalog && moveProducts && selected.size > 0 && <FabricCategoryMove categories={catalog.categories}
+      {!stockMode && catalog && moveProducts && selected.size > 0 && <FabricCategoryMove categories={catalog.categories}
         productIds={[...selected]} onClose={() => setMoveProducts(false)}
         onSaved={() => {
           setMoveProducts(false)

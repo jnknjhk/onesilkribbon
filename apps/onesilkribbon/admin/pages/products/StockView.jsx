@@ -1,32 +1,29 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { useDebouncedQuery } from '../../lib/url-state'
+import { useState } from 'react'
+import QuickProduct from './QuickProduct'
+import p from './products.module.css'
 import { useListRequest } from '../../lib/use-list-request'
 import { api } from '../../lib/api'
 import { parseStockQuantity } from '../../lib/stock-quantity'
 import { money } from '../../lib/format'
 import {
-  Card, SearchInput, Select, DataTable, Pager, Badge, Button, ButtonLink, Input,
-  EmptyState, Notice, useUnsavedWarning, useToast, styles as s,
+  Card, DataTable, Pager, Badge, Button, ButtonLink, Input,
+  EmptyState, Notice, useToast, styles as s,
 } from '../../ui'
 
-export default function StockView({ data, setData, loading, reload, get, set, onDirty }) {
+export default function StockView({ data, setData, loading, reload, get, set, edits, setEdits, conflicts, setConflicts, saving, setSaving }) {
   const toast = useToast()
-  const filter = get('filter') // '' | 'low' | 'out'
-  const q = get('q')
   const page = parseInt(get('page'), 10) || 1
-  const [search, setSearch] = useDebouncedQuery(q, set)
-  const [edits, setEdits] = useState({})        // skuId -> 新数字（字符串）
-  const [conflicts, setConflicts] = useState({}) // skuId -> 提示
-  const [saving, setSaving] = useState(false)
-
+  const [quick,setQuick] = useState(null)
   const { data: profit, error: costError } = useListRequest('/api/admin/profit?view=model')
   const skus = data?.skus || []
   const threshold = data?.lowStockThreshold ?? 3
   const dirtyIds = Object.keys(edits)
   const dirtySet = new Set(dirtyIds)
-  useUnsavedWarning(dirtyIds.length > 0)
-  useEffect(() => { onDirty(dirtyIds.length > 0) }, [onDirty, dirtyIds.length])
+  function open(k,start) {
+    if (dirtyIds.length) { toast.error('请先保存或撤销库存修改'); return }
+    setQuick({id:k.product_id,start})
+  }
 
   function update(k, value) {
     const fresh = conflicts[k.id]
@@ -71,8 +68,9 @@ export default function StockView({ data, setData, loading, reload, get, set, on
       })
       setConflicts(conf)
       const ok = results.filter(r => r.ok).length
-      if (ok) toast.success(`已保存 ${ok} 个 SKU 的库存`)
-      if (Object.keys(conf).length) toast.error(`${Object.keys(conf).length} 个 SKU 没保存：库存在你编辑期间被订单改过，请看红字里的最新数字，确认后再保存`)
+      if (ok && page > 1 && (['low','out','warning'].includes(get('status')) || get('filter'))) set({page:1})
+      if (ok) toast.success(`已保存 ${ok} 个规格的库存`)
+      if (Object.keys(conf).length) toast.error(`${Object.keys(conf).length} 个规格未保存，请核对提示后重试`)
       reload()
     } catch (e) { toast.error('保存失败：' + e.message) }
     setSaving(false)
@@ -80,49 +78,39 @@ export default function StockView({ data, setData, loading, reload, get, set, on
 
   return (
     <>
-      <div className={s.toolbar}>
-        <SearchInput value={search} onChange={setSearch} placeholder="搜索商品、颜色或 SKU 编号" style={{ flex: 1, minWidth: 220 }} />
-        <Select aria-label="库存状态" value={filter} onChange={e => set({ filter: e.target.value, page: 1 })} style={{ width: 170 }}>
-          <option value="">全部 SKU</option>
-          <option value="low">库存 ≤ {threshold}（在售）</option>
-          <option value="out">已售罄（在售）</option>
-        </Select>
-        {dirtyIds.length > 0 && <Button disabled={saving} onClick={() => {
+      {dirtyIds.length > 0 && <div className={p.saveStock}>
+        <Button disabled={saving} onClick={() => {
           if (window.confirm('放弃所有页尚未保存的库存修改？')) { setEdits({}); setConflicts({}) }
-        }}>撤销全部修改</Button>}
+        }}>撤销全部修改</Button>
         <Button variant="primary" icon="check" disabled={!dirtyIds.length || dirtyIds.length > 500 || !!Object.keys(conflicts).length} loading={saving} onClick={save}>
           {dirtyIds.length ? `保存 ${dirtyIds.length} 处修改` : '没有修改'}
         </Button>
-      </div>
-      {skus.length > 0 && <div className={s.summaryLine}>
-        <strong>本页 {skus.length} 个规格</strong>
-        <span>库存为零 {skus.filter(k => Number(k.stock_qty) === 0).length}</span>
-        <span>库存偏低 {skus.filter(k => k.stock_qty > 0 && k.stock_qty <= threshold).length}</span>
-        {!!dirtyIds.length && <span>全部页面待保存 {dirtyIds.length}</span>}
       </div>}
       {dirtyIds.length > 500 && <Notice tone="danger">一次最多保存 500 个规格，请减少修改数量。</Notice>}
       {Object.keys(conflicts).map(id => <Notice key={id} tone="danger">{edits[id]?.code} · {conflicts[id]}，请重新核对后编辑，或
         <Button size="sm" disabled={saving} onClick={() => update({ id, stock_qty: edits[id].expected }, String(edits[id].expected ?? 0))}>放弃此项</Button></Notice>)}
-      <Notice tone="info" style={{ marginBottom: 14 }}>
-        保存会包含跨页及筛选外的所有修改。整批修改在同一个数据库事务里提交。保存时如果某个 SKU 的库存在你打开页面之后被订单改过，那一行不会写入，会显示最新数字让你确认；其余行照常保存。请求超时后重试是安全的：已经写入的条目会按成功返回。
-      </Notice>
-      <Card padded={false}>
+      {quick && <QuickProduct key={quick.id} {...quick} close={() => setQuick(null)} reload={reload}/>}
+      <div className={p.hint}>可跨页修改后统一保存。偏低指库存大于 0 且不超过 {threshold}。真丝面料按米计。</div>
+      <Card padded={false} className={p.stockTable}>
         <DataTable
           loading={loading && !data}
           rows={skus}
           rowClassName={k => dirtySet.has(k.id) && s.rowSelected}
-          empty={<EmptyState icon="layers" title={filter || q ? '没有符合条件的 SKU' : '没有 SKU'} />}
+          empty={<EmptyState icon="layers" title="没有符合条件的规格" />}
           columns={[
             { key: 'name', header: '商品 / 规格', primary: true, render: k => {
-              const p = k.products || {}
+              const product = k.products || {}
               return (
                 <>
-                  <div className={s.cellMain}>{p.name || '—'}</div>
-                  <div className={s.cellSub}>{skuLabel(k)}{p.is_active === false ? ' · 商品已下架' : ''}{k.is_active === false ? ' · 此规格已停用' : ''}</div>
+                  <button className={p.name} onClick={() => open(k,'basic')}>
+                    <strong>{product.internal?.internal_name || product.name || '—'}</strong>
+                    <small>{k.sku_code}</small>
+                  </button>
+                  <div className={s.cellSub}>{skuLabel(k)}{product.is_active === false ? ' · 商品已下架' : ''}{k.is_active === false ? ' · 此规格已停用' : ''}</div>
                 </>
               )
             } },
-            { key: 'price', header: '价格', render: k => <span className={s.num}>{money(k.price_gbp)}</span> },
+            { key: 'price', header: '价格', render: k => <button className={p.edit} onClick={() => open(k,'price')}>{money(k.price_gbp)}</button> },
             { key: 'cost', header: '成本（元）', render: k => <ButtonLink size="sm" variant="ghost"
               href={'/admin/profit?q=' + encodeURIComponent(k.sku_code)}>
               {costError ? '重试' : !profit ? '…' : profit.model.costs[k.id] ?? (k.is_active && k.products?.is_active ? '待补' : '已停用')}</ButtonLink> },
@@ -142,15 +130,13 @@ export default function StockView({ data, setData, loading, reload, get, set, on
                   aria-describedby={conflicts[k.id] ? `stock-conflict-${k.id}` : undefined}
                   disabled={saving} value={edits[k.id]?.value ?? String(k.stock_qty ?? 0)}
                   onChange={e => update(k, e.target.value)} />
+                {k.products?.collection === 'silk-fabric' && <small>米</small>}
                 {conflicts[k.id] && <span id={`stock-conflict-${k.id}`} className={s.textDanger} style={{ fontSize: 12, maxWidth: 220, textAlign: 'right', overflowWrap: 'anywhere' }}>{conflicts[k.id]}</span>}
               </span>
             ) },
-            { key: 'open', header: '', align: 'right', render: k => (
-              <ButtonLink size="sm" variant="ghost" href={`/admin/products/${k.product_id}`}>编辑商品</ButtonLink>
-            ) },
           ]}
         />
-        <Pager page={page} totalPages={data?.totalPages} total={data?.total} unit="个 SKU" onChange={p => set({ page: p })} />
+        <Pager page={page} totalPages={data?.totalPages} total={data?.total} unit="个规格" onChange={p => set({ page: p })} />
       </Card>
     </>
   )

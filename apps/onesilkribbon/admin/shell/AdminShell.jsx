@@ -2,7 +2,7 @@
 // 后台外框：左侧入口（按你每天做的事分，而不是按数据库表分）、顶栏、手机端抽屉菜单、轻提示。
 import { Suspense, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { createSupabaseBrowserClient } from '@osr/core/lib/supabase-browser'
 import { useBodyScrollLock } from '../../lib/use-body-scroll-lock'
 import { loopTabFocus } from '../../lib/loop-tab-focus'
@@ -83,10 +83,8 @@ function ShellBody({ config, children }) {
     router.push('/admin-login')
   }
 
-  const params = useSearchParams()
   const [prefs, toggle] = usePreferences()
-  const path = pathname === '/admin/products' && params.get('view') === 'stock' ? pathname + '?view=stock' : pathname
-  const current = entries.find(([, href]) => path === href || (href !== '/admin' && path.startsWith(href + '/')))
+  const current = entries.find(([, href]) => pathname === href || (href !== '/admin' && pathname.startsWith(href + '/')))
   const pinned = entries.filter(([, href]) => prefs[href])
   useEffect(() => {
     const screen = matchMedia('(min-width: 901px)')

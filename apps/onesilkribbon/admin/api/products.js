@@ -62,9 +62,10 @@ async function productList(searchParams, threshold, includeInternalNames) {
   const q = cleanSearch(searchParams.get('q'))
   const collection = searchParams.get('collection') || ''
   const status = searchParams.get('status') || ''
+  const stockFilter = ['low','out','warning'].includes(status)
   const sort = searchParams.get('sort')
-  const extras = (q ? ', sku_match:product_skus()' : '') +
-    (status === 'out' ? ', empty_sku:product_skus!inner()' : '')
+  const extras = (q ? ', sku_match:product_skus(), colour_match:product_skus()' : '') +
+    (stockFilter ? ', empty_sku:product_skus!inner()' : '')
 
   const fields = 'id, name, slug, collection, images, is_active, is_featured, created_at'
   const internalFields = q
@@ -76,7 +77,8 @@ async function productList(searchParams, threshold, includeInternalNames) {
     if (q) {
       const filters = [`name.ilike.%${q}%`, `slug.ilike.%${q}%`]
       query = query.ilike('sku_match.sku_code', `%${q}%`)
-      filters.push('sku_match.not.is.null')
+      query = query.ilike('colour_match.colour', `%${q}%`)
+      filters.push('sku_match.not.is.null','colour_match.not.is.null')
       if (includeInternalNames) {
         query = query.ilike('alias_match.internal_name', `%${q}%`)
         filters.push('alias_match.not.is.null')
@@ -86,7 +88,7 @@ async function productList(searchParams, threshold, includeInternalNames) {
     if (collection) query = query.eq('collection', collection)
     if (status === 'active') query = query.eq('is_active', true)
     if (status === 'inactive') query = query.eq('is_active', false)
-    if (status === 'out') query = query.eq('is_active', true).eq('empty_sku.is_active', true).lte('empty_sku.stock_qty', 0)
+    if (stockFilter) query = availability(query.not('is_active','is',false),status,threshold,'empty_sku.')
     if (sort === 'name') return query.order('name').order('id')
     if (sort === 'position') return query.order('sort_order').order('id')
     return query.order('created_at', { ascending: sort === 'old' }).order('id', { ascending: false })
@@ -109,6 +111,9 @@ async function productList(searchParams, threshold, includeInternalNames) {
     }
   }
 
+  if (searchParams.get('view') === 'stock') {
+    return stockList(searchParams, threshold, includeInternalNames, catalog, filteredProducts)
+  }
   const currentPage = catalog ? Math.min(page, Math.max(1, Math.ceil(catalog.matched.length / pageSize))) : page
   const fabricRows = catalog?.matched.slice((currentPage - 1) * pageSize, currentPage * pageSize)
   let pageResult = { data: [] }
@@ -145,59 +150,67 @@ async function productList(searchParams, threshold, includeInternalNames) {
   })
 }
 
-// 库存列表优先走数据库函数：搜索能同时匹配商品名，且不会在商品超过 100 个时截断。
-// 函数还没应用时回退到旧查询。
-function stockPageResponse(skus, total, { page, pageSize }, threshold) {
-  return Response.json({
-    skus, total, page, pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
-    lowStockThreshold: threshold,
-  })
+// The dashboard includes sold-out variants. The two inventory chips are disjoint.
+function availability(query, status, threshold, prefix = '') {
+  const qty = prefix + 'stock_qty'
+  query = query.not(prefix + 'is_active', 'is', false)
+  if (status === 'low') return query.gt(qty, 0).lte(qty, threshold)
+  const limit = status === 'out' ? 0 : threshold
+  const options = prefix ? { referencedTable: prefix.slice(0,-1) } : undefined
+  return query.or('stock_qty.is.null,stock_qty.lte.' + limit, options)
 }
 
-async function stockList(searchParams, threshold) {
-  const range = pageRange(searchParams)
-  const q = cleanSearch(searchParams.get('q'))
-  const filter = searchParams.get('filter') || ''
-
-  const { data, error } = await supabase.rpc('admin_stock_page', {
-    p_query: q,
-    p_filter: filter,
-    p_threshold: threshold,
-    p_limit: range.pageSize,
-    p_offset: range.from,
-  })
-  if (!error) {
-    if (!data || !Array.isArray(data.skus) || !Number.isFinite(Number(data.total))) {
-      return errorResponse(new Error('Invalid stock response'), { tag: 'admin-stock-list' })
+// Keep normal inventory pages server-paginated. For a filtered fabric category or
+// name search, reuse the product matches and avoid a long URL or a 100-row cutoff.
+async function stockList(params, threshold, includeInternalNames, catalog, filteredProducts) {
+  const { page, pageSize, from, to } = pageRange(params)
+  const status = params.get('status')
+  const collection = params.get('collection')
+  const productId = params.get('productId')
+  const q = cleanSearch(params.get('q')).toLowerCase()
+  const byQuantity = params.get('sort') === 'qty'
+  const internal = includeInternalNames ? ',internal:product_internal_names(internal_name)' : ''
+  function query() {
+    let rows = supabase.from('product_skus')
+      .select('id,product_id,colour,colour_hex,attributes,stock_qty,price_gbp,is_active,sku_code,products!inner(name,slug,is_active,collection' + internal + ')', {count:'exact'})
+    if (productId) rows = rows.eq('product_id',productId)
+    if (collection) rows = rows.eq('products.collection',collection)
+    if (status === 'active' || status === 'inactive') rows = rows.eq('products.is_active', status === 'active')
+    if (['out','low','warning'].includes(status)) {
+      rows = availability(rows.not('products.is_active','is',false),status,threshold)
     }
-    return stockPageResponse(data.skus, Number(data.total) || 0, range, threshold)
+    if (byQuantity) rows = rows.order('stock_qty',{ascending:true,nullsFirst:true})
+    return rows.order('sku_code')
   }
-  if (!isMissingRpc(error)) return errorResponse(error, { tag: 'admin-stock-list' })
-  return legacyStockList({ range, q, filter, threshold })
-}
-
-async function legacyStockList({ range, q, filter, threshold }) {
-  let query = supabase.from('product_skus')
-    .select('id, product_id, colour, colour_hex, attributes, stock_qty, price_gbp, is_active, sku_code, products!inner(name, is_active, collection)', { count: 'exact' })
-  if (filter === 'low' || filter === 'out') {
-    query = query.eq('is_active', true).eq('products.is_active', true)
-    query = filter === 'out' ? query.lte('stock_qty', 0) : query.lte('stock_qty', threshold)
+  let skus, total
+  if (q || catalog?.fabricCatalog.category || catalog?.fabricCatalog.type) {
+    const matches = catalog ? {data:catalog.matched} : await fetchAll(() => filteredProducts('id'))
+    if (matches.error) throw matches.error
+    const ids = matches.data.map(p => p.id)
+    const results = []
+    for (let i = 0; i < ids.length; i += 80) {
+      const chunk = await productSkus(() => query().in('product_id',ids.slice(i,i+80)))
+      if (chunk.error) throw chunk.error
+      for (const row of chunk.data) {
+        const product = row.products
+        if (!q || [product.name,product.slug,product.internal?.internal_name,row.colour,row.sku_code]
+          .some(value => String(value || '').toLowerCase().includes(q))) results.push(row)
+      }
+    }
+    results.sort((a,b) => (byQuantity && Number(a.stock_qty) - Number(b.stock_qty)) ||
+      String(a.sku_code).localeCompare(String(b.sku_code)) || a.id.localeCompare(b.id))
+    total = results.length
+    skus = results.slice(from,to + 1)
+  } else {
+    const result = await query().order('id').range(from,to)
+    if (result.error) throw result.error
+    skus = result.data
+    total = result.count
   }
-  if (q) {
-    const { data: matchedProducts, error } = await supabase.from('products')
-      .select('id').or(`name.ilike.%${q}%,slug.ilike.%${q}%`).limit(100)
-    if (error) return errorResponse(error, { tag: 'admin-stock-search-products' })
-    const clauses = [`colour.ilike.%${q}%`, `sku_code.ilike.%${q}%`]
-    const ids = (matchedProducts || []).map(p => p.id)
-    if (ids.length) clauses.push(`product_id.in.(${ids.join(',')})`)
-    query = query.or(clauses.join(','))
-  }
-
-  const { data, error, count } = await query
-    .order('sku_code').order('id').range(range.from, range.to)
-  if (error) return errorResponse(error, { tag: 'admin-stock-list' })
-  return stockPageResponse(data || [], count || 0, range, threshold)
+  return Response.json({
+    skus, total, page, pageSize, totalPages:Math.max(1,Math.ceil(total / pageSize)),
+    lowStockThreshold:threshold, fabricCatalog:catalog?.fabricCatalog ?? null,
+  })
 }
 
 export async function GET(req) {
@@ -226,17 +239,20 @@ export async function GET(req) {
 
     if (searchParams.get('view') === 'counts') {
       const count = (columns = 'id') => supabase.from('products').select(columns, {count:'exact',head:true})
+      const threshold = await lowStockThreshold()
+      const countMatching = status => availability(count('id, empty_sku:product_skus!inner(id)').not('is_active','is',false),status,threshold,'empty_sku.')
       const results = await Promise.all([
         count(), count().eq('is_active', true), count().eq('is_active', false),
-        count('id, empty_sku:product_skus!inner(id)').eq('is_active',true).eq('empty_sku.is_active',true).lte('empty_sku.stock_qty',0),
+        countMatching('out'), countMatching('low'),
       ])
       const failure = results.find(r => r.error)
       if (failure) return errorResponse(failure.error, {tag:'admin-product-counts'})
-      const [all,active,inactive,out] = results.map(r => r.count)
-      return Response.json({all,active,inactive,out})
+      const [all,active,inactive,out,low] = results.map(r => r.count)
+      return Response.json({all,active,inactive,out,low})
     }
-    if (searchParams.get('view') === 'stock') {
-      return await stockList(searchParams, await lowStockThreshold())
+    if (searchParams.get('view') === 'stock' && !searchParams.has('status')) {
+      const legacy = searchParams.get('filter')
+      if (legacy === 'low' || legacy === 'out') searchParams.set('status',legacy === 'low' ? 'warning' : 'out')
     }
     const [threshold, includeInternalNames] = await Promise.all([
       lowStockThreshold(), canAccessInternalProductNames(supabase, admin),

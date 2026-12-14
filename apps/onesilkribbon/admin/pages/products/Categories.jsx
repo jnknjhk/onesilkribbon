@@ -11,7 +11,7 @@ export default function Categories({data, loading, reload, set}) {
   if (!data) return loading ? <SkeletonRows rows={4}/> : null
   if (!catalog) return <Notice>面料类目尚未启用。</Notice>
   function open(id) {
-    set({view:'list',collection:FABRIC_COLLECTION,fabricCategory:id,fabricType:'',q:'',status:'',page:1},{replace:false})
+    set({view:'list',productId:'',filter:'',collection:FABRIC_COLLECTION,fabricCategory:id,fabricType:'',q:'',status:'',page:1},{replace:false})
   }
   return <Card title="真丝面料" subtitle="选择分类查看商品，勾选商品可批量调整归属。"
     actions={<Button icon="edit" onClick={() => edit(true)}>管理类目</Button>}>

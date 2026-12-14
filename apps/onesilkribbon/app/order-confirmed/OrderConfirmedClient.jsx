@@ -59,6 +59,7 @@ function OrderConfirmedContent() {
       const reference = [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('')
       if (!active || reference !== checkoutRef || sessionStorage.getItem('osr-checkout-basket') !== snapshot) return
       if (JSON.stringify(useCart.getState().items) === JSON.stringify(saved.items)) useCart.getState().clearCart()
+      if (saved.couponCode && sessionStorage.getItem('osr-welcome-code') === saved.couponCode) sessionStorage.removeItem('osr-welcome-code')
       sessionStorage.removeItem('osr-checkout-basket')
       sessionStorage.removeItem(CHECKOUT_DRAFT_KEY)
       if (saved.attempt?.storageKey && localStorage.getItem(saved.attempt.storageKey) === saved.attempt.requestKey) {

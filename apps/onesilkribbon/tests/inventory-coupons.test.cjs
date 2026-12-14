@@ -342,3 +342,20 @@ test('refund webhook arriving first preserves and applies the requested restock 
   await db.query('select finish_order_refund($1)', [orderId])
   assert.equal(await stock(), initial)
 })
+
+test('short-code migration is repeatable and preserves legacy claims and one-use terms', async () => {
+  const claim = async t => (await db.query('select claim_welcome_coupon($1) result',[t])).rows[0].result
+  const legacy = await claim(token)
+  const sql = fs.readFileSync(path.join(__dirname,'../supabase/migrations/2026-12-14-welcome-coupons.sql'),'utf8')
+  await db.exec(sql)
+  await db.exec(sql)
+  assert.deepEqual(await claim(token), legacy)
+  const t = '9'.repeat(64)
+  await db.query("insert into subscribers(email,verify_token,token_expires_at) values('new@example.com',$1,now()+interval '1 day')",[t])
+  const [a,b] = await Promise.all([claim(t),claim(t)])
+  assert.equal(a.coupon_code,b.coupon_code)
+  assert.match(a.coupon_code,/^OSR-[A-HJKMNP-Z2-9]{8}$/)
+  const { rows } = await db.query("select discount_type,discount_value::int,max_uses,expires_at,active from coupons where code=$1",[a.coupon_code])
+  assert.deepEqual(rows,[{discount_type:'percentage',discount_value:10,max_uses:1,expires_at:null,active:true}])
+  assert.equal((await db.query("select has_function_privilege('anon','claim_welcome_coupon(text)','execute') allowed")).rows[0].allowed,false)
+})

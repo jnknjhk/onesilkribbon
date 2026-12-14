@@ -99,12 +99,34 @@ function CheckoutContent() {
   const prefilledUser = useRef(null)
   const editedFields = useRef(new Set())
   const stepHeading = useRef(null)
+  const manualCoupon = useRef(false)
   const previousStep = useRef(step)
   const submittingRef = useRef(false)
   const fallbackRequest = useRef(null)
   const [continuing, setContinuing] = useState(false)
   const [stockError, setStockError] = useState('')
   const [updatedQuote, setUpdatedQuote] = useState(null)
+
+  useEffect(() => {
+    if (!items.length || manualCoupon.current) return
+    let code
+    try { code = sessionStorage.getItem('osr-welcome-code') } catch { return }
+    if (!code) return
+    const controller = new AbortController()
+    setCouponCode(code)
+    setCouponLoading(true)
+    fetch('/api/coupon', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ code, country: form.country, items }), signal: controller.signal })
+      .then(res => res.json())
+      .then(data => {
+        if (controller.signal.aborted || manualCoupon.current) return
+        if (data.valid) { setCoupon(data); setCouponError('') }
+        else { clearWelcomeCode(); setCoupon(null); setCouponError(data.error || 'Invalid promo code') }
+      })
+      .catch(() => { if (!controller.signal.aborted) setCouponError('Could not verify code') })
+      .finally(() => { if (!controller.signal.aborted) setCouponLoading(false) })
+    return () => controller.abort()
+  }, [items, form.country])
 
   useEffect(() => {
     if (previousStep.current === step) return
@@ -232,7 +254,9 @@ function CheckoutContent() {
   }
 
   const applyCoupon = async () => {
-    if (!couponCode.trim()) return
+    if (!couponCode.trim() || couponLoading) return
+    manualCoupon.current = true
+    clearWelcomeCode()
     setCouponLoading(true); setCouponError('')
     try {
       const res = await fetch('/api/coupon', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ code:couponCode, country: form.country, items }) })
@@ -252,7 +276,7 @@ function CheckoutContent() {
   }
 
   const handleContinue = async () => {
-    if (!shippingSettings) return
+    if (!shippingSettings || couponLoading) return
     if (!validate()) return
     setContinuing(true)
     // 重新验证优惠码，等待结果后再跳转，避免价格闪变
@@ -261,6 +285,7 @@ function CheckoutContent() {
         const res = await fetch('/api/coupon', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ code:coupon.code, country: form.country, items }) })
         const data = await res.json()
         if (!data.valid) {
+          clearWelcomeCode()
           setCoupon(null)
           setCouponError('Promo code is no longer valid')
         } else {
@@ -281,6 +306,8 @@ function CheckoutContent() {
   // total locally; the Place Order button then shows the new amount and the
   // customer has to press it again to confirm.
   const removeCoupon = () => {
+    manualCoupon.current = true
+    clearWelcomeCode()
     setCoupon(null)
     setCouponCode('')
     setCouponError('')
@@ -291,6 +318,7 @@ function CheckoutContent() {
   const handlePricingConflict = data => {
     if (data.code === 'checkout_price_changed') { showNewQuote(data); return true }
     if (data.code === 'coupon_unavailable') {
+      clearWelcomeCode()
       setCoupon(null)
       setCouponError(data.error || 'This promo code is no longer valid.')
       showNewQuote(data, '')
@@ -344,7 +372,7 @@ function CheckoutContent() {
         const reference = isStripe
           ? { sessionId: data.sessionId || new URL(url).pathname.split('/').pop() }
           : { token: data.checkoutToken || new URL(url).searchParams.get('token') }
-        sessionStorage.setItem('osr-checkout-basket', JSON.stringify({ items, attempt, ...reference }))
+        sessionStorage.setItem('osr-checkout-basket', JSON.stringify({ items, attempt, couponCode: coupon?.code, ...reference }))
       } catch {}
       window.location.href = url
     } catch {
@@ -355,7 +383,7 @@ function CheckoutContent() {
 
   const handleSubmit = () => {
     // loading 是异步 state，快速双击可能在重渲染前进入两次；用 ref 同步挡住第二次提交。
-    if (submittingRef.current || loading || !shippingSettings || !validate()) return
+    if (submittingRef.current || loading || couponLoading || !shippingSettings || !validate()) return
     submittingRef.current = true
     const request = handlePayment()
     Promise.resolve(request).finally(() => { submittingRef.current = false })
@@ -440,7 +468,7 @@ function CheckoutContent() {
                 </div>
               </div>
               {closed && <p role="alert">Delivery is unavailable to this address. Please select another country.</p>}
-              <button className="btn-primary" onClick={handleContinue} disabled={continuing || !shippingSettings} aria-busy={continuing}>{continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : t('Continue to Payment')}</button>
+              <button className="btn-primary" onClick={handleContinue} disabled={couponLoading || continuing || !shippingSettings} aria-busy={continuing}>{continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : t('Continue to Payment')}</button>
             </>
           )}
 
@@ -479,7 +507,7 @@ function CheckoutContent() {
               )}
               {paymentRequestError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:13, lineHeight:1.6, marginBottom:16 }}>{paymentRequestError}</p>}
               {shippingSettings && currency !== 'GBP' && <p style={{ marginBottom: 12 }}>{t('Approx. {estimate} · You’ll pay {amount} GBP.',{ estimate:money(totals.total),amount:formatGBP(totals.total) })}</p>}
-              <button className="btn-primary" onClick={handleSubmit} disabled={loading || !shippingSettings} aria-busy={loading}>
+              <button className="btn-primary" onClick={handleSubmit} disabled={couponLoading || loading || !shippingSettings} aria-busy={loading}>
                 {loading ? 'Processing…' : !shippingSettings ? 'Loading delivery charges…' : t('Place Order · {amount}',{ amount:formatGBP(totals.total) })}
               </button>
               <p style={{ fontSize:11, color:'var(--taupe)', textAlign:'center', marginTop:16, lineHeight:1.8 }}>
@@ -515,13 +543,13 @@ function CheckoutContent() {
 
             <div style={{ marginBottom:24 }}>
               <div style={{ display:'flex', gap:8 }}>
-                <input type="text" id="checkout-coupon" aria-label="Promo code" name="coupon" value={couponCode}
+                <input type="text" id="checkout-coupon" translate="no" className="notranslate" disabled={couponLoading || continuing || loading} aria-label="Promo code" name="coupon" value={couponCode}
                   aria-invalid={!!couponError} aria-describedby={couponError ? 'checkout-coupon-error' : undefined}
-                  onChange={e => { setCouponCode(e.target.value); setCouponError(''); setCoupon(null) }}
+                  onChange={e => { manualCoupon.current = true; clearWelcomeCode(); setCouponCode(e.target.value); setCouponError(''); setCoupon(null) }}
                   onKeyDown={e => e.key === 'Enter' && applyCoupon()}
                   placeholder={t("Promo code")}
                   style={{ flex:1, minWidth:0, minHeight:48, padding:'10px 12px', background:'var(--cream)', border:'1px solid var(--warm)', borderColor: couponError ? '#C0392B' : 'var(--warm)', fontSize:12, fontFamily:'var(--font-body)', color:'var(--ink)' }} />
-                <button onClick={applyCoupon} disabled={couponLoading} className="checkout-coupon-apply" aria-busy={couponLoading}
+                <button onClick={applyCoupon} disabled={couponLoading || continuing || loading} className="checkout-coupon-apply" aria-busy={couponLoading}
                   style={{ minHeight:48, minWidth:76, padding:'10px 16px', background:'var(--ink)', border:'none', color:'#fff', fontSize:11, letterSpacing:'.1em', cursor:'pointer', whiteSpace:'nowrap' }}>
                   {couponLoading ? '…' : t('Apply')}
                 </button>
@@ -529,8 +557,8 @@ function CheckoutContent() {
               {couponError && <p id="checkout-coupon-error" role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', fontSize:11, color:'#B91C1C', marginTop:8, lineHeight:1.6 }}>{couponError}</p>}
               {coupon && (
                 <p style={{ fontSize:11, color:'#1B5E20', marginTop:6 }}>
-                  ✓ {coupon.description || coupon.code} applied{' '}
-                  <button type="button" onClick={removeCoupon}
+                  ✓ <bdi translate="no" className="notranslate" style={{overflowWrap:"anywhere"}}>{coupon.code}</bdi> applied{' '}
+                  <button type="button" disabled={couponLoading || continuing || loading} onClick={removeCoupon}
                     style={{ background:'none', border:0, padding:0, color:'var(--gold)', fontSize:11, textDecoration:'underline', cursor:'pointer' }}>
                     <T>Remove</T>
                   </button>
@@ -540,7 +568,7 @@ function CheckoutContent() {
 
             <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
               <SummaryRow label="Subtotal (tax included)" value={formatGBP(totals.subtotal)} />
-              {coupon && <SummaryRow label={`Promo: ${coupon.code}`} value={`-${formatGBP(totals.discount)}`} highlight />}
+              {coupon && <SummaryRow label={<span translate="no" className="notranslate" style={{overflowWrap:"anywhere"}}>Promo: {coupon.code}</span>} value={`-${formatGBP(totals.discount)}`} highlight />}
               <SummaryRow
                 label="Shipping"
                 value={!shippingSettings ? '—' : totals.freeShipping ? t('Free') : formatGBP(totals.shipping)}
@@ -617,10 +645,14 @@ export default function CheckoutPage() {
   )
 }
 
+function clearWelcomeCode() {
+  try { sessionStorage.removeItem('osr-welcome-code') } catch {}
+}
+
 function SummaryRow({ label, value, bold, highlight }) {
   return (
     <div style={{ display:'flex', justifyContent:'space-between', gap:12, fontSize: bold ? 14 : 12, color: highlight ? '#2E7D32' : bold ? 'var(--ink)' : 'var(--taupe)' }}>
-      <span style={{ letterSpacing:'0.04em', minWidth:0 }}><T>{label}</T></span>
+      <span style={{ letterSpacing:'0.04em', minWidth:0 }}>{typeof label === 'string' ? <T>{label}</T> : label}</span>
       <span style={{ flexShrink:0, fontFamily: bold ? 'var(--font-display)' : 'inherit', fontSize: bold ? 20 : 12 }}>{value}</span>
     </div>
   )

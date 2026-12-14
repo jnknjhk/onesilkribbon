@@ -29,9 +29,18 @@ export default function WelcomePopup() {
 
   useEffect(() => {
     const verified = searchParams.get('verified')
-    const code     = searchParams.get('code')
-    if (verified === 'success' && code) {
-      setCouponCode(code)
+    const hash = new URLSearchParams(window.location?.hash?.slice(1))
+    const promo = hash.get('osr-promo')
+    const candidate = promo || (verified === 'success' && searchParams.get('code'))
+    const code = /^(OSR-[A-HJKMNP-Z2-9]{8}|WELCOME-[A-F0-9]{32})$/i.test(candidate) ? candidate.toUpperCase() : ''
+    if (code) {
+      try { sessionStorage.setItem('osr-welcome-code', code) } catch {}
+      if (promo && !verified) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    }
+    // Older confirmation links may carry a custom code. Display it without auto-applying.
+    const displayCode = code || (!promo && searchParams.get('code')?.slice(0,100))
+    if (verified === 'success' && displayCode) {
+      setCouponCode(displayCode)
       setStep('success')
       setShow(true)
       window.history.replaceState({}, '', '/')
@@ -239,7 +248,7 @@ export default function WelcomePopup() {
             <p style={{fontSize:13,color:'var(--taupe)',lineHeight:1.8,marginBottom:24}}>
               Use this code at checkout for 10% off your first order:
             </p>
-            <div style={{background:'var(--ink)',color:'var(--cream)',padding:'16px 24px',letterSpacing:'0.3em',fontSize:18,fontFamily:'monospace',marginBottom:24,wordBreak:'break-all'}}>
+            <div translate="no" className="notranslate" dir="ltr" style={{background:'var(--ink)',color:'var(--cream)',padding:'16px 12px',letterSpacing:'0.1em',fontSize:18,fontFamily:'monospace',marginBottom:24,wordBreak:'break-all'}}>
               {couponCode}
             </div>
             <p style={{fontSize:11,color:'var(--taupe)',lineHeight:1.8,marginBottom:28}}>

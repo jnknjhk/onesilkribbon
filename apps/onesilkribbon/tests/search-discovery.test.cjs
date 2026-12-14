@@ -6,21 +6,21 @@ const path = require('node:path')
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n')
 const compile = (source, bindings, result) => new Function(...Object.keys(bindings), source.replace(/^import .*$/gm, '').replace(/^export /gm, '') + `;return ${result}`)(...Object.values(bindings))
 
-function welcome({ mobile = true, query = '' } = {}) {
-  const states = [], effects = [], timers = new Map(), listeners = new Map()
+function welcome({ mobile = true, query = '', hash = '' } = {}) {
+  const storage = new Map(), states = [], effects = [], timers = new Map(), listeners = new Map()
   const source = read('components/WelcomePopup.jsx').split('\n  if (!show) return null')[0]
   const render = compile(source.replace('export default function', 'function') + '\n}', {
     useState: initial => { const i = states.length; states.push(initial); return [initial, value => { states[i] = value }] },
     useRef: value => ({ current: value }), useCallback: fn => fn, useEffect: fn => effects.push(fn),
     usePathname: () => '/', useSearchParams: () => new URLSearchParams(query), useBodyScrollLock() {},
-    localStorage: { getItem: () => null }, sessionStorage: { getItem: () => null },
-    window: { matchMedia: () => ({ matches: mobile }), history: { replaceState() {} },
+    localStorage: { getItem: () => null }, sessionStorage: { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v) },
+    window: { location:{hash, pathname:"/collections",search:""}, matchMedia: () => ({ matches: mobile }), history: { replaceState() {} },
       addEventListener: (type, fn) => listeners.set(type, fn), removeEventListener: type => listeners.delete(type),
     },
     setTimeout: (fn, delay) => { timers.set(delay, fn); return delay }, clearTimeout: id => timers.delete(id),
   }, 'WelcomePopup')
   render()
-  return { states, effects, timers, listeners }
+  return { storage, states, effects, timers, listeners }
 }
 
 test('mobile visitors get no automatic promotional dialog but can open the offer by choice', () => {
@@ -47,6 +47,16 @@ test('desktop invitation cleanup and intentional email verification results rema
   assert.equal(verified.states[0], true)
   assert.equal(verified.states[1], 'success')
   assert.equal(verified.states[5], 'EXAMPLE')
+})
+
+test('Shop Now stores only recognized welcome codes without opening the signup dialog', () => {
+  const shop = welcome({hash:'#osr-promo=OSR-K8XM7PR4'})
+  shop.effects[0]()
+  assert.equal(shop.storage.get('osr-welcome-code'),'OSR-K8XM7PR4')
+  assert.equal(shop.states[0],false)
+  const invalid = welcome({hash:'#osr-promo=SALE'})
+  invalid.effects[0]()
+  assert.equal(invalid.storage.size,0)
 })
 
 function collectionIndex({ products, pictures = [], error = null }) {

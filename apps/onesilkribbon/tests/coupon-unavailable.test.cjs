@@ -29,9 +29,9 @@ function db({ sku = {}, coupon = null } = {}) {
         const q = {
           select: () => q,
           in: () => q,
-          eq: () => q,
+          eq: (field,value) => { if (field === 'code') q.code = value; return q },
           single: async () => table === 'coupons'
-            ? (coupon ? { data: coupon, error: null } : { data: null, error: Error('not found') })
+            ? (coupon && q.code === coupon.code ? { data: coupon, error: null } : { data: null, error: Error('not found') })
             : { data: null, error: null },
           then: (resolve, reject) => {
             const data = table === 'product_skus'
@@ -113,4 +113,13 @@ test('checkout offers an explicit remove/replace path and re-confirms the new to
   assert.match(page, /removeCoupon/)
   assert.match(page, />\s*Remove\s*</)
   assert.match(page, /setUpdatedQuote\(null\)/)
+})
+
+test('short and historic welcome codes resolve to the actual stored code before payment', async () => {
+  for (const code of ['OSR-K8XM7PR4', 'WELCOME-' + 'A'.repeat(32), 'OSRK8XM7PR4']) {
+    const { computeAuthoritativeOrder } = makePricing(db({ coupon: { ...expiredCoupon, code, expires_at:null } }))
+    const result = await computeAuthoritativeOrder({ items:[{skuId:'sku',qty:1}], couponCode:' ' + code.toLowerCase().replace('-','') + ' ' })
+    assert.equal(result.totals.couponCode,code)
+    assert.equal(Number(result.totals.discount),1)
+  }
 })

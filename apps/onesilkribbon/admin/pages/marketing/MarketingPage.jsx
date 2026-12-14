@@ -24,7 +24,7 @@ export default function MarketingPage() {
       <Tabs value={tab} onChange={v => {
         if (tab === v || (tab === 'email' && dirty && !window.confirm('邮件尚未发送，放弃草稿？'))) return
         setDirty(false)
-        set({ tab: v, days: '', q: '', kind: '', status: '', page: 1, order: '', to: '', name: '' })
+        set({ tab: v, filter: '', days: '', q: '', kind: '', status: '', page: 1, order: '', to: '', name: '' })
       }} tabs={TABS} />
       {tab === 'coupons' && <CouponsTab get={get} set={set} />}
       {tab === 'email' && <ComposeTab onDirty={setDirty} get={get} set={set} />}

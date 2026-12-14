@@ -123,13 +123,19 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
   let discountAmount = 0
   let appliedCouponCode = ''
   if (couponCode) {
-    const { data: coupon } = await supabaseAdmin
+    const lookup = code => supabaseAdmin
       .from('coupons')
       .select('code,discount_type,discount_value,min_order_gbp,max_uses,uses_count,expires_at')
-      .eq('code', String(couponCode).toUpperCase().trim())
+      .eq('code', code)
       .eq('active', true)
       .single()
 
+    const input = couponCode.trim().toUpperCase()
+    let { data: coupon } = await lookup(input)
+    // Keep existing marketing codes authoritative, even when they resemble a welcome code.
+    if (!coupon && /^(OSR[A-HJKMNP-Z2-9]{8}|WELCOME[A-F0-9]{32})$/.test(input)) {
+      coupon = (await lookup(input.replace(/^(OSR|WELCOME)/, '$1-'))).data
+    }
     if (coupon) {
       const notExpired = !coupon.expires_at || new Date(coupon.expires_at) >= new Date()
       const notOverused = coupon.max_uses === null || coupon.uses_count < coupon.max_uses

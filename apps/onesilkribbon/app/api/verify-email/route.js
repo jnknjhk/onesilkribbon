@@ -10,9 +10,9 @@ const styles = `
   .header{background:#1C1714;padding:32px 40px;text-align:center}
   .header h1{color:#F7F3EE;font-size:22px;font-weight:300;letter-spacing:.3em;margin:0;text-transform:uppercase}
   .header p{color:#B89B6A;font-size:11px;letter-spacing:.2em;margin:8px 0 0;text-transform:uppercase}
-  .body{padding:40px;text-align:center}
+  .body{padding:36px 18px;text-align:center}
   .text{font-size:14px;color:#4a4039;line-height:1.8;margin-bottom:24px}
-  .coupon{background:#1C1714;color:#F7F3EE;padding:20px 40px;font-size:24px;letter-spacing:.3em;font-family:monospace;display:inline-block;margin:16px 0 32px}
+  .coupon{background:#FAF6F1;border:1px dashed #B89B6A;color:#1C1714;padding:20px 8px;font-size:20px;letter-spacing:.1em;font-family:monospace;word-break:break-all;max-width:340px;margin:14px auto 20px}
   .btn{display:inline-block;background:#1C1714;color:#F7F3EE!important;text-decoration:none;padding:14px 40px;font-size:11px;letter-spacing:.2em;text-transform:uppercase}
   .footer{background:#F7F3EE;padding:24px 40px;text-align:center}
   .footer p{font-size:11px;color:#9A8878;line-height:1.8;margin:0}
@@ -25,11 +25,11 @@ async function sendCouponEmail(email, couponCode) {
 <body><div class="wrapper">
   <div class="header"><h1>One Silk Ribbon</h1><p>Handcrafted Mulberry Silk</p></div>
   <div class="body">
-    <p style="font-family:'Georgia',serif;font-size:28px;font-style:italic;color:#1C1714;font-weight:300;margin-bottom:16px">Welcome</p>
-    <p class="text">Thank you for confirming your email.<br>Here is your exclusive 10% discount code for your first order:</p>
-    <div class="coupon">${couponCode}</div>
-    <p class="text" style="font-size:12px;color:#9A8878;margin-bottom:32px">This code is unique to you and can only be used once.<br>Enter it at checkout to receive 10% off your first order.</p>
-    <a href="https://onesilkribbon.com/collections" class="btn">Start Shopping</a>
+    <p style="font-family:'Georgia',serif;font-size:28px;font-style:italic;color:#1C1714;font-weight:300;margin-bottom:16px">A welcome gift for you</p>
+    <p class="text">Thank you for joining One Silk Ribbon.<br>Enjoy <strong>10% off</strong> your first order.</p>
+    <div class="coupon notranslate" translate="no" dir="ltr">${couponCode}</div>
+    <p class="text">Choose Shop Now to apply your discount at checkout in this tab, or enter the code above. Valid for one use.</p>
+    <a href="https://onesilkribbon.com/collections#osr-promo=${encodeURIComponent(couponCode)}" class="btn">Shop Now</a>
     <p class="text" style="margin-top:40px;font-size:13px">Each ribbon is handcrafted from the finest mulberry silk — made to bring a little beauty to your everyday moments.</p>
     ${unsubscribeFooter(unsubscribePageUrl(email))}
   </div>
@@ -72,5 +72,5 @@ export async function GET(req) {
     return errorResponse(err, { status: 503, tag: 'welcome-coupon',
       message: 'Verification is pending. Your existing code is retained; refresh this same link to retry.' })
   }
-  redirect('/?verified=success&code=' + encodeURIComponent(code))
+  redirect('/?verified=success#osr-promo=' + encodeURIComponent(code))
 }

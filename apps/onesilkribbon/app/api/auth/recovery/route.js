@@ -4,14 +4,16 @@ import { NextResponse } from 'next/server'
 import { safeNextPath } from '@osr/core/lib/safe-next'
 
 // Password-recovery email links should point here with ?token_hash=...&type=recovery.
-// Verifying on the server works in any browser/device; the PKCE ?code= flow only
-// works in the browser that requested the reset.
+// Self-hosted GoTrue (MAILER_URLPATHS_RECOVERY=/api/auth/recovery) instead emits
+// ?token=...&type=recovery&redirect_to=...; both forms verify on the server so
+// the reset works in any browser/device. The PKCE ?code= flow only works in the
+// browser that requested the reset.
 export async function GET(request) {
   const { searchParams } = new URL(request.url)
   const origin = publicOrigin(request)
-  const tokenHash = searchParams.get('token_hash')
+  const tokenHash = searchParams.get('token_hash') || searchParams.get('token')
   const type = searchParams.get('type') || 'recovery'
-  const next = safeNextPath(searchParams.get('next'), '/account/reset-password')
+  const next = safeNextPath(searchParams.get('next') || searchParams.get('redirect_to'), '/account/reset-password')
 
   const redirect = path => {
     const response = NextResponse.redirect(`${origin}${path}`)

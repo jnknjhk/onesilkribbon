@@ -1,3 +1,4 @@
+import { normalizeMediaUrl } from '@/lib/media-url.mjs'
 import { storefrontCopy } from '@/lib/storefront-copy'
 import { cache } from 'react'
 import { safeJsonLd } from '@/lib/safe-json-ld'
@@ -46,7 +47,7 @@ export async function generateMetadata({ params }) {
   const post = await getPost(slug)
   if (!post) return { title: 'Journal' }
 
-  const image = post.cover_image || DEFAULT_OG_IMAGE
+  const image = normalizeMediaUrl(post.cover_image) || DEFAULT_OG_IMAGE
   const description = journalDescription(post)
 
   return {
@@ -105,7 +106,7 @@ export default async function JournalPost({ params }) {
     headline: post.title,
     description: journalDescription(post),
     // 正文里的配图也一并给出，Google 挑缩略图时有更多选择
-    image: [post.cover_image, ...sectionImages].filter(Boolean),
+    image: [post.cover_image, ...sectionImages].filter(Boolean).map(normalizeMediaUrl),
     url: postUrl,
     mainEntityOfPage: {
       '@type': 'WebPage',

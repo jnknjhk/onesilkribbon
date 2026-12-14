@@ -9,6 +9,7 @@ import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { fetchAll, isMissingRpc } from './_helpers'
 import { recordAdminAction } from '../lib/audit'
+import { publicMediaUrl, normalizeMediaUrl, mediaReferences } from '../../lib/media-url.mjs'
 import { encodeDisplayImage } from '../../lib/encode-display-image.mjs'
 import {
   DISPLAY_IMAGE_CACHE, DISPLAY_IMAGE_WIDTHS, DISPLAY_UPLOAD_SUFFIX,
@@ -67,7 +68,7 @@ export async function GET(req) {
 
   const { data, error, count } = await query.range(from, from + PAGE_SIZE - 1)
   if (error) return errorResponse(error, { tag: 'admin-media-get' })
-  return Response.json({ media: data || [], total: count || 0, page, totalPages: Math.max(1, Math.ceil((count || 0) / PAGE_SIZE)) })
+  return Response.json({ media: (data || []).map(row => ({ ...row, url: normalizeMediaUrl(row.url) })), total: count || 0, page, totalPages: Math.max(1, Math.ceil((count || 0) / PAGE_SIZE)) })
 }
 
 export async function POST(req) {
@@ -113,6 +114,7 @@ export async function POST(req) {
     const hasVariants = detected !== 'image/gif'
     const suffix = hasVariants ? DISPLAY_UPLOAD_SUFFIX : ''
     const path = `${namespace}/${Date.now()}-${randomUUID().replace(/-/g, '').slice(0, 12)}${suffix}.${ext}`
+    const url = publicMediaUrl(path)
     const variants = []
     if (hasVariants) {
       try {
@@ -143,9 +145,8 @@ export async function POST(req) {
       uploaded.push(variant.path)
     }
 
-    const { data: urlData } = bucket.getPublicUrl(path)
     const { data: record, error: insertError } = await supabaseAdmin.from('media')
-      .insert({ url: urlData.publicUrl, path, filename, size_bytes: buffer.length, namespace })
+      .insert({ url, path, filename, size_bytes: buffer.length, namespace })
       .select().single()
     if (insertError) {
       // 数据库登记失败时把刚上传的文件删掉，避免留下无法管理的孤儿文件。
@@ -195,7 +196,9 @@ export async function DELETE(req) {
     const { data: record } = await supabaseAdmin.from('media').select('path, url').eq('id', id).maybeSingle()
     if (!record) return Response.json({ error: '这张图已经不在媒体库里了' }, { status: 404 })
 
-    const usedBy = await findUsage(record.url)
+    // The media record and its references may have been saved on different releases.
+    const usages = await Promise.all(mediaReferences(record.url).map(findUsage))
+    const usedBy = [...new Set(usages.flat())]
     if (usedBy.length) {
       return Response.json({
         error: `这张图正在被使用：${usedBy.slice(0, 5).join('、')}${usedBy.length > 5 ? ` 等 ${usedBy.length} 处` : ''}。请先在那里换掉或移除，再来删除。`,

@@ -18,6 +18,7 @@ import p from './products.module.css'
 import BatchSkuModal from './BatchSkuModal'
 import { duplicateProduct } from './product-duplicate'
 import ProductBasicCard from './ProductBasicCard'
+import { normalizeProductMedia } from '@/lib/media-url.mjs'
 import { collectPhotos, presentation, colourField } from './product-presentation'
 import ProductImagesCard from './ProductImagesCard'
 import ProductOptionsCard from './ProductOptionsCard'
@@ -62,10 +63,11 @@ export default function ProductEditor({ product, initialSkus, onSaved, start, on
         featured: product.is_featured || false,
         sort_order: product.sort_order || 0,
       })
-  const [images, setImages] = useState(() => (isNew ? [] : product.images || []))
+  const [originalMedia] = useState(() => isNew ? {} : normalizeProductMedia(product))
+  const [images, setImages] = useState(() => originalMedia.images || [])
   const [specifications, setSpecifications] = useState(() => initialSpecifications(product, isNew))
-  const [attrConfig, setAttrConfig] = useState(() => isNew ? [] : loadAttributeConfig(product.attribute_config))
-  const [skus, setSkus] = useState(() => (initialSkus || []).map(loadSku))
+  const [attrConfig, setAttrConfig] = useState(() => isNew ? [] : loadAttributeConfig(originalMedia.attribute_config))
+  const [skus, setSkus] = useState(() => (initialSkus || []).map(sku => loadSku(normalizeProductMedia(sku))))
   const [deletedSkuIds, setDeletedSkuIds] = useState([])
 
   const [aliasDirty, setAliasDirty] = useState(false)

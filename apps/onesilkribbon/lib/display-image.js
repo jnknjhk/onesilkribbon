@@ -1,3 +1,4 @@
+import { MEDIA_PATH, normalizeMediaUrl } from './media-url.mjs'
 import manifest from './display-image-manifest.json'
 import {
   DISPLAY_IMAGE_WIDTHS, displayVariant, hasUploadDisplayImages, uploadDisplayImageBase,
@@ -8,6 +9,7 @@ const SITE = 'https://onesilkribbon.com'
 export function displayImageUrl(source, width = DISPLAY_IMAGE_WIDTHS.at(-1)) {
   if (typeof source !== 'string' || !source) return source
 
+  source = normalizeMediaUrl(source)
   let url
   try {
     url = new URL(source, SITE)
@@ -17,9 +19,9 @@ export function displayImageUrl(source, width = DISPLAY_IMAGE_WIDTHS.at(-1)) {
   const ownSite = url.origin === SITE || url.origin === 'https://www.onesilkribbon.com'
   const key = ownSite ? url.pathname : url.href
   let base = Object.hasOwn(manifest, key) ? manifest[key] : null
-  const publicMedia = '/storage/v1/object/public/media/'
+  const publicMedia = MEDIA_PATH
 
-  if (!base && url.origin === process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, '') &&
+  if (!base && (ownSite || url.origin === process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, '')) &&
       url.pathname.startsWith(publicMedia)) {
     const objectPath = url.pathname.slice(publicMedia.length)
     if (hasUploadDisplayImages(objectPath)) {

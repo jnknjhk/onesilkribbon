@@ -1,3 +1,5 @@
+import { normalizeProductMedia } from './media-url.mjs'
+
 // Keep product and supplier identifiers separate from customer-facing wording.
 export function storefrontCopy(value) {
   return typeof value === 'string' ? value
@@ -12,7 +14,7 @@ export function storefrontCopy(value) {
 export function storefrontProduct(product) {
   if (!product) return product
   return {
-    ...product,
+    ...normalizeProductMedia(product),
     name: storefrontCopy(product.name),
     ...(Object.hasOwn(product, 'description') ? { description: storefrontCopy(product.description) } : {}),
     ...(Object.hasOwn(product, 'care_instructions') ? { care_instructions: storefrontCopy(product.care_instructions) } : {}),

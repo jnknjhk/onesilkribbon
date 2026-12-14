@@ -1,3 +1,4 @@
+import { normalizeMediaUrl } from '@/lib/media-url.mjs'
 import { alternateLinks } from '@/lib/locale-paths'
 import { storefrontCopy } from '@/lib/storefront-copy'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
@@ -12,7 +13,7 @@ export const metadata = { alternates: alternateLinks('/') }
 
 const firstImage = product => {
   const images = Array.isArray(product?.images) ? product.images : []
-  return images.find(image => typeof image === 'string' && image.trim()) || null
+  return normalizeMediaUrl(images.find(image => typeof image === 'string' && image.trim())) || null
 }
 
 export default async function HomePage({ params }) {
@@ -37,7 +38,7 @@ export default async function HomePage({ params }) {
   if (productResult.error) throw new Error('Unable to load the studio catalogue. Please try again.')
 
   const imgMap = {}
-  for (const row of siteImageResult.data || []) imgMap[row.key] = row.url
+  for (const row of siteImageResult.data || []) imgMap[row.key] = normalizeMediaUrl(row.url)
 
   const products = productResult.data || []
   const productIds = products.map(product => product.id)
@@ -191,7 +192,7 @@ export default async function HomePage({ params }) {
       ribbonCabinet={ribbonCabinet}
       studioTools={studioTools}
       storyImage={storyImage}
-      journalPosts={journalResult.data || []}
+      journalPosts={(journalResult.data || []).map(post => ({ ...post, cover_image: normalizeMediaUrl(post.cover_image) }))}
       freeThreshold={freeThreshold}
       freeEnabled={freeEnabled}
     />

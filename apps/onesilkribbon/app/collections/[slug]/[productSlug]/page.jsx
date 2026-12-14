@@ -1,3 +1,4 @@
+import { normalizeProductMedia } from '@/lib/media-url.mjs'
 import { cache } from 'react'
 import { storefrontProduct } from '@/lib/storefront-copy'
 import { unstable_cache } from 'next/cache'
@@ -65,7 +66,7 @@ const getCachedProductSkus = unstable_cache(async (productId) => {
 }, ['product-detail-skus'], productCacheOptions)
 
 const getProductSkus = cache(async (product) => {
-  const skus = validSkus(await getCachedProductSkus(product.id))
+  const skus = validSkus(await getCachedProductSkus(product.id)).map(normalizeProductMedia)
   return product.collection === FABRIC_COLLECTION ? orderFabricSkus(product, skus) : skus
 })
 

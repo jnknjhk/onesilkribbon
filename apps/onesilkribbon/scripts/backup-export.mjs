@@ -16,6 +16,7 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
 import { TABLES } from './backup-tables.mjs'
+import { assertSafeOutDir, keysetFilter, rowIsAfter } from './backup-utils.mjs'
 
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PAGE_SIZE = 1000
@@ -98,16 +99,39 @@ async function countTable(client, table) {
 
 async function fetchTable(client, table) {
   const rows = []
-  for (let from = 0; ; from += PAGE_SIZE) {
+  const seen = new Set()
+  let expected = null
+  let last = null
+  for (;;) {
     let query = client
       .from(table.name)
-      .select('*')
-      .range(from, from + PAGE_SIZE - 1)
+      .select('*', { count: 'exact' })
+      .limit(PAGE_SIZE)
     for (const column of table.order) query = query.order(column, { ascending: true })
-    const { data, error } = await query
+    if (last) query = query.or(keysetFilter(table.order, last))
+    const { data, error, count } = await query
     if (error) throw tableError(table, error)
+    if (!Array.isArray(data)) throw new Error(`${table.name}: 返回数据不是数组`)
+    expected ??= count ?? null
+    for (const row of data) {
+      const key = JSON.stringify(table.order.map(column => row?.[column]))
+      if (seen.has(key)) throw new Error(`${table.name}: 排序键不唯一（${table.order.join(',')}），无法安全分页`)
+      seen.add(key)
+    }
     rows.push(...data)
-    if (data.length < PAGE_SIZE) return rows
+    const next = data[data.length - 1]
+    if (last && next && !rowIsAfter(next, last, table.order)) {
+      throw new Error(`${table.name}: 分页排序键没有前进，无法安全导出`)
+    }
+    if (data.length < PAGE_SIZE) {
+      // A count mismatch means rows changed during export or the keyset
+      // skipped a page; both make the backup unsafe to restore.
+      if (expected !== null && rows.length !== expected) {
+        throw new Error(`${table.name}: 导出过程中行数发生变化（${rows.length} != ${expected}）`)
+      }
+      return rows
+    }
+    last = next
   }
 }
 
@@ -200,12 +224,19 @@ async function main() {
     return
   }
 
-  const outDir = opts.out
-    ? path.resolve(APP_DIR, opts.out)
-    : path.join(APP_DIR, 'backups', timestamp())
+  const outDir = assertSafeOutDir(
+    opts.out ? path.resolve(APP_DIR, opts.out) : path.join(APP_DIR, 'backups', timestamp()),
+    APP_DIR
+  )
+  const previousManifest = await fs.access(path.join(outDir, 'manifest.json')).then(() => true, () => false)
+  if (previousManifest) {
+    throw new Error(`输出目录已有一份备份（${outDir}）。请换一个目录，先把旧备份移走再继续。`)
+  }
   await fs.mkdir(outDir, { recursive: true })
 
   const manifest = {
+    formatVersion: 2,
+    complete: true,
     createdAt: new Date().toISOString(),
     supabaseUrl: url,
     includeStorage: opts.includeStorage,
@@ -230,6 +261,7 @@ async function main() {
       manifest.totalBytes += buffer.length
       console.log(`  ${table.name.padEnd(32)} ${String(rows.length).padStart(7)} 行`)
     } catch (error) {
+      manifest.complete = false
       manifest.errors.push({ table: table.name, error: error.message })
       console.error(`  ${table.name.padEnd(32)} 失败: ${error.message}`)
     }
@@ -243,6 +275,7 @@ async function main() {
       manifest.storage = storage
       manifest.totalBytes += storage.totalBytes
     } catch (error) {
+      manifest.complete = false
       manifest.errors.push({ table: `storage:${STORAGE_BUCKET}`, error: error.message })
       console.error(`  存储桶导出失败: ${error.message}`)
     }

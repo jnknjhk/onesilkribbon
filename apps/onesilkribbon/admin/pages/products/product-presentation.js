@@ -85,6 +85,14 @@ export function presentation(product, skus = []) {
   if ([...hexes.values()].some(set => set.size>1)) issues.push('不同颜色共用色值')
   if (shades.size && isFabric && shades.size < selling.filter(k=>fabricSkuColour(k)).length) issues.push('颜色名称重复')
   if (title !== product.name) issues.push('前台名称不同')
+  const configured = (product.attribute_config || []).filter(attribute => clean(attribute?.name))
+  if (configured.length && selling.some(sku => {
+    const values = skuAttributes(product, sku)
+    return configured.some(attribute => {
+      const options = (attribute.options || []).map(option => clean(option?.value ?? option)).filter(Boolean)
+      return !options.includes(clean(values[attribute.name]))
+    })
+  })) issues.push('规格与选项不一致')
   // Derive the list from the same colours and variants used by the customer preview.
   const prices = fabric?.catalogueOnly ? [fabric.cataloguePrice].filter(Boolean) : previews.map(row=>row.price)
   const summary = {

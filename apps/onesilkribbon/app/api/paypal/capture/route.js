@@ -20,6 +20,13 @@ export async function GET(req) {
         Location: url.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
       } })
     }
+    if (result?.status === 'payer_action' && result.approvalUrl) {
+      // PayPal asked the buyer to choose another funding source. Send them
+      // back to the provider instead of showing a 503 that looks permanent.
+      return new Response(null, { status: 303, headers: {
+        Location: result.approvalUrl, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
+      } })
+    }
   } catch (err) {
     return errorResponse(err, { status: 503, tag: 'paypal-capture',
       message: 'Payment verification is pending. Please refresh this page to retry. Do not pay again. Your order details have been retained.' })

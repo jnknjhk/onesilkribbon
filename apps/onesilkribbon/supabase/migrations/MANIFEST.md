@@ -47,6 +47,9 @@
 | 38 | `20261204064703_crepe_satin_material_and_care.sql` | 补录已确认的素绉缎成分、洗护和木轴销售单位 |
 | 39 | `2026-12-13-admin-profit.sql` | 后台规格成本、付款时成本快照和按付款日统计 |
 | 40 | `2026-12-14-welcome-coupons.sql` | 新订阅短码，保留原领取记录，增加优惠码订单查询索引 |
+| 41 | `2026-12-15-checkout-abuse-guard.sql` | 结账创建按 IP/邮箱滑动窗口限流，阻止未登录批量锁库存 |
+| 42 | `2026-12-15-product-save-version.sql` | 商品保存校验打开时的 updated_at，阻止旧标签页覆盖新改动 |
+| 43 | `2026-12-15-erase-tracking-pii.sql` | 客户删除时同时擦除物流轨迹中的自由文本与地点 |
 
 ## 安全说明
 

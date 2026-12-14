@@ -1,11 +1,13 @@
 // 管理端 smoke 测试。
 // 公开用例不需要账号；登录后的用例只做只读浏览，不保存、不删除任何数据。
 // 必须使用专用测试管理员，不要使用日常主账号；失败快照可能包含输入值。
-// 需要登录的用例通过环境变量提供测试管理员：
+// 登录后的用例只允许在本地或 staging 运行，绝不对生产站点使用后台账号。
 //   E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... npm run test:e2e
 // 如果提供 E2E_BASE_URL，会直接测试该地址，不再启动本地 dev server。
 const { test, expect } = require('@playwright/test')
 
+const base = process.env.E2E_BASE_URL || ''
+const production = /onesilkribbon\.com/i.test(base)
 const email = process.env.E2E_ADMIN_EMAIL
 const password = process.env.E2E_ADMIN_PASSWORD
 
@@ -31,6 +33,7 @@ test.describe('public admin gate', () => {
 
 test.describe('authenticated admin smoke', () => {
   test.describe.configure({ mode: 'serial', timeout: 120_000 })
+  test.skip(production, 'Authenticated smoke tests must not run against production')
   test.skip(!email || !password, 'Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD to run authenticated smoke tests')
 
   test.beforeEach(async ({ page }) => {

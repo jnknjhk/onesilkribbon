@@ -32,6 +32,7 @@ before(async () => {
     '2026-11-07-customer-identity.sql',
     '2026-11-08-admin-backoffice.sql',
     '2026-11-25-customer-directory-and-erasure.sql',
+    '2026-12-15-erase-tracking-pii.sql',
   ]) {
     await db.exec(migration(file))
   }
@@ -54,6 +55,15 @@ before(async () => {
       ('A1','Buyer@Example.com','${buyer}','paid',10,10,'Buyer','1 St','London','A1 1AA',now()),
       ('B1','other@example.com','${buyer}','paid',20,20,'Buyer','1 St','London','A1 1AA',now()),
       ('Z1','unrelated@example.com',null,'paid',30,30,'Other','3 St','London','A1 1AA',now());
+    insert into tracking_events(order_id,tracking_number,carrier,status,message,location,event_time)
+      select id,'TN-A1','Royal Mail','Delivered','Delivered to Buyer, 1 St, London','London',now()
+        from orders where order_number='A1';
+    insert into tracking_events(order_id,tracking_number,carrier,status,message,location,event_time)
+      select id,'TN-B1','Royal Mail','In transit','Arrived at Buyer address','London',now()
+        from orders where order_number='B1';
+    insert into tracking_events(order_id,tracking_number,carrier,status,message,location,event_time)
+      select id,'TN-Z1','Royal Mail','Delivered','Delivered to Other, 3 St','London',now()
+        from orders where order_number='Z1';
   `)
 })
 
@@ -87,6 +97,7 @@ test('erasure anonymises orders linked by user_id even when the checkout email d
     [buyer]
   )
   assert.equal(Number(result[0].r.anonymizedOrders), 2) // A1 + B1（同一账号，结账邮箱不同）
+  assert.equal(Number(result[0].r.trackingEvents), 2)
 
   for (const number of ['A1', 'B1']) {
     const order = (await rows(`select customer_email, shipping_name, user_id from orders where order_number='${number}'`))[0]
@@ -94,6 +105,20 @@ test('erasure anonymises orders linked by user_id even when the checkout email d
     assert.equal(order.shipping_name, '已删除的客户')
     assert.equal(order.user_id, null)
   }
+  // 物流轨迹只保留状态/时间，自由文本与地点被清掉
+  const tracked = Object.fromEntries((await rows(`
+    select o.order_number, t.status, t.message, t.location
+      from tracking_events t join orders o on o.id = t.order_id
+     order by o.order_number
+  `)).map(row => [row.order_number, row]))
+  for (const number of ['A1', 'B1']) {
+    assert.equal(tracked[number].status === 'Delivered' || tracked[number].status === 'In transit', true)
+    assert.match(tracked[number].message, /^客户已删除 /)
+    assert.doesNotMatch(tracked[number].message, /Buyer|1 St|London/)
+    assert.equal(tracked[number].location, null)
+  }
+  assert.equal(tracked.Z1.message, 'Delivered to Other, 3 St')
+  assert.equal(tracked.Z1.location, 'London')
   // 无关订单不受影响
   assert.equal((await rows("select customer_email from orders where order_number='Z1'"))[0].customer_email, 'unrelated@example.com')
 

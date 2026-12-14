@@ -31,7 +31,7 @@ return [
   {
     category: 'Returns & Care',
     items: [
-      { q: 'What is your returns policy?', a: 'We accept returns for eligible products — please contact us before sending anything back. Items must be unused, in their original condition and packaging, and suitable for resale. Cut-to-length, custom-made, and personalised products cannot be returned. See our Shipping & Returns page for full details.' },
+      { q: 'What is your returns policy?', a: 'We accept returns of standard products, including ribbons in our fixed catalogue colours, widths and lengths. Please contact us before sending anything back. Items must be unused, in their original condition and packaging, and suitable for resale. Ribbon cut to a bespoke length outside our standard catalogue options, products made to your individual specifications, and personalised items cannot be returned for change of mind. This does not affect your statutory rights if an item is faulty or not as described. See our Shipping & Returns page for full details.' },
       { q: 'How do I care for my silk ribbon?', a: 'Hand wash gently in cool water with a mild detergent. Lay flat to dry away from direct sunlight. Iron on a low silk setting with a pressing cloth. Store rolled or flat, away from moisture and heat. See our full Care Guide for more.' },
       { q: 'My ribbon arrived damaged — what do I do?', a: 'We are sorry to hear that. Please email song@onesilkribbon.com within 7 days of receipt with your order number and a photo of the damage. We will arrange a replacement or full refund at no cost to you.' },
     ],
@@ -39,7 +39,7 @@ return [
   {
     category: 'Bespoke & Wholesale',
     items: [
-      { q: 'Can I order a custom colour?', a: 'Yes. We welcome bespoke commissions for specific colourways, widths, and lengths. Minimum order is typically 10 metres per colourway. Visit our Bespoke page or email song@onesilkribbon.com to start a conversation.' },
+      { q: 'Can I order a custom colour?', a: 'Yes. We welcome bespoke commissions for specific colourways, widths, and lengths. There is no minimum order to start a bespoke enquiry; we will confirm pricing and any production minimum for your chosen colourway before you commit. Visit our Bespoke page or email song@onesilkribbon.com to start a conversation.' },
       { q: 'Do you offer trade or wholesale pricing?', a: 'Yes, we work with florists, stylists, boutiques, and brands. Email song@onesilkribbon.com with details about your business and requirements and we will send you our wholesale information.' },
     ],
   },

@@ -30,6 +30,9 @@ function loadPaymentModule(file, bindings, result = 'POST') {
     Object.assign(shared, evaluate(read('lib/checkout-cancel-response.js'), bindings,
       '({ checkoutCancelOrder, checkoutCancelRedirect })'))
   }
+  if (source.includes("from '@/lib/checkout-budget'")) {
+    shared.consumeCheckoutBudget = bindings.consumeCheckoutBudget || (async () => null)
+  }
   return evaluate(source, { ...shared, ...bindings }, result)
 }
 

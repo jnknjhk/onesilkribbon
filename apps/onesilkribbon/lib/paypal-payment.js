@@ -80,7 +80,8 @@ export async function recoverPayPalCheckout(orderNumber) {
   return { status: 'open', approvalUrl, checkoutToken: data.id, expiresAt: session.expires_at }
 }
 
-const SETTLED_CAPTURE_STATUSES = ['COMPLETED', 'REFUNDED', 'PARTIALLY_REFUNDED']
+const SETTLED_CAPTURE_STATUSES = ['COMPLETED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'REVERSED']
+const DECLINED_CAPTURE_ISSUES = ['INSTRUMENT_DECLINED', 'ORDER_NOT_APPROVED', 'PAYER_ACTION_REQUIRED']
 
 async function recordedPayPalRefundPence(orderNumber, captureId) {
   let query = supabaseAdmin.from('payment_refunds')
@@ -98,7 +99,7 @@ async function recordedPayPalRefundPence(orderNumber, captureId) {
 // the same refund seen by both paths is counted once.
 async function recordRecoveredPayPalRefund({ orderNumber, capture, expectedPence }) {
   const status = String(capture.status || '')
-  if (!['REFUNDED', 'PARTIALLY_REFUNDED'].includes(status)) return
+  if (!['REFUNDED', 'PARTIALLY_REFUNDED', 'REVERSED'].includes(status)) return
 
   const capturePence = Math.round(Number(capture.amount?.value) * 100)
   if (!capture.id ||
@@ -113,8 +114,9 @@ async function recordRecoveredPayPalRefund({ orderNumber, capture, expectedPence
     const pence = Math.round(Number(total.value) * 100)
     if (Number.isSafeInteger(pence) && pence > 0) cumulative = pence
   }
-  // A REFUNDED capture was refunded in full even if the running total is absent.
-  if (status === 'REFUNDED') cumulative = Math.max(cumulative || 0, expectedPence)
+  // A REFUNDED or REVERSED capture was refunded in full even if the running
+  // total is absent.
+  if (status === 'REFUNDED' || status === 'REVERSED') cumulative = Math.max(cumulative || 0, expectedPence)
   if (cumulative == null) {
     // A partial refund with no readable total is safe to settle only when the
     // refund webhook already stored its evidence for this capture; otherwise
@@ -132,7 +134,7 @@ async function recordRecoveredPayPalRefund({ orderNumber, capture, expectedPence
     paymentId: capture.id,
     amountPence: cumulative,
     currency: 'GBP',
-    full: status === 'REFUNDED' || cumulative >= expectedPence,
+    full: status === 'REFUNDED' || status === 'REVERSED' || cumulative >= expectedPence,
     evidence: {
       recovered_from: 'capture',
       capture_id: capture.id,
@@ -196,14 +198,43 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
     // Serialize capture eligibility against cancellation before making the external call.
     const { error: captureError } = await supabaseAdmin.rpc('begin_paypal_capture', { p_order_number: orderNumber })
     if (captureError) throw captureError
+    let failureIssue = ''
     try {
       const response = await fetch(PAYPAL_BASE + '/v2/checkout/orders/' + encodeURIComponent(token) + '/capture', {
         method: 'POST', headers: { ...headers, 'PayPal-Request-Id': 'capture-' + token },
         signal: AbortSignal.timeout(20000),
       })
-      if (response.ok) data = await response.json()
+      if (response.ok) {
+        data = await response.json()
+      } else {
+        const failure = await response.json().catch(() => null)
+        failureIssue = String(failure?.details?.[0]?.issue || failure?.name || '')
+      }
     } catch { console.warn('PayPal capture response unavailable; checking provider', token) }
-    if (data.status !== 'COMPLETED') data = await readProvider()
+    if (data.status !== 'COMPLETED') {
+      data = await readProvider()
+      const providerCaptures = (data.purchase_units || []).flatMap(unit => unit.payments?.captures || [])
+      if (capture && providerCaptures.length === 0) {
+        const payerAction = (data.links || []).find(link => link.rel === 'payer-action')?.href
+        if (data.status === 'PAYER_ACTION_REQUIRED' && payerAction) {
+          // The provider wants the buyer to choose another funding source.
+          // Keep the reservation and let the client retry through this link.
+          return { status: 'payer_action', approvalUrl: payerAction }
+        }
+        if (DECLINED_CAPTURE_ISSUES.includes(failureIssue) || data.status === 'PAYER_ACTION_REQUIRED') {
+          // PayPal refused the capture and the provider confirms no money moved.
+          // Release the capture claim and reservation; otherwise the order stays
+          // pending with stock permanently held in `capturing`.
+          const { error } = await supabaseAdmin.rpc('release_failed_paypal_capture', { p_paypal_order_id: token })
+          if (error) throw error
+          const { data: resolved, error: resolutionError } = await supabaseAdmin.from('orders')
+            .select('status').eq('order_number', orderNumber).maybeSingle()
+          if (resolutionError) throw resolutionError
+          if (resolved?.status === 'cancelled') return { status: 'declined' }
+          throw new Error('PayPal capture declined but the order changed; refresh before retrying')
+        }
+      }
+    }
   }
   const units = data.purchase_units || []
   const captures = units.flatMap(u => u.payments?.captures || [])

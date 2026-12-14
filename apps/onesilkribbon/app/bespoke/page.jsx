@@ -1,26 +1,64 @@
 'use client'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { sendContactMessage } from '@/lib/contact-request'
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const FIELDS = [
+  { name: 'name', label: 'Your Name', autoComplete: 'name', required: true, maxLength: 100, placeholder: 'Company / Studio / Your Name' },
+  { name: 'email', label: 'Email Address', type: 'email', autoComplete: 'email', required: true, maxLength: 254, placeholder: 'jane@example.com' },
+]
+
 export default function Bespoke() {
-  const [form, setForm] = useState({ name: '', email: '', message: '' })
-  const [sent, setSent] = useState(false)
+  // website is a honeypot: hidden from people, filled by bots (see /api/contact).
+  const [form, setForm] = useState({ name: '', email: '', message: '', website: '' })
+  const [status, setStatus] = useState('idle') // idle | sending | sent | error
+  const [errorMsg, setErrorMsg] = useState('')
+  const submitting = useRef(false)
 
-  const handleChange = e => setForm(f => ({ ...f, [e.target.name]: e.target.value }))
+  const handleChange = e => {
+    setForm(f => ({ ...f, [e.target.name]: e.target.value }))
+    if (status === 'sent' || status === 'error') { setStatus('idle'); setErrorMsg('') }
+  }
 
-  const handleSubmit = async () => {
-    if (!form.name || !form.email) return
-    setSent('loading')
+  const handleSubmit = async event => {
+    event.preventDefault()
+    if (submitting.current || status === 'sent') return
+    const payload = {
+      ...form,
+      name: form.name.trim(),
+      email: form.email.trim(),
+      message: form.message.trim(),
+    }
+    if (!payload.name || !payload.email || !payload.message) {
+      setStatus('error')
+      setErrorMsg('Please fill in your name, email address and requirements.')
+      const missing = !payload.name ? 'name' : !payload.email ? 'email' : 'message'
+      event.currentTarget.elements.namedItem(missing)?.focus()
+      return
+    }
+    if (!EMAIL_RE.test(payload.email)) {
+      setStatus('error')
+      setErrorMsg('Please enter a valid email address.')
+      event.currentTarget.elements.namedItem('email')?.focus()
+      return
+    }
+    submitting.current = true
+    setStatus('sending')
+    setErrorMsg('')
     try {
-      const { data } = await sendContactMessage({
-        name: form.name,
-        email: form.email,
-        subject: `Bespoke & Wholesale Enquiry — ${form.name}`,
-        message: form.message,
+      const { ok, data } = await sendContactMessage({
+        ...payload,
+        subject: `Bespoke & Wholesale Enquiry — ${payload.name}`,
       })
-      if (data.success) setSent('done')
-      else setSent('error')
-    } catch { setSent('error') }
+      if (ok && data.success) setStatus('sent')
+      else {
+        setStatus('error')
+        setErrorMsg(data.error || 'Sorry, your enquiry could not be sent. Please try again.')
+      }
+    } catch {
+      setStatus('error')
+      setErrorMsg('We could not send your enquiry. Please check your connection and try again.')
+    } finally { submitting.current = false }
   }
 
   const specs = [
@@ -68,42 +106,52 @@ export default function Bespoke() {
               Enquiry
             </p>
 
-            {[
-              { name: 'name', label: 'Your Name', placeholder: 'Company / Studio / Your Name' },
-              { name: 'email', label: 'Email Address', placeholder: 'jane@example.com' },
-            ].map(({ name, label, placeholder }) => (
-              <div key={name} style={{ marginBottom: 18 }}>
-                <label className="input-label" htmlFor={`bespoke-${name}`}>{label}</label>
-                <input id={`bespoke-${name}`} name={name} value={form[name]} onChange={handleChange} placeholder={placeholder}
-                  className="input" style={{ fontFamily: 'var(--font-body)' }} />
+            <form onSubmit={handleSubmit} aria-label="Bespoke and wholesale enquiry" aria-busy={status === 'sending'}>
+              {FIELDS.map(({ name, label, ...attributes }) => (
+                <div key={name} style={{ marginBottom: 18 }}>
+                  <label className="input-label" htmlFor={`bespoke-${name}`}>{label}</label>
+                  <input id={`bespoke-${name}`} name={name} value={form[name]} onChange={handleChange}
+                    className="input" style={{ fontFamily: 'var(--font-body)' }} {...attributes} />
+                </div>
+              ))}
+
+              <div style={{ marginBottom: 28 }}>
+                <label className="input-label" htmlFor="bespoke-message">Your Requirements</label>
+                <textarea id="bespoke-message" name="message" required maxLength={5000} value={form.message} onChange={handleChange}
+                  placeholder="Tell us what you're looking for"
+                  className="input" style={{ minHeight: 100, fontFamily: 'var(--font-body)', resize: 'vertical' }} />
               </div>
-            ))}
 
-            <div style={{ marginBottom: 28 }}>
-              <label className="input-label" htmlFor="bespoke-message">Your Requirements</label>
-              <textarea id="bespoke-message" name="message" value={form.message} onChange={handleChange}
-                placeholder="Tell us what you're looking for"
-                className="input" style={{ minHeight: 100, fontFamily: 'var(--font-body)', resize: 'vertical' }} />
-            </div>
+              <input
+                name="website" value={form.website} onChange={handleChange}
+                tabIndex={-1} autoComplete="off" aria-hidden="true"
+                style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, opacity: 0 }}
+              />
 
-            <button onClick={handleSubmit} disabled={sent === 'loading' || sent === 'done'} style={{
-              width: '100%', height: 50,
-              background: sent === 'done' ? 'var(--gold)' : 'var(--ink)',
-              color: '#fff', border: 'none',
-              fontFamily: 'var(--font-body)', fontSize: 9, letterSpacing: '.3em', textTransform: 'uppercase',
-              cursor: (sent === 'loading' || sent === 'done') ? 'not-allowed' : 'pointer',
-              opacity: sent === 'loading' ? 0.7 : 1,
-              transition: 'background .28s',
-            }}>
-              {sent === 'loading' ? 'Sending…' : sent === 'done' ? '✓  Enquiry Sent' : 'Submit Enquiry'}
-            </button>
+              <button type="submit" disabled={status === 'sending' || status === 'sent'} style={{
+                width: '100%', height: 50,
+                background: status === 'sent' ? 'var(--gold)' : 'var(--ink)',
+                color: '#fff', border: 'none',
+                fontFamily: 'var(--font-body)', fontSize: 9, letterSpacing: '.3em', textTransform: 'uppercase',
+                cursor: status === 'sending' ? 'wait' : status === 'sent' ? 'not-allowed' : 'pointer',
+                opacity: status === 'sending' ? 0.7 : 1,
+                transition: 'background .28s',
+              }}>
+                {status === 'sending' ? 'Sending…' : status === 'sent' ? '✓  Enquiry Sent' : 'Submit Enquiry'}
+              </button>
 
-            {sent === 'done' && (
-              <p role="status" style={{ fontSize: 11, color: 'var(--osr-muted)', marginTop: 12, lineHeight: 1.8 }}>
-                We&apos;ve received your enquiry and sent a confirmation to your email. If you don&apos;t see it, feel free to reach us directly at{' '}
-                <a href="mailto:song@onesilkribbon.com" style={{ color: 'var(--osr-gold)' }}>song@onesilkribbon.com</a>.
-              </p>
-            )}
+              {status === 'error' && (
+                <p role="alert" style={{ fontSize: 11, color: '#991B1B', marginTop: 12, lineHeight: 1.8 }}>
+                  {errorMsg || 'Sorry, your enquiry could not be sent. Please try again.'}
+                </p>
+              )}
+              {status === 'sent' && (
+                <p role="status" style={{ fontSize: 11, color: 'var(--osr-muted)', marginTop: 12, lineHeight: 1.8 }}>
+                  We&apos;ve received your enquiry and sent a confirmation to your email. If you don&apos;t see it, feel free to reach us directly at{' '}
+                  <a href="mailto:song@onesilkribbon.com" style={{ color: 'var(--osr-gold)' }}>song@onesilkribbon.com</a>.
+                </p>
+              )}
+            </form>
           </div>
         </div>
       </div>

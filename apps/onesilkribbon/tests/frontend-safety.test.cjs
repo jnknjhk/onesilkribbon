@@ -45,10 +45,13 @@ test('confirmation page never invents an order or clears the basket on entry', (
   assert.match(source, /status !== 'confirmed'/)
 })
 
-test('reset form handles session fallback and cleans up its listener', () => {
+test('reset form verifies token_hash on the server and handles cross-browser failures', () => {
   const source = read('app/account/reset-password/page.jsx')
   assert.match(source, /getSession\(/)
+  assert.match(source, /token_hash/)
+  assert.match(source, /\/api\/auth\/recovery/)
   assert.match(source, /exchangeCodeForSession\(/)
+  assert.match(source, /different browser/)
   assert.match(source, /subscription.unsubscribe\(/)
   assert.match(source, /15000/)
 })

@@ -119,7 +119,9 @@ export async function POST(req) {
       const captureId = resource.supplementary_data?.related_ids?.capture_id ||
         (resource.links || []).find(link => link.rel === 'up')?.href?.split('/').pop()
       if (!captureId) return received()
-      if (resource.status && resource.status !== 'COMPLETED') return received()
+      if (resource.status && !['COMPLETED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'REVERSED'].includes(resource.status)) {
+        return received()
+      }
 
       const amountPence = Math.round(Number(resource.amount?.value) * 100)
       const currency = String(resource.amount?.currency_code || '').toUpperCase()
@@ -208,7 +210,7 @@ export async function POST(req) {
       if (capture) {
         if (String(capture.amount?.currency_code || '').toUpperCase() !== currency ||
             Math.round(Number(capture.amount?.value) * 100) !== orderTotal ||
-            !['COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(capture.status)) {
+            !['COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED', 'REVERSED'].includes(capture.status)) {
           throw new Error('PayPal refund capture identity or status mismatch')
         }
         if (cumulativePence == null) {
@@ -220,30 +222,40 @@ export async function POST(req) {
         }
       }
 
+      const reversed = resource.status === 'REVERSED' || capture?.status === 'REVERSED'
       let full = amountPence >= orderTotal
       if (!full && cumulativePence != null) full = cumulativePence >= orderTotal
-      if (!full && capture?.status === 'REFUNDED') full = true
+      if (!full && (capture?.status === 'REFUNDED' || reversed)) full = true
 
-      await recordExternalRefund({
-        provider: 'paypal',
-        refundId: String(resource.id || `${captureId}:${amountPence}`),
-        orderNumber: order.order_number,
-        paymentId: captureId,
-        amountPence,
-        currency,
-        full,
-        evidence: { event_id: event.id || null, capture_id: captureId, refund_status: resource.status || null },
-      })
+      // A REVERSED capture is the provider taking the whole capture back. Do
+      // not store it as an individual refund: a REFUNDED callback for the same
+      // money would then be summed twice. Store it only as a cumulative
+      // checkpoint, which the database takes as max(per-refund sum, checkpoint).
+      if (!reversed) {
+        await recordExternalRefund({
+          provider: 'paypal',
+          refundId: String(resource.id || `${captureId}:${amountPence}`),
+          orderNumber: order.order_number,
+          paymentId: captureId,
+          amountPence,
+          currency,
+          full,
+          evidence: { event_id: event.id || null, capture_id: captureId, refund_status: resource.status || null },
+        })
+      }
 
       // When the provider's running total proves refunds we have no per-refund
-      // callback for (or the capture is fully refunded), store that cumulative
-      // checkpoint under the id the recovery path uses. The database adds
-      // per-refund rows and checkpoints separately, so this never double-counts.
+      // callback for (or the capture is fully refunded/reversed), store that
+      // cumulative checkpoint under the id the recovery path uses. The database
+      // adds per-refund rows and checkpoints separately, so this never
+      // double-counts.
       let checkpointPence = null
-      if (cumulativePence != null && cumulativePence > amountPence) {
+      if (reversed) {
+        checkpointPence = Math.max(amountPence, cumulativePence || 0)
+      } else if (cumulativePence != null && cumulativePence > amountPence) {
         checkpointPence = cumulativePence
       }
-      if (capture?.status === 'REFUNDED') {
+      if (!reversed && capture?.status === 'REFUNDED') {
         const floor = Math.max(cumulativePence || 0, orderTotal)
         if (floor > amountPence) checkpointPence = Math.max(checkpointPence || 0, floor)
       }
@@ -255,11 +267,11 @@ export async function POST(req) {
           paymentId: captureId,
           amountPence: checkpointPence,
           currency,
-          full: checkpointPence >= orderTotal,
+          full: reversed ? true : checkpointPence >= orderTotal,
           evidence: {
             recovered_from: 'capture',
             capture_id: captureId,
-            capture_status: capture?.status || null,
+            capture_status: reversed ? 'REVERSED' : capture?.status || null,
             cumulative_refunded_pence: checkpointPence,
             source: 'webhook',
           },

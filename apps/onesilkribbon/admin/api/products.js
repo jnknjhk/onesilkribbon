@@ -18,6 +18,77 @@ import { FABRIC_COLLECTION, fabricPublishErrors, normalizeFabricDraftSkus, norma
 
 const DEFAULT_LOW_STOCK = 3
 
+// The options card edits customer-facing choices; each SKU must stay a valid,
+// unique combination of them. Rejecting stale keys here prevents a product
+// whose variants no longer match any selectable option from being published.
+function skuAttributeErrors(attributeConfig, skus, active, fabric = false) {
+  if (!Array.isArray(attributeConfig) || attributeConfig.length === 0) return []
+  const names = []
+  const values = new Map()
+  for (const attribute of attributeConfig) {
+    if (!attribute || typeof attribute !== 'object' || Array.isArray(attribute)) return ['选项配置格式无效']
+    const name = String(attribute.name ?? '').trim()
+    if (!name) return ['选项名称不能为空']
+    if (values.has(name)) return [`选项名称重复：${name}`]
+    const options = (Array.isArray(attribute.options) ? attribute.options : [])
+      .map(option => String(option && typeof option === 'object' ? option.value ?? '' : option ?? '').trim())
+      .filter(Boolean)
+    if (!options.length) return [`选项「${name}」还没有选项值`]
+    if (new Set(options).size !== options.length) return [`选项「${name}」有重复的选项值`]
+    names.push(name)
+    values.set(name, new Set(options))
+  }
+
+  const seen = new Set()
+  for (const sku of skus) {
+    const attributes = sku?.attributes ?? {}
+    if (typeof attributes !== 'object' || Array.isArray(attributes)) return ['规格选项属性格式无效']
+    const unknown = Object.keys(attributes).filter(name => !values.has(name))
+    if (unknown.length) {
+      return [`规格包含已删除的选项：${unknown.join('、')}，请按选项重新生成规格`]
+    }
+    // Imported SKUs can have an empty attributes object and encode the choice
+    // in sku_code; the storefront recovers those. Only enforce completeness for
+    // rows that actually carry configured attributes, so editing a legacy
+    // product does not force a destructive SKU regeneration.
+    const sellable = active && Number(sku?.price_gbp) > 0
+    if (sellable && Object.keys(attributes).length > 0) {
+      for (const name of names) {
+        const value = attributes[name]
+        if (typeof value !== 'string' || !value.trim()) {
+          return [`有规格缺少选项「${name}」，请按选项重新生成规格`]
+        }
+        if (!values.get(name).has(value)) {
+          return [`规格「${name}」的值「${value}」已不在选项列表中，请重新生成规格`]
+        }
+      }
+    }
+    const complete = names.every(name =>
+      typeof attributes[name] === 'string' && attributes[name].trim() && values.get(name).has(attributes[name]))
+    if (!complete) continue
+    const key = JSON.stringify(names.map(name => [name, attributes[name]]))
+    if (seen.has(key)) return ['有重复的规格组合，请按选项重新生成规格']
+    seen.add(key)
+  }
+
+  // Every option must be reachable from at least one sellable SKU. Fabric
+  // catalogues may list colours that are not stocked yet, so only enforce this
+  // for ordinary products whose rows all carry configured attributes.
+  if (active && !fabric) {
+    const sellable = skus.filter(sku => sku && sku.is_active !== false && Number(sku?.price_gbp) > 0)
+    const comparable = sellable.filter(sku => Object.keys(sku.attributes || {}).length > 0)
+    if (comparable.length > 0 && comparable.length === sellable.length) {
+      for (const name of names) {
+        const used = new Set(comparable.map(sku => sku.attributes[name]))
+        for (const value of values.get(name)) {
+          if (!used.has(value)) return [`选项「${name}」的值「${value}」没有对应的启用规格`]
+        }
+      }
+    }
+  }
+  return []
+}
+
 async function lowStockThreshold() {
   try {
     const settings = await readSettings(supabase, ['low_stock_threshold'])
@@ -317,6 +388,7 @@ function atomicProductError(error) {
     if (/slug/i.test(text)) return Response.json({ error: '这个商品网址已经被另一个商品用了，请换一个' }, { status: 409 })
     return Response.json({ error: '商品或 SKU 编码重复，请重试' }, { status: 409 })
   }
+  if (text.includes('product_conflict')) return Response.json({ error: '这个商品已在另一个页面或设备上被修改。请刷新后重新编辑，以免覆盖新改动。' }, { status: 409 })
   if (text.includes('product_not_found')) return Response.json({ error: '商品不存在，请刷新后重试' }, { status: 404 })
   if (text.includes('stock_conflict')) return Response.json({ error: '规格或库存已被其他操作修改，请刷新后检查，避免覆盖新订单库存' }, { status: 409 })
   if (text.includes('sku_not_found') || text.includes('sku_conflict')) return Response.json({ error: '规格已变化或不属于此商品，请刷新后检查' }, { status: 409 })
@@ -341,6 +413,11 @@ export async function POST(req) {
       if (!Array.isArray(skus) || skus.length > 2000 ||
           (deletedSkuIds !== undefined && (!Array.isArray(deletedSkuIds) || deletedSkuIds.length > 2000))) {
         return Response.json({ error: '规格列表不完整，请刷新后重试' }, { status: 400 })
+      }
+      const loadedUpdatedAt = action === 'update' ? product.loaded_updated_at ?? null : null
+      if (loadedUpdatedAt !== null &&
+          (typeof loadedUpdatedAt !== 'string' || Number.isNaN(Date.parse(loadedUpdatedAt)))) {
+        return Response.json({ error: '商品版本信息无效，请刷新后重试' }, { status: 400 })
       }
       // An explicit null/object/string is not a valid specification list. Do this
       // before reading the existing row so a malformed request can never be
@@ -396,7 +473,14 @@ export async function POST(req) {
         specifications: normalizedSpecifications,
       }
       const fabricDraft = isFabric && !effectiveActive
-      const normalizedSkus = fabricDraft ? normalizeFabricDraftSkus(skus) : skus
+      const normalizedSkus = (fabricDraft ? normalizeFabricDraftSkus(skus) : skus).map(sku => {
+        if (!sku || typeof sku !== 'object' || Array.isArray(sku) || (sku.is_active !== false && !isFabric)) return sku
+        return {
+          ...sku,
+          ...(typeof sku.price_gbp === 'string' && sku.price_gbp.trim() === '' ? { price_gbp: 0 } : {}),
+          ...(typeof sku.stock_qty === 'string' && sku.stock_qty.trim() === '' ? { stock_qty: 0 } : {}),
+        }
+      })
 
       if (isFabric && effectiveActive) {
         const publishErrors = fabricPublishErrors(effectiveProduct, normalizedSkus)
@@ -437,6 +521,17 @@ export async function POST(req) {
         return Response.json({ error: '待删除规格与保存列表冲突，请刷新后重试' }, { status: 400 })
       }
 
+      const effectiveAttributeConfig = product.attribute_config !== undefined
+        ? product.attribute_config
+        : existingProduct?.attribute_config
+      const attributeErrors = skuAttributeErrors(effectiveAttributeConfig, normalizedSkus, effectiveActive, isFabric)
+      if (attributeErrors.length) {
+        return Response.json({
+          error: attributeErrors[0],
+          fields: ['规格选项'],
+        }, { status: 400 })
+      }
+
       // 2026-11-06-product-save-atomic.sql 已应用到所有环境；数据库事务是唯一保存路径。
       // 新建时不能把调用方误传的 id 带进去，否则 RPC 会把它当成更新。
       // Send the same effective state that was validated. This matters when an
@@ -458,11 +553,26 @@ export async function POST(req) {
           Array.isArray(existingProduct.specifications)) {
         rpcProduct.specifications = Array.isArray(normalizedSpecifications) ? normalizedSpecifications : []
       }
-      const { data, error } = await supabase.rpc('admin_save_product', {
+      const saveArgs = {
         p_product: rpcProduct,
         p_skus: normalizedSkus || [],
         p_deleted_sku_ids: [...new Set(deletedSkuIds || [])],
-      })
+      }
+      let saved
+      if (action === 'update' && loadedUpdatedAt) {
+        saved = await supabase.rpc('admin_save_product_versioned', {
+          ...saveArgs, p_loaded_updated_at: loadedUpdatedAt,
+        })
+        if (saved.error && isMissingRpc(saved.error)) {
+          // Deploy order is application first, migration second; keep saving
+          // during that window and enforce the check once the migration lands.
+          console.warn('admin_save_product_versioned is not applied; saving without version check')
+          saved = await supabase.rpc('admin_save_product', saveArgs)
+        }
+      } else {
+        saved = await supabase.rpc('admin_save_product', saveArgs)
+      }
+      const { data, error } = saved
       if (error) return atomicProductError(error)
       if (action === 'create') {
         if (!data?.id) return errorResponse(new Error('Product save returned no id'), { tag: 'admin-products-atomic' })

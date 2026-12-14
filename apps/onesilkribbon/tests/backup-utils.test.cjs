@@ -1,0 +1,87 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const root = path.resolve(__dirname, '..')
+
+test('keyset filters advance on every order column and quote values', async () => {
+  const { keysetFilter, rowIsAfter } = await import('../scripts/backup-utils.mjs')
+  assert.equal(keysetFilter(['id'], { id: 'abc' }), 'id.gt."abc"')
+  assert.equal(
+    keysetFilter(['provider', 'payment_id'], { provider: 'stripe', payment_id: 'pi_1' }),
+    'provider.gt."stripe",and(provider.eq."stripe",payment_id.gt."pi_1")'
+  )
+  assert.equal(
+    keysetFilter(['provider', 'payment_id'], { provider: 'a"b', payment_id: 'x,y' }),
+    'provider.gt."a\\"b",and(provider.eq."a\\"b",payment_id.gt."x,y")'
+  )
+  const columns = ['provider', 'payment_id']
+  assert.equal(rowIsAfter({ provider: 'stripe', payment_id: 'pi_2' }, { provider: 'stripe', payment_id: 'pi_1' }, columns), true)
+  assert.equal(rowIsAfter({ provider: 'paypal', payment_id: 'z' }, { provider: 'stripe', payment_id: 'a' }, columns), false)
+  assert.equal(rowIsAfter({ provider: 'stripe', payment_id: 'pi_1' }, { provider: 'stripe', payment_id: 'pi_1' }, columns), false)
+})
+
+test('backup output cannot land in served or build directories', async () => {
+  const { assertSafeOutDir } = await import('../scripts/backup-utils.mjs')
+  const app = path.join(root)
+  assert.equal(assertSafeOutDir(path.join(app, 'backups', 'x'), app), path.join(app, 'backups', 'x'))
+  assert.throws(() => assertSafeOutDir(path.join(app, 'public', 'x'), app), /公开静态目录/)
+  assert.throws(() => assertSafeOutDir(path.join(app, '.next', 'x'), app), /公开静态目录/)
+  assert.throws(() => assertSafeOutDir(app, app), /公开静态目录/)
+  assert.throws(() => assertSafeOutDir(path.join(app, 'data', 'x'), app), /必须放在 backups/)
+  assert.equal(assertSafeOutDir(path.join(path.dirname(app), 'safe-backup'), app), path.join(path.dirname(app), 'safe-backup'))
+})
+
+test('incomplete or invalid backups are reported before restore', async () => {
+  const { backupManifestProblems, missingStorageFiles } = await import('../scripts/backup-utils.mjs')
+  const tables = ['orders', 'products']
+  assert.deepEqual(backupManifestProblems({
+    formatVersion: 2,
+    tables: [{ name: 'orders' }, { name: 'products' }],
+    errors: [],
+  }, tables), [])
+  assert.match(backupManifestProblems({ formatVersion: 2, tables: [{ name: 'orders' }] }, tables).join('\n'), /缺少 products/)
+  assert.match(backupManifestProblems({
+    formatVersion: 2,
+    tables: [{ name: 'orders' }, { name: 'products' }],
+    errors: [{ table: 'orders', error: 'timeout' }],
+  }, tables).join('\n'), /orders 失败/)
+  assert.match(backupManifestProblems({
+    formatVersion: 2,
+    tables: [{ name: 'orders' }, { name: 'orders' }, { name: 'products' }, { name: 'old_table' }],
+  }, tables).join('\n'), /重复/)
+  assert.match(backupManifestProblems({
+    formatVersion: 2,
+    tables: [{ name: 'orders' }, { name: 'products' }, { name: 'old_table' }],
+  }, tables).join('\n'), /不认识的表/)
+  assert.match(backupManifestProblems({
+    formatVersion: 2,
+    complete: false,
+    tables: [{ name: 'orders' }, { name: 'products' }],
+  }, tables).join('\n'), /标记为不完整/)
+  assert.deepEqual(missingStorageFiles([{ path: 'a.jpg' }, { path: 'b.jpg' }], ['a.jpg']), ['b.jpg'])
+})
+
+test('the backup list covers every table created by the schema and migrations', async () => {
+  const { TABLES, NOT_BACKED_UP } = await import('../scripts/backup-tables.mjs')
+  const files = [
+    path.join(root, 'supabase/schema.sql'),
+    ...fs.readdirSync(path.join(root, 'supabase/migrations'))
+      .filter(file => file.endsWith('.sql'))
+      .map(file => path.join(root, 'supabase/migrations', file)),
+  ]
+  const created = new Set()
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8')
+    for (const match of text.matchAll(/create table (?:if not exists )?(?:public\.)?([a-z_]+)/gi)) {
+      created.add(match[1])
+    }
+  }
+  const backedUp = new Set(TABLES.map(table => table.name))
+  const missing = [...created].filter(name => !backedUp.has(name) && !NOT_BACKED_UP.has(name))
+  assert.deepEqual(missing, [], `备份清单缺少：${missing.join(', ')}`)
+  for (const name of ['admin_fabric_categories', 'admin_fabric_category_types', 'admin_fabric_category_overrides', 'product_internal_names', 'product_internal_name_access']) {
+    assert.ok(backedUp.has(name), `备份清单缺少 ${name}`)
+  }
+})

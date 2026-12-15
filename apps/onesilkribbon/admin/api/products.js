@@ -142,6 +142,7 @@ async function productList(searchParams, threshold, includeInternalNames) {
   const { page, pageSize, from, to } = pageRange(searchParams)
   const q = cleanSearch(searchParams.get('q'))
   const collection = searchParams.get('collection') || ''
+  const productId = searchParams.get('productId') || ''
   const status = searchParams.get('status') || ''
   const stockFilter = ['low','out','warning'].includes(status)
   const sort = searchParams.get('sort')
@@ -168,6 +169,7 @@ async function productList(searchParams, threshold, includeInternalNames) {
       query = query.or(filters.join(','))
     }
     if (collection) query = query.eq('collection', collection)
+    if (productId) query = query.eq('id', productId)
     if (status === 'active') query = query.eq('is_active', true)
     if (status === 'inactive') query = query.eq('is_active', false)
     if (stockFilter) query = availability(query.not('is_active','is',false),status,threshold,'empty_sku.')

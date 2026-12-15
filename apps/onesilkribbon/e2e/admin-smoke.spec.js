@@ -81,30 +81,38 @@ test.describe('authenticated admin smoke', () => {
     await expect(trigger).toBeFocused()
   })
 
-  test('stock subview updates the URL and fetches data without reloading the admin route', async ({ page }) => {
+  test('stock column expands SKU rows inline without leaving the product list', async ({ page }) => {
     await page.goto('/admin/products')
-    const productTab = page.getByRole('tab', { name: '商品', exact: true })
-    const stockTab = page.getByRole('tab', { name: '库存', exact: true })
-    await expect(productTab).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: '库存', exact: true })).toHaveCount(0)
     const routeRequests = []
     page.on('request', request => {
       if (new URL(request.url()).pathname === '/admin/products' && request.headers().rsc === '1') {
         routeRequests.push(request)
       }
     })
-
-    const stockResponse = page.waitForResponse(response => {
+    const toggle = page.locator('table button[aria-expanded]').first()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    const detailResponse = page.waitForResponse(response => {
       const url = new URL(response.url())
-      return url.pathname === '/api/admin/products' && url.searchParams.get('view') === 'stock'
+      return url.pathname === '/api/admin/products' && url.searchParams.has('id')
     })
-    await stockTab.click()
-    await expect(stockTab).toHaveAttribute('aria-selected', 'true')
-    await expect(page).toHaveURL(/\/admin\/products\?view=stock$/)
-    expect((await stockResponse).ok()).toBe(true)
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('tr[data-expanded="true"]')).toBeVisible()
+    expect((await detailResponse).ok()).toBe(true)
+    await expect(page.getByLabel(/^库存 /).first()).toBeVisible()
     expect(routeRequests).toHaveLength(0)
 
-    await page.reload()
-    await expect(stockTab).toHaveAttribute('aria-selected', 'true')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('legacy stock links redirect to the unified product list', async ({ page }) => {
+    await page.goto('/admin/products?view=stock&status=warning&stockSort=qty')
+    await expect(page).toHaveURL(/\/admin\/products\?status=warning$/)
+    await expect(page.getByRole('heading', { name: '商品', level: 1 })).toBeVisible()
+    await expect(page.getByRole('tab', { name: '库存', exact: true })).toHaveCount(0)
+    await expectNoErrorBoundary(page)
   })
 
   test('product layout toggle stays inside the product list', async ({ page }) => {

@@ -1,7 +1,7 @@
 'use client'
 // 后台通用组件。所有后台页面都从这里取按钮、标签、表单、表格、弹窗和提示，
 // 不再各页自己写一套——之前光按钮就有金/黑/深蓝/绿/红/描边六种样子。
-import { createContext, forwardRef, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, forwardRef, Fragment, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useBodyScrollLock } from '../../lib/use-body-scroll-lock'
 import { loopTabFocus } from '../../lib/loop-tab-focus'
@@ -321,7 +321,7 @@ export function SkeletonRows({ rows = 5 }) {
 // ── 表格 ─────────────────────────────────────────────────────────────────────
 // columns: [{ key, header, render(row), align, width, primary, hideMobile }]
 // primary 列在手机上作为卡片标题单独一行；其它列显示成"标签：值"。
-export function DataTable({ columns, rows, rowKey = 'id', onRowClick, rowClassName, empty, loading }) {
+export function DataTable({ columns, rows, rowKey = 'id', onRowClick, rowClassName, empty, loading, isExpanded, renderExpanded }) {
   if (loading) return <SkeletonRows />
   if (!rows || rows.length === 0) return empty || <EmptyState title="没有数据" />
   return (
@@ -331,24 +331,31 @@ export function DataTable({ columns, rows, rowKey = 'id', onRowClick, rowClassNa
           <tr>{columns.map(c => <th key={c.key} scope="col" className={c.align === 'right' ? s.alignRight : undefined} style={c.width ? { width: c.width } : undefined}>{c.header}</th>)}</tr>
         </thead>
         <tbody>
-          {rows.map((row, i) => (
-            <tr key={typeof rowKey === 'function' ? rowKey(row) : row[rowKey] ?? i}
-              className={cx(onRowClick && s.rowClick, rowClassName?.(row))}
-              tabIndex={onRowClick ? 0 : undefined}
-              onClick={onRowClick ? e => { if (!e.target.closest('button,a,input,select,label,textarea')) onRowClick(row) } : undefined}
-              onKeyDown={onRowClick ? e => {
-                if (e.target !== e.currentTarget) return
-                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick(row) }
-              } : undefined}>
-              {columns.map(c => (
-                <td key={c.key}
-                  data-label={c.primary ? undefined : (typeof c.header === 'string' ? c.header : undefined)}
-                  className={cx(c.align === 'right' && s.alignRight, c.primary && s.cellPrimary, c.hideMobile && s.hideMobile)}>
-                  {c.render ? c.render(row) : row[c.key]}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {rows.map((row, i) => {
+            const key = typeof rowKey === 'function' ? rowKey(row) : row[rowKey] ?? i
+            const expanded = !!isExpanded?.(row)
+            return <Fragment key={key}>
+              <tr
+                className={cx(onRowClick && s.rowClick, rowClassName?.(row))}
+                tabIndex={onRowClick ? 0 : undefined}
+                onClick={onRowClick ? e => { if (!e.target.closest('button,a,input,select,label,textarea')) onRowClick(row) } : undefined}
+                onKeyDown={onRowClick ? e => {
+                  if (e.target !== e.currentTarget) return
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick(row) }
+                } : undefined}>
+                {columns.map(c => (
+                  <td key={c.key}
+                    data-label={c.primary ? undefined : (typeof c.header === 'string' ? c.header : undefined)}
+                    className={cx(c.align === 'right' && s.alignRight, c.primary && s.cellPrimary, c.hideMobile && s.hideMobile)}>
+                    {c.render ? c.render(row) : row[c.key]}
+                  </td>
+                ))}
+              </tr>
+              {expanded && renderExpanded && <tr className={s.expandedRow} data-expanded="true">
+                <td colSpan={columns.length}>{renderExpanded(row)}</td>
+              </tr>}
+            </Fragment>
+          })}
         </tbody>
       </table>
     </div>

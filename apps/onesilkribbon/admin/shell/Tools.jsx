@@ -26,7 +26,7 @@ const actions = [
 ]
 const queues = [
   ['待发货', '/admin/orders?tab=to_ship', 'truck', 'toShip'],
-  ['库存预警', '/admin/products?view=stock&status=warning&stockSort=qty', 'layers', 'lowStock'],
+  ['库存预警', '/admin/products?status=warning', 'layers', 'lowStock'],
   ['邮件发送失败', '/admin/marketing?tab=log&status=failed&days=7', 'mail', 'failedEmails'],
   ['订单核对', '/admin/orders/review', 'alert', 'needsReview'],
 ]
@@ -78,7 +78,7 @@ function Finder() {
     const timer = setTimeout(() => submit(term), 320)
     return () => clearTimeout(timer)
   }, [term])
-  const items = [...entries, ...actions, ['商品库存','/admin/products?view=stock','layers'], ...queues, ['媒体库','/admin/content?tab=media','image']]
+  const items = [...entries, ...actions, ...queues, ['媒体库','/admin/content?tab=media','image']]
     .filter(([name, path]) => name.includes(term) || path.slice(7).includes(term.toLowerCase()))
   return <div className={s.stack}>
     <input className={s.input} type="search" aria-label="搜索后台" placeholder="搜索订单、商品、客户或功能" maxLength={100} value={value} onChange={e => change(e.target.value)}/>

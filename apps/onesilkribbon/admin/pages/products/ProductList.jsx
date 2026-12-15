@@ -211,10 +211,6 @@ export default function ProductList({ data, loading, reload, get, set, grid, sta
           <option value="">最新添加</option><option value="old">最早添加</option>
           <option value="name">名称排序</option><option value="position">店铺顺序</option>
         </Select>
-        {(hasFilters || get(sortKey)) && <Button variant="ghost" onClick={() => {
-          setSearch('')
-          set({q:'',sort:'',filter:'',productId:'',collection:'',status:'',fabricType:'',page:1})
-        }}>重置</Button>}
       </div>
       <div className={p.filters}>
         {[['','全部商品'],['active','上架中'],['inactive','已下架'],['low','库存偏低'],['out','已售罄'],['attention','待完善']].map(([value,label]) =>

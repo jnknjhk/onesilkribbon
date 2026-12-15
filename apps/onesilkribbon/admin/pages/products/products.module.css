@@ -87,7 +87,6 @@ button.name:hover strong {text-decoration:underline;text-underline-offset:3px}
   .controls {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
   .controls>div:first-child {grid-column:1/-1}
   .controls select {width:100%!important;min-width:0}
-  .controls>button {grid-column:1/-1;justify-self:end}
   .catalog table tbody tr:not([data-expanded]) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px}
   .catalog table tbody tr:not([data-expanded]) td {display:flex;flex-direction:column;gap:3px;justify-content:center;min-width:0;padding:0}
   .catalog table tbody tr:not([data-expanded]) td:first-child {grid-column:1/-1}

@@ -55,7 +55,7 @@
 ## 安全说明
 
 - 除第 44 项仅移除已下线的后台面料类目表/函数外，迁移只新增表、列、索引、函数和策略，不删除历史订单/支付证据/客户记录。
-- `2026-12-15-admin-fabric-types.sql` 会删除 `admin_fabric_categories`、`admin_fabric_category_types`、`admin_fabric_category_overrides` 三张后台类目表及对应函数；商品自身的 `Fabric type` 规格值不受影响。旧备份若含这三张表，恢复时会被当前清单跳过。
+- `2026-12-15-admin-fabric-types.sql` 会删除 `admin_fabric_categories`、`admin_fabric_category_types`、`admin_fabric_category_overrides` 三张后台类目表及对应函数；商品自身的 `Fabric type` 规格值不受影响。旧备份若含这三张表，恢复校验会忽略它们；旧备份缺少 `fabric_types` 时保留目标库的默认布种，新备份恢复时按 `slug`/`value` 对齐已有预置布种，不会因预置行随机 UUID 不同而冲突。
 - `2026-09-30-security-and-atomicity.sql` 需要 Supabase 的 `auth.users` 表与 `auth.jwt()` 函数（Supabase 自带）。
 - 新环境的 `schema.sql` 已包含 `settings / coupons / user_profiles / journal_posts / site_images / subscribers / user_addresses` 等表，避免再出现“alter 一张不存在的表”。
 - 已有环境执行 `2026-11-06-pii-erasure-and-order-closing.sql` 后，后台“删除客户”会先关闭未付款订单、脱敏支付证据，再删除账号；不会物理删除订单。

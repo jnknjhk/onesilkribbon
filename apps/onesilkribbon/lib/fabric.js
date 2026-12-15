@@ -83,14 +83,34 @@ const cleanText = value => typeof value === 'string' || typeof value === 'number
   : ''
 
 // Fabric types live in the admin-managed public.fabric_types table. These
-// legacy spellings still map old stored specifications to the seeded stable
-// values; renaming a type only changes its name_en/name_zh display labels.
+// immutable legacy spellings map old stored specifications (including every
+// pre-2026-12 dropdown Chinese label) to the seeded stable values. Renaming a
+// type's name_en/name_zh display labels must never change this lookup.
 const LEGACY_FABRIC_TYPE_ALIASES = {
   'Crêpe Satin': ['Crêpe Satin', 'Crepe Satin', 'Silk Crêpe Satin', 'Silk Crepe Satin', '真丝素绉缎', '素绉缎'],
   'Crêpe de Chine': ['Crêpe de Chine', 'Crepe de Chine', 'Silk Crêpe de Chine', 'Silk Crepe de Chine', '真丝双绉', '双绉'],
-  'Chazi Yanhong': ['Chazi Yanhong', '丝人丝姹紫嫣红', 'Vivid Blossoms'],
   Chiffon: ['Chiffon', 'Silk Chiffon', '真丝雪纺', '雪纺'],
   Georgette: ['Georgette', 'Silk Georgette', '真丝乔其', '真丝乔其纱', '乔其', '乔其纱'],
+  'Stretch Satin': ['Stretch Satin', '弹力缎'],
+  'Stretch Double Georgette': ['Stretch Double Georgette', '弹力双乔'],
+  Organza: ['Organza', '欧根纱'],
+  Habotai: ['Habotai', '电力纺'],
+  'Silk-Wool Twill': ['Silk-Wool Twill', '丝毛斜纹'],
+  'Silk-Wool Satin': ['Silk-Wool Satin', '丝毛缎'],
+  'Ghost Crêpe': ['Ghost Crêpe', 'Ghost Crepe', '鬼绉'],
+  'Silk Twill': ['Silk Twill', '斜纹绸'],
+  'Pearl Satin': ['Pearl Satin', '珍珠缎'],
+  'Medallion Floral': ['Medallion Floral', '团花'],
+  'Snag-Resistant Crêpe Satin': ['Snag-Resistant Crêpe Satin', 'Snag-Resistant Crepe Satin', '防勾丝素绉缎'],
+  'Fancy Silk Voile': ['Fancy Silk Voile', '花式真丝绡'],
+  'Heavy Georgette': ['Heavy Georgette', '重乔'],
+  'Double-Faced Satin': ['Double-Faced Satin', '双面缎'],
+  'Double Georgette': ['Double Georgette', '双乔'],
+  'Crinkled Georgette': ['Crinkled Georgette', '顺纡乔其'],
+  'Silk-Wool Heavy Georgette': ['Silk-Wool Heavy Georgette', '丝毛重乔'],
+  'Silk-Cotton Habotai': ['Silk-Cotton Habotai', '丝棉纺'],
+  'Chazi Yanhong': ['Chazi Yanhong', '丝人丝姹紫嫣红', 'Vivid Blossoms'],
+  'Phoenix & Peony Jacquard Organza': ['Phoenix & Peony Jacquard Organza', '欧根纱提花凤穿牡丹'],
 }
 
 export const FABRIC_TYPE_ALIASES = LEGACY_FABRIC_TYPE_ALIASES

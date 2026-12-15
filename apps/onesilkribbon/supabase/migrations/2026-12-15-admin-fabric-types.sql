@@ -2,6 +2,8 @@
 -- Products keep their stored Fabric type value; value/slug remain stable when
 -- the admin renames the Chinese or English display label.
 begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '60s';
 
 create table public.fabric_types (
   id uuid primary key default gen_random_uuid(),
@@ -53,6 +55,35 @@ insert into public.fabric_types (value, slug, name_zh, name_en, position) values
   ('Chazi Yanhong', 'chazi-yanhong', '丝人丝姹紫嫣红', 'Vivid Blossoms', 230),
   ('Phoenix & Peony Jacquard Organza', 'phoenix-peony-jacquard-organza', '欧根纱提花凤穿牡丹', 'Phoenix & Peony Jacquard Organza', 240);
 
+-- Mirrors normalizeKey() in lib/fabric.js closely enough to match stored
+-- Fabric type keys/values: strip combining marks, fold colons to spaces,
+-- collapse whitespace and trim trailing punctuation.
+create function public.fabric_type_key(p_value text) returns text
+language sql
+immutable
+parallel safe
+set search_path = ''
+as $$
+  select btrim(
+    regexp_replace(
+      regexp_replace(
+        regexp_replace(
+          regexp_replace(
+            lower(coalesce(p_value, '')),
+            '[' || chr(768) || '-' || chr(879) || ']', '', 'g'
+          ),
+          '[：:]', ' ', 'g'
+        ),
+        '[[:space:]]+', ' ', 'g'
+      ),
+      '[.,;]+$', ''
+    )
+  )
+$$;
+
+revoke all on function public.fabric_type_key(text) from public, anon, authenticated;
+grant execute on function public.fabric_type_key(text) to service_role;
+
 -- Deleting a fabric type is only allowed with a replacement: every silk-fabric
 -- product still using the deleted type is moved to the replacement in the same
 -- transaction. p_source_values carries legacy spellings resolved by the admin
@@ -70,12 +101,17 @@ declare
   source public.fabric_types%rowtype;
   replacement public.fabric_types%rowtype;
   source_keys text[];
-  type_keys text[] := array['fabric type', 'type', 'cloth', '面料类型', '品类'];
+  type_keys text[];
   migrated integer := 0;
 begin
   if p_id is null or p_replacement_id is null or p_id = p_replacement_id then
     raise invalid_parameter_value using message = 'replacement_required';
   end if;
+
+  type_keys := array(
+    select distinct public.fabric_type_key(k)
+    from unnest(array['fabric type', 'type', 'cloth', '面料类型', '品类']) as k(k)
+  );
 
   perform pg_advisory_xact_lock(hashtext('fabric_types'));
   select * into source from public.fabric_types where id = p_id for update;
@@ -84,11 +120,11 @@ begin
   if not found then raise no_data_found using message = 'replacement_not_found'; end if;
 
   source_keys := array(
-    select distinct lower(btrim(v.val))
+    select distinct public.fabric_type_key(v.val)
     from unnest(
       array[source.value, source.name_zh, source.name_en] || coalesce(p_source_values, '{}'::text[])
     ) as v(val)
-    where btrim(coalesce(v.val, '')) <> ''
+    where public.fabric_type_key(v.val) <> ''
   );
 
   update public.products p
@@ -97,8 +133,8 @@ begin
       select jsonb_agg(
         case
           when jsonb_typeof(arr.elem) = 'object'
-            and lower(btrim(coalesce(arr.elem->>'key', ''))) = any(type_keys)
-            and lower(btrim(coalesce(arr.elem->>'value', ''))) = any(source_keys)
+            and public.fabric_type_key(arr.elem->>'key') = any(type_keys)
+            and public.fabric_type_key(arr.elem->>'value') = any(source_keys)
           then jsonb_set(arr.elem, '{value}', to_jsonb(replacement.value))
           else arr.elem
         end
@@ -110,8 +146,8 @@ begin
       select coalesce(jsonb_object_agg(
         entry.k,
         case
-          when lower(btrim(entry.k)) = any(type_keys)
-            and lower(btrim(coalesce(entry.v #>> '{}', ''))) = any(source_keys)
+          when public.fabric_type_key(entry.k) = any(type_keys)
+            and public.fabric_type_key(entry.v #>> '{}') = any(source_keys)
           then to_jsonb(replacement.value)
           else entry.v
         end
@@ -127,14 +163,14 @@ begin
         select 1
         from jsonb_array_elements(p.specifications) as arr(elem)
         where jsonb_typeof(arr.elem) = 'object'
-          and lower(btrim(coalesce(arr.elem->>'key', ''))) = any(type_keys)
-          and lower(btrim(coalesce(arr.elem->>'value', ''))) = any(source_keys)
+          and public.fabric_type_key(arr.elem->>'key') = any(type_keys)
+          and public.fabric_type_key(arr.elem->>'value') = any(source_keys)
       ))
       or (jsonb_typeof(p.specifications) = 'object' and exists (
         select 1
         from jsonb_each(p.specifications) as entry(k, v)
-        where lower(btrim(entry.k)) = any(type_keys)
-          and lower(btrim(coalesce(entry.v #>> '{}', ''))) = any(source_keys)
+        where public.fabric_type_key(entry.k) = any(type_keys)
+          and public.fabric_type_key(entry.v #>> '{}') = any(source_keys)
       ))
     );
   get diagnostics migrated = row_count;

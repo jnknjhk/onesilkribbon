@@ -48,9 +48,11 @@ export function assertSafeOutDir(outDir, appDir) {
   return resolved
 }
 
-export function backupManifestProblems(manifest, tableNames) {
+export function backupManifestProblems(manifest, tableNames, options = {}) {
   const problems = []
   if (!manifest || typeof manifest !== 'object') return ['manifest.json 不是对象']
+  const ignored = new Set(options.ignoredTables || [])
+  const optional = new Set(options.optionalTables || [])
   if (!Array.isArray(manifest.tables)) {
     problems.push('manifest.json 缺少 tables 列表')
   } else {
@@ -60,11 +62,11 @@ export function backupManifestProblems(manifest, tableNames) {
     if (manifest.formatVersion >= 2) {
       const present = new Set(names)
       for (const name of tableNames) {
-        if (!present.has(name)) problems.push(`备份不完整：缺少 ${name}`)
+        if (!present.has(name) && !ignored.has(name) && !optional.has(name)) problems.push(`备份不完整：缺少 ${name}`)
       }
     }
     for (const name of names) {
-      if (name && !tableNames.includes(name)) problems.push(`备份包含当前代码不认识的表：${name}`)
+      if (name && !tableNames.includes(name) && !ignored.has(name)) problems.push(`备份包含当前代码不认识的表：${name}`)
     }
   }
   if (manifest.complete === false && !(Array.isArray(manifest.errors) && manifest.errors.length)) {
@@ -74,6 +76,32 @@ export function backupManifestProblems(manifest, tableNames) {
     problems.push(`备份时 ${entry?.table || '未知项'} 失败：${entry?.error || '未知错误'}`)
   }
   return problems
+}
+
+// fabric_types is seeded with random UUIDs by migration 44; a restored backup
+// from another project has the same slug/value with different ids. Reuse the
+// target row's id so upsert-by-id updates the seeded type instead of hitting
+// the unique slug/value indexes mid-restore.
+export function alignFabricTypeRows(rows, existingRows) {
+  const byId = new Map()
+  const bySlug = new Map()
+  const byValue = new Map()
+  for (const row of existingRows || []) {
+    if (row?.id) byId.set(row.id, row)
+    if (row?.slug) bySlug.set(row.slug, row)
+    if (row?.value) byValue.set(row.value, row)
+  }
+  const claimed = new Map()
+  return (rows || []).map(row => {
+    const existing = byId.get(row?.id) || bySlug.get(row?.slug) || byValue.get(row?.value)
+    if (!existing) return row
+    const aligned = existing.id === row.id ? row : { ...row, id: existing.id }
+    if (claimed.has(aligned.id) && claimed.get(aligned.id) !== row.id) {
+      throw new Error('布种数据存在自然键冲突：多个备份布种对应同一目标布种')
+    }
+    claimed.set(aligned.id, row.id)
+    return aligned
+  })
 }
 
 export function missingStorageFiles(manifestEntries, localFiles) {

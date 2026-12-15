@@ -43,7 +43,7 @@ test('the migration seeds the 24 existing fabric types in order and removes the 
   const { rows: tables } = await db.query("select tablename from pg_tables where schemaname = 'public' order by tablename")
   assert.deepEqual(tables.map(row => row.tablename), ['fabric_types', 'products'])
   const { rows: functions } = await db.query("select proname from pg_proc where pronamespace = 'public'::regnamespace order by proname")
-  assert.deepEqual(functions.map(row => row.proname), ['admin_delete_fabric_type'])
+  assert.deepEqual(functions.map(row => row.proname), ['admin_delete_fabric_type', 'fabric_type_key'])
 })
 
 test('renaming a fabric type keeps its stable value and slug', async () => {
@@ -64,6 +64,8 @@ test('deleting a fabric type requires a replacement and migrates every product u
       ('silk-fabric', '[{"key":"Fabric type","value":"Chiffon"},{"key":"Weight","value":"8 momme"}]'),
       ('silk-fabric', '[{"key":"面料类型","value":"真丝雪纺"}]'),
       ('silk-fabric', '{"Fabric type":"Silk Chiffon","Width":"140 cm"}'),
+      ('silk-fabric', '[{"key":"Fabric type:","value":"Chiffon"}]'),
+      ('silk-fabric', '[{"key":"Fabric type","value":"Silk  Chiffon"}]'),
       ('silk-fabric', '[{"key":"Fabric type","value":"Georgette"}]'),
       ('ribbon', '[{"key":"Fabric type","value":"Chiffon"}]');
   `)
@@ -78,15 +80,15 @@ test('deleting a fabric type requires a replacement and migrates every product u
 
   const aliases = fabricLib.FABRIC_TYPE_ALIASES[source.value]
   const { rows: [{ result }] } = await del(source.id, replacement.id, aliases)
-  assert.equal(result.migratedProducts, 3)
+  assert.equal(result.migratedProducts, 5)
   assert.equal(result.deleted, source.id)
   assert.equal(result.replacement, replacement.id)
 
   const { rows: products } = await db.query('select collection, specifications from public.products order by collection, specifications::text')
   const fabrics = products.filter(row => row.collection === 'silk-fabric')
-  assert.equal(fabrics.length, 4)
+  assert.equal(fabrics.length, 6)
   const migrated = fabrics.filter(row => JSON.stringify(row.specifications).includes('Crêpe Satin'))
-  assert.equal(migrated.length, 3)
+  assert.equal(migrated.length, 5)
   const arrayProduct = fabrics.find(row => Array.isArray(row.specifications) && row.specifications.some(spec => spec.key === 'Weight'))
   assert.deepEqual(arrayProduct.specifications, [
     { key: 'Fabric type', value: 'Crêpe Satin' },
@@ -94,6 +96,12 @@ test('deleting a fabric type requires a replacement and migrates every product u
   ])
   const aliasKeyProduct = fabrics.find(row => Array.isArray(row.specifications) && row.specifications.some(spec => spec.key === '面料类型'))
   assert.equal(aliasKeyProduct.specifications[0].value, 'Crêpe Satin')
+  const colonKeyProduct = fabrics.find(row => Array.isArray(row.specifications) && row.specifications.some(spec => spec.key === 'Fabric type:'))
+  assert.equal(colonKeyProduct.specifications[0].value, 'Crêpe Satin')
+  const doubleSpaceProduct = fabrics.find(row => Array.isArray(row.specifications) &&
+    row.specifications.length === 1 && row.specifications[0].key === 'Fabric type' && row.specifications[0].value === 'Crêpe Satin')
+  assert.ok(doubleSpaceProduct)
+  assert.equal(fabrics.some(row => JSON.stringify(row.specifications).includes('Silk  Chiffon')), false)
   const objectProduct = fabrics.find(row => !Array.isArray(row.specifications) && row.specifications['Fabric type'] === 'Crêpe Satin')
   assert.equal(objectProduct.specifications.Width, '140 cm')
   assert.equal(products.find(row => row.collection === 'ribbon').specifications[0].value, 'Chiffon')
@@ -105,6 +113,27 @@ test('deleting a fabric type requires a replacement and migrates every product u
     insert into public.fabric_types (value, slug, name_zh, name_en, position)
     values ('Chiffon', 'chiffon', '真丝雪纺', 'Chiffon', 30)
   `)
+})
+
+test('deleting a fabric type also migrates decomposed Unicode spellings', async () => {
+  await db.exec('delete from public.products')
+  await db.query(`
+    insert into public.fabric_types (value, slug, name_zh, name_en, position)
+    values ('Crêpe Temp', 'crepe-temp', '临时测试布种', 'Crêpe Temp', 999)
+  `)
+  await db.query(`
+    insert into public.products (collection, specifications)
+    values ('silk-fabric', $1::jsonb)
+  `, [JSON.stringify([{ key: 'Fabric type', value: 'Crêpe Temp' }])])
+  const { rows: [source] } = await db.query("select * from public.fabric_types where slug = 'crepe-temp'")
+  const { rows: [replacement] } = await db.query("select * from public.fabric_types where slug = 'chiffon'")
+  const { rows: [{ result }] } = await db.query(
+    'select public.admin_delete_fabric_type($1, $2, $3) as result',
+    [source.id, replacement.id, ['Crepe Temp']]
+  )
+  assert.equal(result.migratedProducts, 1)
+  const { rows: [product] } = await db.query('select specifications from public.products')
+  assert.equal(product.specifications[0].value, 'Chiffon')
 })
 
 test('anonymous and authenticated database roles cannot read or change fabric types', async () => {
@@ -159,8 +188,16 @@ test('managed type validation rejects duplicate or reserved names and keeps new 
   assert.match(typesLib.fabricTypeNameConflict(fixtureTypes, { nameZh: '全部布种', nameEn: 'All' }), /保留名称/)
   // Editing the same row does not conflict with itself.
   assert.equal(typesLib.fabricTypeNameConflict(fixtureTypes, { id: '00000000-0000-4000-8000-000000000001', nameZh: '真丝素绉缎', nameEn: 'Crepe Satin' }), '')
+  // Renaming only changes display labels; the stable URL slug is not re-derived.
+  assert.equal(typesLib.fabricTypeNameConflict(fixtureTypes, { id: '00000000-0000-4000-8000-000000000003', nameZh: '新雪纺', nameEn: 'Twill' }), '')
+  // New type slugs cannot be captured by another type's legacy ?type= alias.
+  assert.match(typesLib.fabricTypeNameConflict(fixtureTypes, { nameZh: '新雪纺错名', nameEn: 'Silk-Chiffon' }), /网址标识重复/)
+  assert.match(typesLib.fabricTypeNameConflict(fixtureTypes, { nameZh: '新缎', nameEn: 'Silk-Crepe-Satin' }), /网址标识重复/)
   assert.equal(typesLib.nextFabricTypePosition(fixtureTypes), 40)
   assert.equal(typesLib.fabricTypeUsage([{ specifications: { 'Fabric type': 'Chiffon' } }], fixtureTypes).counts.get('chiffon'), 1)
+  assert.equal(typesLib.isMissingFabricTypesRelation({ code: 'PGRST205' }), true)
+  assert.equal(typesLib.isMissingFabricTypesRelation({ code: '42P01' }), true)
+  assert.equal(typesLib.isMissingFabricTypesRelation({ code: '57014' }), false)
 })
 
 function apiHarness(overrides = {}) {
@@ -334,4 +371,29 @@ test('public fabric type rows omit the admin-only Chinese name', () => {
   assert.ok(publicTypes.every(type => !Object.hasOwn(type, 'nameZh')))
   assert.equal(publicTypes[0].nameEn, 'Crepe Satin')
   assert.equal(publicTypes[0].slug, 'crepe-satin')
+})
+
+test('public storefront types resolve every legacy Chinese label independent of admin renames', async () => {
+  const { rows } = await db.query('select id, value, slug, name_zh, name_en, position, is_active from public.fabric_types order by position')
+  const publicTypes = rows.map(typesLib.toPublicFabricType).filter(Boolean)
+  assert.equal(publicTypes.length, 24)
+  assert.ok(publicTypes.every(type => !Object.hasOwn(type, 'nameZh')))
+  assert.equal(fabricLib.findFabricType('欧根纱', publicTypes)?.slug, 'organza')
+  assert.equal(fabricLib.findFabricType('丝毛缎', publicTypes)?.slug, 'silk-wool-satin')
+  assert.equal(fabricLib.findFabricType('弹力缎', publicTypes)?.slug, 'stretch-satin')
+  assert.equal(fabricLib.findFabricType('丝棉纺', publicTypes)?.slug, 'silk-cotton-habotai')
+  assert.equal(fabricLib.fabricTypeSlug('欧根纱'), 'organza')
+  assert.equal(fabricLib.fabricTypeSlug('丝毛缎'), 'silk-wool-satin')
+
+  const renamedPublic = publicTypes.map(type => type.slug === 'stretch-satin'
+    ? { ...type, nameEn: 'Relabelled Satin' }
+    : type)
+  assert.equal(fabricLib.findFabricType('弹力缎', renamedPublic)?.slug, 'stretch-satin')
+  assert.equal(fabricLib.findFabricType('Stretch Satin', renamedPublic)?.slug, 'stretch-satin')
+  assert.equal(fabricLib.findFabricType('Relabelled Satin', renamedPublic)?.slug, 'stretch-satin')
+  const { matchesFabricType } = require('../lib/fabric-seo.js')
+  assert.equal(matchesFabricType({
+    collection: 'silk-fabric',
+    specifications: [{ key: 'Fabric type', value: '欧根纱' }],
+  }, 'organza'), true)
 })

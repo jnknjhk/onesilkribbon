@@ -1,4 +1,5 @@
 import {
+  FABRIC_TYPE_ALIASES,
   canonicalFabricType,
   fabricFilterSlug,
   fabricMomme,
@@ -11,6 +12,10 @@ export const ADMIN_FABRIC_TYPE_COLUMNS = 'id, value, slug, name_zh, name_en, pos
 export const PUBLIC_FABRIC_TYPE_COLUMNS = 'value, slug, name_en, position, is_active'
 export const UNKNOWN_FABRIC_TYPE = 'unknown'
 export const UNKNOWN_FABRIC_TYPE_LABEL = '布种待确认'
+
+export function isMissingFabricTypesRelation(error) {
+  return error?.code === 'PGRST205' || error?.code === '42P01'
+}
 
 // Old family ids and generic filter labels must not be reused as a new type's
 // URL slug: /types/satin is redirected, and ?type=satin/twill are legacy links.
@@ -84,11 +89,19 @@ export function fabricTypeNameConflict(types = [], candidate = {}) {
   if (canonicalFabricType(candidate.nameZh, others) || canonicalFabricType(candidate.nameEn, others)) {
     return '名称与已有布种或旧称重复'
   }
-  const { slug } = candidate.id
-    ? { slug: others.find(type => type.id === candidate.id)?.slug || fabricTypeIdentity(candidate.nameEn).slug }
-    : fabricTypeIdentity(candidate.nameEn)
+  // Updates never change the stored slug; only a new type needs a free URL id.
+  const current = candidate.id ? (types || []).find(type => type && type.id === candidate.id) : null
+  if (current) return ''
+  const slug = fabricTypeIdentity(candidate.nameEn).slug
   if (!slug || RESERVED_SLUGS.has(slug)) return '英文名称对应的网址标识不可用，请更换英文名称'
-  if (others.some(type => type.slug === slug)) return '英文名称与已有布种的网址标识重复'
+  const takenSlugs = new Set()
+  for (const type of others) {
+    if (type.slug) takenSlugs.add(type.slug)
+    for (const alias of FABRIC_TYPE_ALIASES[type.value] || []) {
+      takenSlugs.add(fabricFilterSlug(alias))
+    }
+  }
+  if (takenSlugs.has(slug)) return '英文名称与已有布种的网址标识重复'
   return ''
 }
 

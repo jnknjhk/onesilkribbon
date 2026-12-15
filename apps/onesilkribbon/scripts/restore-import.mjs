@@ -18,8 +18,8 @@ import crypto from 'node:crypto'
 import readline from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
-import { TABLES } from './backup-tables.mjs'
-import { backupManifestProblems, missingStorageFiles } from './backup-utils.mjs'
+import { TABLES, NOT_BACKED_UP } from './backup-tables.mjs'
+import { alignFabricTypeRows, backupManifestProblems, missingStorageFiles } from './backup-utils.mjs'
 
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const STORAGE_BUCKET = 'media'
@@ -177,7 +177,10 @@ async function main() {
 
   const dir = path.resolve(APP_DIR, opts.dir)
   const manifest = JSON.parse(await fs.readFile(path.join(dir, 'manifest.json'), 'utf8'))
-  const problems = backupManifestProblems(manifest, TABLES.map(table => table.name))
+  const problems = backupManifestProblems(manifest, TABLES.map(table => table.name), {
+    ignoredTables: NOT_BACKED_UP,
+    optionalTables: new Set(['fabric_types']),
+  })
   if (problems.length) {
     if (!opts.allowIncomplete) {
       throw new Error(`备份不完整或无效，已停止：\n- ${problems.join('\n- ')}\n如确认要恢复这份备份，请加 --allow-incomplete。`)
@@ -268,6 +271,16 @@ async function main() {
     const conflicts = await naturalKeyConflicts(client, loaded)
     if (conflicts.length) {
       throw new Error(`目标库存在自然键冲突（同一邮箱/网址/编码对应不同 id）：${conflicts.slice(0, 10).join(', ')}${conflicts.length > 10 ? ' …' : ''}。恢复已中止，未写入任何数据。`)
+    }
+  }
+  const fabricTypes = loaded.find(item => item.table.name === 'fabric_types')
+  if (fabricTypes?.rows?.length) {
+    const { data: existingTypes, error } = await client.from('fabric_types').select('id, slug, value')
+    if (error) throw new Error(`无法读取目标表 fabric_types: ${error.message}`)
+    try {
+      fabricTypes.rows = alignFabricTypeRows(fabricTypes.rows, existingTypes || [])
+    } catch (error) {
+      throw new Error(`${error.message}。恢复已中止，未写入任何数据。`)
     }
   }
 

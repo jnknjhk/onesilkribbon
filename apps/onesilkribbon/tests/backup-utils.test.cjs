@@ -63,6 +63,36 @@ test('incomplete or invalid backups are reported before restore', async () => {
   assert.deepEqual(missingStorageFiles([{ path: 'a.jpg' }, { path: 'b.jpg' }], ['a.jpg']), ['b.jpg'])
 })
 
+test('restore manifest validation ignores retired tables and allows legacy backups without fabric_types', async () => {
+  const { backupManifestProblems } = await import('../scripts/backup-utils.mjs')
+  const { TABLES, NOT_BACKED_UP } = await import('../scripts/backup-tables.mjs')
+  const options = { ignoredTables: NOT_BACKED_UP, optionalTables: new Set(['fabric_types']) }
+  const legacyTables = TABLES.map(table => ({ name: table.name })).filter(table => table.name !== 'fabric_types')
+  legacyTables.push({ name: 'admin_fabric_categories' }, { name: 'admin_fabric_category_types' }, { name: 'admin_fabric_category_overrides' })
+  assert.deepEqual(backupManifestProblems({ formatVersion: 2, tables: legacyTables, errors: [] },
+    TABLES.map(table => table.name), options), [])
+})
+
+test('fabric type restore rows align seeded rows by natural key before upsert', async () => {
+  const { alignFabricTypeRows } = await import('../scripts/backup-utils.mjs')
+  const target = [
+    { id: 'seed-1', slug: 'crepe-satin', value: 'Crêpe Satin' },
+    { id: 'seed-2', slug: 'chiffon', value: 'Chiffon' },
+  ]
+  const aligned = alignFabricTypeRows([
+    { id: 'old-1', slug: 'crepe-satin', value: 'Crêpe Satin', name_zh: '真丝素绉缎' },
+    { id: 'old-2', slug: 'chiffon', value: 'Chiffon', name_zh: '雪纺' },
+    { id: 'custom-1', slug: 'silk-velvet', value: 'silk-velvet', name_zh: '真丝天鹅绒' },
+  ], target)
+  assert.deepEqual(aligned.map(row => [row.id, row.slug]), [
+    ['seed-1', 'crepe-satin'], ['seed-2', 'chiffon'], ['custom-1', 'silk-velvet'],
+  ])
+  assert.throws(() => alignFabricTypeRows([
+    { id: 'old-1', slug: 'chiffon', value: 'Chiffon' },
+    { id: 'old-2', slug: 'chiffon-extra', value: 'Chiffon' },
+  ], target), /自然键冲突/)
+})
+
 test('the backup list covers every table created by the schema and migrations', async () => {
   const { TABLES, NOT_BACKED_UP } = await import('../scripts/backup-tables.mjs')
   const files = [

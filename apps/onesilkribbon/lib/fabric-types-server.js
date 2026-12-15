@@ -1,6 +1,6 @@
 import { unstable_cache } from 'next/cache'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
-import { PUBLIC_FABRIC_TYPE_COLUMNS, toPublicFabricType } from './fabric-types'
+import { isMissingFabricTypesRelation, PUBLIC_FABRIC_TYPE_COLUMNS, toPublicFabricType } from './fabric-types'
 import { PRODUCT_DETAIL_CACHE_TAG } from './product-detail-cache'
 
 export const getPublicFabricTypes = unstable_cache(async () => {
@@ -9,6 +9,9 @@ export const getPublicFabricTypes = unstable_cache(async () => {
     .select(PUBLIC_FABRIC_TYPE_COLUMNS)
     .order('position', { ascending: true })
     .order('name_en', { ascending: true })
+  // During an app-first rollout the table can be missing briefly; render the
+  // storefront from legacy values instead of failing every silk-fabric page.
+  if (isMissingFabricTypesRelation(error)) return []
   if (error) throw new Error('Unable to load fabric types. Please try again.')
   return (data || []).map(toPublicFabricType).filter(Boolean)
 }, ['fabric-types-public'], { revalidate: 60, tags: [PRODUCT_DETAIL_CACHE_TAG] })

@@ -81,7 +81,10 @@ test('the backup list covers every table created by the schema and migrations', 
   const backedUp = new Set(TABLES.map(table => table.name))
   const missing = [...created].filter(name => !backedUp.has(name) && !NOT_BACKED_UP.has(name))
   assert.deepEqual(missing, [], `备份清单缺少：${missing.join(', ')}`)
-  for (const name of ['admin_fabric_categories', 'admin_fabric_category_types', 'admin_fabric_category_overrides', 'product_internal_names', 'product_internal_name_access']) {
+  for (const name of ['fabric_types', 'product_internal_names', 'product_internal_name_access']) {
     assert.ok(backedUp.has(name), `备份清单缺少 ${name}`)
+  }
+  for (const name of ['admin_fabric_categories', 'admin_fabric_category_types', 'admin_fabric_category_overrides']) {
+    assert.ok(NOT_BACKED_UP.has(name), `已删除的旧表 ${name} 应留在例外清单`)
   }
 })

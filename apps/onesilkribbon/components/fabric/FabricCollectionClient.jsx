@@ -12,6 +12,7 @@ import { fabricTypePages } from '@/lib/fabric-seo'
 
 const productHref = slug => `/collections/silk-fabric/${slug}`
 const filterHref = (key, value) => `/collections/silk-fabric?${key}=${encodeURIComponent(value)}#fabric-library`
+const LEGACY_FAMILY_LABELS = { satin: 'Satin', twill: 'Twill' }
 
 function FabricMedia({ src, alt, sizes, className = '' }) {
   if (!src) return <div className="fabric-media-fallback" aria-hidden="true" />
@@ -53,7 +54,7 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
 
   const typePages = fabricTypePages.filter(page => options.types.some(type => type.id === page.id && type.count > 0))
   const active = [
-    filters.type && { key: 'type', label: options.types.find(item => item.id === filters.type)?.label || filters.type },
+    filters.type && { key: 'type', label: options.types.find(item => item.id === filters.type)?.label || LEGACY_FAMILY_LABELS[filters.type] || filters.type },
     filters.use && { key: 'use', label: options.uses.find(item => item.id === filters.use)?.label || filters.use },
     filters.weight && { key: 'weight', label: options.weights.find(item => item.id === filters.weight)?.label || filters.weight },
     filters.width && { key: 'width', label: options.widths.find(item => item.id === filters.width)?.label || filters.width },

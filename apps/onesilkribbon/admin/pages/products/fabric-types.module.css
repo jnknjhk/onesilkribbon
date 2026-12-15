@@ -1,0 +1,24 @@
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.typeRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding-block: 8px;
+}
+
+.typeRow .actions {
+  flex: none;
+}
+
+.enName {
+  margin-left: 8px;
+  color: var(--text-2);
+}

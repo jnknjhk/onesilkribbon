@@ -10,6 +10,7 @@ import { notFound } from 'next/navigation'
 import CollectionClient from './CollectionClient'
 import { COLLECTION_META } from '@/lib/collections'
 import { FABRIC_COLLECTION, buildFabricFilters, fabricCollectionCard, parseFabricFilters } from '@/lib/fabric'
+import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 
 export const revalidate = 60
 
@@ -83,7 +84,7 @@ export async function generateMetadata({ params }) {
   }
 }
 
-async function readCollectionCards(slug) {
+async function readCollectionCards(slug, fabricTypes = []) {
   const rawProducts = await getActiveProducts(slug)
   const fabric = slug === FABRIC_COLLECTION
   const fallbackImage = firstProductImage(rawProducts[0])
@@ -113,7 +114,7 @@ async function readCollectionCards(slug) {
   if (fabric) {
     const products = rawProducts.map(product => fabricCollectionCard({
       ...product, images: firstProductImage(product) ? [firstProductImage(product)] : [],
-    }, skusByProduct.get(product.id) || []))
+    }, skusByProduct.get(product.id) || [], fabricTypes))
     return { products, fallbackImage }
   }
 
@@ -127,22 +128,23 @@ async function readCollectionCards(slug) {
   return { products, fallbackImage }
 }
 
-async function readCollection(slug) {
+async function readCollection(slug, fabricTypes = []) {
   const journalSlug = COLLECTION_META[slug].journalSlug
   const [heroImage, { data: relatedArticle }, { products, fallbackImage }] = await Promise.all([
     getHeroImage(slug),
     journalSlug
       ? supabaseServer.from('journal_posts').select('slug, title').eq('slug', journalSlug).eq('is_published', true).maybeSingle()
       : { data: null },
-    readCollectionCards(slug),
+    readCollectionCards(slug, fabricTypes),
   ])
   return { hero: heroImage || fallbackImage, relatedArticle, products }
 }
 
 // Share the same catalogue snapshot across fabric filter URLs.
 const getFabricCollection = cache(unstable_cache(async () => {
-  const collection = await readCollection(FABRIC_COLLECTION)
-  return { ...collection, filterOptions: buildFabricFilters(collection.products) }
+  const fabricTypes = await getPublicFabricTypes()
+  const collection = await readCollection(FABRIC_COLLECTION, fabricTypes)
+  return { ...collection, filterOptions: buildFabricFilters(collection.products, fabricTypes) }
 }, ['fabric-collection-cards'], { revalidate: 60 }))
 
 export default async function CollectionPage({ params, searchParams }) {

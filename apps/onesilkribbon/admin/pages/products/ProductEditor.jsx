@@ -12,6 +12,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
+import { useListRequest } from '../../lib/use-list-request'
 import SkuMatrix from './SkuMatrix'
 import { matrixValue } from './sku-matrix'
 import p from './products.module.css'
@@ -51,6 +52,8 @@ export default function ProductEditor({ product, initialSkus, onSaved, onClose, 
   const cfg = useAdminConfig()
   const router = useRouter()
   const toast = useToast()
+  const { data: fabricTypeData, error: fabricTypeError } = useListRequest('/api/admin/fabric-types')
+  const fabricTypes = fabricTypeData?.types || []
   const isNew = product === 'new'
   const defaultCollection = cfg.collections[0]?.value || ''
   const fabricDefaultsApplied = useRef(false)
@@ -276,7 +279,7 @@ export default function ProductEditor({ product, initialSkus, onSaved, onClose, 
 
   const isFabric = form.collection===FABRIC_COLLECTION
   const draftProduct = useMemo(()=>({...form,images,specifications,attribute_config:attrConfig}),[form,images,specifications,attrConfig])
-  const view = useMemo(()=>presentation(draftProduct,skus),[draftProduct,skus])
+  const view = useMemo(()=>presentation(draftProduct,skus,fabricTypes),[draftProduct,skus,fabricTypes])
   const photos = useMemo(()=>collectPhotos(draftProduct,skus),[draftProduct,skus])
   const sidebar = <ProductSidebar form={form} setForm={setForm} onCollectionChange={selectCollection} cfg={cfg} isNew={isNew} product={product} />
   const body = (
@@ -328,8 +331,9 @@ export default function ProductEditor({ product, initialSkus, onSaved, onClose, 
           </details>}
         </div>
         <details className={p.options} open={isFabric && (isNew || catalogueOnly)}>
-          <summary>{isFabric?'面料参数 · 品类、姆米、门幅与连裁长度':'商品参数 · 材质与规格说明'}</summary>
-          <ProductSpecificationsCard specifications={specifications} setSpecifications={setSpecifications} collection={form.collection} />
+          <summary>{isFabric?'面料参数 · 布种、姆米、门幅与连裁长度':'商品参数 · 材质与规格说明'}</summary>
+          <ProductSpecificationsCard specifications={specifications} setSpecifications={setSpecifications} collection={form.collection}
+            fabricTypes={fabricTypes} fabricTypesError={fabricTypeError} />
         </details>
         <details className={p.options} ref={moreRef}>
           <summary>{isNew ? '高级设置 · 商品网址' : '高级设置 · 网址、复制和删除'}</summary>

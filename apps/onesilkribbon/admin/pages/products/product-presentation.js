@@ -40,11 +40,11 @@ export function collectPhotos(product, skus) {
   return [...photos.values()]
 }
 
-export function presentation(product, skus = []) {
+export function presentation(product, skus = [], fabricTypes = []) {
   const isFabric = product.collection === FABRIC_COLLECTION
   const selling = skus.filter(active)
   const visible = validSkus(skus).sort((a,b) => Number(a.price_gbp) - Number(b.price_gbp))
-  const fabric = isFabric ? fabricView(product,orderFabricSkus(product,visible)).fabric : null
+  const fabric = isFabric ? fabricView(product,orderFabricSkus(product,visible),fabricTypes).fabric : null
   const title = storefrontCopy(product.name)
   const cover = product.images?.[0]
   const colours = fabric?.colours || []

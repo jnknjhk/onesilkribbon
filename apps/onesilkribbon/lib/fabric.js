@@ -82,38 +82,10 @@ const cleanText = value => typeof value === 'string' || typeof value === 'number
   ? String(value).trim()
   : ''
 
-export const FABRIC_TYPE_OPTIONS = [
-  { value: 'Crêpe Satin', label: '真丝素绉缎 — Crêpe Satin' },
-  { value: 'Crêpe de Chine', label: '真丝双绉 — Crêpe de Chine' },
-  { value: 'Chiffon', label: '真丝雪纺 — Chiffon' },
-  { value: 'Georgette', label: '真丝乔其 — Georgette' },
-  ...[
-    ['弹力缎', 'Stretch Satin'],
-    ['弹力双乔', 'Stretch Double Georgette'],
-    ['欧根纱', 'Organza'],
-    ['电力纺', 'Habotai'],
-    ['丝毛斜纹', 'Silk-Wool Twill'],
-    ['丝毛缎', 'Silk-Wool Satin'],
-    ['鬼绉', 'Ghost Crêpe'],
-    ['斜纹绸', 'Silk Twill'],
-    ['珍珠缎', 'Pearl Satin'],
-    ['团花', 'Medallion Floral'],
-    ['防勾丝素绉缎', 'Snag-Resistant Crêpe Satin'],
-    ['花式真丝绡', 'Fancy Silk Voile'],
-    ['重乔', 'Heavy Georgette'],
-    ['双面缎', 'Double-Faced Satin'],
-    ['双乔', 'Double Georgette'],
-    ['顺纡乔其', 'Crinkled Georgette'],
-    ['丝毛重乔', 'Silk-Wool Heavy Georgette'],
-    ['丝棉纺', 'Silk-Cotton Habotai'],
-    ['丝人丝姹紫嫣红', 'Chazi Yanhong'],
-    ['欧根纱提花凤穿牡丹', 'Phoenix & Peony Jacquard Organza'],
-  ].map(([chinese, value]) => ({ value, label: `${chinese} — ${value}` })),
-]
-
-// Merchant-facing spellings that mean the same standard type. Kept in sync with
-// the dropdown values so old products and old filter links still group.
-const FABRIC_TYPE_ALIASES = {
+// Fabric types live in the admin-managed public.fabric_types table. These
+// legacy spellings still map old stored specifications to the seeded stable
+// values; renaming a type only changes its name_en/name_zh display labels.
+const LEGACY_FABRIC_TYPE_ALIASES = {
   'Crêpe Satin': ['Crêpe Satin', 'Crepe Satin', 'Silk Crêpe Satin', 'Silk Crepe Satin', '真丝素绉缎', '素绉缎'],
   'Crêpe de Chine': ['Crêpe de Chine', 'Crepe de Chine', 'Silk Crêpe de Chine', 'Silk Crepe de Chine', '真丝双绉', '双绉'],
   'Chazi Yanhong': ['Chazi Yanhong', '丝人丝姹紫嫣红', 'Vivid Blossoms'],
@@ -121,81 +93,51 @@ const FABRIC_TYPE_ALIASES = {
   Georgette: ['Georgette', 'Silk Georgette', '真丝乔其', '真丝乔其纱', '乔其', '乔其纱'],
 }
 
-// Legacy values that need the supplier's confirmation before they can be
-// mapped to one of the standard types. Charmeuse may or may not share the
-// Crêpe Satin specification; do not merge it automatically.
-export const FABRIC_TYPE_UNCERTAIN = ['Charmeuse', 'Silk Charmeuse', '真丝缎面', '缎面']
+export const FABRIC_TYPE_ALIASES = LEGACY_FABRIC_TYPE_ALIASES
 
-// Buyer-facing families for the collection-page filter only. Admin type
-// options, stored specifications, product cards and product pages keep the
-// specific type (for example Double Georgette); the filter groups them under
-// the family label and id (Georgette / georgette). Chiffon and Crêpe de Chine
-// deliberately stay on their own, as does any type not listed here.
-export const FABRIC_TYPE_GROUPS = [
-  {
-    id: 'georgette',
-    label: 'Georgette',
-    types: [
-      'Georgette',
-      'Double Georgette',
-      'Heavy Georgette',
-      'Crinkled Georgette',
-      'Stretch Double Georgette',
-      'Silk-Wool Heavy Georgette',
-    ],
-  },
-  {
-    id: 'satin',
-    label: 'Satin',
-    types: [
-      'Crêpe Satin',
-      'Snag-Resistant Crêpe Satin',
-      'Double-Faced Satin',
-      'Pearl Satin',
-      'Stretch Satin',
-      'Silk-Wool Satin',
-    ],
-  },
-  {
-    id: 'organza',
-    label: 'Organza',
-    types: ['Organza', 'Phoenix & Peony Jacquard Organza'],
-  },
-  {
-    id: 'habotai',
-    label: 'Habotai',
-    types: ['Habotai', 'Silk-Cotton Habotai'],
-  },
-  {
-    id: 'twill',
-    label: 'Twill',
-    types: ['Silk Twill', 'Silk-Wool Twill'],
-  },
-]
-
-const FABRIC_TYPE_GROUP_BY_TYPE = new Map(
-  FABRIC_TYPE_GROUPS.flatMap(group => group.types.map(type => [type, group])),
-)
-
-const FABRIC_TYPE_LOOKUP = new Map()
-for (const option of FABRIC_TYPE_OPTIONS) {
-  for (const alias of FABRIC_TYPE_ALIASES[option.value] || [option.value, option.label.split(' — ')[0]]) {
-    FABRIC_TYPE_LOOKUP.set(normalizeKey(alias), option.value)
-  }
+const LEGACY_ALIAS_LOOKUP = new Map()
+for (const [value, aliases] of Object.entries(LEGACY_FABRIC_TYPE_ALIASES)) {
+  for (const alias of aliases) LEGACY_ALIAS_LOOKUP.set(normalizeKey(alias), value)
 }
 
-export function canonicalFabricType(value) {
-  return FABRIC_TYPE_LOOKUP.get(normalizeKey(value)) || ''
+// Retired buyer-facing family ids. They are no longer offered as filters, but
+// old ?type=satin / ?type=twill links still resolve to their member types.
+const LEGACY_FABRIC_TYPE_FAMILIES = {
+  satin: [
+    'crepe-satin', 'snag-resistant-crepe-satin', 'double-faced-satin',
+    'pearl-satin', 'stretch-satin', 'silk-wool-satin',
+  ],
+  twill: ['silk-twill', 'silk-wool-twill'],
 }
 
-export function fabricTypeGroup(value) {
-  const canonical = canonicalFabricType(value)
-  return canonical ? FABRIC_TYPE_GROUP_BY_TYPE.get(canonical) || null : null
-}
-
-export function fabricTypeDisplay(value) {
+export function findFabricType(value, types = []) {
   const text = cleanText(value)
-  return storefrontCopy(canonicalFabricType(text) || text)
+  if (!text || !Array.isArray(types) || !types.length) return null
+  const key = normalizeKey(text)
+  if (!key) return null
+  const direct = types.find(type => type && (
+    normalizeKey(type.value) === key ||
+    normalizeKey(type.slug) === key ||
+    normalizeKey(type.nameEn) === key ||
+    normalizeKey(type.nameZh) === key
+  ))
+  if (direct) return direct
+  const aliasValue = LEGACY_ALIAS_LOOKUP.get(key)
+  if (!aliasValue) return null
+  const aliasKey = normalizeKey(aliasValue)
+  return types.find(type => type && normalizeKey(type.value) === aliasKey) || null
+}
+
+export function canonicalFabricType(value, types = []) {
+  return findFabricType(value, types)?.value || ''
+}
+
+export function fabricTypeDisplay(value, types = []) {
+  const text = cleanText(value)
+  if (!text) return ''
+  const type = findFabricType(text, types)
+  if (type) return cleanText(type.nameEn) || storefrontCopy(type.value)
+  return storefrontCopy(LEGACY_ALIAS_LOOKUP.get(normalizeKey(text)) || text)
 }
 
 const FABRIC_TYPE_KEYS = new Set(SPEC_ALIASES.type.map(normalizeKey))
@@ -204,14 +146,27 @@ export function isFabricTypeKey(key) {
   return FABRIC_TYPE_KEYS.has(normalizeKey(key))
 }
 
-export function normalizeFabricSpecifications(specifications) {
+export function normalizeFabricSpecifications(specifications, types = []) {
   if (!Array.isArray(specifications)) return specifications
   return specifications.map(spec => {
     if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return spec
     if (!isFabricTypeKey(spec.key)) return spec
-    const canonical = canonicalFabricType(spec.value)
+    const canonical = canonicalFabricType(spec.value, types)
     return canonical ? { ...spec, key: FABRIC_SPEC_KEYS.type, value: canonical } : spec
   })
+}
+
+function fabricTypeInfo(product, types = []) {
+  const raw = fabricTypeSpecification(product)
+  const entry = findFabricType(raw, types)
+  const display = entry
+    ? cleanText(entry.nameEn) || storefrontCopy(entry.value)
+    : fabricTypeDisplay(raw, types) || 'Silk fabric'
+  return {
+    type: display,
+    typeId: entry ? entry.slug : raw ? fabricTypeSlug(raw) : '',
+    typeValue: entry ? entry.value : raw,
+  }
 }
 
 function isFabricCollection(collection) {
@@ -247,8 +202,8 @@ export function fabricTypeSpecification(product) {
   return specificationValue(product, SPEC_ALIASES.type)
 }
 
-export function fabricType(product) {
-  return fabricTypeDisplay(fabricTypeSpecification(product)) || 'Silk fabric'
+export function fabricType(product, types = []) {
+  return fabricTypeInfo(product, types).type
 }
 
 export function isFabricCatalogueListing(product) {
@@ -546,13 +501,13 @@ export function normalizeFabricDraftSkus(skus = []) {
   })
 }
 
-export function fabricPublishErrors(product, skus = []) {
+export function fabricPublishErrors(product, skus = [], types = []) {
   const errors = []
   // Use the stored specification, not fabricType()'s display fallback.
   const storedType = specificationValue(product, SPEC_ALIASES.type)
   if (!storedType) {
     errors.push('面料品类 Fabric type（请选择目录中的标准类型）')
-  } else if (!canonicalFabricType(storedType)) {
+  } else if (!canonicalFabricType(storedType, types)) {
     errors.push(`面料品类 Fabric type“${storedType}”无法识别，请选择目录中的标准类型`)
   }
   const catalogueOnly = isFabricCatalogueListing(product) && !(skus || []).some(sku => sku && sku.is_active !== false)
@@ -576,7 +531,7 @@ export function fabricPublishErrors(product, skus = []) {
 
 const colourHex = value => /^#[0-9a-f]{6}$/i.test(cleanText(value)) ? cleanText(value) : '#D4C5B0'
 
-export function fabricView(product, skus = []) {
+export function fabricView(product, skus = [], types = []) {
   const activeSkus = (skus || []).filter(sku =>
     sku && sku.is_active !== false && Number.isFinite(Number(sku.price_gbp)) && Number(sku.price_gbp) > 0
   )
@@ -638,11 +593,14 @@ export function fabricView(product, skus = []) {
   const stockTotal = colours.reduce((total, colour) => total + (colour.stock || 0), 0)
   const images = Array.isArray(product?.images) ? product.images.filter(Boolean) : []
   const momme = fabricMomme(product)
+  const typeInfo = fabricTypeInfo(product, types)
 
   return {
     ...product,
     fabric: {
-      type: fabricType(product),
+      type: typeInfo.type,
+      typeId: typeInfo.typeId,
+      typeValue: typeInfo.typeValue,
       weight: fabricWeight(product),
       momme,
       weightGroup: fabricWeightGroup(momme),
@@ -661,14 +619,14 @@ export function fabricView(product, skus = []) {
   }
 }
 
-export function fabricCollectionCard(product, skus) {
-  const { fabric } = fabricView(product, skus)
-  const { image, type, weight, weightGroup, width, uses, catalogueOnly, cataloguePrice, priceFrom, colours } = fabric
+export function fabricCollectionCard(product, skus, types = []) {
+  const { fabric } = fabricView(product, skus, types)
+  const { image, type, typeId, typeValue, weight, weightGroup, width, uses, catalogueOnly, cataloguePrice, priceFrom, colours } = fabric
   return {
     name: product.name,
     slug: product.slug,
     fabric: {
-      image, type, weight, width, uses, catalogueOnly, cataloguePrice, priceFrom,
+      image, type, typeId, typeValue, weight, width, uses, catalogueOnly, cataloguePrice, priceFrom,
       weightGroup: weightGroup ? { id: weightGroup.id } : null,
       colours: colours.map(({ name, rawName, hex }) => ({ name, rawName, hex })),
     },
@@ -726,24 +684,27 @@ export function fabricFilterSlug(value) {
   return slug || 'other'
 }
 
-// Filter ids for one stored type. A grouped type leads with its family id so
-// new links share one entry, and carries every member's old slug as a legacy
-// alias so existing ?type= links still open the whole family. Ungrouped types
-// keep their own slug exactly as before.
-export function fabricTypeFilterIds(value) {
+// Filter ids for one stored type: the managed type's slug first, followed by
+// its legacy slugs so old ?type= links still open the same concrete cloth.
+export function fabricTypeFilterIds(value, types = []) {
   const text = cleanText(value)
   if (!text) return []
-  const canonical = canonicalFabricType(text)
-  const group = canonical ? FABRIC_TYPE_GROUP_BY_TYPE.get(canonical) : null
-  const ids = [group ? group.id : fabricFilterSlug(canonical || text)]
-  const members = group ? group.types : canonical ? [canonical] : []
-  for (const type of members) {
-    for (const alias of FABRIC_TYPE_ALIASES[type] || [type]) {
-      const id = fabricFilterSlug(alias)
-      if (!ids.includes(id)) ids.push(id)
-    }
+  const type = findFabricType(text, types)
+  if (!type) return [fabricTypeSlug(text)]
+  const ids = [type.slug]
+  for (const alias of FABRIC_TYPE_ALIASES[type.value] || [type.value]) {
+    const id = fabricFilterSlug(alias)
+    if (!ids.includes(id)) ids.push(id)
   }
   return ids
+}
+
+// Resolve a stored type without a catalog: used by SEO helpers and sitemap.
+export function fabricTypeSlug(value) {
+  const text = cleanText(value)
+  if (!text) return ''
+  const alias = LEGACY_ALIAS_LOOKUP.get(normalizeKey(text))
+  return fabricFilterSlug(alias || text)
 }
 
 function fabricColourFilterIds(colour) {
@@ -754,8 +715,8 @@ function fabricColourFilterIds(colour) {
   return [...ids]
 }
 
-export function buildFabricFilters(products = []) {
-  const types = new Map()
+export function buildFabricFilters(products = [], fabricTypes = []) {
+  const typeOptions = new Map()
   const uses = new Map()
   const widths = new Map()
   const weights = new Map(FABRIC_WEIGHT_GROUPS.map(group => [group.id, {
@@ -767,26 +728,32 @@ export function buildFabricFilters(products = []) {
     image: null,
   }]))
   const colours = new Map()
+  const positionBySlug = new Map(
+    (fabricTypes || []).map((type, index) => [type.slug, Number.isFinite(Number(type.position)) ? Number(type.position) : index])
+  )
 
   for (const product of products) {
     const fabric = product.fabric
     if (!fabric) continue
 
-    const typeIds = fabricTypeFilterIds(fabric.type)
-    const typeId = typeIds[0]
-    const group = fabricTypeGroup(fabric.type)
-    const type = types.get(typeId) || {
-      id: typeId,
-      // The filter entry names the family; the product card below keeps
-      // fabric.type, so buyers still see the specific cloth.
-      label: group ? group.label : fabricTypeDisplay(fabric.type),
-      legacyIds: typeIds.slice(1),
-      count: 0,
-      image: fabric.image,
+    const entry = fabricTypes.length
+      ? findFabricType(fabric.typeValue || fabric.type, fabricTypes)
+      : null
+    const typeId = fabric.typeId || entry?.slug || fabricTypeFilterIds(fabric.typeValue || fabric.type, fabricTypes)[0] || fabricFilterSlug(fabric.type)
+    if (!entry || entry.isActive !== false) {
+      const typeIds = fabricTypeFilterIds(entry?.value || fabric.typeValue || fabric.type, fabricTypes)
+      const legacyIds = typeIds.filter(id => id !== typeId)
+      const option = typeOptions.get(typeId) || {
+        id: typeId,
+        label: entry ? cleanText(entry.nameEn) || storefrontCopy(entry.value) : fabricTypeDisplay(fabric.type, fabricTypes),
+        legacyIds,
+        count: 0,
+        image: fabric.image,
+      }
+      option.count += 1
+      if (!option.image && fabric.image) option.image = fabric.image
+      typeOptions.set(typeId, option)
     }
-    type.count += 1
-    if (!type.image && fabric.image) type.image = fabric.image
-    types.set(typeId, type)
 
     if (fabric.width) {
       const id = fabricFilterSlug(fabric.width)
@@ -825,7 +792,14 @@ export function buildFabricFilters(products = []) {
   }
 
   return {
-    types: [...types.values()].sort((a, b) => a.label.localeCompare(b.label)),
+    types: [...typeOptions.values()].sort((a, b) => {
+      if (fabricTypes.length) {
+        const pa = positionBySlug.has(a.id) ? positionBySlug.get(a.id) : Number.POSITIVE_INFINITY
+        const pb = positionBySlug.has(b.id) ? positionBySlug.get(b.id) : Number.POSITIVE_INFINITY
+        if (pa !== pb) return pa - pb
+      }
+      return a.label.localeCompare(b.label)
+    }),
     uses: [...uses.values()].sort((a, b) => a.label.localeCompare(b.label)),
     // Only offer a weight tier when at least one public cloth falls in it.
     weights: [...weights.values()].filter(group => group.count > 0),
@@ -847,18 +821,30 @@ export function parseFabricFilters(params, options) {
     const alias = choices.findLast(choice => choice.legacyIds?.includes(value))
     if (alias) filters[key] = alias.id
     else if (choices.some(choice => choice.id === value)) filters[key] = value
+    else if (key === 'type' && Object.hasOwn(LEGACY_FABRIC_TYPE_FAMILIES, value)) filters[key] = value
   }
   return filters
 }
 
-export function filterFabricProducts(products = [], filters = {}) {
-  // Resolve an old ?type= slug to its current entry before filtering, so a
-  // saved link such as double-georgette selects the whole Georgette family.
-  const typeFilter = filters.type ? fabricTypeFilterIds(filters.type)[0] : ''
+export function filterFabricProducts(products = [], filters = {}, fabricTypes = []) {
+  const rawFilter = filters.type || ''
+  const legacyFamily = Object.hasOwn(LEGACY_FABRIC_TYPE_FAMILIES, rawFilter)
+  const typeFilter = rawFilter && !legacyFamily
+    ? fabricTypeFilterIds(rawFilter, fabricTypes)[0] || rawFilter
+    : rawFilter
   return products.filter(product => {
     const fabric = product.fabric
     if (!fabric) return false
-    if (typeFilter && !fabricTypeFilterIds(fabric.type).includes(typeFilter)) return false
+    if (typeFilter) {
+      const productTypeId = fabric.typeId ||
+        fabricTypeFilterIds(fabric.typeValue || fabric.type, fabricTypes)[0] ||
+        fabricFilterSlug(fabric.type)
+      if (legacyFamily) {
+        if (!LEGACY_FABRIC_TYPE_FAMILIES[typeFilter].includes(productTypeId)) return false
+      } else if (productTypeId !== typeFilter) {
+        return false
+      }
+    }
     if (filters.use && !fabric.uses.some(use => fabricFilterSlug(use) === filters.use)) return false
     if (filters.weight && fabric.weightGroup?.id !== filters.weight) return false
     if (filters.width && (!fabric.width || fabricFilterSlug(fabric.width) !== filters.width)) return false

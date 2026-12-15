@@ -10,7 +10,15 @@ const load = (file, bindings, names) => {
 }
 
 const fabric = load('lib/fabric.js', {}, 'FABRIC_COLLECTION,fabricPublishErrors,normalizeFabricDraftSkus,normalizeFabricSpecifications')
+const typesLib = require('../lib/fabric-types.js')
 const { parseStockQuantity } = load('admin/lib/stock-quantity.js', {}, 'parseStockQuantity')
+
+const fabricTypeRows = [
+  { id: 't-1', value: 'Crêpe Satin', slug: 'crepe-satin', name_zh: '真丝素绉缎', name_en: 'Crepe Satin', position: 10, is_active: true },
+  { id: 't-2', value: 'Crêpe de Chine', slug: 'crepe-de-chine', name_zh: '真丝双绉', name_en: 'Crepe de Chine', position: 20, is_active: true },
+  { id: 't-3', value: 'Chiffon', slug: 'chiffon', name_zh: '真丝雪纺', name_en: 'Chiffon', position: 30, is_active: true },
+  { id: 't-4', value: 'Georgette', slug: 'georgette', name_zh: '真丝乔其', name_en: 'Georgette', position: 40, is_active: true },
+]
 
 const validSpecifications = [
   { key: 'Fabric type', value: 'Crêpe de Chine' },
@@ -24,7 +32,17 @@ const validSpecifications = [
 function api({ existing = null, rpcResult = { data: { id: 'created-id' }, error: null } } = {}) {
   const calls = []
   const supabase = {
-    from() {
+    from(table) {
+      if (table === 'fabric_types') {
+        const query = {
+          select() { return query },
+          order() { return query },
+          then(resolve, reject) {
+            return Promise.resolve({ data: fabricTypeRows, error: null }).then(resolve, reject)
+          },
+        }
+        return query
+      }
       return {
         select: () => ({
           eq: () => ({
@@ -46,10 +64,18 @@ function api({ existing = null, rpcResult = { data: { id: 'created-id' }, error:
     pageRange: () => ({}),
     readSettings: async () => ({}),
     isMissingRpc: () => false,
+    isMissingRelation: () => false,
     parseStockQuantity,
     revalidateCatalog: () => {},
     recordAdminAction: async () => {},
     canAccessInternalProductNames: async () => true,
+    filterFabricCatalog: typesLib.filterFabricCatalog,
+    fabricTypeChangeError: typesLib.fabricTypeChangeError,
+    readAdminFabricTypes: async db => {
+      const { data, error } = await db.from('fabric_types').select('*').order('position')
+      if (error) throw error
+      return (data || []).map(typesLib.toAdminFabricType).filter(Boolean)
+    },
     ...fabric,
     Response,
   }

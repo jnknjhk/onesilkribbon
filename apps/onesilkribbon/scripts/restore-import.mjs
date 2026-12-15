@@ -63,9 +63,9 @@ async function naturalKeyConflicts(client, loaded) {
 // 父表在前，避免外键在恢复途中找不到目标。
 const RESTORE_ORDER = [
   'settings', 'product_internal_name_access', 'site_images', 'media', 'coupons', 'journal_posts',
-  'admin_fabric_categories', 'admin_fabric_category_types',
+  'fabric_types',
   'customers', 'user_profiles', 'user_addresses', 'subscribers', 'newsletter_subscribers',
-  'products', 'product_skus', 'product_internal_names', 'admin_fabric_category_overrides',
+  'products', 'product_skus', 'product_internal_names',
   'orders', 'order_items', 'tracking_events',
   'welcome_coupon_claims',
   'payment_checkouts', 'payment_receipts', 'payment_notifications', 'payment_refunds',

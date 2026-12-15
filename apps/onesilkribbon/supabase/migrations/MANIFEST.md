@@ -50,10 +50,12 @@
 | 41 | `2026-12-15-checkout-abuse-guard.sql` | 结账创建按 IP/邮箱滑动窗口限流，阻止未登录批量锁库存 |
 | 42 | `2026-12-15-product-save-version.sql` | 商品保存校验打开时的 updated_at，阻止旧标签页覆盖新改动 |
 | 43 | `2026-12-15-erase-tracking-pii.sql` | 客户删除时同时擦除物流轨迹中的自由文本与地点 |
+| 44 | `2026-12-15-admin-fabric-types.sql` | 后台可管理的布种表（含 24 个现有布种）及删除时替换商品的函数；移除已下线的面料类目表与函数 |
 
 ## 安全说明
 
-- 所有迁移只新增表、列、索引、函数和策略，不删除历史订单/支付证据/客户记录。
+- 除第 44 项仅移除已下线的后台面料类目表/函数外，迁移只新增表、列、索引、函数和策略，不删除历史订单/支付证据/客户记录。
+- `2026-12-15-admin-fabric-types.sql` 会删除 `admin_fabric_categories`、`admin_fabric_category_types`、`admin_fabric_category_overrides` 三张后台类目表及对应函数；商品自身的 `Fabric type` 规格值不受影响。旧备份若含这三张表，恢复时会被当前清单跳过。
 - `2026-09-30-security-and-atomicity.sql` 需要 Supabase 的 `auth.users` 表与 `auth.jwt()` 函数（Supabase 自带）。
 - 新环境的 `schema.sql` 已包含 `settings / coupons / user_profiles / journal_posts / site_images / subscribers / user_addresses` 等表，避免再出现“alter 一张不存在的表”。
 - 已有环境执行 `2026-11-06-pii-erasure-and-order-closing.sql` 后，后台“删除客户”会先关闭未付款订单、脱敏支付证据，再删除账号；不会物理删除订单。

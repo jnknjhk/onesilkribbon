@@ -23,6 +23,7 @@ import { formatGBP, shippingSettingsFromApi } from '@/lib/pricing'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
 import { productReturnPolicy } from '@/lib/merchant-return-policy'
 import { PRODUCT_DETAIL_CACHE_TAG } from '@/lib/product-detail-cache'
+import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 
 export const revalidate = 60
 
@@ -125,7 +126,8 @@ export async function generateMetadata({ params, searchParams }) {
   // 白白吃掉 40 多个字符的摘要空间。buildMetaDescription 会跳过标题回声、
   // 归一化换行，并在句子或词边界收尾。
   const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug)
-  let description = buildMetaDescription(colourNote || fabricProductMetaDescription(product) || product.description, {
+  const fabricTypes = product.collection === 'silk-fabric' ? await getPublicFabricTypes() : []
+  let description = buildMetaDescription(colourNote || fabricProductMetaDescription(product, fabricTypes) || product.description, {
     productName: product.name,
     fallback: `Explore ${product.name} from One Silk Ribbon. Check available options, prices and delivery information on the product page.`,
   })
@@ -208,7 +210,7 @@ export default async function ProductPage({ params, searchParams }) {
   // 客户能选中、能加进购物车，一路到结账才被服务端拒绝
   const familyRequest = slug === FINE_SILK_COLLECTION ? readFineSilkFamily(supabaseServer) : Promise.resolve(null)
   const spoolFamilyRequest = slug === WOOD_SPOOL_SPLIT.collection ? readWoodSpoolFamily(supabaseServer) : Promise.resolve(null)
-  const [orderedSkus, settings, related, family, colours, spoolFamily, spoolSizes] = await Promise.all([
+  const [orderedSkus, settings, related, family, colours, spoolFamily, spoolSizes, fabricTypes] = await Promise.all([
     getProductSkus(product),
     getSettings(),
     getRelatedProducts(product),
@@ -216,9 +218,10 @@ export default async function ProductPage({ params, searchParams }) {
     familyRequest.then(family => family?.colours[product.id] ? fineSilkColourChoices(supabaseServer, family) : []),
     spoolFamilyRequest,
     spoolFamilyRequest.then(family => family?.sizes[product.id] ? woodSpoolSizeChoices(supabaseServer, family) : []),
+    product.collection === FABRIC_COLLECTION ? getPublicFabricTypes() : [],
   ])
   const initialSku = selectInitialSku(orderedSkus, typeof query?.sku === 'string' ? query.sku : '')
-  const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus) : null
+  const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus, fabricTypes) : null
   const catalogueOnly = fabricProduct?.fabric.catalogueOnly
   const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug)
   const spoolSize = spoolFamily?.sizes[product.id]

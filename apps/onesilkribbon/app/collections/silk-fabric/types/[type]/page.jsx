@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { FABRIC_COLLECTION, fabricType, fabricWeight, fabricWidth } from '@/lib/fabric'
+import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { pageMetadata } from '@/lib/page-metadata'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
@@ -29,10 +30,11 @@ const getTypePage = cache(async (type) => {
     .order('id')
   if (error) throw new Error('Unable to load silk fabrics by type.')
 
+  const fabricTypes = await getPublicFabricTypes()
   const products = (data || []).map(storefrontProduct).filter(product => matchesFabricType(product, type))
   if (products.length === 0) return null
   const featured = products.find(product => product.first_image)
-  return { ...page, products, featured }
+  return { ...page, products, featured, fabricTypes }
 })
 
 export async function generateMetadata({ params }) {
@@ -91,7 +93,7 @@ export default async function SilkFabricTypePage({ params }) {
               <div className="fabric-card-body">
                 <h2 className="fabric-type-product-title">{product.name}</h2>
                 <div className="fabric-card-specs">
-                  {[fabricType(product), fabricWeight(product), fabricWidth(product)].filter(Boolean).join(' · ')}
+                  {[fabricType(product, page.fabricTypes), fabricWeight(product), fabricWidth(product)].filter(Boolean).join(' · ')}
                 </div>
               </div>
             </Link>

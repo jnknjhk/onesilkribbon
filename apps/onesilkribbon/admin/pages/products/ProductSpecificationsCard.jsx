@@ -1,20 +1,28 @@
 'use client'
-import { Card, Input, Button, Select, styles as s } from '../../ui'
-import { FABRIC_COLLECTION, FABRIC_TYPE_OPTIONS, canonicalFabricType, isFabricTypeKey } from '@/lib/fabric'
+import { Card, Input, Button, Notice, Select, styles as s } from '../../ui'
+import { FABRIC_COLLECTION, canonicalFabricType, isFabricTypeKey } from '@/lib/fabric'
 
 const rowStyle = { display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,2fr) auto', gap: 8 }
+const typeLabel = type => `${type.nameZh} — ${type.nameEn}`
 
-function FabricTypeSelect({ value, legacy, onChange }) {
+function FabricTypeSelect({ value, legacy, onChange, fabricTypes, currentInactive }) {
   return (
     <Select value={value} aria-label="Fabric type" onChange={onChange}>
-      <option value="">请选择标准类型…</option>
+      <option value="">{fabricTypes.length ? '请选择布种…' : '布种列表尚未加载'}</option>
       {legacy && <option value={legacy}>{legacy}（旧值，待确认）</option>}
-      {FABRIC_TYPE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      {currentInactive && (
+        <option value={currentInactive.value}>{typeLabel(currentInactive)}（已停用）</option>
+      )}
+      {fabricTypes.filter(type => type.isActive !== false).map(type => (
+        <option key={type.value} value={type.value}>{typeLabel(type)}</option>
+      ))}
     </Select>
   )
 }
 
-export default function ProductSpecificationsCard({ specifications, setSpecifications, collection }) {
+export default function ProductSpecificationsCard({
+  specifications, setSpecifications, collection, fabricTypes = [], fabricTypesError = '',
+}) {
   const fabric = collection === FABRIC_COLLECTION
   const hasTypeRow = specifications.some(spec => isFabricTypeKey(spec.key))
   const addTypeRow = value => setSpecifications(p => [
@@ -23,27 +31,31 @@ export default function ProductSpecificationsCard({ specifications, setSpecifica
   ])
   return (
     <Card title="规格参数" subtitle={fabric
-      ? '选择面料类型，填写姆米、门幅和最大连续裁剪长度。'
+      ? '选择布种，填写姆米、门幅和最大连续裁剪长度。布种名称在布种管理中维护。'
       : '显示在商品详情页的 Description 标签里，比如 Material / 100% Pure Mulberry Silk'}>
       <div className={s.stack} style={{ gap: 8 }}>
+        {fabric && fabricTypesError && <Notice tone="danger">布种列表加载失败：{fabricTypesError}</Notice>}
         {fabric && !hasTypeRow && (
           <div style={rowStyle}>
             <Input value="Fabric type" readOnly aria-label="规格名称" />
-            <FabricTypeSelect value="" onChange={e => addTypeRow(e.target.value)} />
+            <FabricTypeSelect value="" fabricTypes={fabricTypes} onChange={e => addTypeRow(e.target.value)} />
             <span />
           </div>
         )}
         {specifications.map((spec, i) => {
           const typeRow = fabric && isFabricTypeKey(spec.key)
           const rawValue = String(spec.value ?? '').trim()
-          const canonical = typeRow ? canonicalFabricType(rawValue) : ''
+          const canonical = typeRow ? canonicalFabricType(rawValue, fabricTypes) : ''
           const legacy = typeRow && rawValue && !canonical ? rawValue : ''
+          const currentType = typeRow && canonical ? fabricTypes.find(type => type.value === canonical) : null
+          const currentInactive = currentType && currentType.isActive === false ? currentType : null
           return (
             <div key={i} style={rowStyle}>
               <Input value={spec.key} placeholder="名称，如 Material"
                 onChange={e => setSpecifications(p => p.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))} />
               {typeRow ? (
-                <FabricTypeSelect value={canonical || legacy} legacy={legacy}
+                <FabricTypeSelect value={canonical || legacy} legacy={legacy} fabricTypes={fabricTypes}
+                  currentInactive={currentInactive}
                   onChange={e => setSpecifications(p => p.map((x, j) => (
                     j === i ? { ...x, key: 'Fabric type', value: e.target.value } : x
                   )))} />

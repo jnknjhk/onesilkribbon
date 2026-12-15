@@ -147,7 +147,7 @@ export default function ProductProfit({ scope, onClose, onSaved, onDirty, onSavi
         <span>尚未填写 {missing.length} 个规格</span>
       </div>}
       {(!scope || source.length>1) && <div className={s.toolbar}>
-        {!scope && <Select aria-label="系列" value={collection} style={{ width: 220 }} onChange={e => { setCollection(e.target.value); setFilters?.({collection:e.target.value,fabricType:'',fabricCategory:'',page:1}); filterBy('all') }}>
+        {!scope && <Select aria-label="系列" value={collection} style={{ width: 220 }} onChange={e => { setCollection(e.target.value); setFilters?.({collection:e.target.value,fabricType:'',page:1}); filterBy('all') }}>
           <option value="">全部系列</option>
           {collections.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
         </Select>}

@@ -75,22 +75,29 @@ export function buildMetaDescription(raw, { fallback = '', max = 155, productNam
 }
 
 
-export function fabricProductMetaDescription(product) {
+export function fabricProductMetaDescription(product, types = []) {
   if (product.collection !== FABRIC_COLLECTION) return ''
   const existing = toPlainParagraphs(product.description).join(' ')
   if (existing && !/\bBrowse its catalogue colour options\.?$/i.test(existing)) return ''
 
-  const type = fabricType(product)
+  const type = fabricType(product, types)
   const spec = [fabricWeight(product), fabricWidth(product)].filter(Boolean).join(', ')
   const details = spec ? type + ' fabric (' + spec + ')' : product.name
   const uses = fabricUses(product).slice(0, 3)
   const usage = uses.length ? ' Consider it for ' + new Intl.ListFormat('en-GB').format(uses.map(use => use.toLowerCase())) + '.' : ''
   const comparison = {
     chiffon: 'Compare colours and see how its sheer finish suits layered pieces.',
-    satin: 'Compare colours for a smooth finish that catches the light.',
+    'crepe-satin': 'Compare colours for a smooth finish that catches the light.',
+    'snag-resistant-crepe-satin': 'Compare colours for a smooth finish that catches the light.',
+    'double-faced-satin': 'Compare colours for a smooth finish that catches the light.',
+    'pearl-satin': 'Compare colours for a smooth finish that catches the light.',
+    'stretch-satin': 'Compare colours for a smooth finish that catches the light.',
+    'silk-wool-satin': 'Compare colours for a smooth finish that catches the light.',
     organza: 'Compare colours for crisp, sheer layers and structured details.',
+    'phoenix-peony-jacquard-organza': 'Compare colours for crisp, sheer layers and structured details.',
     habotai: 'Compare colours for fine, smooth layers and linings.',
-  }[fabricTypeFilterIds(type)[0]]
+    'silk-cotton-habotai': 'Compare colours for fine, smooth layers and linings.',
+  }[fabricTypeFilterIds(type, types)[0]]
   const summary = usage || (comparison ? ' ' + comparison : ' Compare colours and check the cloth specifications.')
   return details + '.' + summary
 }

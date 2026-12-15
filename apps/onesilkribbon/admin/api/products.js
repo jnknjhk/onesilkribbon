@@ -6,14 +6,15 @@
 import { supabaseAdmin as supabase } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
-import { cleanSearch, fetchAll, pageRange, readSettings, isMissingRpc } from './_helpers'
+import { cleanSearch, fetchAll, pageRange, readSettings, isMissingRpc, isMissingRelation } from './_helpers'
 import { parseStockQuantity } from '../lib/stock-quantity'
 import { revalidateCatalog } from '../lib/revalidate'
 import { recordAdminAction } from '../lib/audit'
 import { canAccessInternalProductNames } from '../lib/internal-product-names'
 import { storefrontCopy } from '@/lib/storefront-copy'
 import { presentation, supplierSearchTerms } from '../pages/products/product-presentation'
-import { filterFabricCatalog } from '../lib/fabric-categories'
+import { filterFabricCatalog, fabricTypeChangeError } from '@/lib/fabric-types'
+import { readAdminFabricTypes } from '../lib/fabric-types'
 import { FABRIC_COLLECTION, fabricPublishErrors, normalizeFabricDraftSkus, normalizeFabricSpecifications } from '@/lib/fabric'
 
 const DEFAULT_LOW_STOCK = 3
@@ -99,9 +100,9 @@ async function lowStockThreshold() {
   }
 }
 
-function summarizeProduct(product, skus, threshold) {
+function summarizeProduct(product, skus, threshold, fabricTypes = []) {
   const list = skus || []
-  const { issues, title, summary: storefront, previews } = presentation(product,list)
+  const { issues, title, summary: storefront, previews } = presentation(product,list,fabricTypes)
   const { attribute_config: _options, specifications: _specs, ...summary } = product
   return {
     ...summary, issues, storefrontName:title,
@@ -176,19 +177,17 @@ async function productList(searchParams, threshold, includeInternalNames) {
   }
 
   let catalog
+  let fabricTypes = null
   if (collection === FABRIC_COLLECTION) {
-    const [rules, candidates] = await Promise.all([
-      supabase.rpc('admin_read_fabric_categories'),
-      fetchAll(() => filteredProducts('id, specifications')),
-    ])
-    if (rules.error && !isMissingRpc(rules.error)) {
-      return errorResponse(rules.error, { tag: 'admin-fabric-categories-read' })
+    try {
+      fabricTypes = await readAdminFabricTypes(supabase)
+    } catch (error) {
+      if (!isMissingRelation(error)) return errorResponse(error, { tag: 'admin-fabric-types-read' })
     }
-    if (!rules.error) {
+    if (fabricTypes) {
+      const candidates = await fetchAll(() => filteredProducts('id, specifications'))
       if (candidates.error) return errorResponse(candidates.error, { tag: 'admin-fabric-candidates' })
-      catalog = filterFabricCatalog(
-        candidates.data, rules.data, searchParams.get('fabricCategory'), searchParams.get('fabricType'),
-      )
+      catalog = filterFabricCatalog(candidates.data, fabricTypes, searchParams.get('fabricType'))
     }
   }
 
@@ -208,7 +207,7 @@ async function productList(searchParams, threshold, includeInternalNames) {
       for (const {internal, alias_match:_match, ...product} of group) {
         if (includeInternalNames) product.internal_name = internal?.internal_name ?? null
         if (selected) product.fabric = selected.get(product.id)
-        const result = summarizeProduct(product,byId[product.id],threshold)
+        const result = summarizeProduct(product,byId[product.id],threshold,fabricTypes || [])
         if (result.issues.length) matches.push(result)
       }
     }
@@ -231,12 +230,20 @@ async function productList(searchParams, threshold, includeInternalNames) {
   const ids = (data || []).map(p => p.id)
   const byProduct = await skuGroups(ids)
   const fabricByProduct = new Map(fabricRows?.map(({ id, fabric }) => [id, fabric]))
+  let rowFabricTypes = fabricTypes
+  if (!rowFabricTypes && (data || []).some(p => p.collection === FABRIC_COLLECTION)) {
+    try {
+      rowFabricTypes = await readAdminFabricTypes(supabase)
+    } catch (error) {
+      if (!isMissingRelation(error)) return errorResponse(error, { tag: 'admin-fabric-types-read' })
+    }
+  }
   const total = catalog?.matched.length ?? count ?? 0
   return Response.json({
     products: (data || []).map(({ internal, alias_match: _match, ...product }) => {
       if (includeInternalNames) product.internal_name = internal?.internal_name ?? null
       if (fabricRows) product.fabric = fabricByProduct.get(product.id)
-      return summarizeProduct(product, byProduct[product.id], threshold)
+      return summarizeProduct(product, byProduct[product.id], threshold, rowFabricTypes || [])
     }),
     ...(collection === FABRIC_COLLECTION ? { fabricCatalog: catalog?.fabricCatalog ?? null } : {}),
     total, page: currentPage, pageSize,
@@ -278,7 +285,7 @@ async function stockList(params, threshold, includeInternalNames, catalog, filte
     return rows.order('sku_code')
   }
   let skus, total
-  if (q || catalog?.fabricCatalog.category || catalog?.fabricCatalog.type) {
+  if (q || catalog?.fabricCatalog?.type) {
     const matches = catalog ? {data:catalog.matched} : await fetchAll(() => filteredProducts('id'))
     if (matches.error) throw matches.error
     const ids = matches.data.map(p => p.id)
@@ -436,7 +443,7 @@ export async function POST(req) {
       let existingProduct = null
       const needsExisting = action === 'update' &&
         (product.collection === undefined || product.is_active === undefined || !hasSpecifications ||
-          (product.collection === FABRIC_COLLECTION && product.attribute_config === undefined))
+          product.collection === FABRIC_COLLECTION || product.attribute_config === undefined)
       if (needsExisting) {
         const { data, error } = await supabase.from('products')
           .select('collection,is_active,specifications,attribute_config')
@@ -459,11 +466,22 @@ export async function POST(req) {
         ? product.specifications
         : (existingProduct?.specifications ?? [])
       const isFabric = effectiveCollection === FABRIC_COLLECTION
+      let fabricTypes = []
+      if (isFabric) {
+        try {
+          fabricTypes = await readAdminFabricTypes(supabase)
+        } catch (error) {
+          if (isMissingRelation(error)) {
+            return Response.json({ error: '布种管理尚未启用，请先执行数据库迁移后再保存真丝面料商品' }, { status: 503 })
+          }
+          throw error
+        }
+      }
       // Recognised legacy Fabric type values are stored in their standard
       // English form; unrecognised values stay untouched so publication can
       // point the merchant at the dropdown.
       const normalizedSpecifications = isFabric
-        ? normalizeFabricSpecifications(effectiveSpecifications)
+        ? normalizeFabricSpecifications(effectiveSpecifications, fabricTypes)
         : effectiveSpecifications
       const effectiveProduct = {
         ...(existingProduct || {}),
@@ -483,7 +501,11 @@ export async function POST(req) {
       })
 
       if (isFabric && effectiveActive) {
-        const publishErrors = fabricPublishErrors(effectiveProduct, normalizedSkus)
+        const typeChangeError = fabricTypeChangeError(effectiveProduct, existingProduct, fabricTypes)
+        if (typeChangeError) {
+          return Response.json({ error: typeChangeError, fields: ['面料品类 Fabric type'] }, { status: 400 })
+        }
+        const publishErrors = fabricPublishErrors(effectiveProduct, normalizedSkus, fabricTypes)
         if (publishErrors.length) {
           return Response.json({
             error: `面料上架前请补全或修正：${publishErrors.join('、')}`,

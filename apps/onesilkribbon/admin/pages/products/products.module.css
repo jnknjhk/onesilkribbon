@@ -75,8 +75,6 @@ button.name:hover strong {text-decoration:underline;text-underline-offset:3px}
   .filters button {font-size:12px;padding-inline:1px}
 }
 
-.modes {margin:0 0 14px}
-.modes [role=radio] {height:38px;padding-inline:20px}
 .stockLinks {display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .stockLinks button {font-size:12px;border:0;border-radius:8px;padding:7px;cursor:pointer}
 .out {color:var(--danger);background:var(--danger-soft)}
@@ -84,8 +82,6 @@ button.name:hover strong {text-decoration:underline;text-underline-offset:3px}
 .hint {font-size:13px;color:var(--text-3);margin:0 0 14px}
 .saveStock {display:flex;justify-content:flex-end;gap:8px;position:sticky;top:62px;z-index:14;background:var(--bg);padding:10px 0}
 @media(max-width:700px){
-  .modes [role=radiogroup] {display:flex;width:100%}
-  .modes [role=radio] {flex:1;padding-inline:4px}
   .stockLinks button {min-height:38px}
   .saveStock {top:56px}
 }
@@ -158,8 +154,6 @@ button.name:hover strong {text-decoration:underline;text-underline-offset:3px}
 .calculation summary {cursor:pointer;color:var(--brand)}
 .costName {white-space:normal;overflow-wrap:anywhere;height:auto;text-align:left;padding-inline:0}
 @media(max-width:460px) {
-  .modes [role=radiogroup] {display:grid;grid-template-columns:1fr 1fr}
-  .modes [role=radio] {min-height:40px}
   .catalog .row {flex-wrap:wrap}
   .filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
   .filters button {white-space:normal;min-width:0;padding:6px 2px}

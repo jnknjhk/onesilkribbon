@@ -419,7 +419,7 @@ function OrderProfit({ order, items }) {
     <div className={s.toolbar}>
       {dirty && <Button variant="primary" disabled={loading} onClick={() => calculate(true)}>保存费用并重算</Button>}
       <Button loading={loading} onClick={() => calculate()}>{result ? '重新载入' : '查看利润'}</Button>
-      <ButtonLink href="/admin/products?view=cost">商品成本与利润</ButtonLink>
+      <ButtonLink href="/admin/profit">商品成本与利润</ButtonLink>
     </div>
   </Card>
 }

@@ -13,14 +13,13 @@ import {
   EmptyState, Icon, Notice, styles as s,
 } from '../../ui'
 
-export default function ProductList({ data, loading, reload, get, set, stockMode, status, counts, children }) {
+export default function ProductList({ data, loading, reload, get, set, stockMode, grid, status, counts, children }) {
   const cfg = useAdminConfig()
   const q = get('q').toLowerCase()
   const collection = get('collection')
   const focused = stockMode && get('productId')
   const sortKey = stockMode ? 'stockSort' : 'sort'
   const isFabric = collection === FABRIC_COLLECTION
-  const grid = get('layout') === 'grid'
   const catalog = isFabric ? data?.fabricCatalog : null
   const fabricType = loading ? get('fabricType') : catalog?.type || ''
   const typeFilter = get('fabricType')

@@ -269,12 +269,12 @@
 .modalFoot { display: flex; justify-content: flex-end; gap: 8px; row-gap: 8px; flex-wrap: wrap; padding: 14px 20px; border-top: 1px solid var(--border); }
 .notice { display: flex; gap: 10px; padding: 12px 14px; border-radius: var(--radius); font-size: 13px; line-height: 1.6; }
 .notice svg { flex-shrink: 0; margin-top: 2px; }
-.toastHost { position: fixed; z-index: 200; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-.toast { pointer-events: none; display: flex; align-items: center; gap: 10px; min-width: 240px; max-width: 420px; padding: 12px 16px; border-radius: var(--radius); background: var(--brand); color: #fff; font-size: 14px; box-shadow: var(--shadow-lg); animation: toastIn .18s ease; }
+.toastHost { position: fixed; z-index: 200; top: 76px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 24px)); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.toast { pointer-events: none; display: flex; align-items: center; gap: 10px; min-width: min(240px, 100%); max-width: 100%; padding: 12px 16px; border-radius: var(--radius); background: var(--brand); color: #fff; font-size: 14px; box-shadow: var(--shadow-lg); animation: toastIn .18s ease; }
 .toast > span { min-width: 0; overflow-wrap: anywhere; }
 .toastError { background: var(--danger); }
-@keyframes toastIn { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (max-width: 600px) { .toastHost { left: 12px; right: 12px; bottom: 12px; } .toast { max-width: none; } }
+@keyframes toastIn { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 760px) { .toastHost { top: 68px; } }
 
 /* ── 空状态 / 加载 ───────────────────────────────────── */
 .empty { padding: 48px 20px; text-align: center; color: var(--text-3); }
@@ -478,7 +478,6 @@
 .mainImage {position:absolute;top:6px;left:6px;border:1px solid var(--border);background:white;border-radius:8px;cursor:pointer;padding:6px 9px;font-size:12px;color:var(--brand)}
 .zoomImage {width:100%;max-height:70dvh;object-fit:contain;display:block}
 @media(max-width:700px){
-  .root:has(.drawerBack) .toastHost {bottom:100px}
   .productImages .imgTileBtn {width:40px;height:40px}
   .productImages .imgTileTools {gap:6px}
   .imgGrid.productImages {grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px}

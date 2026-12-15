@@ -388,7 +388,7 @@ export function Stat({ label, value, sub }) {
   )
 }
 
-// ── 轻提示（右下角，几秒后自动消失） ──────────────────────────────────────────
+// ── 轻提示（顶部居中，几秒后自动消失） ──────────────────────────────────────
 const ToastCtx = createContext(null)
 
 export function ToastProvider({ children }) {

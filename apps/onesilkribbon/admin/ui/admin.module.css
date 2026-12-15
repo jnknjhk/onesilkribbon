@@ -210,6 +210,7 @@
 .rowClick:focus-visible { outline-offset: -2px; }
 .rowClick:focus-visible td { background: var(--brand-soft); }
 .rowSelected td { background: var(--brand-soft) !important; }
+.expandedRow > td { padding: 0 !important; background: var(--surface-2); border-bottom: 1px solid var(--border); }
 
 /* 批量发货：窄屏时单号与输入框上下堆叠 */
 .batchRow { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
@@ -236,6 +237,8 @@
   .table td.hideMobile { display: none; }
   .table td.cellPrimary { display: block; margin-bottom: 4px; }
   .table td.cellPrimary::before { display: none; }
+  .table tr.expandedRow { padding: 0; }
+  .table tr.expandedRow > td { display: block; padding: 0; }
   .table .alignRight { text-align: left !important; }
 }
 

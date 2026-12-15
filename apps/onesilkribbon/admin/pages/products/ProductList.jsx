@@ -1,24 +1,29 @@
 'use client'
 import { storefrontCopy } from '@/lib/storefront-copy'
 import { displayImageUrl } from '@/lib/display-image'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { FABRIC_COLLECTION } from '@/lib/fabric'
 import { useAdminConfig, collectionLabel } from '../../config'
+import { api } from '../../lib/api'
+import { useListRequest } from '../../lib/use-list-request'
 import { money } from '../../lib/format'
+import { parseStockQuantity } from '../../lib/stock-quantity'
 import QuickProduct from './QuickProduct'
 import FabricTypeManager from './FabricTypeManager'
+import ProductStockEditor from './ProductStockEditor'
 import p from './products.module.css'
 import {
   Card, Modal, SearchInput, Select, DataTable, Pager, Badge, Button,
-  EmptyState, Icon, Notice, styles as s,
+  EmptyState, Icon, Notice, useToast, useUnsavedWarning, styles as s,
 } from '../../ui'
 
-export default function ProductList({ data, loading, reload, get, set, stockMode, grid, status, counts, children }) {
+export default function ProductList({ data, loading, reload, get, set, grid, status, counts }) {
   const cfg = useAdminConfig()
+  const toast = useToast()
   const q = get('q').toLowerCase()
   const collection = get('collection')
-  const focused = stockMode && get('productId')
-  const sortKey = stockMode ? 'stockSort' : 'sort'
+  const focused = get('productId')
+  const sortKey = 'sort'
   const isFabric = collection === FABRIC_COLLECTION
   const catalog = isFabric ? data?.fabricCatalog : null
   const fabricType = loading ? get('fabricType') : catalog?.type || ''
@@ -28,6 +33,19 @@ export default function ProductList({ data, loading, reload, get, set, stockMode
   const [quick, setQuick] = useState(null)
   const [zoom, show] = useState('')
   const [managing, setManaging] = useState(false)
+  const [openIds, setOpenIds] = useState({})
+  const [edits, setEdits] = useState({})
+  const [conflicts, setConflicts] = useState({})
+  const [saving, setSaving] = useState(false)
+  const [savedStocks, setSavedStocks] = useState({})
+  const [refreshKey, setRefreshKey] = useState(0)
+  const dirtyIds = Object.keys(edits)
+  const dirty = dirtyIds.length > 0
+  useUnsavedWarning(dirty)
+
+  const products = data?.products || []
+  const anyOpen = products.some(item => isStockOpen(item.id))
+  const { data: profit, error: profitError, reload: reloadProfit } = useListRequest(anyOpen ? '/api/admin/profit?view=model' : null)
 
   const queryText = get('q')
   useEffect(() => { setSearch(queryText) }, [queryText])
@@ -36,10 +54,105 @@ export default function ProductList({ data, loading, reload, get, set, stockMode
     return () => clearTimeout(t)
   }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const products = data?.products || []
-  const hasFilters = !!(q || collection || status || typeFilter)
+  const hasFilters = !!(q || collection || status || typeFilter || focused)
+  const dirtyProducts = new Set(Object.values(edits).map(entry => entry.productId).filter(Boolean))
 
-  const edit = product => <Button size="sm" onClick={() => setQuick(product.id)}>编辑</Button>
+  function isStockOpen(id) {
+    return focused === id ? openIds[id] !== false : openIds[id] === true
+  }
+  function openStock(id) {
+    if (isStockOpen(id)) return
+    setOpenIds(prev => ({ ...prev, [id]: true }))
+    setSavedStocks(prev => {
+      if (!(id in prev)) return prev
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+  }
+  function toggleStock(id) {
+    if (isStockOpen(id)) {
+      setOpenIds(prev => ({ ...prev, [id]: false }))
+      return
+    }
+    openStock(id)
+  }
+  function editStock(k, value, base, fabric, productId) {
+    const fresh = conflicts[k.id]
+    setEdits(prev => {
+      const next = { ...prev }
+      if (value === String(base ?? 0)) delete next[k.id]
+      else next[k.id] = { value, expected: !fresh && prev[k.id] ? prev[k.id].expected : base, fabric, productId, code: k.sku_code }
+      return next
+    })
+    setConflicts(prev => {
+      if (!(k.id in prev)) return prev
+      const next = { ...prev }
+      delete next[k.id]
+      return next
+    })
+  }
+  function discardConflict(id) {
+    setEdits(prev => {
+      if (!(id in prev)) return prev
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+    setConflicts(prev => {
+      if (!(id in prev)) return prev
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+  }
+  async function saveStock() {
+    if (saving || !dirtyIds.length) return
+    const updates = dirtyIds.map(id => ({
+      id, stock_qty: parseStockQuantity(edits[id].value, { allowFraction: edits[id].fabric }), expected: edits[id].expected,
+    }))
+    if (updates.some(u => u.stock_qty === null)) { toast.error('库存须为非负数。真丝面料可按 0.1 米填写。'); return }
+    const openProductIds = new Set(products.filter(item => isStockOpen(item.id)).map(item => item.id))
+    const outside = dirtyIds.filter(id => !openProductIds.has(edits[id].productId)).length
+    if (outside && !window.confirm('包含当前展开商品外的 ' + outside + ' 项库存，确认保存全部 ' + updates.length + ' 项？')) return
+    setSaving(true)
+    try {
+      const { results } = await api('/api/admin/stock', { method: 'PATCH', body: { updates } })
+      const conf = {}
+      const savedByProduct = {}
+      for (const r of results) {
+        const entry = edits[r.id]
+        if (r.ok || r.conflict) {
+          if (entry?.productId) (savedByProduct[entry.productId] ||= {})[r.id] = r.ok ? r.stock_qty : r.current
+        }
+        if (!r.ok) conf[r.id] = r.error
+      }
+      for (const [productId, values] of Object.entries(savedByProduct)) {
+        setSavedStocks(prev => ({ ...prev, [productId]: { ...(prev[productId] || {}), ...values } }))
+      }
+      setEdits(prev => {
+        const next = { ...prev }
+        for (const r of results) {
+          if (r.ok) delete next[r.id]
+          else if (r.conflict && next[r.id]) next[r.id] = { ...next[r.id], expected: r.current }
+        }
+        return next
+      })
+      setConflicts(conf)
+      const ok = results.filter(r => r.ok).length
+      if (ok) toast.success(`已保存 ${ok} 个规格的库存`)
+      if (Object.keys(conf).length) toast.error(`${Object.keys(conf).length} 个规格未保存，请核对提示后重试`)
+      reload()
+      if (ok && page > 1 && ['low', 'out', 'warning'].includes(get('status'))) set({ page: 1 })
+      setRefreshKey(key => key + 1)
+    } catch (e) { toast.error('保存失败：' + e.message) }
+    setSaving(false)
+  }
+
+  const edit = product => <Button size="sm" onClick={() => {
+    if (dirty) { toast.error('请先保存或撤销库存修改'); return }
+    setQuick(product.id)
+  }}>编辑</Button>
   function thumb(product) {
     const url = product.images?.[0]
     return url ? <button className={p.zoom} aria-label={'放大 ' + product.name} onClick={() => show(url)}>
@@ -63,21 +176,26 @@ export default function ProductList({ data, loading, reload, get, set, stockMode
   }
   function stock(product) {
     if (product.catalogueOnly) return '仅展示'
-    function locate(kind) {
-      setSearch('')
-      set({view:'stock',productId:product.id,status:kind,filter:'',q:'',page:1,stockSort:'qty'},{replace:false})
-    }
+    const open = isStockOpen(product.id)
     return <div className={p.stockLinks}>
-      <span>
-        {product.stock_total}{product.collection === FABRIC_COLLECTION ? ' 米' : ' 件'}
-      </span>
-      {product.is_active !== false && product.out_count > 0 && <button className={p.out} onClick={() => locate('out')}>{product.out_count} 售罄</button>}
-      {product.is_active !== false && product.low_count > 0 && <button className={p.low} onClick={() => locate('low')}>{product.low_count} 偏低</button>}
+      <button type="button" className={p.stockEdit} aria-expanded={open} aria-controls={`stock-editor-${product.id}`} onClick={() => toggleStock(product.id)}>
+        <strong>{product.stock_total}{product.collection === FABRIC_COLLECTION ? ' 米' : ' 件'}</strong>
+        <span>{open ? '收起' : '改库存'}</span>
+      </button>
+      {product.is_active !== false && product.out_count > 0 && <button type="button" className={p.out} onClick={() => openStock(product.id)}>{product.out_count} 售罄</button>}
+      {product.is_active !== false && product.low_count > 0 && <button type="button" className={p.low} onClick={() => openStock(product.id)}>{product.low_count} 偏低</button>}
     </div>
   }
   function state(product) {
     const active = product.is_active !== false
     return <Badge tone={active ? 'success' : 'neutral'}>{active ? '上架中' : '已下架'}</Badge>
+  }
+  function stockEditor(product) {
+    return <ProductStockEditor key={product.id} product={product} threshold={data?.lowStockThreshold ?? 3}
+      edits={edits} conflicts={conflicts} onEdit={editStock} saving={saving}
+      profit={profit} profitError={profitError} reloadProfit={reloadProfit}
+      saved={savedStocks[product.id]} refreshKey={refreshKey}
+      onClose={() => setOpenIds(prev => ({ ...prev, [product.id]: false }))}/>
   }
 
   return (
@@ -90,33 +208,29 @@ export default function ProductList({ data, loading, reload, get, set, stockMode
           {cfg.collections.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
         </Select>
         <Select aria-label="商品排序" value={get(sortKey)} style={{width:160}} onChange={e => set({[sortKey]:e.target.value,page:1})}>
-          {stockMode ? <>
-            <option value="">按 SKU 编号</option><option value="qty">库存从低到高</option>
-          </> : <>
-            <option value="">最新添加</option><option value="old">最早添加</option>
-            <option value="name">名称排序</option><option value="position">店铺顺序</option>
-          </>}
+          <option value="">最新添加</option><option value="old">最早添加</option>
+          <option value="name">名称排序</option><option value="position">店铺顺序</option>
         </Select>
-        {(hasFilters || get(sortKey) || focused) && <Button variant="ghost" onClick={() => {
+        {(hasFilters || get(sortKey)) && <Button variant="ghost" onClick={() => {
           setSearch('')
-          set({q:'',sort:'',stockSort:'',filter:'',productId:'',collection:'',status:'',fabricType:'',page:1})
+          set({q:'',sort:'',filter:'',productId:'',collection:'',status:'',fabricType:'',page:1})
         }}>重置</Button>}
       </div>
       <div className={p.filters}>
-        {[['',stockMode ? '全部规格' : '全部商品'],['active','上架中'],['inactive','已下架'],['low','库存偏低'],['out','已售罄'],...(!stockMode ? [['attention','待完善']] : [])].map(([value,label]) =>
+        {[['','全部商品'],['active','上架中'],['inactive','已下架'],['low','库存偏低'],['out','已售罄'],['attention','待完善']].map(([value,label]) =>
           <button key={value} aria-pressed={status === value} onClick={() => set({status:value,filter:'',page:1})}>
-            {label}{!q && !collection && !focused && !stockMode && !typeFilter && counts?.[value || 'all'] != null && <span className={p.number}>{counts[value || 'all']}</span>}
+            {label}{!q && !collection && !focused && !typeFilter && counts?.[value || 'all'] != null && <span className={p.number}>{counts[value || 'all']}</span>}
           </button>)}
       </div>
       {status === 'attention' && <div className={p.hint}>按商品资料检查。打开商品时检查图片加载，提示不会影响上架。</div>}
-      {focused && <div className={s.summaryLine}>仅看此商品 {storefrontCopy(data?.skus?.[0]?.products?.name)}
+      {focused && <div className={s.summaryLine}>仅看此商品 {storefrontCopy(data?.products?.[0]?.name) || '…'}
         <Button size="sm" onClick={() => set({productId:'',page:1})}>取消限定</Button>
       </div>}
       {status === 'warning' && <div className={s.summaryLine}>库存预警 · 含偏低与售罄的在售规格
         <Button size="sm" onClick={() => set({status:'',filter:'',page:1})}>清除预警筛选</Button>
       </div>}
-      {!stockMode && (status === 'low' || status === 'out') && <div className={p.hint}>
-        至少一个在售规格{status === 'low' ? '库存偏低' : '已售罄'}，点提示数字可直接补货。
+      {(status === 'low' || status === 'out') && <div className={p.hint}>
+        至少一个在售规格{status === 'low' ? '库存偏低' : '已售罄'}，点库存列可展开直接补货。
       </div>}
       {isFabric && data?.fabricCatalog === null && <Notice>布种管理尚未启用，请先执行数据库迁移。</Notice>}
       {catalog && <div className={s.toolbar}>
@@ -127,16 +241,33 @@ export default function ProductList({ data, loading, reload, get, set, stockMode
         </Select>
         <Button icon="layers" onClick={() => setManaging(true)}>布种管理</Button>
       </div>}
-      {stockMode ? children : <Card padded={false} className={p.catalog}>
+      {Object.keys(conflicts).map(id => <Notice key={id} tone="danger">{edits[id]?.code || '规格'} · {conflicts[id]}，请重新核对后编辑，或
+        <Button size="sm" disabled={saving} onClick={() => discardConflict(id)}>放弃此项</Button></Notice>)}
+      {dirtyIds.length > 500 && <Notice tone="danger">一次最多保存 500 个规格，请减少修改数量。</Notice>}
+      {dirty && <div className={p.saveStock}>
+        <Button disabled={saving} onClick={() => {
+          if (window.confirm('放弃所有尚未保存的库存修改？')) { setEdits({}); setConflicts({}) }
+        }}>撤销全部修改</Button>
+        <Button variant="primary" icon="check" disabled={dirtyIds.length > 500 || !!Object.keys(conflicts).length} loading={saving} onClick={saveStock}>
+          保存 {dirtyIds.length} 处修改
+        </Button>
+      </div>}
+      <Card padded={false} className={p.catalog}>
         {grid && products.length > 0 ? <div className={p.cards}>
-          {products.map(item => <article className={p.tile} key={item.id}>
-            {thumb(item)}
-            <div className={p.row}>{name(item)}</div>
-            <div className={p.row}>{price(item)}{state(item)}</div>
-            <div className={p.row}>{stock(item)}{edit(item)}</div>
-          </article>)}
+          {products.map(item => <Fragment key={item.id}>
+            <article className={p.tile}>
+              {thumb(item)}
+              <div className={p.row}>{name(item)}</div>
+              <div className={p.row}>{price(item)}{state(item)}</div>
+              <div className={p.row}>{stock(item)}{edit(item)}</div>
+            </article>
+            {isStockOpen(item.id) && <div className={p.stockPanel}>{stockEditor(item)}</div>}
+          </Fragment>)}
         </div> : <DataTable loading={loading && !data} rows={products}
           empty={<EmptyState icon="tag" title={hasFilters ? '没有符合条件的商品' : '还没有商品'} />}
+          rowClassName={item => dirtyProducts.has(item.id) ? s.rowSelected : ''}
+          isExpanded={item => isStockOpen(item.id)}
+          renderExpanded={stockEditor}
           columns={[
             {key:'name',header:'商品',primary:true,render:item => <div className={p.row}>{thumb(item)}{name(item)}</div>},
             {key:'price',header:'价格',render:price},
@@ -145,8 +276,9 @@ export default function ProductList({ data, loading, reload, get, set, stockMode
             {key:'more',header:'操作',render:edit},
           ]}/>}
         <Pager page={page} totalPages={data?.totalPages} total={data?.total} unit="款" onChange={v => set({page:v})}/>
-      </Card>}
-      {quick && <QuickProduct key={quick} id={quick} close={() => setQuick(null)} reload={reload}/>}
+      </Card>
+      {quick && <QuickProduct key={quick} id={quick} close={() => setQuick(null)}
+        reload={() => { reload(); setRefreshKey(key => key + 1) }} onCostSaved={reloadProfit}/>}
       <Modal open={!!zoom} onClose={() => show('')} title="商品图片" width={820}>
         {zoom && <img src={displayImageUrl(zoom,1200)} alt="商品大图" className={s.zoomImage}/>}
       </Modal>

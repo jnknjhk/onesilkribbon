@@ -68,3 +68,12 @@ test('stock search matches a customer-facing title at both query and SKU filteri
   assert.match(calls.find(c=>c.table==='products').params.get('or'),/Chazi Yanhong/)
   assert.deepEqual(data.skus.map(row=>row.id),['a'])
 })
+
+test('unified product list narrows to one product for legacy stock drilldowns', async () => {
+  const {calls,load} = setup()
+  await load('view=list&status=low&productId=one')
+  const product = calls.find(c => c.table === 'products').params
+  assert.equal(product.get('id'),'eq.one')
+  assert.deepEqual(product.getAll('empty_sku.stock_qty'),['gt.0','lte.6'])
+  assert.equal(product.get('is_active'),'not.is.false')
+})

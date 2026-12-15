@@ -4,6 +4,32 @@
   border:0;background:none;color:inherit;cursor:pointer;padding:0;font:inherit
 }
 .filters button {font-size:13px;border-radius:9px;padding:8px 14px;color:var(--text-2)}
+.stockEdit {display:inline-flex;align-items:center;gap:6px;background:var(--surface-2)!important;color:var(--text)!important;font-weight:500}
+.stockEdit[aria-expanded=true] {background:var(--brand-soft)!important;color:var(--brand)!important}
+.stockEdit strong {font-weight:600}
+.stockEdit span {font-size:12px;color:var(--text-3)}
+.stockEdit[aria-expanded=true] span {color:var(--brand)}
+.stockPanel {grid-column:1/-1;border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface-2);min-width:0}
+.skuEditor {display:flex;flex-direction:column;gap:10px;padding:14px 16px;min-width:0}
+.stockPanel .skuEditor {padding:0}
+.skuEditorHead {display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.skuEditorHead strong {display:block;font-size:14px}
+.skuEditorHead small {display:block;margin-top:2px;font-size:12px;color:var(--text-3);line-height:1.5}
+.skuHead,.skuRow {display:grid;grid-template-columns:minmax(0,1fr) 80px 92px 70px 124px;gap:10px;align-items:center}
+.skuHead {padding:0 10px;font-size:12px;color:var(--text-3)}
+.skuHead span:last-child {text-align:right}
+.skuRows {display:flex;flex-direction:column;gap:6px}
+.skuRow {padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+.skuInfo {min-width:0}
+.skuInfo strong {display:block;font-weight:500;overflow-wrap:anywhere}
+.skuInfo small {display:block;margin-top:2px;font-size:12px;color:var(--text-3);overflow-wrap:anywhere}
+.skuCell {font-size:13px;min-width:0}
+.skuQty {display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:0}
+.skuQtyLabel {display:none}
+.skuQty .qtyInput {width:96px;text-align:right}
+.skuQty small {font-size:12px;color:var(--text-3)}
+.skuError {font-size:12px;color:var(--danger);text-align:right;overflow-wrap:anywhere}
+.skuConflict .qtyInput {border-color:var(--danger)}
 .filters button[aria-pressed=true] {background:var(--brand);color:white;font-weight:600}
 .filters button:hover:not([aria-pressed=true]),.matrix button:hover {background:var(--brand-soft)}
 .row {min-width:0}
@@ -13,7 +39,7 @@
 .name {text-align:left;flex:1;min-width:0;overflow-wrap:anywhere}
 button.name:hover strong {text-decoration:underline;text-underline-offset:3px}
 .name small {display:block;margin-top:3px;font-size:12px;color:var(--text-3)}
-.cards {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px;padding:16px}
+.cards {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));grid-auto-flow:dense;gap:16px;padding:16px}
 .tile .stockLinks {flex:1;min-width:0}
 .tile {display:flex;flex-direction:column;border-radius:12px;padding:10px;border:1px solid var(--border);min-width:0}
 .tile .zoom,.tile .blank {width:100%;height:auto;aspect-ratio:5/4;margin-bottom:12px}
@@ -62,12 +88,28 @@ button.name:hover strong {text-decoration:underline;text-underline-offset:3px}
   .controls>div:first-child {grid-column:1/-1}
   .controls select {width:100%!important;min-width:0}
   .controls>button {grid-column:1/-1;justify-self:end}
-  .catalog table tbody tr {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px}
-  .catalog table tbody tr td {display:flex;flex-direction:column;gap:3px;justify-content:center;min-width:0;padding:0}
-  .catalog table tbody tr td:first-child {grid-column:1/-1}
-  .catalog table tbody tr td:nth-child(n+4)::before {display:none}
-  .catalog table tbody tr td:nth-child(4) {align-items:flex-start}
-  .catalog table tbody tr td:last-child {align-items:flex-end}
+  .catalog table tbody tr:not([data-expanded]) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px}
+  .catalog table tbody tr:not([data-expanded]) td {display:flex;flex-direction:column;gap:3px;justify-content:center;min-width:0;padding:0}
+  .catalog table tbody tr:not([data-expanded]) td:first-child {grid-column:1/-1}
+  .catalog table tbody tr:not([data-expanded]) td:nth-child(n+4)::before {display:none}
+  .catalog table tbody tr:not([data-expanded]) td:nth-child(4) {align-items:flex-start}
+  .catalog table tbody tr:not([data-expanded]) td:last-child {align-items:flex-end}
+  .catalog table tbody tr[data-expanded] {display:block;padding:0;border-bottom:1px solid var(--border)}
+  .catalog table tbody tr[data-expanded]>td {display:block;width:100%;padding:0}
+  .skuHead {display:none}
+  .skuEditor {padding:12px 10px}
+  .stockPanel .skuEditor {padding:0}
+  .skuRow {grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info info" "price state" "cost qty";gap:5px 10px;align-items:center}
+  .skuInfo {grid-area:info}
+  .skuCell {display:flex;align-items:center;gap:6px;font-size:12px}
+  .skuCell::before {content:attr(data-label);color:var(--text-3);font-size:12px;font-weight:400}
+  .skuCell:nth-child(2) {grid-area:price}
+  .skuCell:nth-child(3) {grid-area:cost}
+  .skuCell:nth-child(4) {grid-area:state;justify-content:flex-end}
+  .skuCell:nth-child(4)::before {display:none}
+  .skuQty {grid-area:qty;align-items:flex-end}
+  .skuQtyLabel {display:block;font-size:12px;color:var(--text-3)}
+  .skuQty .qtyInput {width:104px;min-height:38px;font-size:16px}
 }
 @media(max-width:360px){
   .editor .matrix td {min-width:80px}
@@ -83,19 +125,6 @@ button.name:hover strong {text-decoration:underline;text-underline-offset:3px}
 .saveStock {display:flex;justify-content:flex-end;gap:8px;position:sticky;top:62px;z-index:14;background:var(--bg);padding:10px 0}
 @media(max-width:700px){
   .stockLinks button {min-height:38px}
-  .saveStock {top:56px}
-}
-
-@media(max-width:700px){
-  .stockTable table tbody tr {display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,auto);gap:5px 12px}
-  .stockTable table tbody tr td {min-width:0;display:flex;padding:0;align-items:center}
-  .stockTable table tbody tr td:first-child {grid-column:1;grid-row:1/3;display:block;overflow-wrap:anywhere}
-  .stockTable table tbody tr td:nth-child(2) {grid-area:3/1;justify-content:flex-start;gap:6px}
-  .stockTable table tbody tr td:nth-child(3) {grid-area:3/2;gap:0}
-  .stockTable table tbody tr td:nth-child(4) {grid-area:1/2;justify-content:flex-end}
-  .stockTable table tbody tr td:nth-child(4)::before {display:none}
-  .stockTable table tbody tr td:last-child {grid-area:2/2;flex-direction:column;align-items:flex-end;gap:4px}
-  .stockTable table tbody tr td:nth-child(3) a {padding-inline:4px}
   .saveStock {top:56px;justify-content:space-between}
 }
 

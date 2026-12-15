@@ -1,0 +1,27 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')
+
+test('product workspace keeps product and stock subviews with a table/image layout toggle', () => {
+  const page = read('admin/pages/products/ProductsPage.jsx')
+  assert.match(page, /<Tabs[^>]*tabs=\{\[\s*\{key:'list',label:'商品'\}, \{key:'stock',label:'库存'\},/)
+  assert.match(page, /<Segmented[^>]*options=\{\[\{value:'table',label:'表格'\},\{value:'grid',label:'图片'\}\]\}/)
+  assert.doesNotMatch(page, /库存表格|图片模式/)
+  assert.doesNotMatch(page, /ProductProfit/)
+})
+
+test('profit is a standalone admin section with legacy links updated', () => {
+  const profitPage = read('admin/pages/ProfitPage.jsx')
+  assert.match(profitPage, /title="成本与利润"/)
+  assert.match(profitPage, /<ProductProfit/)
+  assert.match(read('app/admin/profit/page.jsx'), /ProfitPage/)
+  assert.match(read('app/admin/products/page.jsx'), /params\?\.view === 'cost'/)
+  assert.match(read('app/admin/products/page.jsx'), /redirect\('\/admin\/profit'/)
+  const tools = read('admin/shell/Tools.jsx')
+  assert.match(tools, /\['成本与利润', '\/admin\/profit', 'trend'\]/)
+  assert.doesNotMatch(tools, /view=cost/)
+  assert.doesNotMatch(read('admin/pages/orders/OrderDetail.jsx'), /products\?view=cost/)
+  assert.doesNotMatch(read('admin/pages/settings/SettingsPage.jsx'), /products\?view=cost/)
+})

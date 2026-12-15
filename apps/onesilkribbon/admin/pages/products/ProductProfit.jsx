@@ -30,7 +30,7 @@ function describe(sku) {
   return [sku.sku_code, ...attrs].filter(Boolean).join(' · ')
 }
 
-export default function ProductProfit({ scope, onClose, onSaved, onDirty, onSaving, setFilters, initialSearch = '', initialCollection = '' }) {
+export default function ProductProfit({ scope, onClose, onSaved, setFilters, initialSearch = '', initialCollection = '' }) {
   const { collections } = useAdminConfig()
   const toast = useToast()
   const [data, setData] = useState(null)
@@ -47,8 +47,6 @@ export default function ProductProfit({ scope, onClose, onSaved, onDirty, onSavi
   const dirty = !!model && model !== data.model && JSON.stringify(model) !== JSON.stringify(data.model)
   const modelOnly = !!scope
   useUnsavedWarning(dirty)
-  useEffect(() => { onDirty?.(dirty) }, [onDirty, dirty])
-  useEffect(() => { onSaving?.(saving) }, [onSaving, saving])
   useEffect(() => {
     const controller = new AbortController()
     api(modelOnly ? endpoint + '?view=model' : endpoint, { signal: controller.signal, cache: 'no-store' }).then(result => {

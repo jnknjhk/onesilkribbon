@@ -81,9 +81,11 @@ test.describe('authenticated admin smoke', () => {
     await expect(trigger).toBeFocused()
   })
 
-  test('stock table mode updates the URL and fetches data without reloading the admin route', async ({ page }) => {
+  test('stock subview updates the URL and fetches data without reloading the admin route', async ({ page }) => {
     await page.goto('/admin/products')
-    const stockMode = page.getByRole('radio', { name: '库存表格', exact: true })
+    const productTab = page.getByRole('tab', { name: '商品', exact: true })
+    const stockTab = page.getByRole('tab', { name: '库存', exact: true })
+    await expect(productTab).toHaveAttribute('aria-selected', 'true')
     const routeRequests = []
     page.on('request', request => {
       if (new URL(request.url()).pathname === '/admin/products' && request.headers().rsc === '1') {
@@ -95,13 +97,40 @@ test.describe('authenticated admin smoke', () => {
       const url = new URL(response.url())
       return url.pathname === '/api/admin/products' && url.searchParams.get('view') === 'stock'
     })
-    await stockMode.click()
-    await expect(stockMode).toHaveAttribute('aria-checked', 'true')
+    await stockTab.click()
+    await expect(stockTab).toHaveAttribute('aria-selected', 'true')
     await expect(page).toHaveURL(/\/admin\/products\?view=stock$/)
     expect((await stockResponse).ok()).toBe(true)
     expect(routeRequests).toHaveLength(0)
 
     await page.reload()
-    await expect(stockMode).toHaveAttribute('aria-checked', 'true')
+    await expect(stockTab).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('product layout toggle stays inside the product list', async ({ page }) => {
+    await page.goto('/admin/products')
+    const tableLayout = page.getByRole('radio', { name: '表格', exact: true })
+    const imageLayout = page.getByRole('radio', { name: '图片', exact: true })
+    await expect(page.getByRole('radio', { name: '图片模式', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('radio', { name: '库存表格', exact: true })).toHaveCount(0)
+    await expect(tableLayout).toHaveAttribute('aria-checked', 'true')
+
+    await imageLayout.click()
+    await expect(imageLayout).toHaveAttribute('aria-checked', 'true')
+    await expect(page).toHaveURL(/\/admin\/products\?layout=grid$/)
+    await page.reload()
+    await expect(imageLayout).toHaveAttribute('aria-checked', 'true')
+
+    await tableLayout.click()
+    await expect(tableLayout).toHaveAttribute('aria-checked', 'true')
+    await expect(page).toHaveURL(/\/admin\/products$/)
+  })
+
+  test('legacy cost view redirects to the standalone profit page', async ({ page }) => {
+    await page.goto('/admin/products?view=cost&q=Chiffon&collection=silk-fabric')
+    await expect(page).toHaveURL(/\/admin\/profit\?q=Chiffon&collection=silk-fabric$/)
+    await expect(page.getByRole('heading', { name: '成本与利润', level: 1 })).toBeVisible()
+    await expect(page.getByRole('link', { name: '成本与利润', exact: true })).toBeVisible()
+    await expectNoErrorBoundary(page)
   })
 })

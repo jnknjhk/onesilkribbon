@@ -116,9 +116,9 @@ function focusHorizontalOption(e, index, role) {
 
 // ── 页签 ─────────────────────────────────────────────────────────────────────
 // tabs: [{ key, label, count?, href? }]。有 href 时渲染成链接（能在新标签页打开、能收藏）
-export function Tabs({ tabs, value, onChange }) {
+export function Tabs({ tabs, value, onChange, label }) {
   return (
-    <div className={s.tabs} role="tablist" aria-orientation="horizontal">
+    <div className={s.tabs} role="tablist" aria-orientation="horizontal" aria-label={label}>
       {tabs.map((t, i) => {
         const active = t.key === value
         const inner = (
@@ -186,9 +186,9 @@ export function SearchInput({ value, onChange, placeholder = '搜索…', style 
 }
 
 // 二选一 / 多选一的分段按钮（状态、开关）
-export function Segmented({ options, value, onChange }) {
+export function Segmented({ options, value, onChange, label }) {
   return (
-    <div className={s.segmented} role="radiogroup" aria-orientation="horizontal">
+    <div className={s.segmented} role="radiogroup" aria-orientation="horizontal" aria-label={label}>
       {options.map((o, i) => (
         <button key={String(o.value)} type="button" role="radio" aria-checked={o.value === value}
           tabIndex={o.value === value ? 0 : -1}

@@ -1,6 +1,6 @@
 'use client'
 import { useRef, useState } from 'react'
-import { displayImageUrl } from '@/lib/display-image'
+import { displayImageUrl } from '@/lib/display-image-admin'
 import MediaPicker from '../../MediaPicker'
 import { Card, Modal, Button, Select, Notice, styles as s } from '../../ui'
 import { promote, updatePhoto } from './product-presentation'

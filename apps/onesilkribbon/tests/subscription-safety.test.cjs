@@ -90,7 +90,10 @@ test('subscription endpoint fails closed and retries use a stable mail idempoten
   let fetches = 0
   const request = { id: 'request-1', email: 'subscriber@example.org', verify_token: token, created_at: '2026-10-14T00:00:00Z' }
   globalThis.__subscribeDb = {
-    rpc: async () => dbError ? { error: { code: 'offline' } } : { data: request },
+    rpc: async () => {
+      if (dbError) return { error: { code: 'offline' } }
+      return { data: request }
+    },
     from: () => ({ update: () => ({ eq: async () => ({}) }) }),
   }
   globalThis.__subscribeSend = async ({ deliveryKey }) => {
@@ -98,10 +101,11 @@ test('subscription endpoint fails closed and retries use a stable mail idempoten
     assert.equal(deliveryKey, 'subscription/request-1')
     return { id: 'mock-email' }
   }
+  globalThis.__subscribeAfterTasks = []
   process.env.RESEND_API_KEY = 'test-only'
   const source = fs.readFileSync(path.join(__dirname, '../app/api/subscribe/route.js'), 'utf8')
     .replace("import { supabaseAdmin } from '@osr/core/lib/supabase'", 'const supabaseAdmin = globalThis.__subscribeDb')
-    .replace("import { NextResponse } from 'next/server'", 'const NextResponse = Response')
+    .replace("import { NextResponse, after } from 'next/server'", 'const NextResponse = Response; const after = task => globalThis.__subscribeAfterTasks.push(task)')
     .replace("import { sendEmail } from '@/lib/email'", 'const sendEmail = globalThis.__subscribeSend')
   try {
     const { POST } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
@@ -111,6 +115,12 @@ test('subscription endpoint fails closed and retries use a stable mail idempoten
     assert.equal(fetches, 0)
     dbError = false
     assert.equal((await POST(req({ email: 'subscriber@example.org' }))).status, 200)
+    assert.equal(fetches, 0, 'delivery is deferred to after()')
+    while (globalThis.__subscribeAfterTasks.length) await globalThis.__subscribeAfterTasks.shift()()
     assert.equal(fetches, 1)
-  } finally { delete globalThis.__subscribeDb; delete globalThis.__subscribeSend }
+  } finally {
+    delete globalThis.__subscribeDb
+    delete globalThis.__subscribeSend
+    delete globalThis.__subscribeAfterTasks
+  }
 })

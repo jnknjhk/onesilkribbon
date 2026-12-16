@@ -7,7 +7,7 @@ const assert = require('node:assert/strict')
 const load = (file, bindings, names) => loadPaymentModule(file, bindings, `{${names}}`)
 const { skuAttributes } = load('lib/product-variants.js', {}, 'skuAttributes')
 const money = load('lib/pricing.js', {}, 'gbpToPence,penceToGBP,calculateTotals,cartSubtotalPence,couponDiscountPence,SHIPPING_RATE,FREE_SHIPPING_THRESHOLD')
-const fabric = load('lib/fabric.js', { storefrontCopy }, 'FABRIC_COLLECTION,addFabricLengths,fabricQuantityError,fabricSkuDescription,isFabricLength')
+const fabric = load('lib/fabric.js', { storefrontCopy }, 'FABRIC_COLLECTION,addFabricLengths,fabricQuantityError,fabricSkuDescription,isFabricLength,productIsPubliclySellable')
 function pricingMock(overrides = {}) {
   const rows = {
     product_skus: [{ id: 'sku', product_id: 'product', price_gbp: '1.01', stock_qty: 100, is_active: true }],
@@ -133,20 +133,42 @@ test('cart quantities merge before stock checks and malformed values fail closed
 })
 function searchMock({ fail = {}, name = 'Silk' } = {}) {
   const calls = []
+  const rows = Array.from({ length: 8 }, (_, id) => ({
+    id, name, slug: 'silk', images: [], collection: 'ribbon', description: 'private', secret: 'hidden',
+    specifications: [], attribute_config: [], is_active: true,
+  }))
+  const skus = rows.map((row, index) => ({
+    id: `sku-${index}`, product_id: row.id, price_gbp: 10, is_active: true,
+  }))
   const supabase = { from(table) {
+    if (table === 'product_skus') {
+      const call = { table, eqs: {}, inIds: null }
+      const query = {
+        select() { return query },
+        eq(key, value) { call.eqs[key] = value; return query },
+        in(key, ids) { call.inIds = ids; return query },
+        order() { return query },
+        gt() { return query },
+        async limit(n) {
+          let data = skus.filter(row => Object.entries(call.eqs).every(([key, value]) => row[key] === value))
+          if (call.inIds) data = data.filter(row => call.inIds.includes(row.product_id))
+          return { data: data.slice(0, n), error: null }
+        },
+      }
+      return query
+    }
     assert.equal(table, 'products')
     let column = ''
     const call = {}
     const query = { select(fields) { Object.assign(call, { fields }); calls.push(call); return query },
       eq(key, value) { assert.equal(key, 'is_active'); assert.equal(value, true); return query },
       ilike(name, pattern) { column = name; Object.assign(call, { column, pattern }); return query },
-      async limit(n) { assert.equal(n, 8); if (fail[column] === 'reject') throw Error('private error')
-        return { error: fail[column] === 'error' ? Error('private error') : null,
-          data: Array.from({ length: 8 }, (_, id) => ({ id, name, slug: 'silk', images: [], collection: 'ribbon', description: 'private', secret: 'hidden' })) } },
+      async limit(n) { assert.ok(n >= 8); if (fail[column] === 'reject') throw Error('private error')
+        return { error: fail[column] === 'error' ? Error('private error') : null, data: rows } },
     }
     return query
   } }
-  return { calls, GET: load('app/api/search/route.js', { supabase, NextResponse: Response, storefrontCopy }, 'GET').GET }
+  return { calls, GET: load('app/api/search/route.js', { supabase, NextResponse: Response, storefrontCopy, productIsPubliclySellable: fabric.productIsPubliclySellable, displayImageUrl: src => src }, 'GET').GET }
 }
 test('search uses three escaped filters, deduplicates and allowlists eight public results', async () => {
   const { GET, calls } = searchMock()

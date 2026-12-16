@@ -567,6 +567,39 @@ const fabricColourOptions = product => {
   return Array.isArray(attribute?.options) ? attribute.options : []
 }
 
+// One shared storefront/feed/admin predicate for whether an active product is
+// part of the public catalogue:
+//   - an active product, AND
+//   - at least one active SKU priced above zero, OR
+//   - a documented fabric catalogue-only listing with at least one colour option.
+// Catalogue-only listings are display-only product pages, so a positive price is
+// not required for them; a stale active zero-price SKU does not turn a
+// catalogue-only listing back into a sale product when no SKU is purchasable.
+export function productIsPubliclySellable(product, skus = []) {
+  if (!product || product.is_active === false) return false
+  const hasSellableSku = (Array.isArray(skus) ? skus : []).some(sku => {
+    if (!sku || sku.is_active === false) return false
+    const price = Number(sku.price_gbp)
+    return Number.isFinite(price) && price > 0
+  })
+  if (hasSellableSku) return true
+  if (!isFabricCatalogueListing(product)) return false
+  return fabricColourOptions(product).some(option =>
+    Boolean(normalizeColourName(cleanText(option && typeof option === 'object' ? option.value : option))))
+}
+
+// Convenience filter for lists of products with their SKU rows, accepting a
+// Map/Object keyed by product id or a resolver function.
+export function sellablePublicProducts(products = [], skusFor = []) {
+  const list = Array.isArray(products) ? products : []
+  const resolve = typeof skusFor === 'function'
+    ? skusFor
+    : skusFor instanceof Map
+      ? product => skusFor.get(product?.id) || []
+      : product => (skusFor && Object.hasOwn(skusFor, product?.id) ? skusFor[product.id] : []) || []
+  return list.filter(product => productIsPubliclySellable(product, resolve(product)))
+}
+
 // Same-price SKUs come back from the database in physical row order, which for
 // a large colour range can start in the middle. Show the merchant's configured
 // colour order instead, falling back to a natural sort for unlisted colours.
@@ -613,7 +646,14 @@ export function fabricPublishErrors(product, skus = [], types = []) {
   } else if (!canonicalFabricType(storedType, types)) {
     errors.push(`面料品类 Fabric type“${storedType}”无法识别，请选择目录中的标准类型`)
   }
-  const catalogueOnly = isFabricCatalogueListing(product) && !(skus || []).some(sku => sku && sku.is_active !== false)
+  // Match fabricView and the public sellability predicate: a catalogue-only
+  // listing is display-only when no active SKU is priced above zero, so stale
+  // zero-price draft rows do not force the sale-SKU requirements.
+  const catalogueOnly = isFabricCatalogueListing(product) && !(skus || []).some(sku => {
+    if (!sku || sku.is_active === false) return false
+    const price = Number(sku.price_gbp)
+    return Number.isFinite(price) && price > 0
+  })
   if (fabricMomme(product) === null) errors.push('姆米 Weight（例如 19 momme）')
   if (!fabricWidth(product)) errors.push('门幅 Width')
   if (catalogueOnly) {

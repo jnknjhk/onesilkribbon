@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
-import { isAdminEmail, isAdminUser, ADMIN_HEADER } from './auth'
+import { isAdminEmail, isAdminUser, isAdminAccessAllowed, ADMIN_HEADER } from './auth'
 
 // 本站的后台鉴权中间件。
 //
@@ -52,9 +52,17 @@ export async function adminMiddleware(request) {
 
   // 获取当前登录用户（一次网络请求）
   const { data: { user }, error } = await supabase.auth.getUser()
-  const isAuthorized = !error && Boolean(user) && (
-    typeof isAdminUser === 'function' ? isAdminUser(user) : isAdminEmail(user.email)
-  )
+  let isAuthorized = false
+  if (!error && user) {
+    if (typeof isAdminAccessAllowed === 'function') {
+      // 完整的后台授权判断：管理员邮箱 + 已确认邮箱 + 账号绑定了 MFA 时要求 AAL2 会话。
+      isAuthorized = await isAdminAccessAllowed(supabase, user)
+    } else if (typeof isAdminUser === 'function') {
+      isAuthorized = Boolean(isAdminUser(user))
+    } else if (typeof isAdminEmail === 'function') {
+      isAuthorized = Boolean(isAdminEmail(user.email))
+    }
+  }
 
   // 把验过的身份通过请求头传给下游的 route handler，让 verifyAdmin() 不必为同一个请求
   // 再向 Supabase 要一次 getUser()。原来每次后台请求要做两次网络鉴权（这里一次、

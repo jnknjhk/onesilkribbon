@@ -1,20 +1,29 @@
 import { publicOrigin } from '@/lib/public-origin'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
-import { normalizeEmail, verifyUnsubscribeToken } from '@/lib/unsubscribe'
+import { resolveUnsubscribeEmail } from '@/lib/unsubscribe'
+
+function unavailable() {
+  return NextResponse.json({ error: 'Unsubscribe could not be completed. Please try again.' }, {
+    status: 503,
+    headers: { 'Cache-Control': 'no-store' },
+  })
+}
 
 // GET 只把人带到确认页，不直接退订：邮件安全扫描器经常预取链接。
 export async function GET(req) {
   const url = new URL(req.url)
-  const params = new URLSearchParams({
-    email: url.searchParams.get('email') || '',
-    token: url.searchParams.get('token') || '',
-  })
+  const token = url.searchParams.get('token') || ''
+  const email = url.searchParams.get('email') || ''
+  const params = new URLSearchParams()
+  // 新链接通常只有 token；旧链接的 email+HMAC 参数原样保留以兼容旧邮件。
+  if (email) params.set('email', email)
+  if (token) params.set('token', token)
   return NextResponse.redirect(new URL(`/unsubscribe?${params}`, publicOrigin(req)), 302)
 }
 
 // POST 支持两种调用：
-//   · 确认页表单（email + token）
+//   · 确认页表单（隐藏 token；旧链接额外带 email）
 //   · RFC 8058 一键退订（List-Unsubscribe-Post），参数在查询串里
 export async function POST(req) {
   const url = new URL(req.url)
@@ -39,7 +48,6 @@ export async function POST(req) {
     // 否则是 RFC 8058 一键退订：参数在查询串里，body 只有 List-Unsubscribe=One-Click。
   }
 
-  const normalized = normalizeEmail(email)
   // 只有确认页表单才跳回页面；一键退订必须回 2xx，邮箱服务商不会跟随 3xx。
   const wantsHtml = fromConfirmForm
   const finish = ok => {
@@ -50,7 +58,14 @@ export async function POST(req) {
     })
   }
 
-  if (!normalized || !verifyUnsubscribeToken(normalized, token)) return finish(false)
+  if (!token) return finish(false)
+  let normalized = ''
+  try {
+    normalized = await resolveUnsubscribeEmail(token, email)
+  } catch {
+    return unavailable()
+  }
+  if (!normalized) return finish(false)
 
   try {
     // 即使邮箱从未订阅过也要落一条退订记录：营销邮件可能发给只下过单、
@@ -71,9 +86,6 @@ export async function POST(req) {
     if (legacyError) console.error('Unsubscribe legacy cleanup failed')
     return finish(true)
   } catch {
-    return NextResponse.json({ error: 'Unsubscribe could not be completed. Please try again.' }, {
-      status: 503,
-      headers: { 'Cache-Control': 'no-store' },
-    })
+    return unavailable()
   }
 }

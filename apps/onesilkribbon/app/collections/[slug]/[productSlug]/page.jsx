@@ -7,7 +7,7 @@ import { permanentRedirect, notFound } from 'next/navigation'
 import ProductClient, { FabricProductClient } from './ProductClient'
 import { findRenamedProduct } from '@osr/core/lib/product-redirects'
 import { safeProductHtml } from '@/lib/product-content'
-import { FABRIC_COLLECTION, fabricView, initialFabricSku, orderFabricSkus } from '@/lib/fabric'
+import { FABRIC_COLLECTION, fabricView, initialFabricSku, orderFabricSkus, sellablePublicProducts } from '@/lib/fabric'
 import { selectInitialSku, validSkus, productGroupSchema, variantImage, variantUrl } from '@/lib/product-variants'
 import { displayImageUrl } from '@/lib/display-image'
 import { FINE_SILK_COLLECTION, FINE_SILK_SOURCE_SLUG, readFineSilkFamily, fineSilkLegacyTarget, fineSilkColourChoices } from '@/lib/fine-silk-ribbons'
@@ -16,6 +16,7 @@ import { handFrayedColourNote } from '@/lib/hand-frayed-colour-notes'
 import { WOOD_SPOOL_SPLIT, productRedirectPath, splitLegacyTarget } from '@/lib/product-splits'
 import { readWoodSpoolFamily, woodSpoolSizeChoices } from '@/lib/wooden-spools'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
+import { requestCspNonce } from '@/lib/csp-nonce'
 import { COLLECTION_META } from '@/lib/collections'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { buildMetaDescription, fabricProductMetaDescription } from '@/lib/seo-meta'
@@ -76,17 +77,55 @@ const getProductSkus = cache(async (product) => {
   return product.collection === FABRIC_COLLECTION ? orderFabricSkus(product, skus) : skus
 })
 
+async function readRelatedSkuRows(productIds) {
+  const byProduct = new Map()
+  const batchSize = 200
+  const pageSize = 500
+  for (let start = 0; start < productIds.length; start += batchSize) {
+    const batch = productIds.slice(start, start + batchSize)
+    let cursor
+    for (;;) {
+      let query = supabaseServer
+        .from('product_skus')
+        .select('id, product_id, price_gbp, is_active')
+        .in('product_id', batch).eq('is_active', true)
+        .order('id').limit(pageSize)
+      if (cursor) query = query.gt('id', cursor)
+      const { data, error } = await query
+      if (error) throw error
+      const rows = data || []
+      for (const sku of rows) {
+        if (!sku?.product_id) continue
+        if (!byProduct.has(sku.product_id)) byProduct.set(sku.product_id, [])
+        byProduct.get(sku.product_id).push(sku)
+      }
+      if (rows.length < pageSize) break
+      cursor = rows.at(-1).id
+    }
+  }
+  return byProduct
+}
+
 const getRelatedProductCards = unstable_cache(async (collection, productId) => {
-  const { data, error } = await supabaseServer
-    .from('products')
-    .select('id, name, slug, images, collection')
-    .eq('collection', collection)
-    .eq('is_active', true)
-    .neq('id', productId)
-    .order('sort_order', { ascending: true, nullsFirst: false })
-    .limit(4)
-  if (error) throw error
-  return (data || []).map(storefrontProduct)
+  const rows = []
+  const pageSize = 500
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabaseServer
+      .from('products')
+      .select('id, name, slug, images, collection, specifications, attribute_config')
+      .eq('collection', collection)
+      .eq('is_active', true)
+      .neq('id', productId)
+      .order('sort_order', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(offset, offset + pageSize - 1)
+    if (error) throw error
+    rows.push(...(data || []))
+    if ((data || []).length < pageSize) break
+  }
+  const skusByProduct = await readRelatedSkuRows(rows.map(product => product.id).filter(Boolean))
+  return sellablePublicProducts(rows, skusByProduct).slice(0, 4).map(storefrontProduct)
 }, ['product-detail-related-cards'], productCacheOptions)
 
 const getRelatedProductPrices = unstable_cache(async (productIds) => {
@@ -310,6 +349,73 @@ export default async function ProductPage({ params, searchParams }) {
     { title: product.name, path: productUrl },
   ], SITE_ORIGIN)
 
+  // Resolve every client-facing image through the server manifest once and keep
+  // a mapped -> original lookup so the client can link to the full-resolution
+  // file without bundling the manifest. Raw product/sku objects are untouched
+  // for JSON-LD above.
+  const originalImages = {}
+  const mapDisplayImage = source => {
+    if (typeof source !== 'string' || !source) return source
+    const mapped = displayImageUrl(source)
+    if (typeof mapped === 'string' && mapped && mapped !== source && !Object.hasOwn(originalImages, mapped)) {
+      originalImages[mapped] = source
+    }
+    return mapped
+  }
+  const mapImageList = images => Array.isArray(images) ? images.map(image => mapDisplayImage(image)) : images
+  const mapMediaOption = option => {
+    if (!option || typeof option !== 'object' || typeof option.image !== 'string' || !option.image) return option
+    return { ...option, image: mapDisplayImage(option.image) }
+  }
+  const mapAttributeConfig = config => Array.isArray(config)
+    ? config.map(attribute => Array.isArray(attribute?.options)
+      ? { ...attribute, options: attribute.options.map(mapMediaOption) }
+      : attribute)
+    : config
+  const mapProductMedia = item => {
+    if (!item || typeof item !== 'object') return item
+    return {
+      ...item,
+      ...(Array.isArray(item.images) ? { images: mapImageList(item.images) } : {}),
+      ...(Array.isArray(item.attribute_config) ? { attribute_config: mapAttributeConfig(item.attribute_config) } : {}),
+    }
+  }
+  const mapChoiceMedia = choice => {
+    if (!choice || typeof choice !== 'object') return choice
+    return {
+      ...choice,
+      ...(Object.hasOwn(choice, 'image') ? { image: mapDisplayImage(choice.image) } : {}),
+      ...(Object.hasOwn(choice, 'images') ? { images: mapImageList(choice.images) } : {}),
+    }
+  }
+  const mapFabricProductMedia = item => {
+    const mapped = mapProductMedia(item)
+    if (!mapped?.fabric || typeof mapped.fabric !== 'object') return mapped
+    const fabric = mapped.fabric
+    return {
+      ...mapped,
+      fabric: {
+        ...fabric,
+        image: mapDisplayImage(fabric.image),
+        images: mapImageList(fabric.images),
+        colours: Array.isArray(fabric.colours)
+          ? fabric.colours.map(colour => colour && typeof colour === 'object'
+            ? { ...colour, image: mapDisplayImage(colour.image) }
+            : colour)
+          : fabric.colours,
+      },
+    }
+  }
+
+  const clientProduct = mapProductMedia(product)
+  const clientSkus = Array.isArray(orderedSkus) ? orderedSkus.map(mapProductMedia) : orderedSkus
+  const clientInitialSku = initialSku ? mapProductMedia(initialSku) : initialSku
+  const clientRelated = Array.isArray(related) ? related.map(mapProductMedia) : related
+  const clientColours = Array.isArray(colours) ? colours.map(mapChoiceMedia) : colours
+  const clientSpoolSizes = Array.isArray(spoolSizes) ? spoolSizes.map(mapChoiceMedia) : spoolSizes
+  const clientFabricProduct = fabricProduct ? mapFabricProductMedia(fabricProduct) : null
+
+  const nonce = await requestCspNonce()
   return (
     <>
       {!catalogueOnly && (
@@ -327,7 +433,7 @@ export default async function ProductPage({ params, searchParams }) {
       )}
       {product && (
         <script
-          type="application/ld+json"
+          type="application/ld+json" nonce={nonce}
           dangerouslySetInnerHTML={{ __html: safeJsonLd([
             ...(!catalogueOnly && schemaSkus.length ? [productGroupSchema(product, schemaSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup, displayImageUrl)] : []),
             { '@context': 'https://schema.org', ...breadcrumb },
@@ -337,15 +443,16 @@ export default async function ProductPage({ params, searchParams }) {
       {fabricProduct ? (
         <FabricProductClient
           key={`${product.id}:${initialSku?.id || ''}`}
-          product={{ ...fabricProduct, descriptionHtml: safeProductHtml(product.description) }}
+          product={{ ...clientFabricProduct, descriptionHtml: safeProductHtml(product.description) }}
           typePage={typePage ? { title: typePage.title, path: typePage.path } : undefined}
           initialSkuId={initialSku?.id || ''}
           initialShippingSettings={settings}
-          related={related}
-          skus={orderedSkus}
+          related={clientRelated}
+          skus={clientSkus}
+          originalImages={originalImages}
         />
       ) : (
-        <ProductClient key={`${product.id}:${initialSku?.id || ''}`} initialProduct={{ ...product, descriptionHtml: safeProductHtml(product.description), careInstructionsHtml: safeProductHtml(product.care_instructions) }} initialSkus={orderedSkus} initialSku={initialSku} initialShippingSettings={settings} slug={productSlug} related={related} colours={colours} colourNote={colourNote} spoolSizes={spoolSizes} />
+        <ProductClient key={`${product.id}:${initialSku?.id || ''}`} initialProduct={{ ...clientProduct, descriptionHtml: safeProductHtml(product.description), careInstructionsHtml: safeProductHtml(product.care_instructions) }} initialSkus={clientSkus} initialSku={clientInitialSku} initialShippingSettings={settings} slug={productSlug} related={clientRelated} colours={clientColours} colourNote={colourNote} spoolSizes={clientSpoolSizes} originalImages={originalImages} />
       )}
     </>
   )

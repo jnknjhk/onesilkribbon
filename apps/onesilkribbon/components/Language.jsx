@@ -15,12 +15,13 @@ export function StoreDocument({ children, className }) {
 
 export function LocalizedContent({ children, lang, words }) {
   const state = useContext(Context)
-  return <Context.Provider value={{ ...state, lang, entries:words }}>
+  const entries = words && Object.keys(words).length ? words : state.lang === lang ? state.entries : {}
+  return <Context.Provider value={{ ...state, lang, entries }}>
     <div lang={languageTag(lang)}>{children}</div>
   </Context.Provider>
 }
 
-export function LanguageProvider({ children }) {
+export function LanguageProvider({ children, initialLang = '', initialEntries = null }) {
   const pathname = usePathname()
   const router = useRouter()
   const admin = pathname.startsWith('/admin')
@@ -40,7 +41,9 @@ export function LanguageProvider({ children }) {
     /^\/collections\/[^/]+$/.test(contentPath) ||
     /^\/collections\/[^/]+\/[^/]+$/.test(contentPath)
   const [choice, setChoice] = useState(null)
-  const [loaded, setLoaded] = useState(null)
+  const hasServerEntries = targets.includes(initialLang) && Boolean(initialEntries) &&
+    typeof initialEntries === 'object' && Object.keys(initialEntries).length > 0
+  const [loaded, setLoaded] = useState(hasServerEntries ? { lang: initialLang, entries: initialEntries } : null)
   useEffect(() => {
     if (route) {
       try { localStorage.setItem(key,route) } catch {}
@@ -66,14 +69,26 @@ export function LanguageProvider({ children }) {
           if (!response.ok) throw new Error()
           entries = await response.json()
         }
-        if (active) setLoaded({ lang:code, entries })
+        if (active) setLoaded({
+          lang: code,
+          entries: hasServerEntries && code === initialLang
+            ? { ...initialEntries, ...(entries && typeof entries === 'object' ? entries : {}) }
+            : entries,
+        })
       } catch {
-        if (active) setLoaded({ lang:'en', entries:{}, failed:true })
+        if (active) {
+          setLoaded(previous => {
+            if (previous && previous.lang === code && previous.entries &&
+              Object.keys(previous.entries).length) return previous
+            if (hasServerEntries && code === initialLang) return { lang: code, entries: initialEntries }
+            return { lang:'en', entries:{}, failed:true }
+          })
+        }
       }
     }
     load().finally(() => clearTimeout(timeout))
     return () => { active = false; clearTimeout(timeout); controller.abort() }
-  }, [admin, choice, route, translatesContent])
+  }, [admin, choice, route, translatesContent, hasServerEntries, initialLang, initialEntries])
   const lang = admin ? 'zh' : !translatesContent ? 'en' : route || loaded?.lang || 'en'
   useEffect(() => {
     if (admin) {

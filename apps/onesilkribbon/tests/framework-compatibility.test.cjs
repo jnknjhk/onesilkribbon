@@ -210,7 +210,6 @@ test('server-only Supabase module is separated from the browser client', () => {
   for (const file of [
     'admin/shell/AdminShell.jsx',
     'app/login/page.jsx',
-    'app/admin-login/page.jsx',
     'app/account/reset-password/page.jsx',
   ]) {
     assert.match(read(file), /@osr\/core\/lib\/supabase-browser/)

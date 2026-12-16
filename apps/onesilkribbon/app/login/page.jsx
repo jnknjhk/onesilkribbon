@@ -10,6 +10,10 @@ import { createSupabaseBrowserClient } from '@osr/core/lib/supabase-browser'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
 import { loopTabFocus } from '@/lib/loop-tab-focus'
 
+// Server-resolved display-webp-v1 base for /images/logo.png so the custom image
+// loader can serve width variants without bundling the image manifest.
+const LOGO_IMAGE = '/display-webp-v1/c3f4077ffa0cfc7d09cd4936f579e170'
+
 function LoginContent() {
   const { user, loading, signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth()
   const router = useRouter()
@@ -101,7 +105,7 @@ function LoginContent() {
       <div style={{ width: '100%', maxWidth: 400 }}>
 
         <div style={{ textAlign: 'center', marginBottom: 40 }}>
-          <Link href="/"><Image src="/images/logo.png" alt="One Silk Ribbon" width={52} height={52} style={{ borderRadius: '50%', objectFit: 'cover', margin: '0 auto 16px', display: 'block' }} /></Link>
+          <Link href="/"><Image src={LOGO_IMAGE} alt="One Silk Ribbon" width={52} height={52} style={{ borderRadius: '50%', objectFit: 'cover', margin: '0 auto 16px', display: 'block' }} /></Link>
           <p style={{ fontSize: 9, letterSpacing: '.42em', textTransform: 'uppercase', color: C.gold, marginBottom: 8 }}>One Silk Ribbon</p>
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 300, color: C.ink }}>
             <T>{mode === 'login' ? 'Sign in to your account' : 'Create an account'}</T>

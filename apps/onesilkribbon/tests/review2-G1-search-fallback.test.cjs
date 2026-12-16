@@ -10,7 +10,7 @@ const strip = source => source.replace(/^import .*$/gm, '').replace(/^export /gm
 const clientIp = new Function(strip(read('lib/client-ip.js')) +
   ';return { trustedClientIp, clientIpKey }')()
 const fabric = new Function('storefrontCopy', `${strip(read('lib/fabric.js'))};return {
-  fabricColourSearchTerms,
+  fabricColourSearchTerms, productIsPubliclySellable,
 }`)(storefrontCopy)
 
 function ilike(pattern) {
@@ -45,11 +45,11 @@ const SKUS = [
   {
     id: 's-legacy', product_id: 'p-legacy', is_active: true, colour: '孔雀蓝',
     colour_search: '孔雀蓝 peacock blue', search_text: '孔雀蓝 peacock blue 6mm 2m',
-    width_mm: null, length_m: null,
+    width_mm: null, length_m: null, price_gbp: 12,
   },
   {
     id: 's-plain', product_id: 'p-spec', is_active: true, colour: 'Ivory',
-    colour_search: 'ivory', search_text: 'ivory plain', width_mm: null, length_m: null,
+    colour_search: 'ivory', search_text: 'ivory plain', width_mm: null, length_m: null, price_gbp: 12,
   },
 ]
 
@@ -92,6 +92,8 @@ function loadSearchRoute({
         eq(key, value) { call.eqs[key] = value; return query },
         in(key, ids) { call.inIds = ids; return query },
         ilike(column, pattern) { call.column = column; call.pattern = pattern; return query },
+        order() { return query },
+        gt(key, value) { call.gt = value; return query },
         limit(n) {
           call.limit = n
           calls.push(call)
@@ -103,13 +105,14 @@ function loadSearchRoute({
           const source = (table === 'products' ? PRODUCTS : SKUS).filter(row =>
             Object.entries(call.eqs).every(([key, value]) => row[key] === value))
           let rows = source
-          if (call.inIds) rows = rows.filter(row => call.inIds.includes(row.id || row.product_id))
+          if (call.inIds) {
+            rows = rows.filter(row =>
+              table === 'product_skus' ? call.inIds.includes(row.product_id) : call.inIds.includes(row.id))
+          }
           if (call.column && call.pattern) {
             rows = rows.filter(row => ilike(call.pattern).test(String(row[call.column] ?? '')))
           }
-          if (table === 'product_skus') {
-            return Promise.resolve({ data: rows.slice(0, n).map(row => ({ product_id: row.product_id })), error: null })
-          }
+          if (call.gt != null) rows = rows.filter(row => row.id > call.gt)
           return Promise.resolve({ data: rows.slice(0, n), error: null })
         },
       }
@@ -119,11 +122,11 @@ function loadSearchRoute({
   const source = strip(read('app/api/search/route.js'))
   const { GET } = new Function(
     'storefrontCopy', 'sharedSearchTerms', 'fabricColourSearchTerms', 'supabase', 'NextResponse',
-    'sharedClientIpKey', 'sharedTrustedClientIp',
+    'sharedClientIpKey', 'sharedTrustedClientIp', 'productIsPubliclySellable', 'displayImageUrl',
     `${source};return { GET }`
   )(
     storefrontCopy, searchTerms, fabric.fabricColourSearchTerms, supabase, Response,
-    clientIp.clientIpKey, clientIp.trustedClientIp
+    clientIp.clientIpKey, clientIp.trustedClientIp, fabric.productIsPubliclySellable, src => src
   )
   const request = async query => {
     const response = await GET(new Request('https://example.test/api/search?q=' + encodeURIComponent(query)))

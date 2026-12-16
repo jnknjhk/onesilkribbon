@@ -39,6 +39,7 @@ export async function POST(req) {
   try {
     const { items, form: rawForm, coupon, totals: reviewedTotals, requestKey } = (await req.json()) || {}
     const form = checkoutForm(rawForm)
+    const adminArea1 = typeof form?.adminArea1 === 'string' ? form.adminArea1.trim() : ''
     // userId 绝不信任客户端传的值，从 token/cookie 里解析出真正登录的用户
     const authUser = await getAuthUser(req)
     const budgetResponse = await consumeCheckoutBudget({ req, form, user: authUser })
@@ -127,6 +128,7 @@ export async function POST(req) {
               address_line_1: form.line1,
               address_line_2: form.line2 || '',
               admin_area_2:   form.city,
+              ...(adminArea1 ? { admin_area_1: adminArea1 } : {}),
               postal_code:    form.postcode || '',
               country_code:   form.country,
             },

@@ -67,6 +67,11 @@
 | 58 | `2026-12-17-product-save-idempotency.sql` | 商品保存幂等请求表与扩展 RPC，重试不会重复插入 SKU |
 | 59 | `2026-12-17-admin-media-atomic-delete.sql` | 媒体删除事务函数：锁引用路径并在同一事务内复查用途后删除记录 |
 | 60 | `2026-12-17-coupon-code-search.sql` | 优惠码去连字符搜索列与同步触发器，支持后台无连字符搜索并保持一致 |
+| 61 | `2026-12-18-admin-login-guard.sql` | 后台登录失败锁定表与原子计数/清除函数，仅保存加盐哈希键并按账号+IP 去重告警 |
+| 62 | `2026-12-18-coupon-admin-page.sql` | 后台优惠码列表筛选分页、汇总与详情订单统计下推到 PostgreSQL 函数 |
+| 63 | `2026-12-18-retention-cleanup.sql` | 运营日志保留期清理函数：订阅限流/验证请求过期删除，邮件日志主题与收件人按 12/24 个月清理脱敏 |
+| 64 | `2026-12-18-unsubscribe-tokens.sql` | 不透明随机退订 token 表（仅 service_role），并扩展客户数据擦除清理该表邮件映射 |
+| 65 | `2026-12-18-orders-shipping-state.sql` | 订单新增 shipping_state 列，保留美国/加拿大/澳大利亚州省；结账写入函数、客户擦除与脱敏同步覆盖 |
 
 ## 安全说明
 

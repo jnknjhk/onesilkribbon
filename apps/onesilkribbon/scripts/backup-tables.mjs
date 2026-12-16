@@ -4,17 +4,20 @@
 // 保存幂等缓存，不属于业务数据，故意不入备份。
 // admin_fabric_* 三张表已由 2026-12-15-admin-fabric-types.sql 删除；旧迁移文件里仍有
 // create table 语句，保留在例外清单中，避免旧备份的恢复校验把它们误认为当前表。
+// admin_login_failures 只是短期的后台登录失败限流状态（2 天后自动清理，键为加盐哈希），
+// 不属于业务数据，故意不入备份。
 export const NOT_BACKED_UP = new Set([
   'checkout_rate_limits',
   'product_save_requests',
+  'admin_login_failures',
   'admin_fabric_categories',
   'admin_fabric_category_types',
   'admin_fabric_category_overrides',
 ])
 // 后加入的表：较早的 formatVersion 2 备份里没有它们时仍可校验通过；
 // 新备份仍会完整导出/恢复这些表。fabric_types 由迁移 44 加入，
-// email_suppressions 由迁移 56 加入。
-export const OPTIONAL_BACKUP_TABLES = new Set(['fabric_types', 'email_suppressions'])
+// email_suppressions 由迁移 56 加入，unsubscribe_tokens 由迁移 64 加入。
+export const OPTIONAL_BACKUP_TABLES = new Set(['fabric_types', 'email_suppressions', 'unsubscribe_tokens'])
 export const TABLES = [
   { name: 'products', order: ['id'] },
   { name: 'product_skus', order: ['id'] },
@@ -29,6 +32,7 @@ export const TABLES = [
   { name: 'user_addresses', order: ['id'] },
   { name: 'subscribers', order: ['id'] },
   { name: 'newsletter_subscribers', order: ['id'] },
+  { name: 'unsubscribe_tokens', order: ['token'] },
   { name: 'coupons', order: ['id'] },
   { name: 'welcome_coupon_claims', order: ['token'] },
   { name: 'journal_posts', order: ['id'] },

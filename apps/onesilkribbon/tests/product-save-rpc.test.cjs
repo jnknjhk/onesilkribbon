@@ -50,6 +50,7 @@ function compile({ rpc, from }) {
     'cleanSearch', 'pageRange', 'readSettings', 'revalidateCatalog',
     'isMissingRpc', 'recordAdminAction',
     'FABRIC_COLLECTION', 'fabricPublishErrors', 'normalizeFabricDraftSkus', 'normalizeFabricSpecifications',
+    'productIsPubliclySellable',
     source + ';return { POST }'
   )(
     { rpc, from },
@@ -65,7 +66,8 @@ function compile({ rpc, from }) {
     fabric.FABRIC_COLLECTION,
     fabric.fabricPublishErrors,
     fabric.normalizeFabricDraftSkus,
-    fabric.normalizeFabricSpecifications
+    fabric.normalizeFabricSpecifications,
+    fabric.productIsPubliclySellable
   )
 }
 

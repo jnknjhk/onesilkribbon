@@ -14,6 +14,7 @@ export function orderRecord({ orderNumber, form, totals, userId, provider }) {
     shipping_name: `${form.firstName} ${form.lastName}`, shipping_line1: form.line1,
     shipping_line2: form.line2 || null, shipping_city: form.city,
     shipping_postcode: form.postcode || '', shipping_country: form.country,
+    shipping_state: form.adminArea1 || null,
     phone: formatCheckoutPhone(form),
     payment_method: provider, couponCode: totals.couponCode || '', managedCapture: true,
   }

@@ -33,6 +33,14 @@ function safeTrackingUrl(value) {
   }
 }
 
+// Order emails receive either the checkout form (adminArea1) or an order built
+// by orderMailDetails (shipping_state). Prefer the form when it has a value.
+function deliveryAdminArea(form, order) {
+  const fromForm = typeof form?.adminArea1 === 'string' ? form.adminArea1.trim() : ''
+  const fromOrder = typeof order?.shipping_state === 'string' ? order.shipping_state.trim() : ''
+  return fromForm || fromOrder
+}
+
 const RESEND_API = 'https://api.resend.com/emails'
 const FROM       = `One Silk Ribbon <${process.env.EMAIL_FROM || 'song@onesilkribbon.com'}>`
 export const OWNER_EMAIL = 'song@onesilkribbon.com'
@@ -150,6 +158,7 @@ const layout = (content) => {
 
 // ─── 1. Order Confirmation ────────────────────────────────────────────────────
 export async function sendOrderConfirmation({ order, items, form, totals, deliveryKey }) {
+  const state = deliveryAdminArea(form, order)
   const itemsHtml = items.map(i => `
     <div class="item-row">
       <span class="item-name">${escapeHtml(storefrontCopy(i.name))} <span style="color:#9A8878;font-size:12px;">× ${escapeHtml(i.qty)}</span><br>
@@ -186,7 +195,7 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
       <p>
         ${escapeHtml(form.firstName)} ${escapeHtml(form.lastName)}<br>
         ${escapeHtml(form.line1)}${form.line2 ? '<br>' + escapeHtml(form.line2) : ''}<br>
-        ${escapeHtml(form.city)}${form.postcode ? ', ' + escapeHtml(form.postcode) : ''}<br>
+        ${escapeHtml(form.city)}${state ? ', ' + escapeHtml(state) : ''}${form.postcode ? ', ' + escapeHtml(form.postcode) : ''}<br>
         ${escapeHtml(form.country)}
       </p>
     </div>
@@ -214,6 +223,7 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
 export async function sendOwnerNotification({ order, items, form, totals, deliveryKey }) {
   const itemsText = items.map(i => `${escapeHtml(storefrontCopy(i.name))}${i.skuDesc ? ' · ' + escapeHtml(i.skuDesc) : ''} × ${escapeHtml(i.qty)} · £${escapeHtml(Number(i.price).toFixed(2))} — ${escapeHtml(orderLineAmount(i))}`).join('<br>')
   const discount = discountAmount(totals.discount)
+  const state = deliveryAdminArea(form, order)
 
   const html = layout(`
     <p class="greeting">New Order Received 🎉</p>
@@ -232,7 +242,7 @@ export async function sendOwnerNotification({ order, items, form, totals, delive
         ${escapeHtml(form.firstName)} ${escapeHtml(form.lastName)}<br>
         <a href="mailto:${escapeHtml(form.email)}">${escapeHtml(form.email)}</a><br>
         ${escapeHtml(form.dialCode || '')} ${escapeHtml(form.phone || '')}<br><br>
-        ${escapeHtml(form.line1)}${form.line2 ? ', ' + escapeHtml(form.line2) : ''}, ${escapeHtml(form.city)}${form.postcode ? ', ' + escapeHtml(form.postcode) : ''}, ${escapeHtml(form.country)}
+        ${escapeHtml(form.line1)}${form.line2 ? ', ' + escapeHtml(form.line2) : ''}, ${escapeHtml(form.city)}${state ? ', ' + escapeHtml(state) : ''}${form.postcode ? ', ' + escapeHtml(form.postcode) : ''}, ${escapeHtml(form.country)}
       </p>
     </div>
     <a href="${escapeHtml(siteBase())}/admin/orders/${escapeHtml(encodeURIComponent(order.order_number))}" class="btn">View in Admin</a>

@@ -34,8 +34,9 @@ test('only paid, shipped and delivered orders contribute to totals', () => {
 test('email carries code as a fragment and keeps the delivery key', async () => {
   let email
   const send = loadPaymentModule('app/api/verify-email/route.js', {
-    sendEmail: async msg => { email = msg }, unsubscribeFooter:()=>'', unsubscribePageUrl:()=>'', unsubscribeHeaders:()=>({}),
-  },'sendCouponEmail')
+    sendEmail: async msg => { email = msg }, unsubscribeFooter: () => '',
+    prepareUnsubscribeLinks: async () => ({ token: 't'.repeat(64), pageUrl: '', apiUrl: '', headers: {} }),
+  }, 'sendCouponEmail')
   await send('example@example.com','OSR-K8XM7PR4')
   assert.match(email.html,/collections#osr-promo=OSR-K8XM7PR4/)
   assert.match(email.html,/translate="no"[^>]*>OSR-K8XM7PR4/)

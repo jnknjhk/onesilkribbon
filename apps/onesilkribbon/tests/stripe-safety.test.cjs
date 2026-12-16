@@ -8,7 +8,7 @@ function load(file, bindings, symbol) {
   return new Function(...Object.keys(bindings),source+`;return ${symbol}`)(...Object.values(bindings))
 }
 const form = { email:'buyer@example.org',firstName:'Test',lastName:'Buyer',line1:'1 Street',city:'London',postcode:'SW1A 2AA',country:'GB' }
-const countries = load('lib/checkout-countries.js', {}, '{checkoutCountry,isCheckoutCountry,checkoutPostcodeError,CHECKOUT_DIAL_CODES,CHECKOUT_COUNTRIES}')
+const countries = load('lib/checkout-countries.js', {}, '{checkoutCountry,isCheckoutCountry,checkoutPostcodeError,checkoutAdminAreaError,CHECKOUT_DIAL_CODES,CHECKOUT_COUNTRIES}')
 const phone = load('lib/checkout-phone.js', {}, '{splitCheckoutPhone,hasCheckoutTrunkZero}')
 const checkoutForm = load('lib/checkout-form.js', { ...countries, ...phone }, 'checkoutForm')
 process.env.STRIPE_SECRET_KEY = 'sk_test_unit_tests_only'

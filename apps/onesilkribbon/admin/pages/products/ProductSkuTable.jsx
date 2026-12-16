@@ -1,6 +1,6 @@
 'use client'
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { displayImageUrl } from '@/lib/display-image'
+import { displayImageUrl } from '@/lib/display-image-admin'
 import { fabricColourDisplayName, fabricSkuColour, normalizeColourName } from '@/lib/fabric'
 import { variantImage, skuAttributes } from '@/lib/product-variants'
 import MediaPicker from '../../MediaPicker'

@@ -15,6 +15,7 @@ import AuditLog from './AuditLog'
 
 // 没设置过时前台用的默认值（和旧版后台一致）
 const SHIPPING_DEFAULTS = { shipping_rate: SHIPPING_RATE.toFixed(2), free_shipping_threshold: FREE_SHIPPING_THRESHOLD.toFixed(2), free_shipping_enabled: 'true' }
+const RETENTION_DEFAULTS = { attemptsHours: 48, requestsDays: 30, emailSubjectMonths: 12, emailRecipientMonths: 24 }
 const TABS = [
   { key: 'store', label: '店铺设置' },
   { key: 'maintenance', label: '数据维护' },
@@ -149,8 +150,14 @@ export function Maintenance({ review = false }) {
   async function run() {
     setBusy(true)
     try {
-      const r = await api('/api/admin/maintenance', { method: 'POST', body: { action: confirm.action, ids: confirm.ids } })
-      if (confirm.action === 'closeOrders') {
+      const body = confirm.action === 'pruneOperationalData'
+        ? { action: 'pruneOperationalData' }
+        : { action: confirm.action, ids: confirm.ids }
+      const r = await api('/api/admin/maintenance', { method: 'POST', body })
+      if (confirm.action === 'pruneOperationalData') {
+        const c = r.counts || {}
+        toast.success(`已清理 ${c.attemptsDeleted ?? 0} 条订阅限流记录、${c.requestsDeleted ?? 0} 条订阅验证请求；清空 ${c.emailSubjectsCleared ?? 0} 条邮件主题/错误，脱敏 ${c.emailRecipientsRedacted ?? 0} 条收件地址`)
+      } else if (confirm.action === 'closeOrders') {
         toast.success(`已关闭 ${r.closed} 笔未付款订单`)
         if (r.blocked?.length) toast.error(`${r.blocked.length} 笔无法关闭，请先核对支付状态`)
       } else {
@@ -166,11 +173,12 @@ export function Maintenance({ review = false }) {
   const missing = data.missingItems || []
   const stale = data.stalePending || []
   const sessions = data.expiredSessions || []
+  const retention = data.retentionPolicy || RETENTION_DEFAULTS
   const toggle = (setList, id) => v => setList(l => (v ? [...l, id] : l.filter(x => x !== id)))
 
   return (
     <div className={s.stack}>
-      <Notice tone="info">这里列出需要你判断的数据。系统不会自动删除任何东西，所有操作都要你手动确认；关闭订单不会删除历史记录，删除过期临时数据后无法恢复。</Notice>
+      <Notice tone="info">这里列出需要你判断的数据。除每天一次的隐私保留期日志清理（只清理过期邮件日志和订阅验证/限流临时数据）外，系统不会自动删除任何东西，所有操作都要你手动确认；关闭订单不会删除历史记录，删除后无法恢复。</Notice>
 
       {!review && <Link href="/admin/orders/review">核对缺明细、长期未付款和异常付款订单</Link>}
       {review && <>
@@ -219,8 +227,26 @@ export function Maintenance({ review = false }) {
         </Card>
       )}
 
+      {!review && (
+        <Card title="过期邮件与订阅日志清理" subtitle="每天 UTC 03:30 自动执行一次；只清理超过保留期的运营日志，不会动订单、支付证据、客户记录或操作记录。"
+          actions={<Button size="sm" variant="danger" icon="trash" onClick={() => setConfirm({
+            action: 'pruneOperationalData',
+            title: '清理过期邮件与订阅日志',
+            message: `将立即执行一次隐私保留期清理：删除超过 ${retention.attemptsHours} 小时的订阅限流记录、删除超过 ${retention.requestsDays} 天且已发送或已过期的订阅验证请求、清空 ${retention.emailSubjectMonths} 个月前的邮件主题和错误详情、脱敏 ${retention.emailRecipientMonths} 个月前的收件地址。此操作无法恢复，但不会删除订单、支付证据或操作记录。`,
+          })}>立即清理</Button>}>
+          <div className={s.stack}>
+            <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8 }}>
+              <li>订阅限流记录（邮箱与时间）：超过 {retention.attemptsHours} 小时删除。</li>
+              <li>订阅验证请求（邮箱与验证令牌）：超过 {retention.requestsDays} 天，且已发送或令牌已过期后删除。</li>
+              <li>邮件发送记录：超过 {retention.emailSubjectMonths} 个月清空主题和错误详情；超过 {retention.emailRecipientMonths} 个月把收件地址替换为 deleted-customer@invalid（邮件类型、状态、关联订单号和时间保留用于统计）。</li>
+            </ul>
+            <div className={s.muted}>每天自动运行一次；订单、支付证据、客户记录和操作记录不会被自动删除。</div>
+          </div>
+        </Card>
+      )}
+
       <ConfirmDialog open={!!confirm} title={confirm?.title} message={confirm?.message} danger
-        confirmLabel={confirm?.action === 'closeOrders' ? '关闭' : '删除'} loading={busy}
+        confirmLabel={confirm?.action === 'closeOrders' ? '关闭' : confirm?.action === 'pruneOperationalData' ? '立即清理' : '删除'} loading={busy}
         onCancel={() => setConfirm(null)} onConfirm={run} />
     </div>
   )

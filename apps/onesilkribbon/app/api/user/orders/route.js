@@ -5,7 +5,7 @@ import { claimGuestOrders } from '@/lib/user-records'
 import { currentShipment } from '@/lib/tracking-parcels'
 
 // Customer responses must never include internal notes or payment provider IDs.
-const ORDER_FIELDS = 'id,order_number,status,subtotal_gbp,vat_amount_gbp,shipping_gbp,discount_gbp,total_gbp,created_at,shipping_name,shipping_line1,shipping_line2,shipping_city,shipping_postcode,shipping_country,payment_method,tracking_number,tracking_carrier,tracking_url,shipped_at,delivered_at'
+const ORDER_FIELDS = 'id,order_number,status,subtotal_gbp,vat_amount_gbp,shipping_gbp,discount_gbp,total_gbp,created_at,shipping_name,shipping_line1,shipping_line2,shipping_city,shipping_state,shipping_postcode,shipping_country,payment_method,tracking_number,tracking_carrier,tracking_url,shipped_at,delivered_at'
 const reply = (data, options = {}) => Response.json(data, {
   ...options,
   headers: {

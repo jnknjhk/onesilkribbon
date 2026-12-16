@@ -206,7 +206,8 @@ test('checkout validates every field and focuses the first error on a long mobil
   const section = read('app/checkout/page.jsx').split('  const validate = () => {')[1].split('\n  const applyCoupon')[0]
   const checked = [], focused = [], scrolled = []
   const validate = compile(`const validate = () => {${section}`, {
-    form: {}, setTouched() {}, validateField: field => { checked.push(field); return field !== 'firstName' && field !== 'phone' },
+    form: {}, setTouched() {}, getCountry: () => ({ adminAreaRequired: false }),
+    validateField: field => { checked.push(field); return field !== 'firstName' && field !== 'phone' },
     document: { getElementById: id => ({ focus: () => focused.push(id), scrollIntoView: () => scrolled.push(id) }) },
   }, 'validate')
   assert.equal(validate(), false)

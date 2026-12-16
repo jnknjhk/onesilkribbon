@@ -112,7 +112,10 @@ test('#88/#89 addresses route adds private no-store headers and rejects malforme
 
 // ── #140 subscribe suppression + p_source whitelist + preview origin ─────────
 function loadSubscribe(options) {
-  const state = { rpc: [], prepared: null, sent: [], suppressionLookups: 0 }
+  const state = { rpc: [], prepared: null, sent: [], suppressionLookups: 0, afterTasks: [] }
+  const drain = async () => {
+    while (state.afterTasks.length) await state.afterTasks.shift()()
+  }
   const supabaseAdmin = {
     rpc: async (name, args) => {
       state.rpc.push({ name, args })
@@ -139,9 +142,10 @@ function loadSubscribe(options) {
   }
   const POST = loadSource('app/api/subscribe/route.js', {
     supabaseAdmin, NextResponse: Response, createHmac: crypto.createHmac, randomBytes: crypto.randomBytes,
+    after: task => state.afterTasks.push(task),
     sendEmail: async message => { state.sent.push(message); return { id: 'mock-email' } },
   }, '{ POST }').POST
-  return { POST, state }
+  return { POST, state, drain }
 }
 
 const subscribeRequest = body => ({
@@ -167,6 +171,8 @@ test('#140 subscribe skips suppressed addresses and tolerates a missing suppress
     const allowed = await missing.POST(subscribeRequest({ email: 'subscriber@example.org', source: 'home_newsletter' }))
     assert.equal(allowed.status, 200)
     assert.equal(missing.state.prepared.p_source, 'home_newsletter')
+    assert.equal(missing.state.sent.length, 0, 'delivery is deferred to after()')
+    await missing.drain()
     assert.equal(missing.state.sent.length, 1)
   } finally {
     if (previousKey === undefined) delete process.env.RESEND_API_KEY
@@ -185,6 +191,7 @@ test('#136/#147 subscribe stores only whitelisted sources and #143 uses the conf
     const response = await h.POST(subscribeRequest({ email: 'subscriber@example.org', source: maliciousSource }))
     assert.equal(response.status, 200)
     assert.equal(h.state.prepared.p_source, 'welcome_popup')
+    await h.drain()
     assert.equal(h.state.sent.length, 1)
     const html = h.state.sent[0].html
     assert.match(html, /href="https:\/\/preview\.example\/api\/verify-email\?token=a{64}"/)
@@ -207,7 +214,8 @@ test('#143 verify-email coupon mail and contact auto-reply follow NEXT_PUBLIC_SI
     const { sendCouponEmail } = loadSource('app/api/verify-email/route.js', {
       supabaseAdmin: {}, redirect: () => {}, errorResponse: () => Response.json({}, { status: 500 }),
       sendEmail: async message => { sentCoupon.push(message) },
-      unsubscribeFooter: () => '', unsubscribePageUrl: () => '', unsubscribeHeaders: () => ({}),
+      unsubscribeFooter: () => '',
+      prepareUnsubscribeLinks: async () => ({ token: 't'.repeat(64), pageUrl: '', apiUrl: '', headers: {} }),
     }, '{ sendCouponEmail }')
     await sendCouponEmail('subscriber@example.org', 'OSR-K8XM7PR4')
     assert.equal(sentCoupon.length, 1)

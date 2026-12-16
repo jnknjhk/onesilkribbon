@@ -1,6 +1,6 @@
 'use client'
 // 内容：文章、网站图片、媒体库。原来是三个分开的菜单。
-import { displayImageUrl } from '@/lib/display-image'
+import { displayImageUrl } from '@/lib/display-image-admin'
 import { useEffect, useRef, useState } from 'react'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'

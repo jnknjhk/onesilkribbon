@@ -1,4 +1,4 @@
-import { normalizeEmail, verifyUnsubscribeToken } from '@/lib/unsubscribe'
+import { isValidUnsubscribeToken, resolveUnsubscribeEmail } from '@/lib/unsubscribe'
 
 export const metadata = {
   title: 'Unsubscribe',
@@ -11,11 +11,23 @@ export const metadata = {
 
 export default async function UnsubscribePage({ searchParams }) {
   const params = await searchParams
-  const email = normalizeEmail(params?.email)
   const token = typeof params?.token === 'string' ? params.token : ''
+  const legacyEmail = typeof params?.email === 'string' ? params.email : ''
   const done = params?.done === '1'
-  const failed = params?.error === '1'
-  const valid = !!email && verifyUnsubscribeToken(email, token)
+  const error = params?.error === '1'
+
+  let email = ''
+  let lookupFailed = false
+  if (!done && !error && token) {
+    try {
+      email = await resolveUnsubscribeEmail(token, legacyEmail)
+    } catch {
+      lookupFailed = true
+    }
+  }
+  const failed = error || lookupFailed
+  const valid = !!email
+  const legacy = !isValidUnsubscribeToken(token)
 
   return (
     <div style={{ paddingTop: 68, background: 'var(--cream)', minHeight: '100vh' }}>
@@ -48,8 +60,8 @@ export default async function UnsubscribePage({ searchParams }) {
             <p>Stop receiving marketing emails at <strong>{email}</strong>?</p>
             <p>You will still receive order confirmations, shipping notifications and replies to messages you send us.</p>
             <form action="/api/unsubscribe" method="post">
-              <input type="hidden" name="email" value={email} />
               <input type="hidden" name="token" value={token} />
+              {legacy && <input type="hidden" name="email" value={email} />}
               <button type="submit" className="policy-button">Unsubscribe me</button>
             </form>
           </>

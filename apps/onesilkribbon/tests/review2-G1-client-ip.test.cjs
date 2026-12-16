@@ -176,6 +176,7 @@ test('subscribe route keeps oversized-XFF and unknown buckets', async () => {
     NextResponse: Response,
     createHmac: crypto.createHmac,
     randomBytes: crypto.randomBytes,
+    after: () => {},
     sendEmail: async () => { throw new Error('must not send') },
   }, 'POST')
   const post = headers => POST(jsonRequest('https://example.test/api/subscribe', headers, {
@@ -264,6 +265,7 @@ test('search route keeps oversized-XFF and unknown buckets', async () => {
     storefrontCopy: value => value,
     sharedSearchTerms: value => [value],
     fabricColourSearchTerms: () => [],
+    displayImageUrl: src => src,
     supabase: {
       rpc: async (_name, args) => {
         keys.push(args.p_buckets[0].key)

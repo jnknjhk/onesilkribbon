@@ -9,7 +9,7 @@ const load = (file, bindings, names) => {
   return new Function(...Object.keys(bindings), `${source};return {${names}}`)(...Object.values(bindings))
 }
 
-const fabric = load('lib/fabric.js', {}, 'FABRIC_COLLECTION,fabricPublishErrors,normalizeFabricDraftSkus,normalizeFabricSpecifications')
+const fabric = load('lib/fabric.js', {}, 'FABRIC_COLLECTION,fabricPublishErrors,normalizeFabricDraftSkus,normalizeFabricSpecifications,productIsPubliclySellable')
 const typesLib = require('../lib/fabric-types.js')
 const { parseStockQuantity } = load('admin/lib/stock-quantity.js', {}, 'parseStockQuantity')
 

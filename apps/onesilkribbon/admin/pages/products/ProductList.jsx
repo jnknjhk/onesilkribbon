@@ -1,6 +1,6 @@
 'use client'
 import { storefrontCopy } from '@/lib/storefront-copy'
-import { displayImageUrl } from '@/lib/display-image'
+import { displayImageUrl } from '@/lib/display-image-admin'
 import { Fragment, useEffect, useState } from 'react'
 import { FABRIC_COLLECTION } from '@/lib/fabric'
 import { useAdminConfig, collectionLabel } from '../../config'

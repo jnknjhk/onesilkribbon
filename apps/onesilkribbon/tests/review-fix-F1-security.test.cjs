@@ -197,7 +197,10 @@ test('contact denied source attempts never consume global or autoreply buckets',
 
 // ── subscribe IP policy + suppression oracle ────────────────────────────────
 function loadSubscribeForTest({ suppressed = false, rpcDenied = false } = {}) {
-  const state = { rpc: [], suppressionLookups: 0, prepared: 0, sent: [] }
+  const state = { rpc: [], suppressionLookups: 0, prepared: 0, sent: [], afterTasks: [] }
+  state.drainAfter = async () => {
+    while (state.afterTasks.length) await state.afterTasks.shift()()
+  }
   const supabaseAdmin = {
     rpc: async (name, args) => {
       state.rpc.push({ name, args })
@@ -246,6 +249,7 @@ function loadSubscribeForTest({ suppressed = false, rpcDenied = false } = {}) {
     NextResponse: Response,
     createHmac: crypto.createHmac,
     randomBytes: crypto.randomBytes,
+    after: task => state.afterTasks.push(task),
     sendEmail: async message => { state.sent.push(message); return { id: 'mock' } },
   }, 'POST').POST
   return { POST, state }
@@ -275,6 +279,8 @@ test('subscribe consumes IP/global budget before suppression lookup with identic
   assert.equal(suppressed.state.suppressionLookups, 1)
   assert.equal(allowed.state.suppressionLookups, 1)
   assert.equal(suppressed.state.sent.length, 0)
+  assert.equal(allowed.state.sent.length, 0, 'sending is deferred to after()')
+  await allowed.state.drainAfter()
   assert.equal(allowed.state.sent.length, 1)
   const consumeCalls = state => state.rpc.filter(call => call.name === 'consume_checkout_budget').map(call => call.args)
   assert.equal(consumeCalls(suppressed.state).length, 2)
@@ -317,6 +323,7 @@ test('subscribe IP bucket follows the rightmost valid x-forwarded-for hop', asyn
     NextResponse: Response,
     createHmac: crypto.createHmac,
     randomBytes: crypto.randomBytes,
+    after: () => {},
     sendEmail: async () => { throw new Error('must not send') },
   }, 'POST').POST
   const post = headers => POST({
@@ -549,7 +556,7 @@ function loadVerifyForTest({ claim, claimError = null, suppression = null, suppr
     { status: options?.status || 500 }
   )
   const { GET, POST } = new Function(
-    'supabaseAdmin', 'NextResponse', 'errorResponse', 'sendEmail', 'unsubscribeFooter', 'unsubscribePageUrl', 'unsubscribeHeaders',
+    'supabaseAdmin', 'NextResponse', 'errorResponse', 'sendEmail', 'unsubscribeFooter', 'prepareUnsubscribeLinks',
     strip(read('app/api/verify-email/route.js')) + ';return {GET,POST}'
   )(
     supabaseAdmin,
@@ -557,8 +564,7 @@ function loadVerifyForTest({ claim, claimError = null, suppression = null, suppr
     errorResponse,
     async message => { calls.sent.push(message) },
     () => '',
-    () => '',
-    () => ({})
+    async () => ({ token: 't'.repeat(64), pageUrl: '', apiUrl: '', headers: {} })
   )
   return { GET, POST, calls }
 }

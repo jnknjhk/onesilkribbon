@@ -5,7 +5,7 @@ import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'
 import { readWoodSpoolFamily } from '@/lib/wooden-spools'
 import { toPlainParagraphs } from '@/lib/seo-meta'
 import { displayImageUrl } from '@/lib/display-image'
-import { fabricSkuColour } from '@/lib/fabric'
+import { fabricSkuColour, sellablePublicProducts } from '@/lib/fabric'
 
 // Google Merchant Center 商品数据源（RSS 2.0 / Google Shopping XML）。
 // Match the collection cache so external catalog changes reach the feed promptly.
@@ -231,7 +231,8 @@ export async function GET() {
     }
 
     const feedIds = merchantFeedIds(sellableSkus)
-    const itemsXml = (products || [])
+    const publicProducts = sellablePublicProducts(products, skusByProduct)
+    const itemsXml = publicProducts
       .flatMap(product => {
         const productSkus = skusByProduct[product.id] || []
         const colours = product.collection === 'silk-fabric' ? fabricColourLabels(product, productSkus) : null

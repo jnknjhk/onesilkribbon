@@ -1,4 +1,4 @@
-const ADDRESS_FIELDS = ['line1', 'line2', 'city', 'postcode', 'country']
+const ADDRESS_FIELDS = ['line1', 'line2', 'city', 'adminArea1', 'postcode', 'country']
 
 // A delayed saved-address response must not overwrite anything the customer
 // has typed or cleared, nor mix a saved address with a partly typed one.

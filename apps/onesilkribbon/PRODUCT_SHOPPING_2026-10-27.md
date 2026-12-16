@@ -13,11 +13,12 @@
 
 2026-10-27：按用户从 GA4 复制的 Google tag 安装代码，衡量 ID 确认为 `G-D48ERTWL0R`（L 后为数字 0）。已纠正原代码把该字符写为字母 O 的错误；页面统计和电商事件共用此 ID。此修复不代表已确认 GA4 后台收到数据，实际接收仍需查看实时报告。
 
-使用现有 GA4 属性，只新增两个电商事件：
+使用现有 GA4 属性，电商事件为以下三个（`select_item` 于 2026-12-18 加入）：
 
 | 事件 | 触发 | 数量和值 |
 |---|---|---|
-| `view_item` | 商品组件加载后，在访客同意且具有有效 SKU 时记录一次；改变数量或规格不重复计数 | 数量 1、所选 SKU 单价 |
+| `view_item` | 商品组件加载后，在访客同意且具有有效 SKU 时记录一次；改变数量不重复计数；之后切换 SKU 改记 `select_item` | 数量 1、所选 SKU 单价 |
+| `select_item` | 首次 `view_item` 之后，在同一商品页切换到另一个有效 SKU；不完整选择、禁用或零价 SKU 及同一 SKU 重复渲染不发送 | 数量 1、所选 SKU 单价 |
 | `add_to_cart` | 加入购物车成功后，包括“立即购买”实际加入购物车的动作 | 本次新增数量、单价乘新增数量 |
 
 事件只接受公开商品字段：SKU 编号、名称、分类、颜色/尺寸、价格、数量及 GBP 币种；事件地址去掉查询参数和片段，事件来源网址置空。不发送顾客档案、邮箱、地址、订单、支付凭证或商品完整描述。
@@ -31,5 +32,16 @@
 - 自动测试覆盖规格确认、实际加购数量、精确金额、同意门控、私有路由排除、延迟加载、重复浏览防护，以及历史规格的唯一匹配与歧义拒绝。
 - 本地生产页面检查 320、375、768、1280 像素宽度，无横向溢出。7mm、数量 2 的样例正确显示 £19.80，购物车规格与数量一致；清空宽度后两个购买按钮禁用。
 - 功能测试使用模拟统计回调；浏览器测试在本地执行并拒绝分析 Cookie，没有向正式 GA4 注入测试电商事件，也未创建真实订单。
-- 部署后的正常访客事件可在有访问权限的 GA4 事件报告中检查 `view_item` 和 `add_to_cart`；账户内是否已收到事件尚需单独核实。
+- 部署后的正常访客事件可在有访问权限的 GA4 事件报告中检查 `view_item`、`select_item` 和 `add_to_cart`；账户内是否已收到事件尚需单独核实。
 - 统计受 Cookie 选择、广告拦截和脚本加载影响，不能代替全量订单账本。订单与成交金额继续以后台订单和支付记录为准；本轮未增加 `purchase` 或付款页追踪。
+
+## 2026-12-18 更新：SKU 切换事件 `select_item`
+
+- 修复延迟审计发现 #257：`lib/use-product-analytics.js` 原先只按 `product.id` 去重 `view_item`，同一商品页切换 SKU 后不再发送任何事件，GA4 item 级报表把浏览都记在初始 SKU 上。现在每个商品组件挂载只发送一次首个有效 `view_item`（同意后、当前 SKU 有效、启用且价格大于 0），之后的 SKU 切换发送 `select_item`，不再重复发送 `view_item`。
+- `select_item` 复用 `view_item` 的公开字段白名单与校正逻辑：`item_id` 取 `sku_code`（缺失时回退 SKU id）、`item_name`、`item_brand`、`item_category`、`item_variant`、`price`、`quantity: 1`、`currency: 'GBP'`、`value: price * 1`；仍只发送不含查询参数的页面路径，并沿用同意门控、正式域名与公开商品页限制、私有路径排除和最多 20 条的内存队列。
+- 选择不完整（页面传入 `null`）、SKU 已禁用、价格无效或为 0 时，`view_item` 与 `select_item` 都不发送，也不会覆盖上一次成功上报的 SKU。同一 SKU 在重新渲染或对象引用变化时不重复发送。
+- 切换行为：从上次成功上报的 SKU 切换到另一个有效 SKU 时发送一次 `select_item`；选择变为不完整再回到同一 SKU 不发送；先切到 A 再切回 B 会按新的变化再次发送 `select_item`（即每次从已上报 SKU 变化到不同有效 SKU 都记录，方便还原变体选择路径）。
+- 延迟同意：同意前不排队也不发送；同意事件到达后，当前有效的 SKU 作为该次挂载的首个事件发送 `view_item`（即使期间已切换过未同意的选择），之后的有效 SKU 变化才发送 `select_item`。
+- 页面接入保持不变：`ProductClient.jsx` 继续传入 `selectionComplete ? selectedSku : null`；`FabricProductClient.jsx` 继续按 `colour.skuId` 映射完整 SKU 后传入 `analyticsSku`（无匹配或不可售时为 `null`），切换颜色会触发 `select_item`。`add_to_cart` 仍只在实际加入购物车成功后发送。
+- 已知限制：仅新增 `select_item`，仍不发送 `purchase`、结算或付款事件；GA4 后台是否实际收到事件需在实时/事件报告中另行核实；客户端事件受 Cookie 选择、广告拦截和脚本加载影响，组件重新挂载会重新计一次 `view_item`，初始规格不完整时在选齐有效 SKU 前不会发送 `view_item`。
+- 自动测试已覆盖：`select_item` 允许字段与拒绝规则（禁用/无效价格/私有页面/非正式域名/未知事件）、每个组件挂载仅一次 `view_item`、SKU 变化发送 `select_item`、切回旧 SKU 的重复选择行为、延迟同意、同一 SKU 不重复，以及 `FabricProductClient` 传递颜色 SKU。验证命令为 `node --test --test-concurrency=1 tests/product-shopping.test.cjs tests/p2-follow-U2-analytics.test.cjs` 及对新改文件执行 `npx eslint`。

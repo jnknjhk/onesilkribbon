@@ -1,4 +1,5 @@
 const { storefrontProduct } = require('../lib/storefront-copy.js')
+const { sellablePublicProducts } = require('../lib/fabric.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -59,13 +60,48 @@ test('Shop Now stores only recognized welcome codes without opening the signup d
   assert.equal(invalid.storage.size,0)
 })
 
-function collectionIndex({ products, pictures = [], error = null }) {
-  const prefix = read('app/collections/page.jsx').split('export default async function CollectionsPage() {')[1].split('\n  return (')[0]
-  return compile(`async function render() {${prefix}\nreturn available;}`, {
-    COLLECTIONS: [{ slug: 'fine' }, { slug: 'empty' }, { slug: 'tools' }],
-    supabaseAdmin: { from: table => ({ select: () => ({
-      eq: async () => ({ data: products, error }), in: async () => ({ data: pictures }),
-    }) }) },
+function collectionIndex({ products = [], pictures = [], skus = null, error = null }) {
+  const rows = products.map((product, index) => ({ id: product.id || `p-${index}`, ...product }))
+  const skuRows = skus || rows.map((product, index) => ({
+    id: `s-${index}`, product_id: product.id, price_gbp: 10, is_active: true,
+  }))
+  const prefix = read('app/collections/page.jsx').split('export default async function CollectionsPage() {')[0]
+  const body = read('app/collections/page.jsx')
+    .split('export default async function CollectionsPage() {')[1]
+    .split('\n  return (')[0]
+  return compile(prefix + `\nasync function render() {${body}\nreturn available;}`, {
+    pageMetadata: value => value,
+    COLLECTION_META: { fine: {}, empty: {}, tools: {} },
+    sellablePublicProducts,
+    displayImageUrl: src => src,
+    supabaseAdmin: { from(table) {
+      const state = { range: null, inIds: null, limit: null, cursor: null, eqs: {} }
+      const query = {
+        select() { return query },
+        eq(key, value) { state.eqs[key] = value; return query },
+        in(key, ids) { state.inIds = ids; return query },
+        order() { return query },
+        range(from, to) { state.range = [from, to]; return query },
+        limit(value) { state.limit = value; return query },
+        gt(key, value) { state.cursor = value; return query },
+        then(resolve, reject) {
+          if (table === 'site_images') return Promise.resolve({ data: pictures, error: null }).then(resolve, reject)
+          if (table === 'products') {
+            const data = error ? null : rows.slice(state.range?.[0] ?? 0, state.range ? state.range[1] + 1 : 500)
+            return Promise.resolve({ data, error }).then(resolve, reject)
+          }
+          if (table === 'product_skus') {
+            let data = skuRows.filter(row => !state.inIds || state.inIds.includes(row.product_id))
+            if (state.eqs.is_active != null) data = data.filter(row => row.is_active === state.eqs.is_active)
+            if (state.cursor != null) data = data.filter(row => row.id > state.cursor)
+            if (state.limit != null) data = data.slice(0, state.limit)
+            return Promise.resolve({ data, error: null }).then(resolve, reject)
+          }
+          return Promise.resolve({ data: [], error: null }).then(resolve, reject)
+        },
+      }
+      return query
+    } },
   }, 'render')()
 }
 
@@ -86,7 +122,7 @@ test('a failed catalog query cannot publish an empty collections landing page', 
 test('temporary availability errors cannot mark a populated collection noindex', async () => {
   const prefix = read('app/collections/[slug]/page.jsx').split('export default async function CollectionPage')[0]
   const run = error => compile(prefix, {
-    cache: fn => fn, unstable_cache: fn => fn, storefrontProduct, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Fine ribbon' } },
+    cache: fn => fn, unstable_cache: fn => fn, storefrontProduct, sellablePublicProducts, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Fine ribbon' } },
     supabaseServer: { from: table => ({ select: () => ({ eq() { return this },
       order() { return this }, single: async () => ({ data: null }),
       then(resolve) { return Promise.resolve({ data: error ? null : [], error }).then(resolve) },

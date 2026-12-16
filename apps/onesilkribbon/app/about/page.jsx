@@ -2,6 +2,7 @@ import { pageMetadata } from '@/lib/page-metadata'
 import Link from 'next/link'
 import Image from 'next/image'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
+import { displayImageUrl } from '@/lib/display-image'
 
 export const revalidate = 3600
 
@@ -39,7 +40,7 @@ const MADE_FOR = [
 
 export default async function About() {
   const { data: images } = await supabaseServer.from('site_images').select('key, url').in('key', IMAGE_KEYS)
-  const imgMap = Object.fromEntries((images || []).map(i => [i.key, i.url]))
+  const imgMap = Object.fromEntries((images || []).map(i => [i.key, displayImageUrl(i.url)]))
 
   return (
     <>

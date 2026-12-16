@@ -1,4 +1,5 @@
 const { storefrontProduct } = require('../lib/storefront-copy.js')
+const { sellablePublicProducts } = require('../lib/fabric.js')
 const { readShippingSettings } = require('../lib/read-shipping-settings.js')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
@@ -61,7 +62,8 @@ function collection({ productError = null, skuError = null } = {}) {
   const prefix = source.split('export default async function CollectionPage')[0]
   const body = source.split('export default async function CollectionPage({ params, searchParams }) {')[1].split('\n  const jsonLd')[0]
   return compile(prefix + `\nasync function render(params, searchParams) {${body}\nreturn products;}`, {
-    localPath:path=>path, cache: fn => fn, unstable_cache: fn => fn, storefrontProduct, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Real ribbon' } },
+    localPath:path=>path, cache: fn => fn, unstable_cache: fn => fn, storefrontProduct, sellablePublicProducts, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Real ribbon' } },
+    displayImageUrl: src => src,
     notFound: () => { throw Error('Not found') },
     supabaseServer: database((table, filters) => {
       if (table === 'site_images') return { data: null }
@@ -133,6 +135,7 @@ test('the FAQ shows the delivery policy’s shipping terms in both the answer an
     const result = { data, error: null }
     const render = compile(`async function render() {${body}\nreturn {faqs,jsonLd};}`, {
       ...pricing, getFaqs, readShippingSettings, supabaseServer: database(() => result),
+      requestCspNonce: async () => 'test-nonce',
     }, 'render')
     const { faqs, jsonLd } = await render()
     const visible = faqs.flatMap(group => group.items).find(item => item.q === question).a

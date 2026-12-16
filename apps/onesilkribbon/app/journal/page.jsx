@@ -4,6 +4,7 @@ import { cache } from 'react'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import Link from 'next/link'
 import Image from 'next/image'
+import { displayImageUrl } from '@/lib/display-image'
 
 export const revalidate = 60
 
@@ -57,7 +58,7 @@ export default async function JournalPage() {
                 <div style={{ display: 'flex', gap: 24, alignItems: 'start' }}>
                   {post.cover_image && (
                     <div style={{ width: 80, height: 80, flexShrink: 0, overflow: 'hidden', background: 'var(--sand)', position: 'relative' }}>
-                      <Image src={post.cover_image} alt="" fill sizes="80px" style={{ objectFit: 'cover' }} />
+                      <Image src={displayImageUrl(post.cover_image)} alt="" fill sizes="80px" style={{ objectFit: 'cover' }} />
                     </div>
                   )}
                   <div>

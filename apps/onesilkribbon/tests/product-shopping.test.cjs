@@ -99,6 +99,45 @@ test('product events use the actual SKU and quantity, exact GBP value and an all
   assert.doesNotMatch(JSON.stringify(data), /PRIVATE|SECRET|TOKEN|customer_email|description|token|\?email/)
 })
 
+test('select_item uses the same sanitized item payload and allowlist rules as other ecommerce events', () => {
+  const h = analytics()
+  assert.equal(h.trackProductEvent('select_item', { ...product, customer_email: 'PRIVATE', description: 'SECRET' }, { ...sku, token: 'TOKEN' }), true)
+  assert.equal(h.sent.length, 1)
+  const [command, event, data] = h.sent[0]
+  assert.equal(command, 'event')
+  assert.equal(event, 'select_item')
+  assert.equal(data.currency, 'GBP')
+  assert.equal(data.value, 5.9)
+  assert.equal(data.page_location, 'https://onesilkribbon.com/collections/fine-silk-ribbons/ribbon')
+  assert.equal(data.page_referrer, '')
+  assert.deepEqual(data.items, [{
+    item_id: sku.sku_code,
+    item_name: product.name,
+    item_brand: 'One Silk Ribbon',
+    item_category: 'fine-silk-ribbons',
+    item_variant: 'Blue, 7mm',
+    price: 5.9,
+    quantity: 1,
+  }])
+  assert.doesNotMatch(JSON.stringify(data), /PRIVATE|SECRET|TOKEN|customer_email|description|token|\?email/)
+
+  const invalid = analytics()
+  assert.equal(invalid.trackProductEvent('purchase', product, sku), false)
+  assert.equal(invalid.trackProductEvent('select_item', product, { ...sku, is_active: false }), false)
+  for (const price_gbp of ['bad', -1, 0, null]) {
+    assert.equal(invalid.trackProductEvent('select_item', product, { ...sku, price_gbp }), false, String(price_gbp))
+  }
+  assert.equal(invalid.trackProductEvent('select_item', product, { ...sku, id: '' }), false)
+  assert.equal(invalid.trackProductEvent('select_item', { ...product, id: '' }, sku), false)
+  assert.equal(invalid.trackProductEvent('select_item', { ...product, name: '' }, sku), false)
+  assert.equal(invalid.trackProductEvent('select_item', product, sku, 1.5), false)
+  assert.equal(invalid.trackProductEvent('select_item', product, sku, 0), false)
+  assert.deepEqual(invalid.sent, [])
+  assert.equal(analytics({ consent: false }).trackProductEvent('select_item', product, sku), false)
+  assert.equal(analytics({ pathname: '/checkout' }).trackProductEvent('select_item', product, sku), false)
+  assert.equal(analytics({ origin: 'http://localhost:3100' }).trackProductEvent('select_item', product, sku), false)
+})
+
 test('no consent, denied storage, previews and private pages cannot create ecommerce events', () => {
   const denied = analytics({ consent: false })
   assert.equal(denied.trackProductEvent('view_item', product, sku), false)
@@ -164,31 +203,126 @@ test('a disabled or failing analytics tag never throws into shopping handlers', 
   assert.doesNotThrow(() => h.trackProductEvent('add_to_cart', product, sku))
 })
 
-test('product view is recorded once per mount after consent, without re-counting quantity or option changes', () => {
-  const listeners = new Map(), effects = [], viewed = { current: new Set() }
-  let accepted = false
+function hookHarness({ accepted = true, track } = {}) {
   const recorded = []
+  const listeners = new Map()
+  const refs = []
+  let cursor = 0
+  let pendingEffect = null
+  let cleanup = null
+  let allow = accepted
+  const trackProductEvent = track || ((...args) => {
+    if (!allow) return false
+    recorded.push(args)
+    return true
+  })
   const useProductAnalytics = compile(read('lib/use-product-analytics.js'), {
-    useRef: () => viewed, useEffect: fn => effects.push(fn), CONSENT_EVENT: 'consent',
-    trackProductEvent: (...args) => { if (!accepted) return false; recorded.push(args); return true },
+    useRef: initial => {
+      if (!refs[cursor]) refs[cursor] = { current: initial }
+      return refs[cursor++]
+    },
+    useEffect: fn => { pendingEffect = fn },
+    CONSENT_EVENT: 'consent',
+    trackProductEvent,
     window: {
       addEventListener: (name, fn) => listeners.set(name, fn),
-      removeEventListener: name => listeners.delete(name),
+      removeEventListener: (name, fn) => {
+        if (listeners.get(name) === fn) listeners.delete(name)
+      },
     },
   }, 'useProductAnalytics')
-  useProductAnalytics(product, sku)
-  const cleanup = effects[0]()
-  assert.equal(recorded.length, 0)
-  accepted = true
-  listeners.get('consent')()
-  listeners.get('storage')()
-  assert.equal(recorded.length, 1)
-  cleanup()
-  useProductAnalytics(product, { ...sku, id: 'another-option' })
-  const nextCleanup = effects[1]()
-  assert.equal(recorded.length, 1)
-  nextCleanup()
-  assert.equal(listeners.size, 0)
+  const render = (nextProduct, nextSku) => {
+    cursor = 0
+    pendingEffect = null
+    useProductAnalytics(nextProduct, nextSku)
+    if (cleanup) cleanup()
+    cleanup = pendingEffect ? pendingEffect() : null
+  }
+  return {
+    render,
+    unmount: () => { if (cleanup) cleanup(); cleanup = null },
+    consent: () => listeners.get('consent')?.(),
+    storage: () => listeners.get('storage')?.(),
+    setAccepted: value => { allow = value },
+    recorded, listeners,
+  }
+}
+
+test('product view is recorded once per mount after consent, and SKU changes send select_item', () => {
+  const h = hookHarness({ accepted: false })
+  h.render(product, sku)
+  assert.equal(h.recorded.length, 0)
+  h.setAccepted(true)
+  h.consent()
+  h.storage()
+  assert.deepEqual(h.recorded.map(args => args[0]), ['view_item'])
+  assert.equal(h.recorded[0][1], product)
+  assert.equal(h.recorded[0][2], sku)
+  // Same SKU identity churn on rerender does not duplicate view_item or select_item.
+  h.render({ ...product }, { ...sku })
+  assert.equal(h.recorded.length, 1)
+  const next = { ...sku, id: 'sku-2', sku_code: 'RIBBON-RED-4', price_gbp: '6.20', attributes: { COLOR: 'Red', WIDTH: '4mm' } }
+  h.render(product, next)
+  assert.deepEqual(h.recorded.map(args => args[0]), ['view_item', 'select_item'])
+  assert.equal(h.recorded[1][1], product)
+  assert.equal(h.recorded[1][2], next)
+  // Changing back to a previously viewed SKU sends select_item for the new selection.
+  h.render(product, { ...sku })
+  assert.deepEqual(h.recorded.map(args => args[0]), ['view_item', 'select_item', 'select_item'])
+  assert.equal(h.recorded[2][2].id, sku.id)
+  h.render(product, { ...sku })
+  assert.equal(h.recorded.length, 3)
+  h.unmount()
+  assert.equal(h.listeners.size, 0)
+})
+
+test('incomplete, disabled and zero-price selections never consume the view or send select_item', () => {
+  const h = analytics()
+  const hook = hookHarness({ track: h.trackProductEvent })
+  hook.render(product, null)
+  hook.render(product, { ...sku, is_active: false })
+  hook.render(product, { ...sku, price_gbp: '0' })
+  assert.equal(h.sent.length, 0)
+  hook.render(product, sku)
+  assert.deepEqual(h.sent.map(event => event[1]), ['view_item'])
+  assert.equal(h.sent[0][2].items[0].item_id, sku.sku_code)
+  hook.render(product, { ...sku, id: 'off', sku_code: 'OFF', is_active: false })
+  hook.render(product, { ...sku, id: 'free', sku_code: 'FREE', price_gbp: '0' })
+  assert.equal(h.sent.length, 1)
+  hook.render(product, null)
+  assert.equal(h.sent.length, 1)
+  const cheaper = { ...sku, id: 'sku-2', sku_code: 'RIBBON-BLUE-4', price_gbp: '4.10', attributes: { COLOR: 'Blue', WIDTH: '4mm' } }
+  hook.render(product, cheaper)
+  assert.deepEqual(h.sent.map(event => event[1]), ['view_item', 'select_item'])
+  assert.equal(h.sent[1][2].items[0].item_id, 'RIBBON-BLUE-4')
+  hook.render(product, { ...sku })
+  assert.deepEqual(h.sent.map(event => event[1]), ['view_item', 'select_item', 'select_item'])
+  assert.equal(h.sent[2][2].items[0].item_id, sku.sku_code)
+  hook.unmount()
+  assert.equal(hook.listeners.size, 0)
+})
+
+test('delayed consent reports the currently selected SKU as view_item before any select_item', () => {
+  const h = analytics({ consent: false })
+  const hook = hookHarness({ track: h.trackProductEvent })
+  hook.render(product, sku)
+  const next = { ...sku, id: 'sku-2', sku_code: 'RIBBON-RED-7', price_gbp: '7.40', attributes: { COLOR: 'Red', WIDTH: '7mm' } }
+  hook.render(product, next)
+  assert.equal(h.sent.length, 0)
+  h.state.consent = true
+  hook.consent()
+  assert.equal(h.sent.length, 1)
+  assert.equal(h.sent[0][1], 'view_item')
+  assert.equal(h.sent[0][2].items[0].item_id, next.sku_code)
+  assert.equal(h.sent[0][2].items[0].price, 7.4)
+  assert.equal(h.sent[0][2].items[0].quantity, 1)
+  hook.render(product, { ...next })
+  assert.equal(h.sent.length, 1)
+  hook.render(product, sku)
+  assert.equal(h.sent.length, 2)
+  assert.equal(h.sent[1][1], 'select_item')
+  assert.equal(h.sent[1][2].items[0].item_id, sku.sku_code)
+  hook.unmount()
 })
 
 function purchaseHandlers({ canPurchase = true, quantity = 2, buyingNow = false } = {}) {

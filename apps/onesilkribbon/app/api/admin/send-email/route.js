@@ -5,7 +5,7 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { escapeHtml } from '@osr/core/lib/escape-html'
 import { sendEmail, unsubscribeFooter } from '@/lib/email'
-import { normalizeEmail, unsubscribeHeaders, unsubscribePageUrl } from '@/lib/unsubscribe'
+import { normalizeEmail, prepareUnsubscribeLinks } from '@/lib/unsubscribe'
 import { auditEmail, recordAdminAction } from '@/admin/lib/audit'
 import { validateEmailAttachments, validateEmailAttachmentContents, validateEmailAttachmentDetails } from '@/admin/lib/email-attachments'
 import { prepareEmailAttachmentUploads, readEmailAttachments, removeEmailAttachmentUploads, validEmailAttachmentIds } from '@/admin/lib/email-attachment-storage'
@@ -151,7 +151,8 @@ export async function POST(req) {
       }
     }
     if (!attachments) return Response.json({ error: '附件上传未完成，请重试' }, { status: 409 })
-    const html = buildHtml(subject, body, unsubscribePageUrl(recipient, siteConfig.siteUrl))
+    const unsubscribe = await prepareUnsubscribeLinks(recipient, siteConfig.siteUrl)
+    const html = buildHtml(subject, body, unsubscribe.pageUrl)
 
     await sendEmail({
       to: recipient,
@@ -161,7 +162,7 @@ export async function POST(req) {
       kind: 'marketing',
       orderNumber: linkedOrder,
       attachments,
-      headers: unsubscribeHeaders(recipient, siteConfig.siteUrl),
+      headers: unsubscribe.headers,
     })
     // 审计里不存邮件主题正文：客户可能把个人信息写进主题，删除客户时很难彻底清掉。
     await recordAdminAction(admin, 'email.send', {

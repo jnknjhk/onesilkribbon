@@ -155,14 +155,14 @@ test('product writes revalidate the catalogue once only after the atomic RPC suc
       'supabase', 'verifyAdmin', 'errorResponse', 'parseStockQuantity',
       'cleanSearch', 'pageRange', 'readSettings', 'revalidateCatalog', 'isMissingRpc',
       'recordAdminAction', 'FABRIC_COLLECTION', 'fabricPublishErrors', 'normalizeFabricDraftSkus',
-      'normalizeFabricSpecifications',
+      'normalizeFabricSpecifications', 'productIsPubliclySellable',
       source + ';return { POST }'
     )(
       { rpc }, async () => authorized ? { email: 'admin@example.test' } : null, errorResponse, parseStockQuantity,
       q => String(q || ''), () => ({ page: 1, pageSize: 30, from: 0, to: 29 }), async () => ({}),
       revalidateCatalog, error => error?.code === 'PGRST202' || error?.code === '42883',
       recordAdminAction, fabric.FABRIC_COLLECTION, fabric.fabricPublishErrors,
-      fabric.normalizeFabricDraftSkus, fabric.normalizeFabricSpecifications
+      fabric.normalizeFabricDraftSkus, fabric.normalizeFabricSpecifications, fabric.productIsPubliclySellable
     )
   }
   const productId = '00000000-0000-4000-8000-000000000001'

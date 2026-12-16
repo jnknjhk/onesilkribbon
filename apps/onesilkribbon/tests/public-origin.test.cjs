@@ -22,7 +22,7 @@ test('public redirect origin preserves www cookies and respects a separate stagi
 
 test('unsubscribe keeps query values and sends confirmation forms back to the public site', async () => {
   const { GET, POST } = loadPaymentModule('app/api/unsubscribe/route.js', {
-    publicOrigin, NextResponse, normalizeEmail: value => value, verifyUnsubscribeToken: () => false,
+    publicOrigin, NextResponse, resolveUnsubscribeEmail: async () => '',
   }, '({ GET, POST })')
   const query = '?email=buyer%2Btest%40example.org&token=example'
   const page = await GET(new Request(internal + query))

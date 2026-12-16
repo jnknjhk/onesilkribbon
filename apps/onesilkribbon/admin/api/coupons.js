@@ -7,7 +7,7 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { recordAdminAction } from '../lib/audit'
 import { errorResponse } from '@osr/core/lib/api-error'
-import { fetchAll, pageRange } from './_helpers'
+import { fetchAll, isMissingRpc, pageRange } from './_helpers'
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
 const amount = /^\d{1,8}(?:\.\d{1,2})?$/
@@ -190,7 +190,30 @@ async function loadSummary(now) {
   return summary
 }
 
+// New DB-side list/filter/summary RPC (migration 2026-12-18-coupon-admin-page.sql).
+// Return null when the client has no rpc (unit-test fakes) or the migration has
+// not run yet, so GET keeps its previous paginated/in-memory fallback.
+async function couponPageRpc({ filter, q, pageSize, from, now }) {
+  if (typeof supabaseAdmin?.rpc !== 'function') return null
+  const { data, error } = await supabaseAdmin.rpc('admin_coupon_page', {
+    p_filter: filter, p_q: q, p_limit: pageSize, p_offset: from,
+    p_now: new Date(now).toISOString(),
+  })
+  if (error) {
+    if (isMissingRpc(error)) return null
+    throw error
+  }
+  return data && typeof data === 'object' && Array.isArray(data.coupons) ? data : null
+}
+
 async function details(id, from, to) {
+  if (typeof supabaseAdmin?.rpc === 'function') {
+    const { data, error } = await supabaseAdmin.rpc('admin_coupon_detail', {
+      p_id: id, p_limit: to - from + 1, p_offset: from,
+    })
+    if (!error && data && typeof data === 'object' && Array.isArray(data.orders)) return Response.json(data)
+    if (error && !isMissingRpc(error)) throw error
+  }
   const { data: c, error } = await supabaseAdmin.from('coupons').select('code,description,created_at').eq('id',id).single()
   if (error) throw error
   const holds = await fetchAll(() => supabaseAdmin.from('checkout_reservations').select('order_number')
@@ -219,6 +242,15 @@ export async function GET(req) {
     const q = sanitizeCouponSearch(params.get('q') || '')
     const term = escapeCouponLike(q)
     const now = Date.now()
+
+    const rpcPage = await couponPageRpc({ filter, q, pageSize, from, now })
+    if (rpcPage) {
+      const total = Number.isInteger(rpcPage.total) ? rpcPage.total : rpcPage.coupons.length
+      return Response.json({
+        coupons: rpcPage.coupons, total, page, pageSize,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)), summary: rpcPage.summary,
+      })
+    }
 
     // Filters expressible in PostgREST (all / used / expired, and current with a
     // search term because searches include archived rows) paginate in the DB.

@@ -8,7 +8,7 @@
 // 先 planErasure() 算出会动哪些数据（后台确认框里展示给你看），确认后 eraseCustomer() 执行。
 // 每一步都可以重复执行：中途出错就再点一次删除，已经处理过的部分不会重复处理。
 import { supabaseAdmin } from '@osr/core/lib/supabase'
-import { escapeLike, fetchAll, isMissingRpc } from './_helpers'
+import { escapeLike, fetchAll, isMissingRpc, isMissingRelation } from './_helpers'
 import { ERASED_EMAIL, ERASED_NAME } from '../lib/erasure'
 
 const DAY = 86400000
@@ -21,6 +21,7 @@ const PERSONAL = {
   shipping_line2:    null,
   shipping_city:     '—',
   shipping_postcode: '—',
+  shipping_state:    '—',
   phone:             null,
   user_id:           null,
   customer_id:       null,
@@ -253,6 +254,11 @@ async function eraseCustomerLegacy(plan) {
   must(await supabaseAdmin.from('newsletter_subscribers').delete().in('email', [...new Set([email, lower])]), '删除旧订阅表失败')
   must(await supabaseAdmin.from('subscription_email_requests').delete().eq('email', lower), '删除订阅限流记录失败')
   must(await supabaseAdmin.from('subscription_email_attempts').delete().eq('email', lower), '删除订阅限流记录失败')
+  const tokens = await supabaseAdmin.from('unsubscribe_tokens').delete().eq('email', lower)
+  if (tokens.error && !isMissingRelation(tokens.error) &&
+      !/does not exist|relation .*unsubscribe_tokens/i.test(tokens.error.message || '')) {
+    throw new Error(`删除退订令牌失败：${tokens.error.message}`)
+  }
 
   // 5. 所有订单保留，只换掉个人信息。付款过的订单是财务记录；未付款订单已经关闭，
   //    也保留下来供对账，不再物理删除。

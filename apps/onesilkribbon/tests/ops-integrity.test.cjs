@@ -197,8 +197,7 @@ test('unsubscribe POST records the opt-out even for contacts missing from subscr
     } }
     const { POST } = loadRoute('app/api/unsubscribe/route.js', {
       publicOrigin: () => 'https://onesilkribbon.test', NextResponse, supabaseAdmin,
-      normalizeEmail: value => String(value || '').trim().toLowerCase(),
-      verifyUnsubscribeToken: () => true,
+      resolveUnsubscribeEmail: async (_token, email) => String(email || '').trim().toLowerCase(),
     }, 'POST')
     const response = await POST(new Request('https://onesilkribbon.test/api/unsubscribe?email=Buyer%40Example.test&token=ok', {
       method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'List-Unsubscribe=One-Click',
@@ -307,11 +306,19 @@ test('admin send-email adds unsubscribe headers/footer and audits only metadata'
     sendEmail: async message => { sent.push(message) },
     unsubscribeFooter: url => `<footer data-unsubscribe="${url}">Unsubscribe</footer>`,
     normalizeEmail: value => String(value || '').trim().toLowerCase(),
-    unsubscribeHeaders: (recipient, siteUrl) => {
+    prepareUnsubscribeLinks: async (recipient, siteUrl) => {
       unsubscribe.push({ recipient, siteUrl })
-      return { 'List-Unsubscribe': `<${siteUrl}/api/unsubscribe?email=${recipient}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
+      const url = `${siteUrl}/unsubscribe?token=${'a'.repeat(64)}`
+      return {
+        token: 'a'.repeat(64),
+        pageUrl: url,
+        apiUrl: `${siteUrl}/api/unsubscribe?token=${'a'.repeat(64)}`,
+        headers: {
+          'List-Unsubscribe': `<${siteUrl}/api/unsubscribe?token=${'a'.repeat(64)}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        },
+      }
     },
-    unsubscribePageUrl: (recipient, siteUrl) => `${siteUrl}/unsubscribe?email=${recipient}`,
     auditEmail: value => 'email-hash:' + value,
     recordAdminAction: async (...args) => { actions.push(args) },
     validateEmailAttachments: () => null,
@@ -331,10 +338,10 @@ test('admin send-email adds unsubscribe headers/footer and audits only metadata'
   assert.equal(sent.length, 1)
   assert.equal(sent[0].to, 'buyer@example.test')
   assert.deepEqual(sent[0].headers, {
-    'List-Unsubscribe': '<https://shop.example.test/api/unsubscribe?email=buyer@example.test>',
+    'List-Unsubscribe': `<https://shop.example.test/api/unsubscribe?token=${'a'.repeat(64)}>`,
     'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
   })
-  assert.match(sent[0].html, /<footer data-unsubscribe="https:\/\/shop\.example\.test\/unsubscribe\?email=buyer@example\.test">/)
+  assert.match(sent[0].html, new RegExp(`<footer data-unsubscribe="https://shop\\.example\\.test/unsubscribe\\?token=${'a'.repeat(64)}">`))
   assert.deepEqual(unsubscribe, [{ recipient: 'buyer@example.test', siteUrl: 'https://shop.example.test' }])
   assert.deepEqual(actions, [[{ email: 'admin@example.test' }, 'email.send', {
     targetType: 'email', targetId: 'email-hash:buyer@example.test',

@@ -15,7 +15,7 @@ import { storefrontCopy } from '@/lib/storefront-copy'
 import { presentation, supplierSearchTerms } from '../pages/products/product-presentation'
 import { filterFabricCatalog, fabricTypeChangeError } from '@/lib/fabric-types'
 import { readAdminFabricTypes } from '../lib/fabric-types'
-import { FABRIC_COLLECTION, FABRIC_COLOUR_NAMES, fabricPublishErrors, normalizeFabricDraftSkus, normalizeFabricSpecifications } from '@/lib/fabric'
+import { FABRIC_COLLECTION, FABRIC_COLOUR_NAMES, fabricPublishErrors, normalizeFabricDraftSkus, normalizeFabricSpecifications, productIsPubliclySellable } from '@/lib/fabric'
 
 const DEFAULT_LOW_STOCK = 3
 const MAX_PAGE = 10000
@@ -1227,8 +1227,7 @@ export async function POST(req) {
         return Response.json({ error: '待删除规格与保存列表冲突，请刷新后重试' }, { status: 400 })
       }
       if (effectiveActive && !isFabric) {
-        const hasSellableSku = normalizedSkus.some(sku => sku.is_active !== false && Number(sku.price_gbp) > 0)
-        if (!hasSellableSku) {
+        if (!productIsPubliclySellable(effectiveProduct, normalizedSkus)) {
           return Response.json({
             error: '上架商品至少需要一个启用且价格大于 0 的规格；请先添加规格，或将商品设为下架草稿',
             fields: ['规格列表'],

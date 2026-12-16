@@ -104,20 +104,28 @@ backups/2026-11-06T08-30-00Z/
 npm run restore -- --dir backups/<时间戳>
 
 # 真正写入（目标库已有订单时还需要 --force）
+# --apply 需要目标库的 PostgreSQL 直连串：设置 SUPABASE_DB_URL（优先）或 DATABASE_URL，
+# 例如 postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres?sslmode=require
 npm run restore -- --dir backups/<时间戳> --apply --yes
 
-# 同时恢复 media 图片
+# 同时恢复 media 图片（数据库提交成功后再上传文件）
 npm run restore -- --dir backups/<时间戳> --apply --yes --include-storage
 ```
 
-- 恢复按**外键顺序**写入（客户 → 商品 → 订单 → 支付/退款/争议），并按主键 upsert。
+- `--apply` 通过 PostgreSQL 直连串在**单个事务**中恢复：先在同一事务内检查目标库是否为空、
+  自然键冲突与 `fabric_types` 对齐，再按**外键顺序**（客户 → 商品 → 订单 → 支付/退款/争议）
+  写入并按主键 upsert，最后提交。任何一步失败都会整体 `ROLLBACK`，不会留下恢复一半的数据库。
+- 旧的 `email+HMAC` 退订链接仍可验证；不透明退订 token 表也在备份清单内。旧备份没有
+  `unsubscribe_tokens` 表时会自动跳过。
+- dry-run 不需要数据库连接，也不需要 `SUPABASE_DB_URL` / `DATABASE_URL`。
 - 旧备份里不存在的表会自动跳过（例如备份早于支付争议功能上线）；manifest 里有但文件丢失才算损坏。
 - 默认拒绝恢复到**任何非空表**的库；确认要覆盖请加 `--force`。
 - 加 `--force` 后会先检查自然键冲突（邮箱、商品网址、优惠码、订单号等）。
-  同一业务键在目标库对应不同 id 时，脚本会在**写入任何数据之前**中止。
+  同一业务键在目标库对应不同 id 时，脚本会在**写入任何数据之前**中止，整个事务回滚。
 - JSON 备份不含 `auth.users` 登录账号；恢复后客户需要重新登录或重置密码。
 - 恢复前先把**当前**数据再导出一次，避免覆盖还没备份的新数据。
-- `admin_audit_log` 是追加表，恢复时不写死自增 id，重复恢复会产生重复审计行。
+- `admin_audit_log` 是追加表，恢复时不写死自增 id；脚本按内容签名跳过已存在的审计行，重复恢复保持幂等。
+- 媒体文件在数据库事务提交成功后才上传；如果上传失败，数据库恢复已经完成且不会回滚，需要重试文件上传。
 
 ### 手动恢复（单表）
 

@@ -7,16 +7,21 @@ const path = require('node:path')
 const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
 
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')
+const clientIp = loadPaymentModule('lib/client-ip.js', {}, '{ trustedClientIp, clientIpKey }')
 const budgetFor = rpc => loadPaymentModule('lib/checkout-budget.js', {
   supabaseAdmin: { rpc },
   process: { env: { CHECKOUT_RATE_SALT: 'test-salt' } },
   createHmac,
+  sharedClientIpKey: clientIp.clientIpKey,
 }, 'consumeCheckoutBudget')
 
-const checkoutRequest = () => new Request('https://example.test/api/stripe/create-checkout-session', {
-  method: 'POST',
-  headers: { 'x-forwarded-for': '203.0.113.9, 10.0.0.1' },
-})
+const checkoutRequest = (headers = { 'x-forwarded-for': '203.0.113.9, 10.0.0.1' }) =>
+  new Request('https://example.test/api/stripe/create-checkout-session', {
+    method: 'POST',
+    headers,
+  })
+const expectedIpFingerprint = ip => createHmac('sha256', 'test-salt')
+  .update(ip).digest('hex').slice(0, 32)
 
 test('checkout budget counts, denies and resets fixed windows', async () => {
   const db = new PGlite()
@@ -61,12 +66,39 @@ test('checkout budget sends hashed IP and email buckets and permits checkout', a
   const [ipBucket, emailBucket] = invoked.args.p_buckets
   assert.equal(ipBucket.limit, 5)
   assert.equal(ipBucket.window_seconds, 600)
-  assert.match(ipBucket.key, /^ip:[0-9a-f]{32}:10m$/)
-  assert.doesNotMatch(ipBucket.key, /203\.0\.113/)
+  assert.equal(ipBucket.key, `ip:${expectedIpFingerprint('10.0.0.1')}:10m`,
+    'checkout budget must use the rightmost XFF hop appended by the proxy')
+  assert.notEqual(ipBucket.key, `ip:${expectedIpFingerprint('203.0.113.9')}:10m`)
+  assert.doesNotMatch(ipBucket.key, /203\.0\.113|10\.0\.0\.1/)
   assert.equal(emailBucket.limit, 5)
   assert.equal(emailBucket.window_seconds, 2700)
   assert.match(emailBucket.key, /^email:[0-9a-f]{32}:45m$/)
   assert.doesNotMatch(emailBucket.key, /example/i)
+})
+
+test('checkout budget ignores x-real-ip, handles oversized XFF prefixes and fixes missing-header bucket', async () => {
+  const ipKeysFor = async headers => {
+    let buckets
+    const consume = budgetFor(async (_name, args) => {
+      buckets = args.p_buckets
+      return { data: { allowed: true }, error: null }
+    })
+    await consume({ req: checkoutRequest(headers), form: { email: 'buyer@example.com' } })
+    return buckets[0].key
+  }
+  const rightmost = await ipKeysFor({ 'x-forwarded-for': '203.0.113.9, 10.0.0.1' })
+  const spoofedRealIp = await ipKeysFor({ 'x-real-ip': '198.51.100.2', 'x-forwarded-for': '203.0.113.9, 10.0.0.1' })
+  assert.equal(spoofedRealIp, rightmost, 'x-real-ip must be ignored')
+  const reversed = await ipKeysFor({ 'x-forwarded-for': '10.0.0.1, 203.0.113.9' })
+  assert.notEqual(reversed, rightmost, 'leftmost XFF hop must not drive the bucket')
+  const hugePrefix = await ipKeysFor({
+    'x-forwarded-for': `${'198.51.100.4, '.repeat(700)}10.0.0.1`,
+  })
+  assert.equal(hugePrefix, rightmost, 'oversized client XFF prefix must not bypass the rightmost hop')
+  const unknownOne = await ipKeysFor({})
+  const unknownTwo = await ipKeysFor({ 'x-forwarded-for': 'not-an-ip' })
+  assert.equal(unknownOne, `ip:${expectedIpFingerprint('unknown')}:10m`)
+  assert.equal(unknownTwo, unknownOne, 'missing/invalid headers must share the fail-closed unknown bucket')
 })
 
 test('checkout budget gives signed-in buyers a larger IP allowance', async () => {

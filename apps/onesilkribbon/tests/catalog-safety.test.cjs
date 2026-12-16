@@ -6,6 +6,7 @@ const vm = require('node:vm')
 const source = fs.readFileSync(path.resolve(__dirname, '../admin/api/products.js'), 'utf8')
 const stockSource = fs.readFileSync(path.resolve(__dirname, '../admin/lib/stock-quantity.js'), 'utf8')
 const parseStockQuantity = new Function(stockSource.replace(/^export /gm, '') + ';return parseStockQuantity')()
+const PRODUCT_ID = '00000000-0000-4000-8000-000000000001'
 
 function harness(respond) {
   const calls = []
@@ -36,22 +37,22 @@ function harness(respond) {
 }
 
 test('a failed SKU read cannot appear as an empty editable product', async () => {
-  const { context } = harness(call => call.table === 'products' ? { data: { id: 'p' } } : { data: null, error: true })
-  assert.equal((await context.GET(new Request('https://example.com/api/admin/products?id=p'))).status, 500)
+  const { context } = harness(call => call.table === 'products' ? { data: { id: PRODUCT_ID } } : { data: null, error: true })
+  assert.equal((await context.GET(new Request(`https://example.com/api/admin/products?id=${PRODUCT_ID}`))).status, 500)
 })
 
 test('editing retrieves every SKU even with a smaller server-side page limit', async () => {
-  const {context} = harness(call => call.table === 'products' ? {data:{id:'p'}} :
+  const {context} = harness(call => call.table === 'products' ? {data:{id:PRODUCT_ID}} :
     {data:[{id:'sku-' + call.range[0]}],count:3})
-  const response = await context.GET(new Request('https://example.com/api/admin/products?id=p'))
+  const response = await context.GET(new Request(`https://example.com/api/admin/products?id=${PRODUCT_ID}`))
   assert.equal(response.status,200)
   assert.deepEqual((await response.json()).skus.map(row => row.id),['sku-0','sku-1','sku-2'])
 })
 
 test('changing SKU counts while paging block edits instead of returning partial rows', async () => {
-  const {context} = harness(call => call.table === 'products' ? {data:{id:'p'}} :
+  const {context} = harness(call => call.table === 'products' ? {data:{id:PRODUCT_ID}} :
     {data:[{id:'sku-' + call.range[0]}],count:call.range[0] ? 2 : 3})
-  const response = await context.GET(new Request('https://example.com/api/admin/products?id=p'))
+  const response = await context.GET(new Request(`https://example.com/api/admin/products?id=${PRODUCT_ID}`))
   assert.equal(response.status,500)
 })
 

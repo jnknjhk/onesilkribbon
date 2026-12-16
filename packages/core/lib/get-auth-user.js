@@ -16,21 +16,28 @@ export async function getAuthUser(req) {
   const cookieClient = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    { cookies: {
-      getAll() {
-        if (req.cookies?.getAll) return req.cookies.getAll()
-        return (req.headers.get('cookie') || '').split(';').flatMap(part => {
-          const separator = part.indexOf('=')
-          if (separator < 1) return []
-          const name = part.slice(0, separator).trim()
-          const raw = part.slice(separator + 1).trim()
-          try { return [{ name, value: decodeURIComponent(raw) }] }
-          catch { return [] }
-        })
+    {
+      cookieOptions: {
+        path: '/',
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
       },
-      // These APIs only identify a user; browser auth handles session refresh.
-      setAll() {},
-    } }
+      cookies: {
+        getAll() {
+          if (req.cookies?.getAll) return req.cookies.getAll()
+          return (req.headers.get('cookie') || '').split(';').flatMap(part => {
+            const separator = part.indexOf('=')
+            if (separator < 1) return []
+            const name = part.slice(0, separator).trim()
+            const raw = part.slice(separator + 1).trim()
+            try { return [{ name, value: decodeURIComponent(raw) }] }
+            catch { return [] }
+          })
+        },
+        // These APIs only identify a user; browser auth handles session refresh.
+        setAll() {},
+      },
+    }
   )
   const { data: { user }, error } = await cookieClient.auth.getUser()
   return !error && user ? user : null

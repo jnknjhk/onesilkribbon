@@ -9,11 +9,40 @@ const source = fs.readFileSync(
   'utf8'
 ).replace(/^import .*$/gm, '').replace(/^export /gm, '')
 
-const parseStockQuantity = value => {
-  if (value === null || value === undefined || value === '') return null
-  const n = Number(value)
-  return Number.isInteger(n) && n >= 0 ? n : null
-}
+const stockQuantitySource = fs.readFileSync(
+  path.resolve(__dirname, '../admin/lib/stock-quantity.js'),
+  'utf8'
+).replace(/^export /gm, '')
+const { parseStockQuantity } = new Function(stockQuantitySource + ';return { parseStockQuantity }')()
+
+test('the product route uses the real stock quantity parser', () => {
+  for (const invalid of [true, false, [], {}, '1e2', '1.5', ' ', 2147483648, Infinity, NaN, -1]) {
+    assert.equal(parseStockQuantity(invalid), null, String(invalid))
+  }
+  assert.equal(parseStockQuantity('12'), 12)
+  assert.equal(parseStockQuantity(1.5), null)
+  assert.equal(parseStockQuantity(1.5, { allowFraction: true }), 1.5)
+  assert.equal(parseStockQuantity(0.1, { allowFraction: true }), 0.1)
+  assert.equal(parseStockQuantity(-3, { allowNegative: true }), -3)
+})
+
+test('invalid stock values are rejected by the route before the save RPC', async () => {
+  let called = false
+  const { POST } = compile({
+    rpc: async () => { called = true; return { data: { id: '00000000-0000-4000-8000-000000000001' }, error: null } },
+    from: () => { throw new Error('legacy table write must not run') },
+  })
+  for (const invalid of [true, '1e2', 2147483648, 1.5]) {
+    const response = await POST({ json: async () => createBody({
+      skus: [{
+        attributes: {}, colour: 'Blue', colour_hex: '#123456', width_mm: null, length_m: null,
+        price_gbp: '10.00', stock_qty: invalid, is_active: true, images: [],
+      }],
+    }) })
+    assert.equal(response.status, 400, String(invalid))
+  }
+  assert.equal(called, false)
+})
 
 function compile({ rpc, from }) {
   return new Function(
@@ -40,10 +69,14 @@ function compile({ rpc, from }) {
   )
 }
 
+const defaultSku = () => ({
+  attributes: {}, colour: 'Blue', colour_hex: '#123456', width_mm: null, length_m: null,
+  price_gbp: '10.00', stock_qty: 1, is_active: true, images: [],
+})
 const createBody = (overrides = {}) => ({
   action: 'create',
   product: { name: 'Silk', slug: 'silk', description: '', collection: 'fine-silk-ribbons', is_active: true, is_featured: false, sort_order: 0, images: [], attribute_config: [], specifications: [] },
-  skus: [],
+  skus: overrides.skus ?? [defaultSku()],
   deletedSkuIds: [],
   ...overrides,
 })
@@ -51,18 +84,19 @@ const createBody = (overrides = {}) => ({
 test('product create uses the atomic RPC and does not touch tables directly', async () => {
   let rpcCall = null
   const { POST } = compile({
-    rpc: async (name, params) => { rpcCall = { name, params }; return { data: { id: 'prod-1', deleted: 0, deactivated: 0 }, error: null } },
+    rpc: async (name, params) => { rpcCall = { name, params }; return { data: { id: '00000000-0000-4000-8000-000000000001', deleted: 0, deactivated: 0 }, error: null } },
     from: () => { throw new Error('legacy table write must not run') },
   })
   const body = createBody()
   body.product.id = 'must-not-be-sent'
   const response = await POST({ json: async () => body })
   assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), { id: 'prod-1' })
+  assert.deepEqual(await response.json(), { id: '00000000-0000-4000-8000-000000000001' })
   assert.equal(rpcCall.name, 'admin_save_product')
   assert.equal(rpcCall.params.p_product.slug, 'silk')
   assert.equal(rpcCall.params.p_product.id, undefined)
-  assert.deepEqual(rpcCall.params.p_skus, [])
+  assert.equal(rpcCall.params.p_skus.length, 1)
+  assert.equal(rpcCall.params.p_skus[0].price_gbp, '10.00')
   assert.deepEqual(rpcCall.params.p_deleted_sku_ids, [])
 })
 
@@ -74,13 +108,13 @@ test('product update uses the atomic RPC and reports removed SKUs', async () => 
   })
   const body = createBody({
     action: 'update',
-    product: { ...createBody().product, id: 'prod-1' },
+    product: { ...createBody().product, id: '00000000-0000-4000-8000-000000000001' },
   })
   const response = await POST({ json: async () => body })
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), { ok: true, deleted: 2, deactivated: 1 })
   assert.equal(rpcCall.name, 'admin_save_product')
-  assert.equal(rpcCall.params.p_product.id, 'prod-1')
+  assert.equal(rpcCall.params.p_product.id, '00000000-0000-4000-8000-000000000001')
 })
 
 test('atomic business errors are returned without falling back to legacy writes', async () => {
@@ -90,7 +124,7 @@ test('atomic business errors are returned without falling back to legacy writes'
   })
   const body = createBody({
     action: 'update',
-    product: { ...createBody().product, id: 'prod-1' },
+    product: { ...createBody().product, id: '00000000-0000-4000-8000-000000000001' },
   })
   const response = await POST({ json: async () => body })
   assert.equal(response.status, 409)
@@ -125,7 +159,7 @@ const configuredSku = (attributes, extra = {}) => ({
 test('stale SKU attributes are rejected before the atomic save', async () => {
   let called = false
   const { POST } = compile({
-    rpc: async () => { called = true; return { data: { id: 'prod-1' }, error: null } },
+    rpc: async () => { called = true; return { data: { id: '00000000-0000-4000-8000-000000000001' }, error: null } },
     from: () => { throw new Error('legacy table write must not run') },
   })
   const response = await POST({ json: async () => configuredBody({
@@ -157,7 +191,7 @@ test('active SKUs must use a configured value for every option', async () => {
 test('duplicate SKU combinations and duplicate option values are rejected', async () => {
   let calls = 0
   const { POST } = compile({
-    rpc: async () => { calls++; return { data: { id: 'prod-1' }, error: null } },
+    rpc: async () => { calls++; return { data: { id: '00000000-0000-4000-8000-000000000001' }, error: null } },
     from: () => { throw new Error('legacy table write must not run') },
   })
   const duplicateSku = await POST({ json: async () => configuredBody({
@@ -181,7 +215,7 @@ test('duplicate SKU combinations and duplicate option values are rejected', asyn
 test('every configured option needs a sellable SKU', async () => {
   let saved = false
   const { POST } = compile({
-    rpc: async () => { saved = true; return { data: { id: 'prod-1' }, error: null } },
+    rpc: async () => { saved = true; return { data: { id: '00000000-0000-4000-8000-000000000001' }, error: null } },
     from: () => { throw new Error('legacy table write must not run') },
   })
   const missingOption = await POST({ json: async () => configuredBody({
@@ -204,7 +238,7 @@ test('every configured option needs a sellable SKU', async () => {
 test('legacy imported SKUs with no attributes can still be saved', async () => {
   let saved = false
   const { POST } = compile({
-    rpc: async () => { saved = true; return { data: { id: 'prod-1' }, error: null } },
+    rpc: async () => { saved = true; return { data: { id: '00000000-0000-4000-8000-000000000001' }, error: null } },
     from: () => { throw new Error('legacy table write must not run') },
   })
   const response = await POST({ json: async () => configuredBody({
@@ -217,7 +251,7 @@ test('legacy imported SKUs with no attributes can still be saved', async () => {
 test('an inactive draft may keep incomplete SKU values until it is published', async () => {
   let saved = false
   const { POST } = compile({
-    rpc: async () => { saved = true; return { data: { id: 'prod-1' }, error: null } },
+    rpc: async () => { saved = true; return { data: { id: '00000000-0000-4000-8000-000000000001' }, error: null } },
     from: () => { throw new Error('legacy table write must not run') },
   })
   const response = await POST({ json: async () => configuredBody({
@@ -233,7 +267,7 @@ test('blank prices are blocked for active SKUs but normalized for inactive ones'
   const { POST } = compile({
     rpc: async (name, params) => {
       call = { name, params }
-      return { data: { id: 'prod-1' }, error: null }
+      return { data: { id: '00000000-0000-4000-8000-000000000001' }, error: null }
     },
     from: () => { throw new Error('legacy table write must not run') },
   })
@@ -246,12 +280,16 @@ test('blank prices are blocked for active SKUs but normalized for inactive ones'
   assert.equal(active.status, 400)
   assert.match((await active.json()).error, /价格或库存无效/)
 
-  const inactive = await POST({ json: async () => createBody({ skus: [sku({ is_active: false })] }) })
+  const inactive = await POST({ json: async () => createBody({
+    skus: [sku({ is_active: false }), sku({ colour: 'Red', price_gbp: '5.00', stock_qty: '1' })],
+  }) })
   assert.equal(inactive.status, 200)
   assert.equal(call.params.p_skus[0].price_gbp, 0)
   assert.equal(call.params.p_skus[0].stock_qty, 0)
 
-  const zero = await POST({ json: async () => createBody({ skus: [sku({ price_gbp: '0', stock_qty: '1' })] }) })
+  const zero = await POST({ json: async () => createBody({
+    skus: [sku({ price_gbp: '0', stock_qty: '1' }), sku({ colour: 'Red', price_gbp: '5.00', stock_qty: '1' })],
+  }) })
   assert.equal(zero.status, 200)
   assert.equal(call.params.p_skus[0].price_gbp, '0')
 })
@@ -267,7 +305,7 @@ test('updates send the loaded version to the versioned save function', async () 
   })
   const body = createBody({
     action: 'update',
-    product: { ...createBody().product, id: 'prod-1', loaded_updated_at: '2026-12-14T10:00:00.123456+00:00' },
+    product: { ...createBody().product, id: '00000000-0000-4000-8000-000000000001', loaded_updated_at: '2026-12-14T10:00:00.123456+00:00' },
   })
   const response = await POST({ json: async () => body })
   assert.equal(response.status, 200)
@@ -283,7 +321,7 @@ test('a stale product version is reported as a conflict', async () => {
   })
   const body = createBody({
     action: 'update',
-    product: { ...createBody().product, id: 'prod-1', loaded_updated_at: '2026-12-14T10:00:00+00:00' },
+    product: { ...createBody().product, id: '00000000-0000-4000-8000-000000000001', loaded_updated_at: '2026-12-14T10:00:00+00:00' },
   })
   const response = await POST({ json: async () => body })
   assert.equal(response.status, 409)
@@ -304,7 +342,7 @@ test('the versioned function falls back during rollout, but rejects a malformed 
   })
   const update = version => createBody({
     action: 'update',
-    product: { ...createBody().product, id: 'prod-1', loaded_updated_at: version },
+    product: { ...createBody().product, id: '00000000-0000-4000-8000-000000000001', loaded_updated_at: version },
   })
   assert.equal((await POST({ json: async () => update('2026-12-14T10:00:00+00:00') })).status, 200)
   assert.deepEqual(calls, ['admin_save_product_versioned', 'admin_save_product'])
@@ -320,12 +358,12 @@ test('product delete uses the atomic RPC and keeps soft-deleted history', async 
     rpc: async (name, params) => { rpcCall = { name, params }; return { data: { ok: true, softDeleted: true, orderItemCount: 3 }, error: null } },
     from: () => { throw new Error('legacy table write must not run') },
   })
-  const body = createBody({ action: 'delete', product: { id: 'prod-1' } })
+  const body = createBody({ action: 'delete', product: { id: '00000000-0000-4000-8000-000000000001' } })
   const response = await POST({ json: async () => body })
   assert.equal(response.status, 200)
   const result = await response.json()
   assert.equal(result.softDeleted, true)
   assert.match(result.message, /3 条历史订单/)
   assert.equal(rpcCall.name, 'admin_delete_product')
-  assert.equal(rpcCall.params.p_product_id, 'prod-1')
+  assert.equal(rpcCall.params.p_product_id, '00000000-0000-4000-8000-000000000001')
 })

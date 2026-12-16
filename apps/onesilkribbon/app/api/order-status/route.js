@@ -18,7 +18,11 @@ export async function GET(req) {
   if (!order) {
     return reply({ error: 'Payment verification link invalid' }, 404)
   }
-  return reply({ status: ['paid', 'shipped', 'delivered'].includes(order.status) ? 'confirmed' : order.status === 'pending' ? 'pending' : 'not-confirmed',
+  const status = ['paid', 'shipped', 'delivered'].includes(order.status) ? 'confirmed'
+    : order.status === 'pending' ? 'pending'
+    : ['refunded', 'cancelled'].includes(order.status) ? order.status
+    : 'not-confirmed'
+  return reply({ status,
     ...(/^[a-f0-9]{64}$/.test(proof.checkoutReference || '') ? {checkoutReference:proof.checkoutReference} : {}),
   })
 }

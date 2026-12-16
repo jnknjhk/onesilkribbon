@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { api } from '../../lib/api'
 import { money, date } from '../../lib/format'
-import { Card, Button, EmptyState, Notice, SkeletonRows, styles as s } from '../../ui'
+import { Card, Button, ConfirmDialog, EmptyState, Notice, SkeletonRows, styles as s } from '../../ui'
 
 const ROW = {
   display: 'flex', flexWrap: 'wrap', alignItems: 'center',
@@ -17,6 +17,7 @@ export default function PaymentRecovery() {
   const [busy, setBusy] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [confirmRefund, setConfirmRefund] = useState(null)
 
   async function load() {
     setData(await api('/api/admin/payment-recovery', { cache: 'no-store' }))
@@ -60,6 +61,7 @@ export default function PaymentRecovery() {
   }
 
   async function retryRefund(row) {
+    if (!row) return
     setBusy(true); setFailed(false); setMessage('正在处理退款…')
     try {
       const result = await api('/api/admin/refund', {
@@ -83,6 +85,7 @@ export default function PaymentRecovery() {
       setMessage(err.message)
     } finally {
       setBusy(false)
+      setConfirmRefund(null)
     }
   }
 
@@ -131,7 +134,7 @@ export default function PaymentRecovery() {
           </div>
           {row.reason && <div style={{ color: 'var(--text-3)', fontSize: 12, marginTop: 2 }}>{row.reason}</div>}
         </div>
-        <Button disabled={busy || refreshing} onClick={() => retryRefund(row)}>
+        <Button disabled={busy || refreshing} onClick={() => setConfirmRefund(row)}>
           {row.manual ? '补记退款' : '重试退款'}
         </Button>
       </div>)}
@@ -212,6 +215,15 @@ export default function PaymentRecovery() {
         )}
       </div>)}
     </Card>
+
+    <ConfirmDialog open={!!confirmRefund}
+      title={confirmRefund?.manual ? '确认补记退款' : '确认重试退款'}
+      danger confirmLabel={confirmRefund?.manual ? '补记退款' : '重试退款'} loading={busy}
+      message={confirmRefund?.manual
+        ? `仅在你已确认支付平台完成退款后使用：这里只会把订单 ${confirmRefund.orders?.order_number || confirmRefund.order_id}${confirmRefund.orders?.total_gbp != null ? `（${money(confirmRefund.orders.total_gbp)}）` : ''} 标记为已退款${confirmRefund.restock ? '，并把商品数量加回库存' : '，不会回补库存'}，不会向支付平台发起退款。`
+        : `将通过 Stripe 再次尝试自动退款订单 ${confirmRefund?.orders?.order_number || confirmRefund?.order_id || ''}${confirmRefund?.orders?.total_gbp != null ? `（${money(confirmRefund.orders.total_gbp)}）` : ''}${confirmRefund?.restock ? '，成功后回补库存' : ''}。如果上次退款其实已成功，只会核对记录，不会重复退款。`}
+      onCancel={() => { if (!busy) setConfirmRefund(null) }}
+      onConfirm={() => retryRefund(confirmRefund)} />
 
     <style jsx global>{`
       .payment-recovery h1, .payment-recovery h2 { font-family: inherit; }

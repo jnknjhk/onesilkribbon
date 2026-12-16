@@ -8,8 +8,16 @@ const { test, expect } = require('@playwright/test')
 
 const base = process.env.E2E_BASE_URL || ''
 const production = /onesilkribbon\.com/i.test(base)
-const email = process.env.E2E_ADMIN_EMAIL
-const password = process.env.E2E_ADMIN_PASSWORD
+// CI 的 e2e-local job 使用一次性本地 Supabase 和已创建的测试管理员；
+// 只有同时满足本地地址与 E2E_LOCAL_WRITE=1 时才回退到该测试账号。
+const localBase = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\/?$/i.test(base)
+const localSupabase = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\/?$/i.test(process.env.NEXT_PUBLIC_SUPABASE_URL || '')
+const localEphemeral = process.env.E2E_LOCAL_WRITE === '1' && localBase && localSupabase
+const email = process.env.E2E_ADMIN_EMAIL || (localEphemeral ? 'e2e-admin@example.test' : '')
+const password = process.env.E2E_ADMIN_PASSWORD || (localEphemeral ? 'E2E-local-only-password-2026' : '')
+if (process.env.E2E_REQUIRE_AUTH === '1' && (!email || !password)) {
+  throw new Error('E2E_REQUIRE_AUTH=1 requires E2E_ADMIN_EMAIL/E2E_ADMIN_PASSWORD or a local ephemeral E2E database')
+}
 
 async function expectNoErrorBoundary(page) {
   await expect(page.getByText('An unexpected error occurred')).toHaveCount(0)

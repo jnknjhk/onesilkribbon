@@ -12,9 +12,10 @@ Sentry.init({
     include: { data: false, cookies: false, query_string: false, user: false, ip: false, headers: false },
   })],
 
-  // 边缘运行时里只有 Proxy。Proxy 对每个请求都会运行（为了清掉伪造的管理员身份头，
-  // 见 proxy.js 和 admin/middleware.js），Sentry 又会自动给它包一层追踪——
-  // 按 1.0 采样就是每个页面、图片、链接预取都多一条追踪，没什么可看的，白耗额度。
+  // Next 16 的 Proxy 默认跑在 Node.js runtime，会加载 sentry.server.config.js；
+  // 这份 edge 配置只用于显式指定 edge runtime 的路由。Proxy 对每个请求都会运行
+  // （为了清掉伪造的管理员身份头，见 proxy.js 和 admin/middleware.js），Sentry 又会
+  // 自动给它包一层追踪，所以这里保持 0 采样，避免每个页面/图片/预取都多一条追踪。
   // 关掉追踪不影响错误上报：中间件里抛出的异常照样会发到 Sentry。
   tracesSampleRate: 0,
 })

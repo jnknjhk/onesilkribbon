@@ -14,15 +14,35 @@ function modified(...values) {
   return Number.isFinite(latest) ? { lastModified: new Date(latest) } : {}
 }
 
+// Legacy loopback media references are restored to the public storefront origin
+// by normalizeMediaUrl; replicate that here without adding a client-bundled import.
+function normalizeSitemapImage(value, origin) {
+  const match = value.match(/^http:\/\/(?:127\.0\.0\.1|localhost):8100(\/storage\/v1\/object\/public\/media\/.*)$/i)
+  return match ? origin + match[1] : value
+}
+
+function isPrivateHost(hostname) {
+  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '')
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '0.0.0.0' || host === '::1') return true
+  if (/^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host)) return true
+  if (/^172\.(?:1[6-9]|2\d|3[01])\./.test(host)) return true
+  if (/^f[cd][0-9a-f]{2}:/.test(host) || /^fe80:/.test(host)) return true
+  return false
+}
+
+const encodeSegment = value => encodeURIComponent(String(value ?? ''))
+
 function sitemapImages(sources, origin) {
   if (!Array.isArray(sources)) return {}
   const urls = new Set()
   for (const source of sources) {
     if (typeof source !== 'string') continue
-    const value = source.trim()
-    if (!/^https?:\/\/|^\/(?!\/)/i.test(value) || /[\u0000-\u001f\u007f\\]/.test(value)) continue
+    const trimmed = source.trim()
+    if (/[\u0000-\u001f\u007f\\]/.test(trimmed)) continue
+    const value = normalizeSitemapImage(trimmed, origin)
+    if (!/^https?:\/\/|^\/(?!\/)/i.test(value)) continue
     const url = URL.parse(value, origin)
-    if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) continue
+    if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || isPrivateHost(url.hostname)) continue
     url.hash = ''
     // The Next.js sitemap serializer writes image locations as raw XML text.
     urls.add(url.href.replace(/&/g, '&amp;'))
@@ -70,7 +90,7 @@ export default async function sitemap() {
   ])
 
   const productPages = (products || []).map(p => ({
-    url: `${baseUrl}/collections/${p.collection}/${p.slug}`,
+    url: `${baseUrl}/collections/${encodeSegment(p.collection)}/${encodeSegment(p.slug)}`,
     ...sitemapImages(p.images, baseUrl),
     ...modified(
       p.updated_at,
@@ -88,7 +108,7 @@ export default async function sitemap() {
   // 不需要回来改这个文件。
   const collectionsWithProducts = [...new Set((products || []).map(p => p.collection))].filter(Boolean)
   const collectionPages = collectionsWithProducts.map(slug => ({
-    url: `${baseUrl}/collections/${slug}`,
+    url: `${baseUrl}/collections/${encodeSegment(slug)}`,
     ...modified(
       slug === 'fine-silk-ribbons' && FINE_SILK_CONTENT_UPDATED_AT,
       ...products.filter(product => product.collection === slug).map(product => product.updated_at),
@@ -110,7 +130,7 @@ export default async function sitemap() {
   })
 
   const journalPages = (posts || []).map(p => ({
-    url: `${baseUrl}/journal/${p.slug}`,
+    url: `${baseUrl}/journal/${encodeSegment(p.slug)}`,
     ...modified(p.updated_at),
     ...sitemapImages([
       p.cover_image,

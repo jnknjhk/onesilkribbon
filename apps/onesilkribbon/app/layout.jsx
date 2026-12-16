@@ -12,6 +12,7 @@ import WelcomePopup from '@/components/WelcomePopup'
 import CookieBanner from '@/components/CookieBanner'
 import { AuthProvider } from '@osr/core/lib/auth'
 import { StorefrontNavbar, StorefrontFooter } from '@/components/StorefrontChrome'
+import { safeJsonLd } from '@/lib/safe-json-ld'
 
 const playfairDisplay = Playfair_Display({
   subsets: ['latin'],
@@ -105,7 +106,7 @@ export default function RootLayout({ children }) {
       <body>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(organizationSchema) }}
         />
         <LanguageProvider>
         <MarketProvider>

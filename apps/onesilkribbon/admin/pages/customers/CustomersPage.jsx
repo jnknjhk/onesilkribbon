@@ -14,7 +14,7 @@ import { useDebouncedQuery, useUrlState } from '../../lib/url-state'
 import { useListRequest } from '../../lib/use-list-request'
 import { useCustomerDetail } from '../../lib/use-customer-detail'
 import {
-  PageHeader, Card, Tabs, SearchInput, Select, Segmented, DataTable, Pager, Badge, Button, ButtonLink,
+  PageHeader, Card, Tabs, TabPanel, SearchInput, Select, Segmented, DataTable, Pager, Badge, Button, ButtonLink,
   EmptyState, Notice, Stat, SkeletonRows, Modal, Field, Input, useToast, styles as s,
 } from '../../ui'
 
@@ -29,9 +29,11 @@ export default function CustomersPage() {
   return (
     <div>
       <PageHeader title="客户" />
-      <Tabs value={tab} onChange={v => set({ tab: v, q: '', page: 1, type: '', source: '' })}
+      <Tabs idPrefix="customers" value={tab} onChange={v => set({ tab: v, q: '', page: 1, type: '', source: '' })}
         tabs={[{ key: 'customers', label: '客户' }, { key: 'subscribers', label: '订阅者' }]} />
-      {tab === 'subscribers' ? <SubscriberList get={get} set={set} /> : <CustomerList get={get} set={set} />}
+      {tab === 'subscribers'
+        ? <TabPanel idPrefix="customers" tabKey="subscribers"><SubscriberList get={get} set={set} /></TabPanel>
+        : <TabPanel idPrefix="customers" tabKey="customers"><CustomerList get={get} set={set} /></TabPanel>}
     </div>
   )
 }
@@ -273,7 +275,9 @@ function SubscriberStatus({ sub }) {
 
 // ── 订阅者 ────────────────────────────────────────────────────────────────────
 function csvField(value) {
-  const str = value == null ? '' : String(value)
+  let str = value == null ? '' : String(value)
+  if (/^[=+\-@\t\r]/.test(str)) str = "'" + str
+  str = str.replace(/[\u0000-\u001f\u007f]/g, ' ')
   return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
 }
 
@@ -284,33 +288,24 @@ function SubscriberList({ get, set }) {
   const [search, setSearch] = useDebouncedQuery(q, set)
   const source = get('source')
   const page = parseInt(get('page'), 10) || 1
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
-  const [version, setVersion] = useState(0)
 
   const sourceLabel = useCallback(v => cfg.subscriberSources.find(x => x.value === v)?.label || v || '—', [cfg])
 
-  useEffect(() => {
-    setLoading(true)
-    const params = new URLSearchParams({ page: String(page) })
-    if (q) params.set('search', q)
-    if (source) params.set('source', source)
-    api(`/api/admin/subscribers?${params}`)
-      .then(setData)
-      .catch(e => toast.error('订阅者加载失败：' + e.message))
-      .finally(() => setLoading(false))
-  }, [page, q, source, version]) // eslint-disable-line react-hooks/exhaustive-deps
+  const params = new URLSearchParams({ page: String(page) })
+  if (q) params.set('search', q)
+  if (source) params.set('source', source)
+  const { data, loading, error, reload } = useListRequest(`/api/admin/subscribers?${params}`)
 
   async function toggleSubscription(row) {
     const unsubscribed = row.status !== 'unsubscribed'
     try {
       await api('/api/admin/subscribers', {
         method: 'PATCH',
-        body: unsubscribed ? { id: row.id, unsubscribed: true } : { id: row.id, unsubscribed: false },
+        body: row.id ? { id: row.id, unsubscribed } : { email: row.email, unsubscribed },
       })
       toast.success(unsubscribed ? '已标记退订' : '已恢复订阅')
-      setVersion(v => v + 1)
+      reload()
     } catch (e) {
       toast.error('操作失败：' + e.message)
     }
@@ -326,7 +321,8 @@ function SubscriberList({ get, set }) {
       const { subscribers = [] } = await api(`/api/admin/subscribers?${params}`)
       const lines = [['Email', 'Source', 'Status', 'Subscribed At'].map(csvField).join(',')]
       for (const r of subscribers) {
-        lines.push([r.email, sourceLabel(r.source), r.verified ? 'Verified' : 'Pending', date(r.subscribed_at || r.created_at)].map(csvField).join(','))
+        const status = r.status === 'unsubscribed' ? 'Unsubscribed' : r.verified ? 'Verified' : 'Pending'
+        lines.push([r.email, sourceLabel(r.source), status, date(r.subscribed_at || r.created_at)].map(csvField).join(','))
       }
       const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' })
       const url = URL.createObjectURL(blob)
@@ -350,6 +346,11 @@ function SubscriberList({ get, set }) {
         </Select>
         <Button icon="download" loading={exporting} onClick={exportCsv}>导出 CSV</Button>
       </div>
+      {error && (
+        <Notice tone="danger" style={{ marginBottom: 14 }}>
+          订阅者加载失败：{error} <Button size="sm" onClick={reload}>重试</Button>
+        </Notice>
+      )}
       <Card padded={false}>
         <DataTable
           loading={loading && !data}

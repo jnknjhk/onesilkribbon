@@ -66,6 +66,7 @@ before(async () => {
     '2026-11-21-checkout-requests.sql',
     '2026-11-30-payment-refund-ordering.sql',
     '2026-12-01-refund-evidence-dedup.sql',
+    '2026-12-01-refund-zero-total-guard.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', name), 'utf8'))
   }
@@ -170,6 +171,20 @@ test('PayPal refund and duplicate refund callbacks before completion also win', 
   assert.equal(await stock(), initial)
   assert.equal((await rows("select count(*)::int n from payment_notifications where order_number='paypal-refund-first'"))[0].n, 0)
   assert.equal((await rows("select count(*)::int n from refund_requests where order_id=(select id from orders where order_number='paypal-refund-first')"))[0].n, 1)
+})
+
+test('a zero-total order is never treated as fully refunded', async () => {
+  await db.query(`insert into orders(order_number,customer_email,status,subtotal_gbp,total_gbp,
+    shipping_name,shipping_line1,shipping_city,shipping_postcode,payment_method)
+    values('zero-free','free@example.com','pending',0,0,'Free','1 St','London','A1 1AA','stripe')`)
+  const result = (await db.query(`select
+    order_has_full_refund('stripe','zero-free',0) as zero,
+    order_has_full_refund('stripe','zero-free',0.00) as zero_pence,
+    order_has_full_refund('stripe','zero-free',null) as unknown,
+    order_has_full_refund('stripe','no-such-order',0) as missing
+  `)).rows[0]
+  assert.deepEqual(result, { zero: false, zero_pence: false, unknown: false, missing: false })
+  assert.equal((await rows("select count(*)::int n from payment_refunds where order_number='zero-free'"))[0].n, 0)
 })
 
 test('a provider-asserted full refund is never downgraded by a duplicate callback', async () => {

@@ -66,6 +66,7 @@ function mailRoute(admin = { email: 'owner@example.test' }, storageBindings = {}
     recordAdminAction: async () => {},
     validateEmailAttachments: load('admin/lib/email-attachments.js', 'validateEmailAttachments'),
     validateEmailAttachmentDetails: load('admin/lib/email-attachments.js', 'validateEmailAttachmentDetails'),
+    validateEmailAttachmentContents: load('admin/lib/email-attachments.js', 'validateEmailAttachmentContents'),
     ...storageBindings,
   })
   return { POST, messages, logs }
@@ -82,7 +83,7 @@ function withAttachments(files) {
 
 test('admin multipart mail forwards original file names and bytes through the shared sender', async () => {
   const { POST, messages, logs } = mailRoute()
-  const original = Buffer.from([0, 127, 128, 255])
+  const original = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.from([0, 127, 128, 255])])
   const res = await POST(withAttachments([
     new File([original], '发货凭证.pdf', { type: 'application/pdf' }),
     new File(['second'], 'note.txt', { type: 'text/plain' }),
@@ -134,7 +135,8 @@ test('admin rejects invalid attachment lists and the sender still accepts legacy
 test('large attachments bypass the send request body and use private, administrator-scoped storage', async () => {
   const { createHmac, randomUUID } = require('node:crypto')
   const id = randomUUID()
-  const file = new Blob([Buffer.alloc(6 * 1024 * 1024, 7)])
+  const pdfHeader = Buffer.from('%PDF-1.4\n')
+  const file = new Blob([pdfHeader, Buffer.alloc(6 * 1024 * 1024 - pdfHeader.length, 7)])
   const reads = []
   const removed = []
   const storage = load('admin/lib/email-attachment-storage.js',

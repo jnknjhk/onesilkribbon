@@ -5,7 +5,7 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { completeOrder, deliverNotifications } from '@/lib/payment-orders'
 import { recoverPayPal } from '@/lib/paypal-payment'
-import { reconcileStripeReservation } from '@/lib/stripe-reservations'
+import { reconcileStripeReservation, reconcileExpiredStripeReservations } from '@/lib/stripe-reservations'
 import { retryDisputeAlert, disputeAlertState } from '@/lib/payment-disputes'
 
 export async function GET() {
@@ -72,6 +72,16 @@ export async function GET() {
     }
   })
 
+  // 后台恢复页顺带处理漏投 webhook 的过期 Stripe 预占：逐个向 Stripe 确认会话
+  // 已过期且未付款后才释放；失败不影响其它恢复列表展示。
+  if (typeof reconcileExpiredStripeReservations === 'function') {
+    try {
+      await reconcileExpiredStripeReservations()
+    } catch (err) {
+      console.error('[payment-recovery] expired Stripe reservation sweep failed:', err?.message || err)
+    }
+  }
+
   return Response.json({
     receipts: receipts.data,
     notifications: notifications.data,
@@ -95,7 +105,7 @@ export async function POST(req) {
         .select('provider, dispute_id, order_number, status, reason, amount_pence, currency, evidence_due_by')
         .eq('provider', body.provider).eq('dispute_id', body.disputeId).maybeSingle()
       if (error) throw error
-      if (!dispute) return Response.json({ error: 'Dispute not found' }, { status: 404 })
+      if (!dispute) return Response.json({ error: '找不到这条争议记录' }, { status: 404 })
       await recordAdminAction(admin, 'dispute.retry', { targetType: 'dispute', targetId: dispute.dispute_id })
       const result = await retryDisputeAlert(dispute)
       return Response.json({
@@ -106,7 +116,7 @@ export async function POST(req) {
       })
     }
     const { orderNumber } = body || {}
-    if (typeof orderNumber !== 'string' || !orderNumber) return Response.json({ error: 'Missing order number' }, { status: 400 })
+    if (typeof orderNumber !== 'string' || !orderNumber) return Response.json({ error: '缺少订单号' }, { status: 400 })
     const { data: order, error: orderError } = await supabaseAdmin.from('orders').select('payment_method,status')
       .eq('order_number',orderNumber).single()
     if (orderError) throw orderError

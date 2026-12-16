@@ -14,6 +14,12 @@ export default function ProductOptionsCard({
     ...a,
     options: a.options.map((o, k) => (k === oi ? { ...optObj(o), ...patch } : o)),
   }))
+  const nameCounts = new Map()
+  attrConfig.forEach(attr => {
+    const name = String(attr.name ?? '').trim()
+    if (name) nameCounts.set(name, (nameCounts.get(name) || 0) + 1)
+  })
+  const duplicateNames = new Set([...nameCounts].filter(([, count]) => count > 1).map(([name]) => name))
 
   function updateAttrName(ai, next) {
     const attr = attrConfig[ai]
@@ -61,14 +67,27 @@ export default function ProductOptionsCard({
 
   return (
     <Card title="选项" subtitle="顾客在商品页可以选的项目，比如颜色、宽度、长度"
-      actions={!catalogueOnly && attrConfig.length > 0 && <Button size="sm" variant="primary" icon="layers" onClick={onGenerate}>按选项生成 SKU</Button>}>
+      actions={!catalogueOnly && attrConfig.length > 0 && <Button size="sm" variant="primary" icon="layers" onClick={onGenerate}>按选项生成规格</Button>}>
       <div className={s.stack}>
         {attrConfig.length === 0 && <div className={s.muted} style={{ fontSize: 14 }}>还没有选项。只有一种规格的商品可以不加选项，直接添加一个规格。</div>}
-        {attrConfig.map((attr, ai) => (
+        {attrConfig.map((attr, ai) => {
+          const attrName = String(attr.name ?? '').trim()
+          const optionCounts = new Map()
+          ;(attr.options || []).map(optObj).forEach(option => {
+            const value = String(option.value ?? '').trim()
+            if (value) optionCounts.set(value, (optionCounts.get(value) || 0) + 1)
+          })
+          const duplicateOption = value => {
+            const text = String(value ?? '').trim()
+            return Boolean(text) && (optionCounts.get(text) || 0) > 1
+          }
+          return (
           <div key={ai} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 14 }}>
             <div style={{ display: 'flex', gap: 10, flexWrap:'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
-              <Field label="选项名称" style={{ flex: "1 1 140px", minWidth:0 }}>
-                <Input value={attr.name} placeholder="例如：颜色、宽度、长度" onChange={e => updateAttrName(ai, e.target.value)} />
+              <Field label="选项名称" style={{ flex: "1 1 140px", minWidth:0 }}
+                error={attrName && duplicateNames.has(attrName) ? '选项名称重复' : undefined}>
+                <Input value={attr.name} placeholder="例如：颜色、宽度、长度" aria-invalid={attrName && duplicateNames.has(attrName) || undefined}
+                  onChange={e => updateAttrName(ai, e.target.value)} />
               </Field>
               <Button variant="dangerGhost" icon="trash" onClick={() => deleteAttr(ai)}>删除选项</Button>
             </div>
@@ -76,17 +95,21 @@ export default function ProductOptionsCard({
             <div className={s.stack} style={{ gap: 8 }}>
               {attr.options.map((opt, oi) => (
                 <div key={oi} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <Input value={optObj(opt).value} placeholder={`选项值 ${oi + 1}`} onChange={e => updateOptionValue(ai, oi, e.target.value)} />
+                  <Input value={optObj(opt).value} placeholder={`选项值 ${oi + 1}`} aria-invalid={duplicateOption(optObj(opt).value) || undefined}
+                    onChange={e => updateOptionValue(ai, oi, e.target.value)} />
                   <OptionImage image={optObj(opt).image} onChange={url => updateOpt(ai, oi, { image: url })} />
                   <Button iconOnly variant="ghost" icon="x" aria-label="删除这个值" disabled={attr.options.length <= 1}
                     onClick={() => deleteOption(ai, oi)} />
                 </div>
               ))}
             </div>
+            {optionCounts.size > 0 && [...optionCounts].some(([, count]) => count > 1) &&
+              <div className={s.fieldHint} style={{ color: 'var(--danger)', marginTop: 6 }}>有重复的选项值，请修改为不同名称</div>}
             <Button size="sm" variant="ghost" icon="plus" style={{ marginTop: 8 }}
               onClick={() => updateAttr(ai, a => ({ ...a, options: [...a.options, { value: '', image: '' }] }))}>添加值</Button>
           </div>
-        ))}
+          )
+        })}
         <div><Button icon="plus" onClick={() => setAttrConfig(p => [...p, { name: '', options: [{ value: '', image: '' }] }])}>添加选项</Button></div>
         <p className={s.muted} style={{ fontSize: 12, lineHeight: 1.7 }}>
           删除选项会同时从已有规格移除这个属性；删除选项值会移除使用该值的规格（有订单记录的保存时改为停用）。

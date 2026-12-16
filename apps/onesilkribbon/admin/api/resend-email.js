@@ -32,7 +32,7 @@ function resendEmail({ tag, select, notFound, deliver }) {
 export const resendOrderEmail = resendEmail({
   tag: 'admin-resend-order-email',
   select: '*',
-  notFound: 'Order not found',
+  notFound: '未找到订单',
   async deliver(order, admin, orderId) {
     if (isErased(order) || !CAN.resend(order.status)) {
       return Response.json({ error: '该订单无法重发确认邮件' }, { status: 409 })

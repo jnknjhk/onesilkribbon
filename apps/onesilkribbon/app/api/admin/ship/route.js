@@ -37,7 +37,7 @@ export async function POST(req) {
       .maybeSingle()
 
     if (readError) return errorResponse(readError, { tag: 'admin-ship-read' })
-    if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
+    if (!order) return NextResponse.json({ error: '未找到订单' }, { status: 404 })
     // 只有已付款（发货）和已发货（改快递信息）的订单能走这里。以前没付款的订单也能点"发货"
     if (!CAN.ship(order.status)) {
       return NextResponse.json({ error: `订单当前是「${statusLabel(order.status)}」，不能发货` }, { status: 409 })

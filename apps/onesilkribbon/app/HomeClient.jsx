@@ -36,7 +36,7 @@ export default function HomeClient({ lang, doors = [], ribbonHouses = [], ribbon
     <div className="osr-home">
       <GalleryHero freeThreshold={freeThreshold} freeEnabled={freeEnabled} />
 
-      {!lang && <WelcomeInvite />}
+      <WelcomeInvite />
 
       <section className="osr-doors" id="rooms">
         <div className="osr-container">
@@ -89,12 +89,12 @@ export default function HomeClient({ lang, doors = [], ribbonHouses = [], ribbon
                       <div className="osr-house-meta">
                         {house.slug === 'vintage-inspired-ribbons' ? (
                           <>
-                            <span>{house.count} <T>ribbon</T></span>
-                            <span>{house.skuCount} <T>colourways</T></span>
+                            <span>{house.count} <T>{house.count === 1 ? 'ribbon' : 'ribbons'}</T></span>
+                            <span>{house.skuCount} <T>{house.skuCount === 1 ? 'colourway' : 'colourways'}</T></span>
                           </>
                         ) : (
                           <>
-                            <span>{house.count} <T>colourways</T></span>
+                            <span>{house.count} <T>{house.count === 1 ? 'colourway' : 'colourways'}</T></span>
                             <span><T>{house.note}</T></span>
                           </>
                         )}
@@ -145,7 +145,7 @@ export default function HomeClient({ lang, doors = [], ribbonHouses = [], ribbon
         </section>
       )}
 
-      {!lang && studioTools.length > 0 && (
+      {studioTools.length > 0 && (
         <section className="osr-tools-feature">
           <div className="osr-container">
             <Reveal className="osr-tools-feature-grid">
@@ -158,52 +158,50 @@ export default function HomeClient({ lang, doors = [], ribbonHouses = [], ribbon
               </div>
               <div className="osr-tools-feature-body">
                 <span className="osr-eyebrow"><T>Studio Tools</T></span>
-                <h2>The workbench, kept in the <em>exhibition.</em></h2>
+                <h2><T fallback={<>The workbench, kept in the <em>exhibition.</em></>}>The workbench, kept in the exhibition.</T></h2>
                 <p className="osr-lede">
-                  Wooden spools, beechwood hoops and a tabletop stand with a butterfly clamp. These are the pieces that hold the ribbon steady while it becomes something else.
+                  <T>Wooden spools, beechwood hoops and a tabletop stand with a butterfly clamp. These are the pieces that hold the ribbon steady while it becomes something else.</T>
                 </p>
                 <div className="osr-tools-links">
                   {studioTools.map(tool => (
                     <Link key={tool.slug} href={`/collections/${tool.collection}/${tool.slug}`}>
                       <ProductName id={tool.id} name={tool.name} />
-                      <span>{tool.minPrice > 0 ? <>from <MarketPrice amount={tool.minPrice} /></> : ''}</span>
+                      <span>{tool.minPrice > 0 ? <><T>From</T> <MarketPrice amount={tool.minPrice} /></> : ''}</span>
                     </Link>
                   ))}
                 </div>
-                <Link className="osr-textlink" href="/collections/studio-tools"><T>See the studio tools</T></Link>
-                <Link className="osr-tools-cross" href="/collections/fine-silk-ribbons">Also used with the fine embroidery ribbon →</Link>
+                <Link className="osr-textlink" href={localPath('/collections/studio-tools', lang)}><T>See the studio tools</T></Link>
+                <Link className="osr-tools-cross" href={localPath('/collections/fine-silk-ribbons', lang)}><T>Also used with the fine embroidery ribbon →</T></Link>
               </div>
             </Reveal>
           </div>
         </section>
       )}
 
-      {!lang && <>
       <section className="osr-story">
         <div className="osr-story-grid">
           <div className="osr-story-media">
             <ProductImage src={storyImage} alt="One Silk Ribbon studio still life with hand-frayed silk ribbon" sizes="(max-width: 960px) 100vw, 50vw" />
           </div>
           <Reveal className="osr-story-body">
-            <span className="osr-eyebrow">Our story</span>
-            <h2>Made by hand. <em>Made with intention.</em></h2>
+            <span className="osr-eyebrow"><T>Our story</T></span>
+            <h2><T fallback={<>Made by hand. <em>Made with intention.</em></>}>Made by hand. Made with intention.</T></h2>
             <p>
-              One Silk Ribbon began with a simple frustration: the impossibility of finding a ribbon that felt truly beautiful. We started with a single bolt of Grade 6A mulberry silk and a pair of hands.
+              <T>One Silk Ribbon began with a simple frustration: the impossibility of finding a ribbon that felt truly beautiful. We started with a single bolt of Grade 6A mulberry silk and a pair of hands.</T>
             </p>
             <p>
-              Today our collections bring together silk ribbons and handcrafted details, with colour, texture and care at the heart of each piece.
+              <T>Today our collections bring together silk ribbons and handcrafted details, with colour, texture and care at the heart of each piece.</T>
             </p>
             <Link className="osr-textlink osr-textlink--light" href="/about"><T>Read our story</T></Link>
           </Reveal>
         </div>
       </section>
 
-      <SilkNotes />
+      <SilkNotes lang={lang} />
 
       <JournalSection posts={journalPosts} />
 
       <NewsletterSection />
-      </>}
 
       <style dangerouslySetInnerHTML={{ __html: `
         .osr-welcome-invite { display: none; }
@@ -227,42 +225,42 @@ export default function HomeClient({ lang, doors = [], ribbonHouses = [], ribbon
   )
 }
 
-function SilkNotes() {
+function SilkNotes({ lang }) {
   return (
     <section className="osr-notes">
       <div className="osr-container">
         <Reveal className="osr-notes-inner">
-          <span className="osr-eyebrow">About our silk</span>
+          <span className="osr-eyebrow"><T>About our silk</T></span>
           <h2 className="osr-title osr-title--sm" style={{ marginTop: 16 }}>
-            How to choose <em>mulberry silk ribbon</em>
+            <T fallback={<>How to choose <em>mulberry silk ribbon</em></>}>How to choose mulberry silk ribbon</T>
           </h2>
 
           <div className="osr-notes-cols">
             <div>
               <p>
-                Choose by width and finish. Our fine mulberry silk ribbon comes on 10-metre spools in widths from 2mm to 13mm. Try the narrowest width for small bows, miniature clothing or stitched details, and a wider ribbon where you want the colour to stand out.
+                <T>Choose by width and finish. Our fine mulberry silk ribbon comes on 10-metre spools in widths from 2mm to 13mm. Try the narrowest width for small bows, miniature clothing or stitched details, and a wider ribbon where you want the colour to stand out.</T>
               </p>
               <p>
-                Compare colours alongside the paper, flowers or fabric in your project. Product photographs are a useful starting point, but lighting and screen settings can change the way a shade appears. Check the selected option before ordering.
+                <T>Compare colours alongside the paper, flowers or fabric in your project. Product photographs are a useful starting point, but lighting and screen settings can change the way a shade appears. Check the selected option before ordering.</T>
               </p>
             </div>
             <div>
               <p>
-                Choose hand-frayed silk ribbon for a soft edge and loose tails on a bouquet. For textured bows on invitations or gifts, try the 10mm crinkle silk ribbon on a wooden spool. Check the product page for available colours and lengths.
+                <T>Choose hand-frayed silk ribbon for a soft edge and loose tails on a bouquet. For textured bows on invitations or gifts, try the 10mm crinkle silk ribbon on a wooden spool. Check the product page for available colours and lengths.</T>
               </p>
               <p>
-                Unsure which to choose? Our <Link href="/ribbon-guide">ribbon selection guide</Link> explains how to compare widths and measure a sample for your project. For washing, handling and storage, see the <Link href="/care-guide">silk care guide</Link>.
+                <T fallback={<>Unsure which to choose? Our <Link href="/ribbon-guide">ribbon selection guide</Link> explains how to compare widths and measure a sample for your project. For washing, handling and storage, see the <Link href="/care-guide">silk care guide</Link>.</>}>Unsure which to choose? Our ribbon selection guide explains how to compare widths and measure a sample for your project. For washing, handling and storage, see the silk care guide.</T>
               </p>
             </div>
           </div>
 
           <ul className="osr-notes-links">
-            <li><Link href="/collections/fine-silk-ribbons">Fine silk ribbon, 2mm–13mm</Link></li>
-            <li><Link href="/collections/hand-frayed-silk-ribbons">Hand-frayed silk ribbon</Link></li>
-            <li><Link href="/collections/vintage-inspired-ribbons">Vintage-inspired ribbon</Link></li>
-            <li><Link href="/collections/handcrafted-adornments">Handcrafted adornments</Link></li>
-            <li><Link href="/collections/studio-tools">Studio tools</Link></li>
-            <li><Link href="/bespoke">Bespoke &amp; wholesale</Link></li>
+            <li><Link href={localPath('/collections/fine-silk-ribbons', lang)}><T>Fine silk ribbon, 2mm–13mm</T></Link></li>
+            <li><Link href={localPath('/collections/hand-frayed-silk-ribbons', lang)}><T>Hand-frayed silk ribbon</T></Link></li>
+            <li><Link href={localPath('/collections/vintage-inspired-ribbons', lang)}><T>Vintage-inspired ribbon</T></Link></li>
+            <li><Link href={localPath('/collections/handcrafted-adornments', lang)}><T>Handcrafted adornments</T></Link></li>
+            <li><Link href={localPath('/collections/studio-tools', lang)}><T>Studio tools</T></Link></li>
+            <li><Link href="/bespoke"><T>Bespoke &amp; wholesale</T></Link></li>
           </ul>
         </Reveal>
       </div>
@@ -277,8 +275,8 @@ function JournalSection({ posts }) {
     <section className="osr-journal">
       <div className="osr-container">
         <Reveal className="osr-journal-head">
-          <span className="osr-eyebrow">The Journal</span>
-          <h2 className="osr-title osr-title--sm" style={{ marginTop: 16 }}>Stories from the <em>studio.</em></h2>
+          <span className="osr-eyebrow"><T>The Journal</T></span>
+          <h2 className="osr-title osr-title--sm" style={{ marginTop: 16 }}><T fallback={<>Stories from the <em>studio.</em></>}>Stories from the studio.</T></h2>
         </Reveal>
 
         <div className="osr-journal-grid">
@@ -299,7 +297,7 @@ function JournalSection({ posts }) {
                   </div>
                   <h3>{post.title}</h3>
                   <p>{post.excerpt}</p>
-                  <span className="osr-journal-link">Read more →</span>
+                  <span className="osr-journal-link"><T>Read more →</T></span>
                 </div>
               </Link>
             </Reveal>
@@ -307,7 +305,7 @@ function JournalSection({ posts }) {
         </div>
 
         <div className="osr-journal-more">
-          <Link href="/journal" className="osr-textlink">View all articles</Link>
+          <Link href="/journal" className="osr-textlink"><T>View all articles</T></Link>
         </div>
       </div>
     </section>

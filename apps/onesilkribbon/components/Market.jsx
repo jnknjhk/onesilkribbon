@@ -4,52 +4,66 @@ import { T, LanguageSelect, useLanguage, translatedDelivery } from '@/components
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
+import { languageTag } from '@/lib/locale-paths'
 import { currencies, foreignCurrencies, deliveryFor, guessCountry, localPrice } from '@/lib/markets'
 import { formatGBP, shippingDescription } from '@/lib/pricing'
 import styles from './market.module.css'
 
 const Context = createContext(null)
 const key = 'osr-market-v1'
+const pendingPrice = () => '…'
 
 export function MarketProvider({ children }) {
   const pathname = usePathname()
   const admin = pathname.startsWith('/admin')
-  const [state, setState] = useState({ country: 'GB', preference: '', data: null })
+  const [state, setState] = useState({ country: 'GB', preference: '', data: null, ready: false })
   useEffect(() => {
     if (admin) return
     const controller = new AbortController()
     fetch('/api/markets', { cache: 'no-store', signal: controller.signal })
       .then(res => res.ok ? res.json() : null).then(data => {
-        if (!data || controller.signal.aborted) return
+        if (controller.signal.aborted) return
+        if (!data) {
+          setState(prev => ({ ...prev, ready: true }))
+          return
+        }
         let saved
         try { saved = JSON.parse(localStorage.getItem(key)) } catch {}
         const country = guessCountry(saved?.country, data.hint, Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.language, data.rules)
         const preference = Object.values(currencies).includes(saved?.preference) ? saved.preference : ''
-        setState({ country, preference, data })
-      }).catch(() => {})
+        setState({ country, preference, data, ready: true })
+      }).catch(() => {
+        if (!controller.signal.aborted) setState(prev => ({ ...prev, ready: true }))
+      })
     return () => controller.abort()
   }, [admin])
   function choose(country, preference = state.preference) {
     try { localStorage.setItem(key, JSON.stringify({ country, preference })) } catch {}
     setState(prev => ({ ...prev, country, preference }))
   }
-  return <Context.Provider value={{ ...state, choose }}>{children}</Context.Provider>
+  return <Context.Provider value={{ ...state, ready: admin || state.ready, choose }}>{children}</Context.Provider>
 }
 
 export function useMarket(destination) {
-  const { country, preference, data, choose } = useContext(Context)
+  const { country, preference, data, choose, ready } = useContext(Context)
+  const { lang } = useLanguage()
+  const locale = languageTag(lang)
   const code = destination || country
   const wanted = preference || currencies[code]
   const rate = data?.rates[wanted]
   const currency = rate ? wanted : 'GBP'
-  const money = rate ? amount => localPrice(amount, currency, rate) : formatGBP
+  // Keep prices hidden behind a neutral placeholder until the first market
+  // response arrives, so non-GBP visitors never see a page of GBP followed by
+  // a currency swap. If the request fails, fall back to GBP as before.
+  const money = !ready ? pendingPrice : rate ? amount => localPrice(amount, currency, rate, locale) : amount => formatGBP(amount, locale)
   const available = CHECKOUT_COUNTRIES.filter(c => data?.rules[c.code]?.mode !== 'closed')
   const shipping = data && deliveryFor(data.base, data.rules, code)
-  return { country: code, currency, money, available, shipping, data, choose, preference }
+  return { country: code, currency, money, available, shipping, data, choose, preference, ready }
 }
 
 export function MarketPrice({ amount }) {
-  const { money } = useMarket()
+  const { money, ready } = useMarket()
+  if (!ready) return <span aria-hidden="true" style={{ display: 'inline-block', minWidth: '3.5em', verticalAlign: 'baseline' }} />
   return money(amount)
 }
 
@@ -72,14 +86,16 @@ export function MarketSelector() {
   const delivery = data && deliveryFor(data.base, data.rules, target)
   const local = unit || currencies[target]
   const rate = data?.rates[local]
+  const locale = languageTag(lang)
+  const quoteMoney = rate && local !== 'GBP' ? amount => localPrice(amount, local, rate, locale) : amount => formatGBP(amount, locale)
   return <>
-    <button type="button" className={styles.trigger} aria-haspopup="dialog" title="Language / Delivery / Currency" aria-label={'Delivery country and currency: ' + country + ' / ' + currency}
+    <button type="button" className={styles.trigger} aria-haspopup="dialog" title={t('Language / Delivery / Currency')} aria-label={t('Delivery country and currency: {value}', { value: country + ' / ' + currency })}
       onClick={() => { setTarget(country); setUnit(preference); dialog.current.showModal() }}>
       {lang.toUpperCase()}<span> · {country}</span> / {currency} <small aria-hidden="true">⌄</small>
     </button>
     <dialog className={styles.dialog} ref={dialog} aria-labelledby="market-title">
       <form onSubmit={e => { e.preventDefault(); choose(target, unit); dialog.current.close() }}>
-        <button type="button" className={styles.close} aria-label="Close region settings" onClick={() => dialog.current.close()}>×</button>
+        <button type="button" className={styles.close} aria-label={t('Close region settings')} onClick={() => dialog.current.close()}>×</button>
         <p className={styles.kicker}>ONE SILK RIBBON</p>
         <h2 id="market-title"><T>Delivery &amp; currency</T></h2>
         <LanguageSelect />
@@ -95,11 +111,21 @@ export function MarketSelector() {
               {['GBP', ...foreignCurrencies.filter(c => data.rates[c])].map(c => <option key={c}>{c}</option>)}
             </select>
           </label>
-          <p className={styles.quote}>{delivery ? lang === 'en' ? 'Delivery is ' + shippingDescription(delivery) + '.' : translatedDelivery(t,delivery,formatGBP) : 'Please choose another destination.'}
-            {rate ? ' £1 ≈ ' + localPrice(1, local, rate) + '.' : local !== 'GBP' ? ' Local rate unavailable. Showing GBP.' : ''}</p>
+          <p className={styles.quote}>
+            {delivery
+              ? lang === 'en'
+                ? 'Delivery is ' + shippingDescription(delivery, quoteMoney) + '.'
+                : translatedDelivery(t, delivery, quoteMoney)
+              : <T>Please choose another destination.</T>}
+            {rate
+              ? ' ' + t('£1 ≈ {rate}.', { rate: localPrice(1, local, rate, locale) })
+              : local !== 'GBP'
+                ? ' ' + t('Local rate unavailable. Showing GBP.')
+                : ''}
+          </p>
           <p><T>Converted prices are estimates. You’ll pay in British pounds (GBP) at checkout.</T></p>
           <button type="submit" disabled={!delivery} className="btn-primary"><T>Apply preferences</T></button>
-        </> : <p>Currency options are unavailable. You can still shop in GBP and select a destination at checkout.</p>}
+        </> : <p><T>Currency options are unavailable. You can still shop in GBP and select a destination at checkout.</T></p>}
       </form>
     </dialog>
   </>

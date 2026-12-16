@@ -7,7 +7,7 @@ const typeLabel = type => `${type.nameZh} — ${type.nameEn}`
 
 function FabricTypeSelect({ value, legacy, onChange, fabricTypes, currentInactive }) {
   return (
-    <Select value={value} aria-label="Fabric type" onChange={onChange}>
+    <Select value={value} aria-label="面料类型" onChange={onChange}>
       <option value="">{fabricTypes.length ? '请选择布种…' : '布种列表尚未加载'}</option>
       {legacy && <option value={legacy}>{legacy}（旧值，待确认）</option>}
       {currentInactive && (
@@ -51,7 +51,7 @@ export default function ProductSpecificationsCard({
           const currentInactive = currentType && currentType.isActive === false ? currentType : null
           return (
             <div key={i} style={rowStyle}>
-              <Input value={spec.key} placeholder="名称，如 Material"
+              <Input value={spec.key} placeholder="名称，如 Material" aria-label={`参数名称 ${i + 1}`}
                 onChange={e => setSpecifications(p => p.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))} />
               {typeRow ? (
                 <FabricTypeSelect value={canonical || legacy} legacy={legacy} fabricTypes={fabricTypes}
@@ -60,10 +60,10 @@ export default function ProductSpecificationsCard({
                     j === i ? { ...x, key: 'Fabric type', value: e.target.value } : x
                   )))} />
               ) : (
-                <Input value={spec.value} placeholder="内容，如 100% Pure Mulberry Silk"
+                <Input value={spec.value} placeholder="内容，如 100% Pure Mulberry Silk" aria-label={`参数内容 ${i + 1}`}
                   onChange={e => setSpecifications(p => p.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
               )}
-              <Button iconOnly variant="ghost" icon="x" aria-label="删除这一项" disabled={specifications.length <= 1}
+              <Button iconOnly variant="ghost" icon="x" aria-label={`删除参数 ${i + 1}`} disabled={specifications.length <= 1}
                 onClick={() => setSpecifications(p => p.filter((_, j) => j !== i))} />
             </div>
           )

@@ -7,7 +7,7 @@ import { permanentRedirect, notFound } from 'next/navigation'
 import ProductClient, { FabricProductClient } from './ProductClient'
 import { findRenamedProduct } from '@osr/core/lib/product-redirects'
 import { safeProductHtml } from '@/lib/product-content'
-import { FABRIC_COLLECTION, fabricView, orderFabricSkus } from '@/lib/fabric'
+import { FABRIC_COLLECTION, fabricView, initialFabricSku, orderFabricSkus } from '@/lib/fabric'
 import { selectInitialSku, validSkus, productGroupSchema, variantImage, variantUrl } from '@/lib/product-variants'
 import { displayImageUrl } from '@/lib/display-image'
 import { FINE_SILK_COLLECTION, FINE_SILK_SOURCE_SLUG, readFineSilkFamily, fineSilkLegacyTarget, fineSilkColourChoices } from '@/lib/fine-silk-ribbons'
@@ -36,10 +36,15 @@ const siblingVariantUrls = (choices, currentId) => choices.filter(choice => choi
 // 永远跟实际收的一致——搜索结果写免邮、结账却要付钱是最糟的情况。
 // cache() 让 generateMetadata 和页面组件共用同一次查询。
 const getSettings = cache(async () => {
-  try {
+  const load = async () => {
     const { settings, error } = await readShippingSettings(supabaseServer)
-    if (error) return null
+    if (error) throw new Error('Unable to load shipping settings.')
     return shippingSettingsFromApi(settings)
+  }
+  try {
+    return await (typeof unstable_cache === 'function'
+      ? unstable_cache(load, ['storefront-shipping-settings'], { revalidate: 60, tags: [PRODUCT_DETAIL_CACHE_TAG] })()
+      : load())
   } catch { return null }
 })
 
@@ -94,10 +99,17 @@ const getRelatedProductPrices = unstable_cache(async (productIds) => {
   if (error) throw error
   const prices = {}
   for (const sku of data || []) {
+    const price = Number(sku.price_gbp)
+    if (!Number.isFinite(price) || price <= 0) continue
     if (!Object.hasOwn(prices, sku.product_id)) prices[sku.product_id] = sku.price_gbp
   }
   return prices
 }, ['product-detail-related-prices'], productCacheOptions)
+
+const getCachedFineSilkFamily = unstable_cache(() => readFineSilkFamily(supabaseServer), ['product-detail-fine-silk-family'], productCacheOptions)
+const getCachedWoodSpoolFamily = unstable_cache(() => readWoodSpoolFamily(supabaseServer), ['product-detail-wood-spool-family'], productCacheOptions)
+const getCachedFineSilkChoices = unstable_cache(family => fineSilkColourChoices(supabaseServer, family), ['product-detail-fine-silk-choices'], productCacheOptions)
+const getCachedWoodSpoolChoices = unstable_cache(family => woodSpoolSizeChoices(supabaseServer, family), ['product-detail-wood-spool-choices'], productCacheOptions)
 
 async function getRelatedProducts(product) {
   const cards = await getRelatedProductCards(product.collection, product.id).catch(() => [])
@@ -208,32 +220,38 @@ export default async function ProductPage({ params, searchParams }) {
 
   // 同样要过滤 is_active，否则已停用的规格会出现在规格选择器和页面的结构化数据里，
   // 客户能选中、能加进购物车，一路到结账才被服务端拒绝
-  const familyRequest = slug === FINE_SILK_COLLECTION ? readFineSilkFamily(supabaseServer) : Promise.resolve(null)
-  const spoolFamilyRequest = slug === WOOD_SPOOL_SPLIT.collection ? readWoodSpoolFamily(supabaseServer) : Promise.resolve(null)
+  // Optional family navigation must never take the whole product page down;
+  // redirect targets above keep throwing so database errors stay visible there.
+  const familyRequest = slug === FINE_SILK_COLLECTION ? getCachedFineSilkFamily().catch(() => null) : Promise.resolve(null)
+  const spoolFamilyRequest = slug === WOOD_SPOOL_SPLIT.collection ? getCachedWoodSpoolFamily().catch(() => null) : Promise.resolve(null)
   const [orderedSkus, settings, related, family, colours, spoolFamily, spoolSizes, fabricTypes] = await Promise.all([
     getProductSkus(product),
     getSettings(),
     getRelatedProducts(product),
     familyRequest,
-    familyRequest.then(family => family?.colours[product.id] ? fineSilkColourChoices(supabaseServer, family) : []),
+    familyRequest.then(family => family?.colours?.[product.id] ? getCachedFineSilkChoices(family).catch(() => []) : []),
     spoolFamilyRequest,
-    spoolFamilyRequest.then(family => family?.sizes[product.id] ? woodSpoolSizeChoices(supabaseServer, family) : []),
+    spoolFamilyRequest.then(family => family?.sizes?.[product.id] ? getCachedWoodSpoolChoices(family).catch(() => []) : []),
     product.collection === FABRIC_COLLECTION ? getPublicFabricTypes() : [],
   ])
-  const initialSku = selectInitialSku(orderedSkus, typeof query?.sku === 'string' ? query.sku : '')
+  const requestedSkuId = typeof query?.sku === 'string' ? query.sku : ''
   const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus, fabricTypes) : null
+  const fabricColours = fabricProduct?.fabric.colours || []
+  const initialSku = fabricProduct
+    ? initialFabricSku(fabricProduct, orderedSkus, requestedSkuId)
+    : selectInitialSku(orderedSkus, requestedSkuId)
   const catalogueOnly = fabricProduct?.fabric.catalogueOnly
   const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug)
-  const spoolSize = spoolFamily?.sizes[product.id]
+  const spoolSize = spoolFamily?.sizes?.[product.id]
   const group = colours.length ? {
-    id: family.id,
-    name: family.name,
-    colour: family.colours[product.id],
+    id: family?.id,
+    name: family?.name,
+    colour: family?.colours?.[product.id],
     siblingUrls: siblingVariantUrls(colours, product.id),
   } : null
   const spoolGroup = spoolSizes.length ? {
-    id: spoolFamily.id,
-    name: spoolFamily.name,
+    id: spoolFamily?.id,
+    name: spoolFamily?.name,
     size: spoolSize,
     siblingUrls: siblingVariantUrls(spoolSizes, product.id),
   } : null
@@ -243,6 +261,14 @@ export default async function ProductPage({ params, searchParams }) {
   const hasPrice = selectedPrice > 0
 
   const productUrl = `https://onesilkribbon.com/collections/${slug}/${productSlug}`
+  const fabricColourNameById = new Map(fabricColours.filter(colour => colour.skuId).map(colour => [colour.skuId, colour.name]))
+  const schemaSkus = fabricProduct
+    ? orderedSkus.filter(sku => fabricColourNameById.has(sku.id)).map(sku => ({
+      ...sku,
+      colour: fabricColourNameById.get(sku.id) || sku.colour,
+      ...(sku.attributes && typeof sku.attributes === 'object' ? { attributes: { ...sku.attributes } } : {}),
+    }))
+    : orderedSkus
 
   // Identifier markup uses existing SKU records; do not fabricate GTINs or
   // derive new manufacturer identifiers from the page URL.
@@ -303,21 +329,23 @@ export default async function ProductPage({ params, searchParams }) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd([
-            ...(!catalogueOnly && orderedSkus.length ? [productGroupSchema(product, orderedSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup, displayImageUrl)] : []),
+            ...(!catalogueOnly && schemaSkus.length ? [productGroupSchema(product, schemaSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup, displayImageUrl)] : []),
             { '@context': 'https://schema.org', ...breadcrumb },
           ]) }}
         />
       )}
       {fabricProduct ? (
         <FabricProductClient
+          key={`${product.id}:${initialSku?.id || ''}`}
           product={{ ...fabricProduct, descriptionHtml: safeProductHtml(product.description) }}
           typePage={typePage ? { title: typePage.title, path: typePage.path } : undefined}
           initialSkuId={initialSku?.id || ''}
           initialShippingSettings={settings}
           related={related}
+          skus={orderedSkus}
         />
       ) : (
-        <ProductClient key={`${product.id}:${initialSku?.id || ''}`} initialProduct={{ ...product, descriptionHtml: safeProductHtml(product.description) }} initialSkus={orderedSkus} initialSku={initialSku} initialShippingSettings={settings} slug={productSlug} related={related} colours={colours} colourNote={colourNote} spoolSizes={spoolSizes} />
+        <ProductClient key={`${product.id}:${initialSku?.id || ''}`} initialProduct={{ ...product, descriptionHtml: safeProductHtml(product.description), careInstructionsHtml: safeProductHtml(product.care_instructions) }} initialSkus={orderedSkus} initialSku={initialSku} initialShippingSettings={settings} slug={productSlug} related={related} colours={colours} colourNote={colourNote} spoolSizes={spoolSizes} />
       )}
     </>
   )

@@ -1,10 +1,112 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { NextResponse } from 'next/server'
-import { randomBytes } from 'crypto'
+import { createHmac, randomBytes } from 'crypto'
 import { sendEmail } from '@/lib/email'
 
 // 拦截明显假域名
 const BLOCKED_DOMAINS = ['test.com','fake.com','example.com','mailinator.com','guerrillamail.com','tempmail.com','throwaway.email','yopmail.com','sharklasers.com','trashmail.com']
+const MAX_BODY_BYTES = 64 * 1024
+const SUBSCRIBE_ATTEMPTS_PER_IP_PER_HOUR = 5
+const SUBSCRIBE_ATTEMPTS_GLOBAL_PER_HOUR = 30
+const SUBSCRIBER_SOURCES = new Set(['welcome_popup', 'home_newsletter'])
+
+function siteBase() {
+  try { return new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://onesilkribbon.com').origin }
+  catch { return 'https://onesilkribbon.com' }
+}
+
+// Only store the known public sign-up entry points; never persist arbitrary
+// request text (CSV/UI integrity).
+function subscriberSource(source) {
+  return typeof source === 'string' && SUBSCRIBER_SOURCES.has(source) ? source : 'welcome_popup'
+}
+
+// 退信/投诉抑制表由 Resend webhook 维护。迁移尚未执行时保持旧行为（放行）；
+// 其它查询错误交给外层按发送失败处理。
+async function isSuppressed(email) {
+  const table = supabaseAdmin.from('email_suppressions')
+  if (!table || typeof table.select !== 'function') return false
+  const { data, error } = await table.select('email').eq('email', email).maybeSingle()
+  if (error) {
+    if (error.code === 'PGRST205' || error.code === '42P01') return false
+    throw error
+  }
+  return Boolean(data)
+}
+
+// Shared rightmost-XFF parser (lib/client-ip.js); missing/invalid headers map
+// to the fixed fail-closed 'unknown' bucket. Loaded lazily so module init stays
+// resilient if the helper is unavailable; import failure still fails closed.
+let clientIpModulePromise = null
+async function clientIpKey(req) {
+  try {
+    if (!clientIpModulePromise) clientIpModulePromise = import('@/lib/client-ip')
+    const mod = await clientIpModulePromise
+    if (typeof mod?.clientIpKey === 'function') return mod.clientIpKey(req)
+  } catch {
+    clientIpModulePromise = null
+  }
+  return 'unknown'
+}
+
+async function fingerprintIp(req) {
+  const dailySalt = new Date().toISOString().slice(0, 10)
+  const key = process.env.SUBSCRIBE_RATE_SALT || process.env.SUPABASE_SERVICE_KEY || 'osr-subscribe-rate'
+  return createHmac('sha256', key)
+    .update(`${dailySalt}:${await clientIpKey(req)}`)
+    .digest('hex')
+    .slice(0, 32)
+}
+
+async function consumeSubscribeBuckets(buckets) {
+  try {
+    const { data, error } = await supabaseAdmin.rpc('consume_checkout_budget', { p_buckets: buckets })
+    if (error) {
+      if (error.code === 'PGRST202' || error.code === '42883') {
+        console.error('Subscription rate limit migration is not applied; continuing')
+      } else {
+        console.error('Subscription rate limit unavailable; continuing')
+      }
+      return null
+    }
+    let allowed = data?.allowed !== false
+    let retryAfter = 0
+    for (const bucket of data?.buckets || []) {
+      if (bucket?.allowed !== false) continue
+      allowed = false
+      retryAfter = Math.max(retryAfter, Math.ceil(Number(bucket.retry_after) || 3600))
+    }
+    return { allowed, retryAfter: allowed ? 0 : (retryAfter || 3600) }
+  } catch {
+    console.error('Subscription rate limit unavailable; continuing')
+    return null
+  }
+}
+
+// Atomic per-IP source bucket is consumed before the shared global quota so a
+// throttled IP can never burn the site-wide hourly allowance for everyone else.
+async function consumeSubscribeBudget(req) {
+  if (typeof supabaseAdmin?.rpc !== 'function') return null
+  const ipHash = await fingerprintIp(req)
+  const source = await consumeSubscribeBuckets([
+    { key: `subscribe:ip:${ipHash}:1h`, limit: SUBSCRIBE_ATTEMPTS_PER_IP_PER_HOUR, window_seconds: 3600 },
+  ])
+  if (!source) return null
+  if (!source.allowed) return subscribeLimited(source.retryAfter)
+  const global = await consumeSubscribeBuckets([
+    { key: 'subscribe:global:1h', limit: SUBSCRIBE_ATTEMPTS_GLOBAL_PER_HOUR, window_seconds: 3600 },
+  ])
+  if (!global) return null
+  if (!global.allowed) return subscribeLimited(global.retryAfter)
+  return null
+}
+
+function subscribeLimited(retryAfter) {
+  return NextResponse.json({ error: 'Please wait before requesting another email.' }, {
+    status: 429,
+    headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' },
+  })
+}
 
 const styles = `
   body{margin:0;padding:0;background:#F7F3EE;font-family:'Georgia',serif}
@@ -21,7 +123,9 @@ const styles = `
 `
 
 async function sendVerificationEmail(email, token, requestId, createdAt) {
-  const verifyUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/api/verify-email?token=${token}`
+  const site = siteBase()
+  const host = site.replace(/^https?:\/\//, '')
+  const verifyUrl = `${site}/api/verify-email?token=${token}`
   const html = `
 <!DOCTYPE html><html><head><meta charset="utf-8"><style>${styles}</style></head>
 <body><div class="wrapper">
@@ -33,7 +137,7 @@ async function sendVerificationEmail(email, token, requestId, createdAt) {
     <p class="text" style="font-size:12px;color:#9A8878">This link is valid for up to 24 hours from your first request.<br>If you didn't subscribe, you can safely ignore this email.</p>
   </div>
   <div class="footer">
-    <p><a href="https://onesilkribbon.com">onesilkribbon.com</a> · <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a></p>
+    <p><a href="${site}">${host}</a> · <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a></p>
     <p style="margin-top:8px">© ${new Date(createdAt).getUTCFullYear()} One Silk Ribbon. All rights reserved.</p>
   </div>
 </div></body></html>`
@@ -48,6 +152,10 @@ async function sendVerificationEmail(email, token, requestId, createdAt) {
 }
 
 export async function POST(req) {
+  const contentLength = Number(req?.headers?.get?.('content-length'))
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: 'Invalid request' }, { status: 413 })
+  }
   let body
   try { body = await req.json() } catch {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
@@ -68,10 +176,18 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Please use a real email address' }, { status: 400 })
     }
 
+    // 先消耗频率额度再查抑制表：两个分支占用同样的额度、返回同样的响应形状，
+    // 不能通过差异探测某个地址是否在退信/投诉抑制名单中。
+    const limited = await consumeSubscribeBudget(req)
+    if (limited) return limited
+
+    // 之前退信或投诉过的地址不再发送验证邮件；响应保持与已验证订阅一致，不泄露名单状态。
+    if (await isSuppressed(email)) return NextResponse.json({ ok: true })
+
     if (!process.env.RESEND_API_KEY) throw new Error('Email service unavailable')
     const { data: request, error } = await supabaseAdmin.rpc('prepare_subscription_email', {
       p_email: email,
-      p_source: typeof source === 'string' ? source.slice(0, 80) : 'welcome_popup',
+      p_source: subscriberSource(source),
       p_token: randomBytes(32).toString('hex'),
     })
     if (error || !request) throw new Error('Subscription preparation unavailable')

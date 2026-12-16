@@ -1,7 +1,65 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
+import { clientIpKey as sharedClientIpKey } from '@/lib/client-ip'
 import { carrierKey, currentShipment } from '@/lib/tracking-parcels'
 
-const reply = (body,options) => Response.json(body,{...options,headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}})
+const reply = (body, options = {}) => Response.json(body, {
+  ...options,
+  headers: {
+    'Cache-Control': 'private, no-store',
+    'Referrer-Policy': 'no-referrer',
+    ...(options.headers || {}),
+  },
+})
+
+const MAX_BODY_BYTES = 64 * 1024
+// Keep in sync with the policy/FAQ/email wording (5–14 days after dispatch).
+const DELIVERY_ESTIMATE = '5–14 days'
+const TRACKING_IP_LIMIT_PER_MINUTE = 5
+const TRACKING_ORDER_LIMIT_PER_MINUTE = 6
+const CARRIER_CACHE_TTL_MS = 5 * 60 * 1000
+const CARRIER_CACHE_MAX = 500
+const carrierCache = new Map()
+
+// Shared rightmost-XFF parser (lib/client-ip.js); missing/invalid headers map
+// to the fixed fail-closed 'unknown' bucket.
+function clientIpKey(req) {
+  return typeof sharedClientIpKey === 'function' ? sharedClientIpKey(req) : 'unknown'
+}
+
+async function hashValue(value) {
+  try {
+    const bytes = new TextEncoder().encode(`osr-tracking-rate:${value}`)
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+    return Array.from(new Uint8Array(digest).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('')
+  } catch {
+    return null
+  }
+}
+
+async function consumeBudget(buckets) {
+  if (typeof supabaseAdmin?.rpc !== 'function') return null
+  try {
+    const { data, error } = await supabaseAdmin.rpc('consume_checkout_budget', { p_buckets: buckets })
+    if (error) {
+      if (error.code === 'PGRST202' || error.code === '42883') {
+        console.error('Tracking rate limit migration is not applied; continuing')
+      } else {
+        console.error('[tracking] rate limit unavailable:', error.message || error.code || 'unknown')
+      }
+      return null
+    }
+    if (data?.allowed === false) {
+      const retryAfter = Math.max(1, ...(data.buckets || [])
+        .filter(bucket => bucket.allowed === false)
+        .map(bucket => Math.ceil(Number(bucket.retry_after) || 60)))
+      return { allowed: false, retryAfter }
+    }
+    return { allowed: true, retryAfter: 0 }
+  } catch (err) {
+    console.error('[tracking] rate limit failed:', err?.message || 'unknown')
+    return null
+  }
+}
 
 const STATUS_STEPS = {
   'Pending': 0, 'InfoReceived': 1, 'InTransit': 3,
@@ -78,6 +136,10 @@ export async function GET() {
 }
 
 export async function POST(req) {
+  const contentLength = Number(req?.headers?.get?.('content-length'))
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return reply({ error: 'Request is too large' }, { status: 413 })
+  }
   let body
   try { body = await req.json() } catch { return reply({error:'Invalid request'},{status:400}) }
   const orderNumber = typeof body?.order==='string' ? body.order.trim() : ''
@@ -87,6 +149,19 @@ export async function POST(req) {
   // 才返回任何信息。当前订单号是 OSR-年份-UUID，但这道双因子校验仍然必要。
   if (!orderNumber || orderNumber.length>100 || !email || email.length>254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) {
     return reply({ error: 'Order number and email are required' }, { status: 400 })
+  }
+
+  const ipHash = await hashValue(clientIpKey(req))
+  if (ipHash) {
+    const ipBudget = await consumeBudget([{
+      key: `tracking:ip:${ipHash}:1m`, limit: TRACKING_IP_LIMIT_PER_MINUTE, window_seconds: 60,
+    }])
+    if (ipBudget && !ipBudget.allowed) {
+      return reply({ error: 'Too many tracking requests. Please wait a moment and try again.' }, {
+        status: 429,
+        headers: { 'Retry-After': String(ipBudget.retryAfter) },
+      })
+    }
   }
 
   try {
@@ -144,19 +219,36 @@ export async function POST(req) {
     let tracking = null
     let carrierUnavailable = false
     let carrierChecked = false
+    let stale = false
+    let fromCache = false
+    const cacheKey = `${order.id}|${shipmentCarrier || ''}|${shipmentNumber}`
     if (process.env.AFTERSHIP_API_KEY) {
       carrierChecked = true
-      try {
-        const aftershipRes = await fetch(
-          `https://api.aftership.com/v4/trackings/${encodeURIComponent(shipmentCarrier)}/${encodeURIComponent(shipmentNumber)}`,
-          { headers: { 'aftership-api-key': process.env.AFTERSHIP_API_KEY }, signal: AbortSignal.timeout(8000) }
-        )
-        const aftershipData = await aftershipRes.json().catch(() => ({}))
-        if (!aftershipRes.ok || aftershipData.data?.tracking == null) carrierUnavailable = true
-        else tracking = aftershipData.data.tracking
-      } catch (e) {
-        carrierUnavailable = true
-        console.error('AfterShip error:', e.message)
+      const orderBudget = await consumeBudget([{
+        key: `tracking:order:${order.id}:1m`, limit: TRACKING_ORDER_LIMIT_PER_MINUTE, window_seconds: 60,
+      }])
+      const cached = carrierCache.get(cacheKey)
+      const cacheFresh = Boolean(cached && cached.expiresAt > Date.now())
+      if (orderBudget && orderBudget.allowed === false) stale = true
+      if (cacheFresh) {
+        tracking = cached.tracking
+        fromCache = true
+      } else if (orderBudget && orderBudget.allowed === false) {
+        // Over the cooldown: answer from the local archive/order state instead
+        // of spending another paid carrier lookup.
+      } else {
+        try {
+          const aftershipRes = await fetch(
+            `https://api.aftership.com/v4/trackings/${encodeURIComponent(shipmentCarrier)}/${encodeURIComponent(shipmentNumber)}`,
+            { headers: { 'aftership-api-key': process.env.AFTERSHIP_API_KEY }, signal: AbortSignal.timeout(8000) }
+          )
+          const aftershipData = await aftershipRes.json().catch(() => ({}))
+          if (!aftershipRes.ok || aftershipData.data?.tracking == null) carrierUnavailable = true
+          else tracking = aftershipData.data.tracking
+        } catch (e) {
+          carrierUnavailable = true
+          console.error('AfterShip error:', e.message)
+        }
       }
     }
 
@@ -174,6 +266,15 @@ export async function POST(req) {
         carrierUnavailable = true
       }
     }
+    if (tracking && !fromCache) {
+      carrierCache.set(cacheKey, { tracking, expiresAt: Date.now() + CARRIER_CACHE_TTL_MS })
+      if (carrierCache.size > CARRIER_CACHE_MAX) {
+        const now = Date.now()
+        for (const [key, entry] of carrierCache) {
+          if (entry.expiresAt <= now || carrierCache.size > CARRIER_CACHE_MAX) carrierCache.delete(key)
+        }
+      }
+    }
 
     if (tracking?.checkpoints?.length) {
       try {
@@ -188,10 +289,27 @@ export async function POST(req) {
           }))
           .filter(event => event.event_time)
         if (events.length) {
-          const { error: archiveInsertError } = await supabaseAdmin.rpc('archive_tracking_events', {
-            p_order_id: order.id, p_events: events,
-          })
-          if (archiveInsertError) throw archiveInsertError
+          // Only archive checkpoints that are not already in the local history;
+          // identity includes the parcel so another parcel's checkpoint never hides this one.
+          const eventKey = (trackingNumber, carrier, time, message) =>
+            `${trackingNumber || ''}|${carrier || ''}|${time.toISOString()}|${message || ''}`
+          const knownEvents = new Set()
+          for (const row of archived) {
+            if (!row?.time) continue
+            const time = new Date(row.time)
+            if (Number.isNaN(time.getTime())) continue
+            knownEvents.add(eventKey(row.trackingNumber, row.carrier, time, row.message || row.status || ''))
+          }
+          const freshEvents = events.filter(event =>
+            !knownEvents.has(eventKey(
+              event.tracking_number, event.carrier, new Date(event.event_time), event.message || event.status || ''
+            )))
+          if (freshEvents.length) {
+            const { error: archiveInsertError } = await supabaseAdmin.rpc('archive_tracking_events', {
+              p_order_id: order.id, p_events: freshEvents,
+            })
+            if (archiveInsertError) throw archiveInsertError
+          }
         }
       } catch (e) {
         console.error('[tracking] 轨迹存档失败（不影响查询）:', e.message)
@@ -282,7 +400,8 @@ export async function POST(req) {
       shippingCountry: currentOrder.shipping_country,
       estimatedDelivery: tracking?.expected_delivery
         ? new Date(tracking.expected_delivery).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-        : delivered ? 'Delivered' : '7–15 working days',
+        : delivered ? 'Delivered' : DELIVERY_ESTIMATE,
+      ...(stale ? { stale: true } : {}),
       ...(carrierUnavailable && !merged.length ? { degraded: true } : {}),
       events: events.map(event => ({
         date: displayDate(event.time), location: event.location, message: event.message,

@@ -5,6 +5,7 @@ import { useListRequest } from '../../lib/use-list-request'
 import { FABRIC_COLLECTION } from '@/lib/fabric'
 import { PageHeader, ButtonLink, Button, Notice, Segmented } from '../../ui'
 import ProductList from './ProductList'
+import { activeProductQuery } from './product-editor-helpers'
 
 const DEFAULTS = { layout:'', sort:'', q:'', collection:'', status:'', filter:'', fabricType:'', page:'1', productId:'' }
 const preferences = ['collection','fabricType','layout','sort','status']
@@ -13,7 +14,7 @@ const storageKey = 'osr.products.filters.v1'
 export default function ProductsPage() {
   const [get, set] = useUrlState(DEFAULTS)
   const first = useRef(true)
-  const q = get('q')
+  const q = activeProductQuery(get('q'))
   const collection = get('collection')
   const productId = get('productId')
   const status = get('status')

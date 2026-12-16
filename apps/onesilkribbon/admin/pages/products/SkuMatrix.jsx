@@ -4,6 +4,21 @@ import { Button, Card, Input, Modal, Notice, Select, useToast, styles as s } fro
 import { applyMatrix, matrixModel, planMatrix } from './sku-matrix'
 import p from './products.module.css'
 
+export function matrixBatchScope(model, filters = {}, group = '') {
+  const scope = {}
+  for (const dimension of model?.dimensions || []) {
+    if (!dimension?.name) continue
+    // Keep '' (未填写) selections: absence from scope means "all", while '' is
+    // an explicit filter for rows whose attribute value is blank.
+    if (dimension.selected != null) scope[dimension.name] = dimension.selected
+  }
+  const rowName = model?.axes?.[0]
+  if (rowName && group !== '' && group != null && model?.rows?.[Number(group)] != null) {
+    scope[rowName] = model.rows[Number(group)]
+  }
+  return scope
+}
+
 export default function SkuMatrix({ skus, names, fabric, field, setSkus, onUpdate, onList, onBatch }) {
   const [filters, setFilters] = useState({})
   const [group, setGroup] = useState('')
@@ -28,7 +43,7 @@ export default function SkuMatrix({ skus, names, fabric, field, setSkus, onUpdat
   }
   if (model.sparse) return <Notice>规格组合过多，请切换列表查看。<Button onClick={onList}>用列表编辑</Button></Notice>
   if (model.duplicate) return <Notice tone="warning">有规格名称重复，无法安全映射。<Button onClick={onList}>用列表编辑</Button></Notice>
-  return <Card title={label} actions={<Button size="sm" icon="edit" onClick={onBatch}>批量调整</Button>}
+  return <Card title={label} actions={<Button size="sm" icon="edit" onClick={() => onBatch?.(matrixBatchScope(model, filters, group))}>批量调整</Button>}
     subtitle="点行名或列名统一填写。可从 Excel 粘贴多格，空白格跳过。">
     <div className={s.toolbar}>
       {dimensions.map(({name,options,selected}) => <label key={name}>{name}

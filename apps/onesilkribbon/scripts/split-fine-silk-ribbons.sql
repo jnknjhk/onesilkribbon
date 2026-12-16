@@ -12,6 +12,8 @@ declare
   colour_products jsonb := '{}'::jsonb;
   target_id uuid;
   moved_count integer;
+  target_slugs text[];
+  slug_conflicts text;
 begin
   perform set_config('lock_timeout', '5s', true);
   select * into strict source_product from public.products
@@ -40,6 +42,22 @@ begin
     or not exists (select 1 from jsonb_array_elements(source_product.specifications) as spec
       where spec->>'key' = 'Length' and spec->>'value' = '10m per spool') then
     raise exception 'Source colours, images, SKU count or fixed spool length changed since preflight';
+  end if;
+
+  -- 预检目标 slug：组内重复或与现有商品冲突时在写入前一次性列出。
+  select array_agg('mulberry-silk-ribbon-' || regexp_replace(lower(btrim(option->>'value')), '[ -]+', '-', 'g'))
+    into target_slugs
+    from jsonb_array_elements(colour_options) as option
+    where nullif(btrim(option->>'value'), '') is not null;
+  select string_agg(conflict.slug, ', ' order by conflict.slug) into slug_conflicts
+    from (
+      select entries.slug from unnest(target_slugs) as entries(slug)
+       group by entries.slug having count(*) > 1
+      union
+      select product.slug from public.products as product where product.slug = any(target_slugs)
+    ) conflict;
+  if slug_conflicts is not null then
+    raise exception 'Target product slug conflict(s) for Fine Silk Ribbons: %', slug_conflicts;
   end if;
 
   select jsonb_agg(case when spec->>'key' = 'Width'

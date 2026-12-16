@@ -8,7 +8,8 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { COLLECTION_META } from '@/lib/collections'
 import HalloweenArticle from '@/components/journal/HalloweenArticle'
-import { formatJournalDate, journalInlineParts, usesAutumnLayout } from '@/lib/journal-text'
+import { Fragment } from 'react'
+import { formatJournalDate, journalInlineParts, journalTextBlocks, usesAutumnLayout } from '@/lib/journal-text'
 import { buildMetaDescription } from '@/lib/seo-meta'
 import { FABRIC_COLLECTION } from '@/lib/fabric'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
@@ -21,6 +22,27 @@ const SITE_ORIGIN = 'https://onesilkribbon.com'
 
 // 站点默认分享图（相对路径，Next.js 会用 layout.jsx 里的 metadataBase 自动拼成绝对地址）
 const DEFAULT_OG_IMAGE = '/og-image.jpg'
+
+function InlineJournalText({ text }) {
+  return journalInlineParts(text).map((part, i) => part.href
+    ? <a key={i} href={part.href} style={{ color: 'var(--deep)', textDecoration: 'underline', textUnderlineOffset: 3 }}>{part.text}</a>
+    : <Fragment key={i}>{part.text}</Fragment>)
+}
+
+function JournalBlocks({ text, paragraphStyle, quoteStyle }) {
+  const blocks = journalTextBlocks(text)
+  return blocks.map((block, i) => {
+    const margin = i === blocks.length - 1 ? '0' : '0 0 16px'
+    if (block.type === 'quote') {
+      return (
+        <blockquote key={i} style={{ margin, paddingLeft: 20, borderLeft: '2px solid var(--osr-gold)', ...quoteStyle }}>
+          {block.lines.map((line, j) => <p key={j} style={{ margin: 0 }}><InlineJournalText text={line} /></p>)}
+        </blockquote>
+      )
+    }
+    return <p key={i} style={{ margin, ...paragraphStyle }}><InlineJournalText text={block.text} /></p>
+  })
+}
 
 // generateMetadata 和页面组件共用同一条查询（也顺便让未发布的文章不会在 metadata 里提前泄露标题）
 const getPost = cache(async (slug) => {
@@ -181,9 +203,11 @@ export default async function JournalPost({ params }) {
 
           {/* Intro */}
           {post.intro && (
-            <p style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontStyle: 'italic', fontWeight: 300, lineHeight: 1.7, color: 'var(--taupe)', marginBottom: 56, paddingBottom: 48, borderBottom: '1px solid var(--sand)' }}>
-              {storefrontCopy(post.intro)}
-            </p>
+            <div style={{ marginBottom: 56, paddingBottom: 48, borderBottom: '1px solid var(--sand)' }}>
+              <JournalBlocks text={storefrontCopy(post.intro)}
+                paragraphStyle={{ fontFamily: 'var(--font-display)', fontSize: 20, fontStyle: 'italic', fontWeight: 300, lineHeight: 1.7, color: 'var(--taupe)' }}
+                quoteStyle={{ fontFamily: 'var(--font-display)', fontSize: 20, fontStyle: 'italic', fontWeight: 300, lineHeight: 1.7, color: 'var(--taupe)' }} />
+            </div>
           )}
 
           {/* Sections */}
@@ -211,7 +235,9 @@ export default async function JournalPost({ params }) {
                     {s.heading}
                   </h2>
                 )}
-                {s.body && <p style={{ fontSize: 16, fontWeight: 400, lineHeight: 2.2, color: 'var(--taupe)' }}>{storefrontCopy(s.body)}</p>}
+                {s.body && <JournalBlocks text={storefrontCopy(s.body)}
+                  paragraphStyle={{ fontSize: 16, fontWeight: 400, lineHeight: 2.2, color: 'var(--taupe)' }}
+                  quoteStyle={{ fontSize: 16, fontWeight: 400, lineHeight: 2.2, color: 'var(--taupe)' }} />}
               </div>
             )
           })}
@@ -219,9 +245,9 @@ export default async function JournalPost({ params }) {
           {/* Closing */}
           {post.closing && (
             <div style={{ marginTop: 56, paddingTop: 48, borderTop: '1px solid var(--sand)' }}>
-              <p style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontStyle: 'italic', fontWeight: 300, lineHeight: 1.8, color: 'var(--ink)' }}>
-                {storefrontCopy(post.closing)}
-              </p>
+              <JournalBlocks text={storefrontCopy(post.closing)}
+                paragraphStyle={{ fontFamily: 'var(--font-display)', fontSize: 17, fontStyle: 'italic', fontWeight: 300, lineHeight: 1.8, color: 'var(--ink)' }}
+                quoteStyle={{ fontFamily: 'var(--font-display)', fontSize: 17, fontStyle: 'italic', fontWeight: 300, lineHeight: 1.8, color: 'var(--ink)' }} />
             </div>
           )}
 

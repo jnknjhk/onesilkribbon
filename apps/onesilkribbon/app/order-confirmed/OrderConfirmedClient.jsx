@@ -11,7 +11,20 @@ const STATUS_ANNOUNCEMENTS = {
   unavailable: 'Payment confirmation pending',
   invalid: 'Order not confirmed',
   'not-confirmed': 'Order not confirmed',
+  refunded: 'Your payment was refunded',
+  cancelled: 'This order was cancelled',
   confirmed: 'Thank you for your order',
+}
+
+const TERMINAL_STATUS_COPY = {
+  refunded: {
+    title: 'Your payment was refunded',
+    message: 'Your payment was refunded — no further action is required. Please do not pay again for this order.',
+  },
+  cancelled: {
+    title: 'This order was cancelled',
+    message: 'This order was cancelled. No payment was taken, and you do not need to pay again.',
+  },
 }
 
 function StatusLive({ status }) {
@@ -70,14 +83,19 @@ function OrderConfirmedContent() {
     return () => { active = false }
   }, [status, checkoutRef])
 
+  const terminal = status === 'refunded'
+    ? TERMINAL_STATUS_COPY.refunded
+    : status === 'cancelled' ? TERMINAL_STATUS_COPY.cancelled : null
   if (status !== 'confirmed') return (
     <div style={{ padding: '160px 24px 100px', textAlign: 'center', minHeight: '70vh' }}>
       <StatusLive status={status} />
-      <h1>{status === 'checking' ? 'Checking your payment…' : status === 'pending' || status === 'unavailable' ? 'Payment confirmation pending' : 'Order not confirmed'}</h1>
+      <h1>{terminal ? terminal.title : status === 'checking' ? 'Checking your payment…' : status === 'pending' || status === 'unavailable' ? 'Payment confirmation pending' : 'Order not confirmed'}</h1>
       <p style={{ margin: '24px auto', maxWidth: 520 }}>
-        {status === 'invalid' || status === 'not-confirmed'
-          ? 'Please use the confirmation link from checkout or check your order in your account.'
-          : 'Please do not pay again. Your basket has been kept. Refresh this page shortly or contact us if you need help.'}
+        {terminal
+          ? terminal.message
+          : status === 'invalid' || status === 'not-confirmed'
+            ? 'Please use the confirmation link from checkout or check your order in your account.'
+            : 'Please do not pay again. Your basket has been kept. Refresh this page shortly or contact us if you need help.'}
       </p>
       <Link href="/account">View my account</Link>
       <p><a href="mailto:song@onesilkribbon.com">Contact support</a></p>

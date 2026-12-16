@@ -1,4 +1,7 @@
-import { FABRIC_COLLECTION, fabricView, fabricSkuColour, fabricGreigeContactRequired, orderFabricSkus } from '../../../lib/fabric.js'
+import {
+  FABRIC_COLLECTION, fabricView, fabricSkuColour, fabricGreigeContactRequired, fabricQuantityLimit,
+  fabricColourNameMissing, normalizeColourName, orderFabricSkus,
+} from '../../../lib/fabric.js'
 import { validSkus, variantImage, skuAttributes } from '../../../lib/product-variants.js'
 import { storefrontCopy } from '../../../lib/storefront-copy.js'
 
@@ -18,7 +21,7 @@ export function supplierSearchTerms(search) {
 
 export const colourField = name => /^(colou?r|颜色)$/i.test(name?.trim())
 const clean = value => String(value ?? '').trim()
-const key = name => clean(name).normalize('NFKC').toLowerCase().replace(/\s+/g,' ')
+const key = name => normalizeColourName(name)
 const active = sku => sku.is_active !== false
 
 // References remain separate even when multiple slots point to the same photo.
@@ -49,8 +52,16 @@ export function presentation(product, skus = [], fabricTypes = []) {
   const cover = product.images?.[0]
   const colours = fabric?.colours || []
   const hasPhotos = colours.some(c => c.image)
+  // The storefront sells fabric in whole-metre cuts; less than 1 m in stock is
+  // already sold out there, so admin stock badges must agree.
+  const fabricStock = stock => {
+    const available = Number(stock) || 0
+    if (available < 1) return 0
+    if (fabric?.maxCutM != null && fabricQuantityLimit(available, fabric.maxCutM) < 1) return 0
+    return available
+  }
   const previews = fabric ? colours.map(c => ({
-    label:c.name, raw:c.rawName, price:c.price, stock:c.stock,
+    label:c.name, raw:c.rawName, price:c.price, stock:fabricStock(c.stock),
     image:fabricGreigeContactRequired(product,c) ? '/images/fabric/greige-contact.webp' :
       c.image || (!hasPhotos && !fabric.catalogueOnly ? cover : null),
   })) : visible.map((sku,i) => ({
@@ -84,6 +95,16 @@ export function presentation(product, skus = [], fabricTypes = []) {
   if (invalidHex) issues.push('色值异常')
   if ([...hexes.values()].some(set => set.size>1)) issues.push('不同颜色共用色值')
   if (shades.size && isFabric && shades.size < selling.filter(k=>fabricSkuColour(k)).length) issues.push('颜色名称重复')
+  if (isFabric) {
+    // Match fabricPublishErrors: every active colour needs a shade, the shade
+    // must be unique after the shared normalisation, and mapped colours need an
+    // English display name (unmapped supplier Chinese names cannot be published).
+    const colourRaws = fabric?.catalogueOnly
+      ? colours.map(c => c.rawName)
+      : selling.map(k => fabricSkuColour(k))
+    if (colourRaws.some(raw => !clean(raw))) issues.push('缺少色号')
+    if (colourRaws.some(raw => clean(raw) && fabricColourNameMissing(raw))) issues.push('颜色英文名缺失')
+  }
   if (title !== product.name) issues.push('前台名称不同')
   const configured = (product.attribute_config || []).filter(attribute => clean(attribute?.name))
   if (configured.length && selling.some(sku => {

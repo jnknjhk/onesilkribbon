@@ -5,7 +5,7 @@ import { getPayPalOrder, recoverPayPal } from '@/lib/paypal-payment'
 // PayPal 的 cancel_url。先查 PayPal，确认没有已完成的收款，再释放本地预占。
 export async function GET(req) {
   const order = checkoutCancelOrder(req)
-  if (!order) return checkoutCancelRedirect('cancel_failed')
+  if (!order) return checkoutCancelRedirect('cancel_failed', req)
 
   try {
     const { data: session, error } = await supabaseAdmin.from('paypal_sessions')
@@ -25,7 +25,7 @@ export async function GET(req) {
       if (captured) {
         // 客户其实已经付了款：先把本地订单补记完成，再告诉他不要重复支付。
         try { await recoverPayPal(order, session.paypal_order_id, { capture: false }) } catch {}
-        return checkoutCancelRedirect('already_paid')
+        return checkoutCancelRedirect('already_paid', req)
       }
     }
 
@@ -34,11 +34,11 @@ export async function GET(req) {
       p_reason: 'PayPal 付款已取消',
     })
     if (releaseError) {
-      if (/payment evidence/i.test(releaseError.message || '')) return checkoutCancelRedirect('already_paid')
+      if (/payment evidence/i.test(releaseError.message || '')) return checkoutCancelRedirect('already_paid', req)
       throw releaseError
     }
-    return checkoutCancelRedirect('cancelled')
+    return checkoutCancelRedirect('cancelled', req)
   } catch {
-    return checkoutCancelRedirect('cancel_failed')
+    return checkoutCancelRedirect('cancel_failed', req)
   }
 }

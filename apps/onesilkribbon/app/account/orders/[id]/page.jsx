@@ -198,6 +198,12 @@ export default function OrderDetailPage() {
                 <p style={{ fontSize: 12, color: 'var(--taupe)' }}>Subtotal</p>
                 <p style={{ fontSize: 12, color: 'var(--deep)', minWidth: 70, textAlign: 'right' }}>{fmtGBP(order.subtotal_gbp)}</p>
               </div>
+              {parseFloat(order.discount_gbp) > 0 && (
+                <div style={{ display: 'flex', gap: 40 }}>
+                  <p style={{ fontSize: 12, color: 'var(--taupe)' }}>Discount</p>
+                  <p style={{ fontSize: 12, color: 'var(--deep)', minWidth: 70, textAlign: 'right' }}>−{fmtGBP(order.discount_gbp)}</p>
+                </div>
+              )}
               <div style={{ display: 'flex', gap: 40 }}>
                 <p style={{ fontSize: 12, color: 'var(--taupe)' }}>Shipping</p>
                 <p style={{ fontSize: 12, color: 'var(--deep)', minWidth: 70, textAlign: 'right' }}>

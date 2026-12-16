@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
+import { clientIpKey as sharedClientIpKey } from './client-ip.js'
 
 const IP_WINDOW_SECONDS = 10 * 60
 const EMAIL_WINDOW_SECONDS = 45 * 60
@@ -17,17 +18,18 @@ function fingerprint(value) {
   return createHmac('sha256', secret()).update(String(value || '')).digest('hex').slice(0, 32)
 }
 
-// Prefer the address the hosting proxy appended; only identical clients share a bucket.
-function clientIp(req) {
-  const forwarded = req.headers.get('x-forwarded-for')
-  return forwarded?.split(',')[0]?.trim() || req.headers.get('x-real-ip')?.trim() || 'unknown'
+// Prefer the rightmost valid x-forwarded-for hop appended by the hosting proxy;
+// only identical clients share a bucket. x-real-ip and client-prefixed hops
+// are ignored.
+function clientIpKey(req) {
+  return typeof sharedClientIpKey === 'function' ? sharedClientIpKey(req) : 'unknown'
 }
 
 export async function consumeCheckoutBudget({ req, form, user }) {
   const signedIn = Boolean(user?.id)
   const buckets = [
     {
-      key: `ip:${fingerprint(clientIp(req))}:10m`,
+      key: `ip:${fingerprint(clientIpKey(req))}:10m`,
       limit: signedIn ? AUTHENTICATED_IP_LIMIT : ANONYMOUS_IP_LIMIT,
       window_seconds: IP_WINDOW_SECONDS,
     },

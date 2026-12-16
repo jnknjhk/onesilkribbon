@@ -7,12 +7,17 @@ import { Field, Input, Select, styles as s } from '../../ui'
 // value: { carrierChoice, customCarrier, trackingNumber, trackingUrl, urlTouched }
 export function initialShipValue(order) {
   const known = findCarrier(order?.tracking_carrier)
+  const trackingNumber = order?.tracking_number || ''
+  const trackingUrl = order?.tracking_url || ''
+  // A saved URL that matches the auto-generated one was not customised: keep
+  // regenerating it when the carrier or tracking number changes.
+  const generatedUrl = trackingUrlFor(order?.tracking_carrier || '', trackingNumber)
   return {
     carrierChoice: order?.tracking_carrier ? (known ? known.label : OTHER_CARRIER) : CARRIERS[0].label,
     customCarrier: order?.tracking_carrier && !known ? order.tracking_carrier : '',
-    trackingNumber: order?.tracking_number || '',
-    trackingUrl: order?.tracking_url || '',
-    urlTouched: !!order?.tracking_url,
+    trackingNumber,
+    trackingUrl,
+    urlTouched: !!trackingUrl && trackingUrl !== generatedUrl,
   }
 }
 

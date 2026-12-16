@@ -11,7 +11,7 @@ import { uploadImages, useMedia } from '../../lib/use-media'
 import MediaPicker from '../../MediaPicker'
 import JournalEditor from './JournalEditor'
 import {
-  PageHeader, Card, Tabs, SearchInput, DataTable, Pager, Badge, Button, ConfirmDialog, EmptyState,
+  PageHeader, Card, Tabs, TabPanel, SearchInput, DataTable, Pager, Badge, Button, ConfirmDialog, EmptyState,
   Notice, SkeletonRows, Icon, useToast, styles as s, cx,
 } from '../../ui'
 
@@ -34,10 +34,10 @@ export default function ContentPage() {
   return (
     <div>
       <PageHeader title="内容" />
-      <Tabs value={tab} onChange={v => set({ tab: v, page: 1, q: '' })} tabs={tabs} />
-      {tab === 'journal' && <JournalList get={get} set={set} onOpen={id => set({ post: id }, { replace: false })} />}
-      {tab === 'images' && <SiteImages />}
-      {tab === 'media' && <MediaLibrary get={get} set={set} />}
+      <Tabs idPrefix="content" value={tab} onChange={v => set({ tab: v, page: 1, q: '' })} tabs={tabs} />
+      {tab === 'journal' && <TabPanel idPrefix="content" tabKey="journal"><JournalList get={get} set={set} onOpen={id => set({ post: id }, { replace: false })} /></TabPanel>}
+      {tab === 'images' && <TabPanel idPrefix="content" tabKey="images"><SiteImages /></TabPanel>}
+      {tab === 'media' && <TabPanel idPrefix="content" tabKey="media"><MediaLibrary get={get} set={set} /></TabPanel>}
     </div>
   )
 }
@@ -45,7 +45,11 @@ export default function ContentPage() {
 // ── 文章列表 ──────────────────────────────────────────────────────────────────
 function JournalList({ get, set, onOpen }) {
   const page = parseInt(get('page'), 10) || 1
-  const { data, loading, error, reload } = useListRequest(`/api/admin/journal?page=${page}`)
+  const q = get('q')
+  const [search, setSearch] = useDebouncedQuery(q, set)
+  const params = new URLSearchParams({ page: String(page) })
+  if (q) params.set('q', q)
+  const { data, loading, error, reload } = useListRequest(`/api/admin/journal?${params}`)
   const posts = data?.posts || []
   const total = data?.total || 0
   const published = data?.published || 0
@@ -53,7 +57,8 @@ function JournalList({ get, set, onOpen }) {
   return (
     <>
       <div className={s.toolbar}>
-        <span className={s.muted} style={{ flex: 1, fontSize: 14 }}>
+        <SearchInput value={search} onChange={setSearch} placeholder="搜索标题或网址" style={{ flex: 1, minWidth: 220 }} />
+        <span className={s.muted} style={{ fontSize: 14 }}>
           {data ? `${total} 篇 · 已发布 ${published} · 草稿 ${total - published}` : '加载中…'}
         </span>
         <Button variant="primary" icon="plus" onClick={() => onOpen('new')}>写新文章</Button>
@@ -65,7 +70,7 @@ function JournalList({ get, set, onOpen }) {
       )}
       <Card padded={false}>
         <DataTable loading={loading && !data} rows={posts} onRowClick={p => onOpen(p.id)}
-          empty={<EmptyState icon="file" title="还没有文章" action={<Button variant="primary" icon="plus" onClick={() => onOpen('new')}>写第一篇</Button>} />}
+          empty={<EmptyState icon="file" title={q ? '没有匹配的文章' : '还没有文章'} action={q ? null : <Button variant="primary" icon="plus" onClick={() => onOpen('new')}>写第一篇</Button>} />}
           columns={[
             { key: 't', header: '标题', primary: true, render: p => (
               <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>

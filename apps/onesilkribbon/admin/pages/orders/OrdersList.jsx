@@ -9,7 +9,7 @@ import { ORDER_STATUS, ORDER_TABS, DEFAULT_ORDER_TAB } from '../../lib/status'
 import { useDebouncedQuery, useUrlState } from '../../lib/url-state'
 import { useListRequest } from '../../lib/use-list-request'
 import {
-  PageHeader, Card, Tabs, SearchInput, DataTable, Pager, Badge, Button, ButtonLink, Checkbox, EmptyState,
+  PageHeader, Card, Tabs, TabPanel, SearchInput, DataTable, Pager, Badge, Button, ButtonLink, Checkbox, EmptyState,
   Notice, Select, Modal, Field, Input, useToast, styles as s,
 } from '../../ui'
 import { CarrierSelect, carrierName, initialShipValue } from './ShipFields'
@@ -88,8 +88,9 @@ export default function OrdersList() {
           </>
         )} />
 
-      <Tabs tabs={tabs} value={tab} onChange={k => set({ tab: k, page: 1 })} />
+      <Tabs idPrefix="orders" tabs={tabs} value={tab} onChange={k => set({ tab: k, page: 1 })} />
 
+      <TabPanel idPrefix="orders" tabKey={tab}>
       {tab === 'unpaid' && (
         <Notice tone="info" style={{ marginBottom: 14 }}>
           这里是打开了付款页但没付款的订单（不需要发货）。如果顾客之后完成付款，订单会自动变成“待发货”。
@@ -123,6 +124,7 @@ export default function OrdersList() {
         />
         <Pager page={page} totalPages={data?.totalPages} total={data?.total} unit="单" onChange={p => set({ page: p })} />
       </Card>
+      </TabPanel>
 
       {preview && <Preview order={preview} close={() => setPreview(null)} />}
       <BatchShip open={batchOpen} orders={selectedOrders} onClose={() => setBatchOpen(false)}

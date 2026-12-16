@@ -10,7 +10,7 @@ export async function POST(req) {
   try {
     const { orderId, manual = false, restock = false, reason } = await req.json()
     if (typeof orderId !== 'string' || typeof manual !== 'boolean' || typeof restock !== 'boolean') {
-      return Response.json({ error: 'Invalid refund options' }, { status: 400 })
+      return Response.json({ error: '退款参数无效' }, { status: 400 })
     }
     const { data: order, error } = await supabaseAdmin.from('orders').select('*').eq('id', orderId).single()
     if (error) throw error
@@ -27,15 +27,34 @@ export async function POST(req) {
       let intent = order.payment_intent_id
       if (intent?.startsWith('cs_')) intent = (await stripe.checkout.sessions.retrieve(intent)).payment_intent
       if (typeof intent !== 'string' || !intent.startsWith('pi_')) throw new Error('Missing Stripe payment identity')
-      let refund
-      if (request.provider_id) refund = await stripe.refunds.retrieve(request.provider_id)
-      else {
+      let refund = null
+      if (request.provider_id) {
+        refund = await stripe.refunds.retrieve(request.provider_id)
+        if (refund.payment_intent !== intent) throw new Error('Refund payment mismatch')
+        if (['failed', 'canceled'].includes(refund.status)) {
+          // A terminal failed refund can never succeed on retry. Clear the
+          // stored provider pointer (with an audit entry) so a new attempt can
+          // create a fresh refund under its own idempotency key.
+          const { error: resetError } = await supabaseAdmin.from('refund_requests')
+            .update({ provider_id: null, provider_status: null }).eq('order_id', orderId)
+          if (resetError) throw resetError
+          await recordAdminAction(admin, 'order.refund_retry', {
+            targetType: 'order', targetId: orderId, detail: { previousRefundId: request.provider_id, status: refund.status },
+          })
+          refund = null
+        }
+      }
+      if (!refund) {
         // Also recover a previous response lost after the provider completed the refund.
         const previous = await stripe.refunds.list({ payment_intent: intent, limit: 100 })
-        refund = previous.data.find(r => r.metadata?.osr_order_id === orderId)
-        if (!refund) refund = await stripe.refunds.create({
-          payment_intent: intent, reason: 'requested_by_customer', metadata: { osr_order_id: orderId },
-        }, { idempotencyKey: `order-refund/${orderId}` })
+        const recorded = (previous.data || []).filter(r => r.metadata?.osr_order_id === orderId)
+        refund = recorded.find(r => !['failed', 'canceled'].includes(r.status))
+        if (!refund) {
+          const failedRefund = recorded.find(r => ['failed', 'canceled'].includes(r.status))
+          refund = await stripe.refunds.create({
+            payment_intent: intent, reason: 'requested_by_customer', metadata: { osr_order_id: orderId },
+          }, { idempotencyKey: failedRefund ? `order-refund/${orderId}/${failedRefund.id}` : `order-refund/${orderId}` })
+        }
       }
       if (refund.payment_intent !== intent) throw new Error('Refund payment mismatch')
       const { error: saveError } = await supabaseAdmin.from('refund_requests')
@@ -45,7 +64,19 @@ export async function POST(req) {
         success: false, error: '支付平台尚未确认退款成功，库存未回补。请稍后用相同选项重试核对。',
       }, { status: 409 })
     }
-    const { data: result, error: finishError } = await supabaseAdmin.rpc('finish_order_refund', { p_order_id: orderId })
+    let { data: result, error: finishError } = await supabaseAdmin.rpc('finish_order_refund', { p_order_id: orderId })
+    if (finishError && restock && !request.completed_at && /Missing refund SKU/i.test(finishError.message || '')) {
+      // Legacy order items without a SKU cannot be restocked automatically.
+      // The payment already succeeded, so finish the refund without restocking
+      // and keep an audit record for manual stock reconciliation.
+      const { error: skipRestockError } = await supabaseAdmin.from('refund_requests')
+        .update({ restock: false }).eq('order_id', orderId)
+      if (skipRestockError) throw skipRestockError
+      await recordAdminAction(admin, 'order.refund_restock_skipped', {
+        targetType: 'order', targetId: orderId, detail: { reason: 'Missing refund SKU' },
+      })
+      ;({ data: result, error: finishError } = await supabaseAdmin.rpc('finish_order_refund', { p_order_id: orderId }))
+    }
     if (finishError) throw finishError
     await recordAdminAction(admin, 'order.refund', {
       targetType: 'order', targetId: orderId, detail: { manual, restock },

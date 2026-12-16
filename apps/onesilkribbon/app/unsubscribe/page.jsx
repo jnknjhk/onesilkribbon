@@ -4,6 +4,9 @@ export const metadata = {
   title: 'Unsubscribe',
   description: 'Manage your One Silk Ribbon email preferences.',
   robots: { index: false, follow: false },
+  // The unsubscribe token lives in this page's query string; never send it as
+  // a referrer to other pages or third parties.
+  referrer: 'no-referrer',
 }
 
 export default async function UnsubscribePage({ searchParams }) {

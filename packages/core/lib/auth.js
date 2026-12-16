@@ -5,7 +5,7 @@ import { createSupabaseBrowserClient } from './supabase-browser'
 const AuthContext = createContext(null)
 
 export function userInitial(user) {
-  return (user.name || user.email || '?').charAt(0).toUpperCase()
+  return String(user?.name || user?.email || '?').charAt(0).toUpperCase()
 }
 
 export function AuthProvider({ children }) {
@@ -14,11 +14,13 @@ export function AuthProvider({ children }) {
 
   function buildUser(session) {
     if (!session?.user) return null
+    // user_metadata is user-writable JSON; never pass non-strings to UI string methods.
+    const meta = session.user.user_metadata || {}
     return {
       id: session.user.id,
-      email: session.user.email,
-      name: session.user.user_metadata?.full_name || '',
-      avatar: session.user.user_metadata?.avatar_url || '',
+      email: typeof session.user.email === 'string' ? session.user.email : '',
+      name: typeof meta.full_name === 'string' ? meta.full_name : '',
+      avatar: typeof meta.avatar_url === 'string' ? meta.avatar_url : '',
       accessToken: session.access_token,
     }
   }

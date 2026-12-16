@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { ORDER_TABS, DEFAULT_ORDER_TAB, tabStatuses, CAN } from '../lib/status'
-import { cleanSearch, isMissingRpc } from './_helpers'
+import { cleanSearch, fetchAll, isMissingRpc } from './_helpers'
 import { attachInternalPackingNames, canAccessInternalProductNames } from '../lib/internal-product-names'
 
 const MAX_PAGE_SIZE = 100
@@ -47,8 +47,9 @@ async function tabCounts() {
 async function attachItemSummary(orders) {
   const ids = orders.map(o => o.id)
   if (ids.length === 0) return orders
-  const { data: items, error } = await supabaseAdmin
-    .from('order_items').select('order_id, product_name, sku_description, quantity').in('order_id', ids)
+  const { data: items, error } = await fetchAll(() => supabaseAdmin
+    .from('order_items').select('id, order_id, product_name, sku_description, quantity')
+    .in('order_id', ids).order('id'))
   if (error) throw error
   const byOrder = {}
   for (const it of items || []) (byOrder[it.order_id] ||= []).push(it)
@@ -129,7 +130,7 @@ export async function GET(req) {
       if (error) return errorResponse(error, { tag: 'admin-orders-print' })
       const ids = (orders || []).map(o => o.id)
       const { data: items, error: itemsError } = ids.length
-        ? await supabaseAdmin.from('order_items').select('*').in('order_id', ids)
+        ? await fetchAll(() => supabaseAdmin.from('order_items').select('*').in('order_id', ids).order('id'))
         : { data: [] }
       if (itemsError) return errorResponse(itemsError, { tag: 'admin-orders-print-items' })
       const byOrder = {}
@@ -183,7 +184,7 @@ export async function PATCH(req) {
 
   try {
     const { id, action, notes } = await req.json()
-    if (!id || !action) return Response.json({ error: 'Missing id/action' }, { status: 400 })
+    if (!id || !action) return Response.json({ error: '缺少订单 ID 或操作类型' }, { status: 400 })
 
     const { data: current, error: readErr } = await supabaseAdmin
       .from('orders').select('id, status, tracking_number, tracking_carrier, shipping_city').eq('id', id).maybeSingle()
@@ -236,7 +237,7 @@ export async function PATCH(req) {
       return Response.json({ success: true, order: data })
     }
 
-    return Response.json({ error: 'Unknown action' }, { status: 400 })
+    return Response.json({ error: '不支持的操作' }, { status: 400 })
   } catch (err) {
     return errorResponse(err, { tag: 'admin-orders-patch' })
   }

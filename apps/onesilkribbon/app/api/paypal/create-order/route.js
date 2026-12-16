@@ -10,13 +10,32 @@ import { PAYPAL_BASE, getPayPalToken } from '@/lib/paypal-api'
 import { refreshCheckoutReservations } from '@/lib/stripe-reservations'
 import { claimCheckout, saveCheckoutReply, discardUnusedCheckoutClaim, assertCheckoutClaim, priceCheckout } from '@/lib/checkout-requests'
 import { consumeCheckoutBudget } from '@/lib/checkout-budget'
+import { publicOrigin } from '@/lib/public-origin'
 import { checkoutInProgress, checkoutAlreadyCompleted, checkoutRestarted, invalidCheckoutDetails, checkoutStockChanged } from '@/lib/checkout-conflicts'
 import { lineSubtotalPence, penceToGBP } from '@/lib/pricing'
+
+function paymentOrigin(req) {
+  if (typeof publicOrigin === 'function' && typeof req?.headers?.get === 'function') {
+    try { return publicOrigin(req).replace(/\/+$/, '') } catch {}
+  }
+  const configured = process.env.NEXT_PUBLIC_SITE_URL || 'https://onesilkribbon.com'
+  try { return new URL(configured).origin } catch { return 'https://onesilkribbon.com' }
+}
+
+async function checkoutOrderPending(orderNumber) {
+  const orders = supabaseAdmin.from('orders')
+  if (typeof orders?.select !== 'function') return true
+  const query = orders.select('status').eq('order_number', orderNumber)
+  if (typeof query?.maybeSingle !== 'function') return true
+  const { data, error } = await query.maybeSingle()
+  if (error) throw error
+  return data?.status === 'pending'
+}
 
 export async function POST(req) {
   let orderNumber
   let prepared = false
-  let claimKey, preparationStarted = false, boundReply = false, recovering = false
+  let claimKey, preparationStarted = false, boundReply = false, recovering = false, pricingContext = null
   try {
     const { items, form: rawForm, coupon, totals: reviewedTotals, requestKey } = (await req.json()) || {}
     const form = checkoutForm(rawForm)
@@ -54,6 +73,7 @@ export async function POST(req) {
 
     const { response, lineItems: orderLineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals, country: form.country })
     if (response) return response
+    pricingContext = { items, country: form.country, couponCode: totals.couponCode || coupon?.code || '' }
 
     const itemsTotal     = Number(totals.subtotal)
     const discountAmount = parseFloat(totals.discount) || 0
@@ -66,6 +86,9 @@ export async function POST(req) {
     await prepareOrder(orderRecord({ orderNumber, form,
       totals: { ...totals, subtotal: itemsTotal.toFixed(2) }, userId, provider: 'paypal' }), orderLineItems)
     prepared = true
+    // Preparation can be slow; re-assert ownership before calling PayPal so a
+    // request that lost its claim cannot create a new approval link.
+    if (!await assertCheckoutClaim(claimKey, orderNumber)) return checkoutRestarted()
     const token = await getPayPalToken()
 
     const paypalOrder = await fetch(`${PAYPAL_BASE}/v2/checkout/orders`, {
@@ -112,8 +135,8 @@ export async function POST(req) {
         application_context: {
           brand_name: 'One Silk Ribbon',
           shipping_preference: 'SET_PROVIDED_ADDRESS',
-          return_url: `${process.env.NEXT_PUBLIC_SITE_URL}/api/paypal/capture?order=${orderNumber}`,
-          cancel_url: `${process.env.NEXT_PUBLIC_SITE_URL}/api/paypal/cancel?order=${encodeURIComponent(orderNumber)}&proof=${encodeURIComponent(createCancelProof(orderNumber))}`,
+          return_url: `${paymentOrigin(req)}/api/paypal/capture?order=${orderNumber}`,
+          cancel_url: `${paymentOrigin(req)}/api/paypal/cancel?order=${encodeURIComponent(orderNumber)}&proof=${encodeURIComponent(createCancelProof(orderNumber))}`,
         },
       }),
     })
@@ -126,6 +149,10 @@ export async function POST(req) {
       throw new Error('PayPal did not return approval URL')
     }
 
+    // The provider call can take time; never persist a session for a checkout
+    // that was reclaimed, released or cancelled in the meantime.
+    if (!await assertCheckoutClaim(claimKey, orderNumber)) return checkoutRestarted()
+    if (!await checkoutOrderPending(orderNumber)) throw new Error('PayPal checkout is no longer pending')
     // 存临时 session（服务端权威价格），支付成功后才创建正式订单
     const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()
     const { error: saveError } = await supabaseAdmin.from('paypal_sessions').insert({
@@ -166,6 +193,20 @@ export async function POST(req) {
     if (err?.code === 'INVALID_CHECKOUT_FORM' || err instanceof SyntaxError) return invalidCheckoutDetails()
     if (!prepared && err?.code === 'P0001') preparationStarted = false
     if (err?.code === 'P0001' && recovering) return errorResponse(err, { tag: 'paypal-checkout-recovery' })
+    if (err?.code === 'P0001' && pricingContext?.couponCode && /promo|discount/i.test(err.message || '')) {
+      // The preview passed but the coupon lost a race before preparation.
+      // Return a quote without the coupon so the customer can review and retry.
+      try {
+        const base = await priceCheckout({ items: pricingContext.items, coupon: null, country: pricingContext.country })
+        if (!base.response) return Response.json({
+          code: 'coupon_unavailable',
+          error: 'This promo code is no longer valid. It has been removed from this order; review the updated total and place your order again.',
+          totals: base.totals,
+          lineItems: base.lineItems.map(({ skuId, price }) => ({ skuId, price })),
+        }, { status: 409 })
+        return base.response
+      } catch {}
+    }
     if (err?.code === 'P0001') return checkoutStockChanged()
     return errorResponse(err, { tag: 'paypal-create-order' })
   } finally {

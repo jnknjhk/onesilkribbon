@@ -7,7 +7,7 @@ import { displayImageUrl } from '@/lib/display-image'
 import { useEffect, useRef, useState } from 'react'
 import { uploadImages, useMedia } from './lib/use-media'
 import { useDebouncedValue } from './lib/use-debounced-value'
-import { Modal, Button, SearchInput, Tabs, Notice, EmptyState, Icon, styles as s, cx } from './ui'
+import { Modal, Button, SearchInput, Tabs, TabPanel, Notice, EmptyState, Icon, styles as s, cx } from './ui'
 
 const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif,image/gif'
 
@@ -62,12 +62,13 @@ export default function MediaPicker({ open, onClose, multiple = false, namespace
         <Button onClick={onClose}>取消</Button>
         {multiple && <Button variant="primary" disabled={!picked.length} onClick={() => { onSelect(picked.map(p => p.url)); onClose() }}>使用选中的 {picked.length || ''} 张</Button>}
       </>}>
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'library', label: '媒体库' }, { key: 'upload', label: '上传新图' }]} />
+      <Tabs idPrefix="media-picker" value={tab} onChange={setTab} tabs={[{ key: 'library', label: '媒体库' }, { key: 'upload', label: '上传新图' }]} />
       {(uploadError || loadError) && (
         <Notice tone="danger" style={{ marginBottom: 12 }}>
           {uploadError || `加载失败：${loadError}`}
         </Notice>
       )}
+      <TabPanel idPrefix="media-picker" tabKey={tab}>
       {tab === 'library' ? (
         <>
           <SearchInput value={search} onChange={setSearch} placeholder="按文件名搜索" style={{ marginBottom: 14 }} />
@@ -99,6 +100,7 @@ export default function MediaPicker({ open, onClose, multiple = false, namespace
           <input ref={fileRef} type="file" accept={ACCEPT} multiple={multiple} onChange={upload} style={{ display: 'none' }} />
         </div>
       )}
+      </TabPanel>
     </Modal>
   )
 }

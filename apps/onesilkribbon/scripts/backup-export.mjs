@@ -16,7 +16,9 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
 import { TABLES } from './backup-tables.mjs'
-import { assertSafeOutDir, keysetFilter, rowIsAfter } from './backup-utils.mjs'
+import {
+  assertSafeOutDir, isSameOrChildPath, keysetFilter, rowIsAfter, stripGeneratedColumns,
+} from './backup-utils.mjs'
 
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PAGE_SIZE = 1000
@@ -83,6 +85,41 @@ function isMissingTable(error) {
 
 function timestamp() {
   return new Date().toISOString().replace(/:/g, '-').replace(/\.\d+Z$/, 'Z')
+}
+
+// Inside a git checkout, customer data may only be written under
+// apps/onesilkribbon/backups/ (covered by .gitignore); everything else risks
+// being committed or served. Outside the repository any backup directory is fine.
+export function repoBoundaryError(outDir, appDir, repoDir) {
+  const resolved = path.resolve(outDir)
+  const backupsRoot = path.join(path.resolve(appDir), 'backups')
+  if (isSameOrChildPath(resolved, backupsRoot)) return null
+  if (!repoDir) return null
+  const repoRoot = path.resolve(repoDir)
+  if (isSameOrChildPath(resolved, repoRoot)) {
+    return `拒绝写入仓库内的 ${resolved}：备份含个人信息，只能写到 backups/ 或仓库外`
+  }
+  return null
+}
+
+// Serialise one table's rows for backup. Generated columns are removed so the
+// payload never carries values PostgreSQL refuses to insert/upsert.
+export function serializeTableBackup(table, rows) {
+  const name = typeof table === 'string' ? table : table.name
+  return Buffer.from(JSON.stringify(stripGeneratedColumns(name, rows)))
+}
+
+async function findGitRoot(start) {
+  let current = path.resolve(start)
+  for (;;) {
+    try {
+      await fs.access(path.join(current, '.git'))
+      return current
+    } catch { /* keep walking up */ }
+    const parent = path.dirname(current)
+    if (parent === current) return null
+    current = parent
+  }
 }
 
 function sha256(buffer) {
@@ -174,14 +211,14 @@ async function exportStorage(client, backupDir) {
     const buffer = Buffer.from(await data.arrayBuffer())
     const target = safeJoin(root, file.path)
     await fs.mkdir(path.dirname(target), { recursive: true })
-    await fs.writeFile(target, buffer)
+    await fs.writeFile(target, buffer, { mode: 0o600 })
     totalBytes += buffer.length
     entries.push({ ...file, bytes: buffer.length, sha256: sha256(buffer) })
     if ((index + 1) % 25 === 0 || index + 1 === files.length) {
       console.log(`  存储文件 ${index + 1}/${files.length}`)
     }
   }
-  await fs.writeFile(path.join(backupDir, 'storage-manifest.json'), JSON.stringify(entries, null, 2))
+  await fs.writeFile(path.join(backupDir, 'storage-manifest.json'), JSON.stringify(entries, null, 2), { mode: 0o600 })
   return { files: entries.length, totalBytes }
 }
 
@@ -228,11 +265,14 @@ async function main() {
     opts.out ? path.resolve(APP_DIR, opts.out) : path.join(APP_DIR, 'backups', timestamp()),
     APP_DIR
   )
+  const boundaryError = repoBoundaryError(outDir, APP_DIR, await findGitRoot(APP_DIR))
+  if (boundaryError) throw new Error(boundaryError)
   const previousManifest = await fs.access(path.join(outDir, 'manifest.json')).then(() => true, () => false)
   if (previousManifest) {
     throw new Error(`输出目录已有一份备份（${outDir}）。请换一个目录，先把旧备份移走再继续。`)
   }
-  await fs.mkdir(outDir, { recursive: true })
+  await fs.mkdir(outDir, { recursive: true, mode: 0o700 })
+  await fs.chmod(outDir, 0o700).catch(() => {})
 
   const manifest = {
     formatVersion: 2,
@@ -249,8 +289,8 @@ async function main() {
   for (const table of TABLES) {
     try {
       const rows = await fetchTable(client, table)
-      const buffer = Buffer.from(JSON.stringify(rows))
-      await fs.writeFile(path.join(outDir, `${table.name}.json`), buffer)
+      const buffer = serializeTableBackup(table, rows)
+      await fs.writeFile(path.join(outDir, `${table.name}.json`), buffer, { mode: 0o600 })
       manifest.tables.push({
         name: table.name,
         rows: rows.length,
@@ -281,7 +321,7 @@ async function main() {
     }
   }
 
-  await fs.writeFile(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2))
+  await fs.writeFile(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2), { mode: 0o600 })
 
   console.log('')
   console.log(`输出目录: ${outDir}`)
@@ -294,7 +334,11 @@ async function main() {
   console.log('备份完成。请把该目录复制到加密盘或离线存储，不要提交到 git。')
 }
 
-main().catch(error => {
-  console.error(`备份失败: ${error.message}`)
-  process.exit(1)
-})
+const isMain = process.argv[1] &&
+  path.resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()
+if (isMain) {
+  main().catch(error => {
+    console.error(`备份失败: ${error.message}`)
+    process.exit(1)
+  })
+}

@@ -1,10 +1,11 @@
 'use client'
-import { T } from '@/components/Language'
+import { T, useLanguage } from '@/components/Language'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { subscribeEmail, isValidEmail } from '@osr/core/lib/client/subscribe'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
 import { loopTabFocus } from '@/lib/loop-tab-focus'
+import { targets } from '@/lib/languages'
 
 const STORAGE_KEY = 'osr_popup'
 
@@ -60,7 +61,7 @@ export default function WelcomePopup() {
   }, [searchParams])
 
   useEffect(() => {
-    if (pathname !== '/') return
+    if (pathname !== '/' && !targets.some(code => pathname === '/' + code)) return
     const verified = searchParams.get('verified')
     if (verified) return
     let stored
@@ -78,9 +79,10 @@ export default function WelcomePopup() {
     let fromInternal
     try { fromInternal = sessionStorage.getItem('osr_internal') } catch { return }
     if (fromInternal) return
-    // Let phone and tablet visitors reach the page without a promotional
-    // interstitial. The homepage offer button still opens this dialog by choice.
-    if (window.matchMedia('(max-width: 900px), (pointer: coarse)').matches) return
+    // Let phone-sized visitors reach the page without a promotional
+    // interstitial. Wider screens, including large touch laptops, receive the
+    // timed offer; the homepage button can still open this dialog by choice.
+    if (window.matchMedia('(max-width: 900px)').matches) return
     const timer = setTimeout(() => setShow(true), 3000)
     return () => clearTimeout(timer)
   }, [pathname, searchParams])
@@ -138,8 +140,8 @@ export default function WelcomePopup() {
     setLoading(true); setError('')
     try {
       const result = await subscribeEmail(email, 'welcome_popup')
-      if (result.ok) setStep(result.already ? 'already' : 'sent')
-      else setError(result.error)
+      if (result.ok) setStep('sent')
+      else setError('We could not subscribe right now. Please try again.')
     } catch { setError('We could not subscribe right now. Please try again.') }
     finally { submitting.current = false; setLoading(false) }
   }
@@ -168,29 +170,23 @@ export default function WelcomePopup() {
             display:'flex',flexDirection:'column',justifyContent:'center',alignItems:'center',textAlign:'center',
           }}>
             <p style={{fontSize:10,letterSpacing:'0.3em',textTransform:'uppercase',color:'var(--gold)',marginBottom:24}}>One Silk Ribbon</p>
-            <p style={{fontFamily:'var(--font-display)',fontSize:42,fontStyle:'italic',color:'var(--cream)',lineHeight:1.1,fontWeight:300,margin:'0 0 24px'}}>10%<br/>off</p>
-            <p style={{fontSize:11,color:'#9A8878',lineHeight:1.8,letterSpacing:'0.05em'}}>your first order</p>
+            <p style={{fontFamily:'var(--font-display)',fontSize:42,fontStyle:'italic',color:'var(--cream)',lineHeight:1.1,fontWeight:300,margin:'0 0 24px'}}><T>10%</T><br/><T>off</T></p>
+            <p style={{fontSize:11,color:'#9A8878',lineHeight:1.8,letterSpacing:'0.05em'}}><T>your first order</T></p>
             <div style={{width:32,height:1,background:'var(--gold)',margin:'24px auto'}}/>
-            <p style={{fontSize:10,color:'#6a5a4a',lineHeight:1.8,letterSpacing:'0.05em'}}>Handcrafted mulberry silk ribbons, made with love</p>
+            <p style={{fontSize:10,color:'#6a5a4a',lineHeight:1.8,letterSpacing:'0.05em'}}><T>Handcrafted mulberry silk ribbons, made with love</T></p>
           </div>
         )}
 
         {/* Right / Main panel */}
         <div aria-live={step !== 'form' ? 'polite' : undefined} style={{padding:'40px 28px',position:'relative',textAlign: step !== 'form' ? 'center' : 'left', display:'flex', flexDirection:'column', justifyContent:'center'}}>
-          <button aria-label="Close welcome offer" onClick={handleClose} style={{
-            position:'absolute',top:12,right:12,
-            background:'none',border:'none',color:'var(--taupe)',
-            fontSize:20,cursor:'pointer',lineHeight:1,
-            padding:8, minWidth:44, minHeight:44,
-            display:'flex', alignItems:'center', justifyContent:'center',
-          }}>✕</button>
+          <CloseOfferButton onClick={handleClose} />
 
           {/* FORM */}
           {step === 'form' && <>
             {/* Mobile-only badge */}
             <div className="popup-mobile-badge">
-              <span style={{fontFamily:'var(--font-display)',fontSize:28,fontStyle:'italic',color:'var(--gold)',fontWeight:300}}>10% off</span>
-              <span style={{fontSize:11,color:'var(--taupe)',letterSpacing:'0.05em'}}>&nbsp;your first order</span>
+              <span style={{fontFamily:'var(--font-display)',fontSize:28,fontStyle:'italic',color:'var(--gold)',fontWeight:300}}><T>10% off</T></span>
+              <span style={{fontSize:11,color:'var(--taupe)',letterSpacing:'0.05em'}}>&nbsp;<T>your first order</T></span>
             </div>
             <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:8}}><T>Welcome</T></p>
             <p style={{fontSize:12,color:'var(--taupe)',lineHeight:1.8,marginBottom:28}}>
@@ -204,7 +200,7 @@ export default function WelcomePopup() {
                 placeholder="your@email.com"
                 style={{width:'100%',padding:'14px',boxSizing:'border-box',background:'#fff',border:'1px solid var(--warm)',fontFamily:'var(--font-body)',fontSize:16,color:'var(--ink)',borderRadius:0,WebkitAppearance:'none'}}
               />
-              {error && <p id="welcome-email-error" role="alert" style={{fontSize:11,color:'#C0392B',marginTop:6}}>{error}</p>}
+              {error && <p id="welcome-email-error" role="alert" style={{fontSize:11,color:'#C0392B',marginTop:6}}><T>{error}</T></p>}
             </div>
             <button onClick={handleSubmit} disabled={loading} style={{
               width:'100%',padding:'16px',background:'var(--ink)',border:'none',
@@ -219,55 +215,55 @@ export default function WelcomePopup() {
               padding:8,
             }}><T>No thanks</T></button>
             <p style={{fontSize:9,color:'#C0B9B0',marginTop:16,lineHeight:1.6}}>
-              By subscribing you agree to receive marketing emails. Unsubscribe anytime.
+              <T>By subscribing you agree to receive marketing emails. Unsubscribe anytime.</T>
             </p>
           </>}
 
           {/* SENT */}
           {step === 'sent' && <>
             <p style={{fontSize:32,marginBottom:16}}>✉️</p>
-            <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:12}}>Check your inbox</p>
+            <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:12}}><T>Check your inbox</T></p>
             <p style={{fontSize:13,color:'var(--taupe)',lineHeight:1.8,marginBottom:8}}>
-              We&apos;ve sent a confirmation link to<br/><strong style={{color:'var(--ink)'}}>{email}</strong>
+              <T>We&apos;ve sent a confirmation link to</T><br/><strong style={{color:'var(--ink)'}}>{email}</strong>
             </p>
             <p style={{fontSize:12,color:'var(--taupe)',lineHeight:1.8,marginBottom:28}}>
-              Click the link in the email to receive your exclusive 10% discount code. The link expires in 24 hours.
+              <T>Click the link in the email to receive your exclusive 10% discount code. The link expires in 24 hours.</T>
             </p>
             <button onClick={handleClose} style={{
               background:'var(--ink)',border:'none',color:'var(--cream)',
               padding:'14px 32px',fontFamily:'var(--font-body)',
               fontSize:11,letterSpacing:'0.2em',textTransform:'uppercase',cursor:'pointer',
               minHeight:48,
-            }}>Got It</button>
+            }}><T>Got It</T></button>
           </>}
 
           {/* SUCCESS */}
           {step === 'success' && <>
             <p style={{fontSize:28,marginBottom:16}}>✦</p>
-            <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:12}}>Your code is ready</p>
+            <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:12}}><T>Your code is ready</T></p>
             <p style={{fontSize:13,color:'var(--taupe)',lineHeight:1.8,marginBottom:24}}>
-              Use this code at checkout for 10% off your first order:
+              <T>Use this code at checkout for 10% off your first order:</T>
             </p>
             <div translate="no" className="notranslate" dir="ltr" style={{background:'var(--ink)',color:'var(--cream)',padding:'16px 12px',letterSpacing:'0.1em',fontSize:18,fontFamily:'monospace',marginBottom:24,wordBreak:'break-all'}}>
               {couponCode}
             </div>
             <p style={{fontSize:11,color:'var(--taupe)',lineHeight:1.8,marginBottom:28}}>
-              We&apos;ve also sent it to your email for safekeeping.
+              <T>We&apos;ve also sent it to your email for safekeeping.</T>
             </p>
             <button onClick={handleClose} style={{
               background:'var(--ink)',border:'none',color:'var(--cream)',
               padding:'14px 32px',fontFamily:'var(--font-body)',
               fontSize:11,letterSpacing:'0.2em',textTransform:'uppercase',cursor:'pointer',
               minHeight:48,
-            }}>Start Shopping</button>
+            }}><T>Start Shopping</T></button>
           </>}
 
           {/* ALREADY */}
           {step === 'already' && <>
             <p style={{fontSize:28,marginBottom:16}}>✦</p>
-            <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:12}}>You&apos;re already subscribed</p>
+            <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:12}}><T>You&apos;re already subscribed</T></p>
             <p style={{fontSize:13,color:'var(--taupe)',lineHeight:1.8,marginBottom:28}}>
-              This email has already received a welcome discount. Please check your inbox for your code.
+              <T>This email has already received a welcome discount. Please check your inbox for your code.</T>
             </p>
             <button onClick={handleClose} style={{
               background:'var(--ink)',border:'none',color:'var(--cream)',
@@ -280,30 +276,30 @@ export default function WelcomePopup() {
           {/* EXPIRED */}
           {step === 'expired' && <>
             <p style={{fontSize:28,marginBottom:16}}>⏰</p>
-            <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:12}}>Link expired</p>
+            <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:12}}><T>Link expired</T></p>
             <p style={{fontSize:13,color:'var(--taupe)',lineHeight:1.8,marginBottom:28}}>
-              Your verification link has expired. Please subscribe again to receive a new link.
+              <T>Your verification link has expired. Please subscribe again to receive a new link.</T>
             </p>
             <button onClick={() => { setStep('form'); setEmail('') }} style={{
               background:'var(--ink)',border:'none',color:'var(--cream)',
               padding:'14px 32px',fontFamily:'var(--font-body)',
               fontSize:11,letterSpacing:'0.2em',textTransform:'uppercase',cursor:'pointer',
               minHeight:48,
-            }}>Try Again</button>
+            }}><T>Try Again</T></button>
           </>}
 
           {step === 'invalid' && <>
             <p style={{fontSize:28,marginBottom:16}}>⚠️</p>
-            <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:12}}>Something went wrong</p>
+            <p style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:300,color:'var(--ink)',marginBottom:12}}><T>Something went wrong</T></p>
             <p style={{fontSize:13,color:'var(--taupe)',lineHeight:1.8,marginBottom:28}}>
-              We couldn&apos;t verify this link. It may have already been used, or the link may be broken. Please subscribe again or contact us if this keeps happening.
+              <T>We couldn&apos;t verify this link. It may have already been used, or the link may be broken. Please subscribe again or contact us if this keeps happening.</T>
             </p>
             <button onClick={() => { setStep('form'); setEmail('') }} style={{
               background:'var(--ink)',border:'none',color:'var(--cream)',
               padding:'14px 32px',fontFamily:'var(--font-body)',
               fontSize:11,letterSpacing:'0.2em',textTransform:'uppercase',cursor:'pointer',
               minHeight:48,
-            }}>Try Again</button>
+            }}><T>Try Again</T></button>
           </>}
         </div>
       </div>
@@ -354,4 +350,15 @@ export default function WelcomePopup() {
       ` }} />
     </>
   )
+}
+
+function CloseOfferButton({ onClick }) {
+  const { t } = useLanguage()
+  return <button type="button" aria-label={t('Close welcome offer')} onClick={onClick} style={{
+    position:'absolute',top:12,right:12,
+    background:'none',border:'none',color:'var(--taupe)',
+    fontSize:20,cursor:'pointer',lineHeight:1,
+    padding:8, minWidth:44, minHeight:44,
+    display:'flex', alignItems:'center', justifyContent:'center',
+  }}>✕</button>
 }

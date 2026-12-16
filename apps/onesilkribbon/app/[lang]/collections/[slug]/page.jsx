@@ -12,14 +12,17 @@ export async function generateMetadata({ params }) {
   const path = '/collections/' + slug
   await localizedPage(lang,path)
   const hub = slug === 'silk-ribbons'
+  const meta = hub ? null : COLLECTION_META[slug]
+  if (!hub && !meta) notFound()
   const original = await (hub ? hubMetadata() : collectionMetadata({params}))
   if (original.robots?.index === false) notFound()
-  return localizedMetadata(lang,path,hub ? 'Mulberry Silk Ribbons' : COLLECTION_META[slug].seoTitle,
-    hub ? hubDescription : COLLECTION_META[slug].desc,original.openGraph.images?.[0]?.url)
+  return localizedMetadata(lang,path,hub ? 'Mulberry Silk Ribbons' : meta.seoTitle,
+    hub ? hubDescription : meta.desc,original.openGraph.images?.[0]?.url)
 }
 
 export default async function InternationalCollection({ params }) {
   const { lang, slug } = await params
+  if (slug !== 'silk-ribbons' && !COLLECTION_META[slug]) notFound()
   const { words } = await localizedPage(lang,'/collections/' + slug)
   return <LocalizedContent lang={lang} words={words}>
     {slug === 'silk-ribbons' ? <SilkRibbonHub params={params} /> : <CollectionPage params={params} />}

@@ -1,21 +1,25 @@
 'use client'
-import { T, ProductName, ProductDescription } from '@/components/Language'
+import { T, ProductName, ProductDescription, useLanguage } from '@/components/Language'
 import { useMarket } from '@/components/Market'
+import { languageTag } from '@/lib/locale-paths'
 
 import '../../app/fabric.css'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image, { getImageProps } from 'next/image'
 import { useCart } from '@/lib/cart'
-import { lineSubtotalPence, penceToGBP, shippingDescription } from '@/lib/pricing'
+import { formatGBP, lineSubtotalPence, penceToGBP, shippingDescription } from '@/lib/pricing'
 import { FABRIC_METRE_STEP, addFabricLengths, fabricGreigeContactRequired, fabricQuantityLimit, fabricSkuDescription, fabricSpecRows, isFabricLength } from '@/lib/fabric'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
+import { useProductAnalytics } from '@/lib/use-product-analytics'
+import { trackProductEvent } from '@/lib/storefront-analytics'
 import FullResolutionImageLink from '@/components/FullResolutionImageLink'
 
 const COLOUR_THUMBNAIL_SIZE = '30px'
 const MAIN_IMAGE_SIZES = '(max-width: 960px) 100vw, (max-width: 1440px) 47vw, 666px'
 const EMPTY_COLOURS = []
+const EMPTY_SKUS = []
 
 function preloadColourImage(src) {
   const { props } = getImageProps({ src, alt: '', fill: true, sizes: MAIN_IMAGE_SIZES })
@@ -41,7 +45,9 @@ function FabricBreadcrumb({ typePage }) {
 }
 
 function FabricCatalogueDetail({ product, typePage }) {
-  const { money: formatGBP } = useMarket()
+  const { money: marketMoney, currency, ready } = useMarket()
+  const { lang } = useLanguage()
+  const formatMoney = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
   const { colours, image: cover, width, cataloguePrice } = product.fabric
   const [selected, setSelected] = useState('')
   const colour = colours.find(item => item.rawName === selected)
@@ -71,7 +77,7 @@ function FabricCatalogueDetail({ product, typePage }) {
         <p className="fabric-detail-desc">Browse the specifications and colour options. Online ordering is not yet open for this fabric.</p>
         {cataloguePrice > 0 && (
           <div className="fabric-detail-price">
-            <strong>{formatGBP(cataloguePrice)}</strong><span>per metre</span>
+            <strong>{formatMoney(cataloguePrice)}</strong><span>per metre</span>
           </div>
         )}
         <dl className="fabric-spec-table">
@@ -106,8 +112,10 @@ export default function FabricProductClient(props) {
   return <OrderableFabricProduct {...props} />
 }
 
-function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialShippingSettings, related = [] }) {
-  const { money: formatGBP, shipping: marketShipping } = useMarket()
+function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialShippingSettings, related = [], skus = EMPTY_SKUS }) {
+  const { money: marketMoney, shipping: marketShipping, currency, ready } = useMarket()
+  const { lang } = useLanguage()
+  const formatMoney = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
   const colours = product.fabric?.colours || EMPTY_COLOURS
   const initialColour = colours.find(item => item.skuId === initialSkuId) || colours[0]
   const hasColourPhotos = colours.some(item => item.image)
@@ -126,6 +134,8 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
   const { settings: baseShipping, error: shippingError } = useShippingSettings(initialShippingSettings)
   const shippingSettings = marketShipping || baseShipping
   const colour = colours.find(item => item.skuId === colourId) || colours[0]
+  const analyticsSku = skus.find(item => item.id === colour?.skuId) || null
+  useProductAnalytics(product, analyticsSku)
   const image = colour?.image || fallbackImage
   const greigeContact = fabricGreigeContactRequired(product, colour)
   const mainImageSettled = imageResult !== null
@@ -210,6 +220,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
       return
     }
     setError('')
+    trackProductEvent('add_to_cart', product, analyticsSku, parsed)
     setAdded(true)
     clearTimeout(addedTimer.current)
     addedTimer.current = setTimeout(() => setAdded(false), 2000)
@@ -266,7 +277,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
         )}
 
         <div className="fabric-detail-price">
-          <strong>{formatGBP(colour.price)}</strong>
+          <strong>{formatMoney(colour.price)}</strong>
           <span>per metre{product.fabric.width ? ` · ${product.fabric.width} wide` : ''} · cut to order</span>
         </div>
 
@@ -331,8 +342,8 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
         <div className="fabric-total" aria-live="polite" aria-atomic="true">
           <span><T>Total</T></span>
           <div>
-            <strong>{valid ? formatGBP(total) : '—'}</strong>
-            <small>{valid ? `${parsed} m × ${formatGBP(colour.price)} per metre` : 'Choose a length in 0.1 m increments'}</small>
+            <strong>{valid ? formatMoney(total) : '—'}</strong>
+            <small>{valid ? `${parsed} m × ${formatMoney(colour.price)} per metre` : 'Choose a length in 0.1 m increments'}</small>
           </div>
         </div>
 
@@ -343,7 +354,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
 
         <section className="fabric-delivery" aria-label="Delivery and cutting">
           <h2><T>Delivery before you order</T></h2>
-          <p>{shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, formatGBP)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
+          <p>{shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, formatMoney)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
           <p>Ships from our workshop in China. Usually dispatched within 2 business days after payment; estimated transit 5–14 days after dispatch.</p>
           <p>Multiple metres of the same fabric and colour are cut in one continuous length, up to the maximum shown. Standard products: request a return within {STANDARD_RETURN_DAYS} days of delivery. Faulty-item rights are unaffected.</p>
           <Link className="osr-textlink" href="/shipping-returns">Delivery, customs &amp; returns</Link>
@@ -358,7 +369,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           ))}
           <div className="fabric-spec-row">
             <dt>Price</dt>
-            <dd>{formatGBP(colour.price)} per metre</dd>
+            <dd>{formatMoney(colour.price)} per metre</dd>
           </div>
           <div className="fabric-spec-row">
             <dt>Colours</dt>
@@ -382,7 +393,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
                   </div>
                   <div>
                     <h3><ProductName id={item.id} name={item.name} /></h3>
-                    <p>{item.price > 0 ? `From ${formatGBP(item.price)} per metre` : 'View the cloth'}</p>
+                    <p>{item.price > 0 ? `From ${formatMoney(item.price)} per metre` : 'View the cloth'}</p>
                   </div>
                 </Link>
               ))}

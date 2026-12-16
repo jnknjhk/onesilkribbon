@@ -138,7 +138,19 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
     }
     if (coupon) {
       const notExpired = !coupon.expires_at || new Date(coupon.expires_at) >= new Date()
-      const notOverused = coupon.max_uses === null || coupon.uses_count < coupon.max_uses
+      // prepare_payment_checkout counts active/capturing holds against max_uses;
+      // mirror that here so the preview does not offer a coupon that is about to fail.
+      let reservedUses = 0
+      if (coupon.max_uses != null) {
+        try {
+          const { count, error: holdError } = await supabaseAdmin.from('checkout_reservations')
+            .select('order_number', { count: 'exact', head: true })
+            .eq('coupon_code', coupon.code).in('state', ['active', 'capturing'])
+          if (!holdError) reservedUses = Number.isSafeInteger(count) ? count : 0
+        } catch {}
+      }
+      const notOverused = coupon.max_uses == null ||
+        Number(coupon.uses_count || 0) + reservedUses < Number(coupon.max_uses)
       let meetsMin = false
       try { meetsMin = subtotalPence >= gbpToPence(coupon.min_order_gbp ?? 0) } catch {}
 

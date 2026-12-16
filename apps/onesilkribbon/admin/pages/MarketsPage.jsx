@@ -6,7 +6,7 @@ import { currencies, foreignCurrencies, templates, deliveryFor, rateFor, localPr
 import { calculateTotals, formatGBP } from '@/lib/pricing'
 import { api } from '../lib/api'
 import {
-  PageHeader, Card, DataTable, Badge, Button, ButtonLink, Field, Input, Select, Checkbox, Tabs,
+  PageHeader, Card, DataTable, Badge, Button, ButtonLink, Field, Input, Select, Checkbox, Tabs, TabPanel,
   Notice, SaveBar, SkeletonRows, Stat, useToast, useUnsavedWarning, styles as s,
 } from '../ui'
 
@@ -106,7 +106,8 @@ function Editor({ data, onSaved }) {
         </div>
       </div>
     </Card>
-    <Tabs tabs={tabs} value={tab} onChange={setTab} />
+    <Tabs idPrefix="markets" tabs={tabs} value={tab} onChange={setTab} />
+    <TabPanel idPrefix="markets" tabKey={tab} className={s.stack}>
     {tab === 'shipping' ? <>
       <Card title={title(selected) + ' · 配送设置'} subtitle="沿用店铺的市场随基础运费变化。模板只填入当前国家，实际物流成本需另行核实。">
         {selected === 'GB' ? <ButtonLink href="/admin/settings">在店铺设置中调整英国运费</ButtonLink> :
@@ -153,6 +154,7 @@ function Editor({ data, onSaved }) {
           { key: 'actual', header: '当前值', render: r => rateFor(model, fx, r.unit) ?? '—' },
         ]} />
       </Card>}
+    </TabPanel>
     {dirty && <div><Button disabled={saving} onClick={() => { if (window.confirm('放弃所有未保存的市场调整？')) setModel(data.model) }}>撤销全部修改</Button></div>}
     <SaveBar dirty={dirty} saving={saving} error={invalid} disabled={!dirty || !valid} onSave={save}>发布市场设置</SaveBar>
   </div>

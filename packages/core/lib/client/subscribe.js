@@ -20,7 +20,8 @@ export async function subscribeEmail(email, source) {
     })
     const data = await res.json()
     if (!res.ok) return { ok: false, error: data.error || 'Something went wrong' }
-    return { ok: true, already: !!data.already }
+    // 服务端不暴露地址是否已验证，因此不存在 already 状态。
+    return { ok: true }
   } catch {
     return { ok: false, error: 'Something went wrong, please try again' }
   }

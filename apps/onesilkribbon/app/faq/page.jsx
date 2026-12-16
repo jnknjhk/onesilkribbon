@@ -2,6 +2,9 @@ import { pageMetadata } from '@/lib/page-metadata'
 import { shippingDescription, shippingSettingsFromApi } from '@/lib/pricing'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
+import { marketDocument } from '@/lib/markets'
+import { safeJsonLd } from '@/lib/safe-json-ld'
+import { attachFaqTemplates } from '@/lib/translations-server'
 import FAQContent from './FAQContent'
 import { getFaqs } from './faq-data'
 
@@ -14,8 +17,11 @@ export const metadata = pageMetadata({
 })
 
 export default async function FAQPage() {
-  const { settings } = await readShippingSettings(supabaseServer, ['shipping_rate', 'free_shipping_threshold', 'free_shipping_enabled', 'store_markets_v1'])
-  const faqs = getFaqs(shippingDescription(shippingSettingsFromApi(settings)), settings.store_markets_v1 ? JSON.parse(settings.store_markets_v1).model.rules : {})
+  const { settings, error } = await readShippingSettings(supabaseServer, ['shipping_rate', 'free_shipping_threshold', 'free_shipping_enabled', 'store_markets_v1'])
+  if (error) throw new Error('Unable to load delivery settings. Please try again.')
+  const marketRules = settings.store_markets_v1 == null ? {} : marketDocument(settings).model.rules
+  const shippingDesc = shippingDescription(shippingSettingsFromApi(settings))
+  const faqs = getFaqs(shippingDesc, marketRules)
 
   // FAQPage 结构化数据。这一页有 13 组真实问答，却一直没有标记——
   // 带 FAQPage 的结果在 Google 里可以直接展开问答，在搜索页上占的面积比普通蓝链大得多。
@@ -35,9 +41,9 @@ export default async function FAQPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
-      <FAQContent faqs={faqs} />
+      <FAQContent faqs={attachFaqTemplates(faqs, shippingDesc, marketRules)} />
     </>
   )
 }

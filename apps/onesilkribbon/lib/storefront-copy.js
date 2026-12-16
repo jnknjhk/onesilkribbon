@@ -1,4 +1,4 @@
-import { normalizeProductMedia } from './media-url.mjs'
+import { normalizeMediaUrl, normalizeProductMedia } from './media-url.mjs'
 
 // Keep product and supplier identifiers separate from customer-facing wording.
 export function storefrontCopy(value) {
@@ -11,11 +11,47 @@ export function storefrontCopy(value) {
     .replace(/^包裹已从工作室发出$/, 'Order dispatched from the studio') : value
 }
 
+// Supplier spellings kept in the catalogue and the customer wording shown on
+// the storefront. Search expands both directions so shoppers can type either.
+export const STOREFRONT_ALIASES = [
+  ['China Red', 'Classic Red'],
+  ['Chazi Yanhong', 'Vivid Blossoms'],
+  ['Crêpe', 'Crepe'],
+  ['Boutonnière', 'Buttonhole'],
+]
+
+const SEARCH_REPLACEMENTS = [
+  // Include the HTML-escaped form stored in older descriptions.
+  { pattern: /\bcr(?:&ecirc;|e\u0302|ê|e)pe\b/gi, targets: ['crêpe', 'Crêpe', 'cr&ecirc;pe'] },
+  { pattern: /\b(?:China Red|Classic Red)\b/gi, targets: ['China Red', 'Classic Red'] },
+  { pattern: /\b(?:Chazi Yanhong|Vivid Blossoms)\b/gi, targets: ['Chazi Yanhong', 'Vivid Blossoms'] },
+  { pattern: /\b(?:Boutonnière|Boutonni&egrave;re|Buttonhole)\b/gi, targets: ['Boutonnière', 'Buttonhole'] },
+]
+
+export function catalogueSearchSpellings(query) {
+  if (typeof query !== 'string' || !query) return []
+  const variants = new Set([query, storefrontCopy(query)])
+  for (const { pattern, targets } of SEARCH_REPLACEMENTS) {
+    for (const value of [...variants]) {
+      for (const target of targets) {
+        const replaced = value.replace(pattern, target)
+        if (replaced !== value) variants.add(replaced)
+      }
+    }
+  }
+  return [...variants]
+}
+
+export function searchTerms(query) {
+  return catalogueSearchSpellings(query)
+}
+
 export function storefrontProduct(product) {
   if (!product) return product
   return {
     ...normalizeProductMedia(product),
     name: storefrontCopy(product.name),
+    ...(Object.hasOwn(product, 'first_image') ? { first_image: normalizeMediaUrl(product.first_image) } : {}),
     ...(Object.hasOwn(product, 'description') ? { description: storefrontCopy(product.description) } : {}),
     ...(Object.hasOwn(product, 'care_instructions') ? { care_instructions: storefrontCopy(product.care_instructions) } : {}),
   }

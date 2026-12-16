@@ -24,7 +24,19 @@ export default async function CollectionsPage() {
     supabaseAdmin.from('site_images').select('key, url').in('key', COLLECTIONS.map(collection => `home_col_${collection.slug}`)),
   ])
   if (catalog.error) throw new Error('Unable to load collections')
-  const products = catalog.data || []
+  let products = catalog.data || []
+  if (products.length >= 500) {
+    products = []
+    const pageSize = 500
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabaseAdmin.from('products')
+        .select('collection, images').eq('is_active', true)
+        .order('id').range(offset, offset + pageSize - 1)
+      if (error) throw new Error('Unable to load collections')
+      products.push(...(data || []))
+      if ((data || []).length < pageSize) break
+    }
+  }
   const imageMap = Object.fromEntries((pictures.data || []).map(row => [row.key, row.url]))
   const available = COLLECTIONS.map(collection => {
     const items = products.filter(product => product.collection === collection.slug)

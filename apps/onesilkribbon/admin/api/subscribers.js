@@ -2,10 +2,11 @@
 //   GET ?search=&source=&page=   订阅者列表（30 条一页）
 //   GET ...&all=1                全部符合条件的订阅者（导出 CSV 用）。分页取完，
 //                                以前一次查询最多只能拿到 1000 条，导出会悄悄少人
+// 旧 newsletter_subscribers 表也合并进来（按小写邮箱去重，subscribers 的状态优先）。
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
-import { fetchAll } from './_helpers'
+import { escapeLike, fetchAll } from './_helpers'
 import { auditEmail, recordAdminAction } from '../lib/audit'
 import { normalizeEmail } from '@/lib/unsubscribe'
 
@@ -22,27 +23,59 @@ export async function GET(req) {
     const all = searchParams.get('all') === '1'
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1)
 
-    const base = (opts) => {
+    const { data: current, error } = await fetchAll(() => {
       let q = supabaseAdmin.from('subscribers')
-        .select('id, email, source, status, verified, subscribed_at, created_at', opts)
+        .select('id, email, source, status, verified, subscribed_at, created_at')
         .order('created_at', { ascending: false }).order('id')
       if (search) q = q.ilike('email', `%${search}%`)
-      if (source) q = q.eq('source', source)
       return q
+    })
+    if (error) return errorResponse(error, { tag: all ? 'admin-subscribers-all' : 'admin-subscribers-get' })
+
+    let legacy = []
+    if (!source || source === 'newsletter_subscribers') {
+      const { data, error: legacyError } = await fetchAll(() => {
+        let q = supabaseAdmin.from('newsletter_subscribers')
+          .select('email, subscribed_at')
+          .order('subscribed_at', { ascending: false }).order('email')
+        if (search) q = q.ilike('email', `%${search}%`)
+        return q
+      })
+      if (legacyError) return errorResponse(legacyError, { tag: 'admin-subscribers-legacy' })
+      legacy = data || []
     }
+
+    const merged = [...(current || [])]
+    const seen = new Set(merged.map(row => normalizeEmail(row.email)).filter(Boolean))
+    for (const row of legacy) {
+      const email = normalizeEmail(row.email)
+      if (!email || seen.has(email)) continue
+      seen.add(email)
+      merged.push({
+        id: null,
+        email,
+        source: 'newsletter_subscribers',
+        status: 'active',
+        verified: true,
+        subscribed_at: row.subscribed_at,
+        created_at: row.subscribed_at,
+        legacy: true,
+      })
+    }
+    const visible = source ? merged.filter(row => row.source === source) : merged
+    const stamp = row => Date.parse(row.created_at || row.subscribed_at || '') || 0
+    const tie = row => String(row.id ?? row.email ?? '')
+    visible.sort((a, b) => stamp(b) - stamp(a) || (tie(a) < tie(b) ? -1 : tie(a) > tie(b) ? 1 : 0))
 
     if (all) {
-      const { data, error } = await fetchAll(() => base())
-      if (error) return errorResponse(error, { tag: 'admin-subscribers-all' })
-      return Response.json({ subscribers: data, total: data.length, totalPages: 1 })
+      return Response.json({ subscribers: visible, total: visible.length, totalPages: 1 })
     }
-
-    const { data, error, count } = await base({ count: 'exact' }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-    if (error) return errorResponse(error, { tag: 'admin-subscribers-get' })
+    const total = visible.length
+    const start = (page - 1) * PAGE_SIZE
     return Response.json({
-      subscribers: data || [],
-      total: count || 0,
-      totalPages: Math.max(1, Math.ceil((count || 0) / PAGE_SIZE)),
+      subscribers: visible.slice(start, start + PAGE_SIZE),
+      total,
+      totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
     })
   } catch (err) {
     return errorResponse(err, { tag: 'admin-subscribers-get' })
@@ -51,6 +84,8 @@ export async function GET(req) {
 
 // PATCH { id | email, unsubscribed: boolean }
 // 后台手动标记退订/恢复订阅；退订同时清掉验证 token，之后重新订阅会重新走双重确认。
+// 旧 newsletter_subscribers 里的联系人按 email 操作时，会在 subscribers 建一条记录；
+// 退订还会删掉旧表行，避免客户目录仍把他们当成已订阅。
 export async function PATCH(req) {
   const admin = await verifyAdmin()
   if (!admin) return Response.json({ error: 'Unauthorized' }, { status: 401 })
@@ -62,15 +97,37 @@ export async function PATCH(req) {
     const unsubscribed = body?.unsubscribed === true || body?.status === 'unsubscribed'
     if (!id && !email) return Response.json({ error: '缺少订阅者' }, { status: 400 })
 
-    let query = supabaseAdmin.from('subscribers')
-      .update(unsubscribed
-        ? { status: 'unsubscribed', verified: false, verify_token: null, token_expires_at: null }
-        : { status: 'active', verified: true })
-      .select('id, email, status')
+    const patch = unsubscribed
+      ? { status: 'unsubscribed', verified: false, verify_token: null, token_expires_at: null }
+      : { status: 'active', verified: true }
+    let query = supabaseAdmin.from('subscribers').update(patch).select('id, email, status')
     query = id ? query.eq('id', id) : query.eq('email', email)
-    const { data, error } = await query.limit(1)
+    let { data, error } = await query.limit(1)
     if (error) return errorResponse(error, { tag: 'admin-subscribers-patch' })
+
+    if (!data?.length) {
+      if (id) return Response.json({ error: '找不到这位订阅者' }, { status: 404 })
+      const inserted = await supabaseAdmin.from('subscribers')
+        .insert({ email, ...patch, source: 'newsletter_subscribers' })
+        .select('id, email, status').limit(1)
+      if (inserted.error && inserted.error.code !== '23505') {
+        return errorResponse(inserted.error, { tag: 'admin-subscribers-patch' })
+      }
+      data = inserted.data
+      if (!data?.length && inserted.error?.code === '23505') {
+        const retry = await supabaseAdmin.from('subscribers').update(patch)
+          .eq('email', email).select('id, email, status').limit(1)
+        if (retry.error) return errorResponse(retry.error, { tag: 'admin-subscribers-patch' })
+        data = retry.data
+      }
+    }
     if (!data?.length) return Response.json({ error: '找不到这位订阅者' }, { status: 404 })
+
+    if (unsubscribed) {
+      const { error: legacyError } = await supabaseAdmin.from('newsletter_subscribers')
+        .delete().ilike('email', escapeLike(normalizeEmail(data[0].email)))
+      if (legacyError) console.error('Legacy subscriber cleanup failed')
+    }
 
     await recordAdminAction(admin, unsubscribed ? 'subscriber.unsubscribe' : 'subscriber.resubscribe', {
       targetType: 'subscriber',

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { api } from '../../lib/api'
 import { slugify } from '../../lib/format'
 import { Button, ButtonLink, Card, Field, Input, Notice, Textarea, useToast, styles as s } from '../../ui'
+import { nextNameSlug } from './product-editor-helpers'
 
 function InternalNameField({ productId, initialName, onDirty, onSaved }) {
   const toast = useToast()
@@ -44,18 +45,26 @@ function InternalNameField({ productId, initialName, onDirty, onSaved }) {
   )
 }
 
-export default function ProductBasicCard({ form, isNew, setForm, product, onAliasDirty, onAliasSaved }) {
+export default function ProductBasicCard({ form, isNew, setForm, product, slugTouched = false, onAliasDirty, onAliasSaved }) {
   const setF = patch => setForm(p => ({ ...p, ...patch }))
+  const manualSlug = isNew && !slugTouched && form.name.trim() !== '' && !slugify(form.name)
+  const nameHint = manualSlug
+    ? '名称不是英文或数字，请在下方「高级设置 · 商品网址」手动填写网址'
+    : storefrontCopy(form.name) !== form.name ? '网站显示为 ' + storefrontCopy(form.name) : undefined
 
   return (
     <Card title="基本信息" actions={!isNew && product.is_active !== false &&
       <ButtonLink href={'/admin/translations?product=' + encodeURIComponent(product.id)} size="sm" icon="languages">查看商品翻译</ButtonLink>}>
       <div className={s.stack}>
-        <Field label="商品名称" required hint={storefrontCopy(form.name) !== form.name ? '网站显示为 ' + storefrontCopy(form.name) : undefined}>
+        <Field label="商品名称" required hint={nameHint}>
           <Input value={form.name} placeholder="Mulberry Silk Ribbon"
             onChange={e => {
               const name = e.target.value
-              setForm(p => ({ ...p, name, slug: isNew ? slugify(name) : p.slug }))
+              setForm(p => ({
+                ...p,
+                name,
+                slug: nextNameSlug(p.slug, name, { isNew, slugTouched }),
+              }))
             }} />
         </Field>
         {typeof product?.internal_name === 'string' && <InternalNameField onDirty={onAliasDirty} onSaved={onAliasSaved} productId={product.id} initialName={product.internal_name} />}

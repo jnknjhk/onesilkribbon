@@ -12,6 +12,21 @@ export function isAdminEmail(email) {
   return ADMIN_EMAILS.includes(email.toLowerCase())
 }
 
+// Supabase lets users choose their own email address at sign-up. Only an
+// explicitly confirmed account may act as an admin; when the property is
+// present and null the address has not been verified yet.
+function hasConfirmedEmail(user) {
+  if (!user) return false
+  if (Object.hasOwn(user, 'email_confirmed_at') || Object.hasOwn(user, 'confirmed_at')) {
+    return Boolean(user.email_confirmed_at || user.confirmed_at)
+  }
+  return true
+}
+
+export function isAdminUser(user) {
+  return Boolean(user && isAdminEmail(user.email) && hasConfirmedEmail(user))
+}
+
 export async function verifyAdmin() {
   // 快路径：中间件在同一个请求里已经调过 supabase.auth.getUser() 验过身份了。
   // 再验一次就是又一个网络往返（线上约 450ms），而后台每个操作都要走一次接口，
@@ -33,6 +48,11 @@ export async function verifyAdmin() {
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
+      cookieOptions: {
+        path: '/',
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+      },
       cookies: {
         getAll() { return cookieStore.getAll() },
         setAll(cookiesToSet) {
@@ -43,6 +63,6 @@ export async function verifyAdmin() {
   )
   const { data: { user }, error } = await supabase.auth.getUser()
   if (error || !user) return null
-  if (!isAdminEmail(user.email)) return null
+  if (!isAdminUser(user)) return null
   return user
 }

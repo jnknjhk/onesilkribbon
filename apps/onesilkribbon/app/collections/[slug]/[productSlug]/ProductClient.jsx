@@ -10,7 +10,8 @@ import FullResolutionImageLink from '@/components/FullResolutionImageLink'
 import { useRouter } from 'next/navigation'
 import { useCart } from '@/lib/cart'
 import { skuAttributes, matchSku, merchantVariantAttributes, variantUrl } from '@/lib/product-variants'
-import { shippingDescription } from '@/lib/pricing'
+import { shippingDescription, formatGBP } from '@/lib/pricing'
+import { languageTag } from '@/lib/locale-paths'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { productOptionGroups, selectionIsComplete, selectedOptionRows } from '@/lib/product-selection'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
@@ -27,6 +28,12 @@ function safe(val) {
 }
 function safeNum(val) { const n = parseFloat(val); return isNaN(n) ? 0 : n }
 
+const SILK_CARE_SECTIONS = [
+  { title: 'Washing', items: ['Hand wash gently in cool water with a mild detergent', 'Do not wring — lay flat to dry away from direct sunlight', 'Avoid soaking for extended periods'] },
+  { title: 'Ironing & Storage', items: ['Iron on a low silk setting using a pressing cloth', 'Store rolled or flat, away from moisture and heat', 'Avoid contact with perfume, hairspray, or harsh chemicals'] },
+  { title: 'Handling', items: ['Handle with clean, dry hands to preserve the natural sheen', 'Keep away from sharp objects that may snag the delicate fibres'] },
+]
+
 // 图片 alt 决定这张图能不能被 Google 图片搜索检索到。丝带是极度视觉化的商品，
 // 图片搜索是实打实的流量来源，而缩略图原来写死的 "view 1/2/3" 完全没有信息量。
 // 没有逐图的人工描述，就用商品自己的数据拼：商品名 + 所属系列（+ 第几张）。
@@ -39,9 +46,10 @@ function imageAlt(product, i = 0, total = 1) {
 }
 
 function ProductFamilyNav({ active, choices, className, label, heading, attribute, optionsKey, navigate, swatches }) {
+  const { t } = useLanguage()
   if (!active) return null
   return (
-    <nav className={className} aria-label={label}>
+    <nav className={className} aria-label={t(label)}>
       <p><T>{heading}</T> · <T>{active.name}</T></p>
       <ul>
         {choices.map(choice => {
@@ -68,7 +76,8 @@ function ProductFamilyNav({ active, choices, className, label, heading, attribut
 
 export default function ProductClient({ initialProduct, initialSkus, initialSku, initialShippingSettings, slug, related, colours = EMPTY_LIST, colourNote, spoolSizes = EMPTY_LIST }) {
   const { t, lang } = useLanguage()
-  const { money: fmt, shipping: marketShipping } = useMarket()
+  const { money: marketMoney, shipping: marketShipping, currency, ready } = useMarket()
+  const fmt = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
   const router = useRouter()
   const product = initialProduct || null
   const skus = initialSkus || EMPTY_LIST
@@ -174,8 +183,8 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
   if (!product) return (
     <div style={{ minHeight: '100vh', background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 32 }}>
-      <p style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontStyle: 'italic', color: 'var(--taupe)' }}>Product not found</p>
-      <Link href="/collections"><button className="btn-primary" style={{ width: 'auto', padding: '14px 48px' }}>Back to Collections</button></Link>
+      <p style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontStyle: 'italic', color: 'var(--taupe)' }}><T>Product not found</T></p>
+      <Link href="/collections"><button className="btn-primary" style={{ width: 'auto', padding: '14px 48px' }}><T>Back to Collections</T></button></Link>
     </div>
   )
 
@@ -191,6 +200,14 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
   const canPurchase = hasSelected && selectionComplete && availableQty > 0
   const ribbonProduct = ['fine-silk-ribbons', 'hand-frayed-silk-ribbons', 'vintage-inspired-ribbons'].includes(collectionSlug)
+  const careText = typeof product.care_instructions === 'string' ? product.care_instructions.trim() : ''
+  const careHtml = typeof product.careInstructionsHtml === 'string' ? product.careInstructionsHtml : ''
+  const showCareTab = Boolean(ribbonProduct || careText || careHtml)
+  const detailTabs = [
+    ['description', 'Description'],
+    ...(showCareTab ? [['care', 'Care']] : []),
+    ['shipping', 'Delivery'],
+  ]
   const activeColour = colours.find(colour => colour.id === product.id)
   const selectedSize = activeColour && selectionComplete && selectedSku ? merchantVariantAttributes(product, selectedSku).size : undefined
   const activeSpoolSize = spoolSizes.find(size => size.id === product.id)
@@ -281,8 +298,8 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 <div style={{ width: '100%', height: '100%', background: 'linear-gradient(160deg,#E8DDD0,#C4A882)' }} />
               )}
               {images.length > 1 && <>
-                <button aria-label="Previous product photo" onClick={() => navImg(-1)} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, background: 'rgba(247,243,238,0.88)', backdropFilter: 'blur(6px)', border: 'none', color: 'var(--ink)', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}>‹</button>
-                <button aria-label="Next product photo" onClick={() => navImg(1)} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, background: 'rgba(247,243,238,0.88)', backdropFilter: 'blur(6px)', border: 'none', color: 'var(--ink)', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}>›</button>
+                <button aria-label={t('Previous product photo')} onClick={() => navImg(-1)} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, background: 'rgba(247,243,238,0.88)', backdropFilter: 'blur(6px)', border: 'none', color: 'var(--ink)', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}>‹</button>
+                <button aria-label={t('Next product photo')} onClick={() => navImg(1)} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', width: 44, height: 44, background: 'rgba(247,243,238,0.88)', backdropFilter: 'blur(6px)', border: 'none', color: 'var(--ink)', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 }}>›</button>
               </>}
               {images.length > 1 && (
                 <div style={{ position: 'absolute', bottom: 14, right: 14, background: 'rgba(247,243,238,0.88)', backdropFilter: 'blur(6px)', padding: '4px 11px', fontSize: 9, letterSpacing: '.14em', color: 'var(--taupe)' }}>
@@ -293,7 +310,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             {images.length > 1 && (
               <div ref={thumbnailStrip} className="product-thumbnails" style={{ display: 'flex', gap: 8, marginTop: 12, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                 {images.map((img, i) => (
-                  <button key={i} aria-label={`Show product photo ${i + 1}`} aria-pressed={imgIdx === i} onClick={() => { setGalleryTouched(true); setImgIdx(i) }} className="product-thumbnail" style={{
+                  <button key={i} aria-label={t('Show product photo {number}', { number: i + 1 })} aria-pressed={imgIdx === i} onClick={() => { setGalleryTouched(true); setImgIdx(i) }} className="product-thumbnail" style={{
                     width: 60, height: 60, flexShrink: 0, padding: 0, border: 'none',
                     cursor: 'pointer', overflow: 'hidden', position: 'relative',
                   }}>
@@ -356,7 +373,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
               </div>
             ))}
 
-            <section className="selection-summary" aria-label="Selected product option" aria-live="polite" aria-atomic="true">
+            <section className="selection-summary" aria-label={t('Selected product option')} aria-live="polite" aria-atomic="true">
               <p className="selection-summary-title"><T>Your selection</T></p>
               {hasSelected && selectionComplete ? <>
                 <dl>
@@ -367,8 +384,8 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                   <div><dt><T>Items total</T></dt><dd>{fmt(price * orderQty)}</dd></div>
                 </dl>
                 <p className="selection-summary-note"><T>{ribbonProduct ? 'Check the listed length for your selected option; width and length are different measurements.' : 'Check the dimensions and what is included in the product description.'}</T></p>
-              </> : <p className="selection-summary-note">Choose each option above to confirm your selection.</p>}
-              {ribbonProduct && <nav className="buying-help-links" aria-label="Ribbon selection help">
+              </> : <p className="selection-summary-note"><T>Choose each option above to confirm your selection.</T></p>}
+              {ribbonProduct && <nav className="buying-help-links" aria-label={t('Ribbon selection help')}>
                 <Link href="/ribbon-guide#guide-project"><T>Help choosing a width</T></Link>
                 <Link href="/ribbon-guide#guide-length"><T>Estimate your ribbon length</T></Link>
               </nav>}
@@ -377,16 +394,16 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             {/* 库存提示 */}
             {selectedSku && safeNum(selectedSku.stock_qty) > 0 && safeNum(selectedSku.stock_qty) <= 5 && (
               <p style={{ fontSize: 11, color: '#C0392B', marginBottom: 16, letterSpacing: '.03em' }}>
-                Only {selectedSku.stock_qty} left in stock
+                {t('Only {count} left in stock', { count: selectedSku.stock_qty })}
               </p>
             )}
 
             {/* Qty + Add to Basket */}
             <div className="product-buy-controls" style={{ display: 'flex', height: 50 }}>
               <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--warm)', borderRight: 'none' }}>
-                <button aria-label="Decrease quantity" disabled={orderQty <= 1} onClick={() => setQty(orderQty - 1)} className="qty-step" style={{ width: 44, height: '100%', border: 'none', fontSize: 18, color: 'var(--ink)' }}>−</button>
+                <button aria-label={t('Decrease quantity')} disabled={orderQty <= 1} onClick={() => setQty(orderQty - 1)} className="qty-step" style={{ width: 44, height: '100%', border: 'none', fontSize: 18, color: 'var(--ink)' }}>−</button>
                 <span style={{ width: 32, textAlign: 'center', fontSize: 13 }}>{orderQty}</span>
-                <button aria-label="Increase quantity" disabled={!canPurchase || orderQty >= availableQty} onClick={() => setQty(orderQty + 1)} className="qty-step" style={{ width: 44, height: '100%', border: 'none', fontSize: 18, color: 'var(--ink)' }}>+</button>
+                <button aria-label={t('Increase quantity')} disabled={!canPurchase || orderQty >= availableQty} onClick={() => setQty(orderQty + 1)} className="qty-step" style={{ width: 44, height: '100%', border: 'none', fontSize: 18, color: 'var(--ink)' }}>+</button>
               </div>
               <button onClick={handleAdd} disabled={!canPurchase} className="product-add" style={{
                 flex: 1, background: added ? 'var(--osr-gold)' : 'var(--ink)', color: '#fff', border: 'none',
@@ -413,8 +430,8 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
               <h2 id="purchase-delivery-title"><T>Delivery before you order</T></h2>
               <p><T>Ships from our workshop in China. Usually dispatched within 2 business days after payment.</T></p>
               <p><T>Estimated transit: 5–14 days after dispatch. Delivery times are estimates.</T></p>
-              <p>{shippingSettings && lang !== "en" ? translatedDelivery(t,shippingSettings,fmt) : shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, fmt)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
-              {shippingError && <button type="button" onClick={retryShipping}>Retry delivery charges</button>}
+              <p>{shippingSettings && lang !== "en" ? translatedDelivery(t,shippingSettings,fmt) : shippingSettings ? t('Shipping is {description}.', { description: shippingDescription(shippingSettings, fmt) }) : shippingError ? <T>Delivery charges are currently unavailable.</T> : <T>Loading delivery charges…</T>}</p>
+              {shippingError && <button type="button" onClick={retryShipping}><T>Retry delivery charges</T></button>}
               <p>{t('Standard products, including fixed ribbon options: request a return within {days} days of delivery. Faulty-item rights are unaffected.',{ days:STANDARD_RETURN_DAYS })}</p>
               <Link href="/shipping-returns"><T>Delivery, customs &amp; returns details</T></Link>
             </section>
@@ -432,7 +449,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
         <div style={{ borderTop: '1px solid var(--sand)', padding: '80px 60px 100px' }} className="zone2-pad">
           <div style={{ maxWidth: 860, margin: '0 auto' }}>
             <div className="product-detail-tabs" style={{ display: 'flex', justifyContent: 'center', borderBottom: '1px solid var(--sand)', marginBottom: 56 }}>
-              {[['description', 'Description'], ['care', 'Care'], ['shipping', 'Delivery']].map(([id, label]) => (
+              {detailTabs.map(([id, label]) => (
                 <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id} style={{
                   background: 'none', border: 'none', padding: '18px 0', margin: '0 24px',
                   fontFamily: 'var(--font-body)', fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase',
@@ -450,7 +467,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                   {safe(product.description) ? (
                     <ProductDescription id={product.id}><div dangerouslySetInnerHTML={{ __html: product.descriptionHtml || '' }} /></ProductDescription>
                   ) : (
-                    <p><span style={{ color: 'var(--gold)' }}>✦</span>{' '}A beautiful silk ribbon, handcrafted with care.</p>
+                    <p><span style={{ color: 'var(--gold)' }}>✦</span>{' '}<T>A beautiful silk ribbon, handcrafted with care.</T></p>
                   )}
                 </div>
                 <div>
@@ -461,7 +478,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                     </div>
                   ))}
                   {specificationRows.length === 0 && (
-                    <p style={{ fontSize: 12, color: 'var(--warm)', fontStyle: 'italic' }}>No specifications listed.</p>
+                    <p style={{ fontSize: 12, color: 'var(--warm)', fontStyle: 'italic' }}><T>No specifications listed.</T></p>
                   )}
                 </div>
               </div>
@@ -469,32 +486,34 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
             {tab === 'care' && (
               <div style={{ maxWidth: 560, margin: '0 auto' }}>
-                {[
-                  { title: 'Washing', items: ['Hand wash gently in cool water with a mild detergent', 'Do not wring — lay flat to dry away from direct sunlight', 'Avoid soaking for extended periods'] },
-                  { title: 'Ironing & Storage', items: ['Iron on a low silk setting using a pressing cloth', 'Store rolled or flat, away from moisture and heat', 'Avoid contact with perfume, hairspray, or harsh chemicals'] },
-                  { title: 'Handling', items: ['Handle with clean, dry hands to preserve the natural sheen', 'Keep away from sharp objects that may snag the delicate fibres'] },
-                ].map(({ title, items }) => (
-                  <div key={title}>
-                    <p style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--ink)', marginBottom: 16, marginTop: 36, paddingBottom: 12, borderBottom: '1px solid var(--sand)' }} className="first-section-title">{title}</p>
-                    {items.map((item, i) => <p key={i} style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2, marginBottom: 8 }}>· {item}</p>)}
-                  </div>
-                ))}
+                {careHtml ? (
+                  <div style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2 }} dangerouslySetInnerHTML={{ __html: careHtml }} />
+                ) : careText ? (
+                  <p style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2, whiteSpace: 'pre-line' }}>{careText}</p>
+                ) : ribbonProduct ? (
+                  SILK_CARE_SECTIONS.map(({ title, items }) => (
+                    <div key={title}>
+                      <p style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--ink)', marginBottom: 16, marginTop: 36, paddingBottom: 12, borderBottom: '1px solid var(--sand)' }} className="first-section-title"><T>{title}</T></p>
+                      {items.map((item, i) => <p key={i} style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2, marginBottom: 8 }}>· <T>{item}</T></p>)}
+                    </div>
+                  ))
+                ) : null}
               </div>
             )}
 
             {tab === 'shipping' && (
               <div style={{ maxWidth: 560, margin: '0 auto' }}>
                 {shippingError && <div role="alert" style={{ marginTop: 24 }}>
-                  <p style={{ fontSize: 14, lineHeight: 1.8 }}>We could not load delivery charges. Please try again.</p>
-                  <button type="button" onClick={retryShipping} style={{ minHeight: 44, padding: '10px 16px', marginTop: 8, cursor: 'pointer' }}>Retry delivery charges</button>
+                  <p style={{ fontSize: 14, lineHeight: 1.8 }}><T>We could not load delivery charges. Please try again.</T></p>
+                  <button type="button" onClick={retryShipping} style={{ minHeight: 44, padding: '10px 16px', marginTop: 8, cursor: 'pointer' }}><T>Retry delivery charges</T></button>
                 </div>}
                 {[
-                  { title: 'Delivery', items: [shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, fmt)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…', 'Shipped by air, typically arriving within 5–14 days of dispatch'] },
+                  { title: 'Delivery', items: [shippingSettings ? (lang !== 'en' ? translatedDelivery(t, shippingSettings, fmt) : `Shipping is ${shippingDescription(shippingSettings, fmt)}.`) : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…', 'Shipped by air, typically arriving within 5–14 days of dispatch'] },
                   { title: 'Packaging & Dispatch', items: ['All orders are carefully wrapped in tissue paper and sealed with our wax stamp. Dispatched within 2 business days of payment being received.'] },
                 ].map(({ title, items }) => (
                   <div key={title}>
-                    <p style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--ink)', marginBottom: 16, marginTop: 36, paddingBottom: 12, borderBottom: '1px solid var(--sand)' }}>{title}</p>
-                    {items.map((item, i) => <p key={i} style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2, marginBottom: 8 }}>· {item}</p>)}
+                    <p style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--ink)', marginBottom: 16, marginTop: 36, paddingBottom: 12, borderBottom: '1px solid var(--sand)' }}><T>{title}</T></p>
+                    {items.map((item, i) => <p key={i} style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2, marginBottom: 8 }}>· <T>{item}</T></p>)}
                   </div>
                 ))}
               </div>
@@ -507,13 +526,13 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
           <div style={{ padding: '100px 60px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 100, maxWidth: 1360, margin: '0 auto', alignItems: 'center' }} className="story-grid">
             <div>
               <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 38, fontWeight: 300, lineHeight: 1.2, color: 'var(--ink)', marginBottom: 28 }}>
-                The Art of the<br /><em>Hand-Torn Edge</em>
+                <T fallback={<>The Art of the<br /><em>Hand-Torn Edge</em></>}>The Art of the Hand-Torn Edge</T>
               </h2>
               <p style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2, marginBottom: 16 }}>
-                Each ribbon is carefully hand-torn to create naturally frayed edges that celebrate the beauty of imperfection.
+                <T>Each ribbon is carefully hand-torn to create naturally frayed edges that celebrate the beauty of imperfection.</T>
               </p>
               <p style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2 }}>
-                The result is something you feel before you see: a quiet luxury in the hands, a weight that speaks of care, and an edge that tells the story of how it was made.
+                <T>The result is something you feel before you see: a quiet luxury in the hands, a weight that speaks of care, and an edge that tells the story of how it was made.</T>
               </p>
             </div>
             <div style={{ aspectRatio: '1/1', overflow: 'hidden', position: 'relative' }}>
@@ -527,14 +546,14 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
         </div>
 
         }
-        <nav className="product-guide-links" aria-label="Product guides">
+        <nav className="product-guide-links" aria-label={t('Product guides')}>
           {['fine-silk-ribbons', 'hand-frayed-silk-ribbons', 'vintage-inspired-ribbons'].includes(collectionSlug) && <>
-            <Link href="/ribbon-guide">Choosing ribbon width and length</Link>
-            <Link href="/care-guide">Caring for silk ribbon</Link>
+            <Link href="/ribbon-guide"><T>Choosing ribbon width and length</T></Link>
+            <Link href="/care-guide"><T>Caring for silk ribbon</T></Link>
           </>}
-          {collectionSlug === 'fine-silk-ribbons' && <Link href="/collections/studio-tools">Studio tools for embroidery</Link>}
-          <Link href={`/collections/${collectionSlug}`}>Browse <T>{collectionName}</T></Link>
-          <Link href="/shipping-returns">Delivery &amp; returns</Link>
+          {collectionSlug === 'fine-silk-ribbons' && <Link href="/collections/studio-tools"><T>Studio tools for embroidery</T></Link>}
+          <Link href={`/collections/${collectionSlug}`}><T>Browse</T> <T>{collectionName}</T></Link>
+          <Link href="/shipping-returns"><T>Delivery &amp; returns</T></Link>
         </nav>
 
         {/* More from this collection — 只在同系列真的还有别的商品时才渲染，避免空占位 */}
@@ -545,7 +564,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 <T>{collectionName}</T>
               </p>
               <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 300, color: 'var(--ink)', textAlign: 'center', marginBottom: 48 }}>
-                More from this Collection
+                <T>More from this Collection</T>
               </h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 280px))', justifyContent: 'center', gap: 32 }} className="related-grid">
                 {relatedProducts.map(p => (

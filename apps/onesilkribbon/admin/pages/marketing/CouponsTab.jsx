@@ -147,7 +147,9 @@ function CouponForm({ coupon, onClose, onSaved }) {
       discount_value: value,
       min_order_gbp: parseFloat(form.min_order_gbp) || 0,
       max_uses: form.max_uses ? parseInt(form.max_uses) : null,
-      expires_at: form.expires_at || null,
+      // A date input only supplies YYYY-MM-DD; expiry is inclusive of that day,
+      // so store the end of the selected UTC day instead of its 00:00 start.
+      expires_at: form.expires_at ? `${form.expires_at}T23:59:59.999Z` : null,
       active: form.active,
     }
     try {
@@ -185,7 +187,7 @@ function CouponForm({ coupon, onClose, onSaved }) {
           <Field label="最多使用次数" hint="不填 = 不限">
             <Input type="number" min="1" value={form.max_uses} onChange={e => setF({ max_uses: e.target.value })} />
           </Field>
-          <Field label="有效期至" hint="不填 = 长期有效">
+          <Field label="有效期至" hint="不填 = 长期有效；所选日期按 UTC 当天 23:59 截止">
             <Input type="date" value={form.expires_at} onChange={e => setF({ expires_at: e.target.value })} />
           </Field>
         </div>

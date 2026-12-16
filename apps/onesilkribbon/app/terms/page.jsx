@@ -18,7 +18,7 @@ export default function Terms() {
       <p>Please read these terms carefully before placing an order with One Silk Ribbon. By purchasing from us, you agree to these terms.</p>
 
       <h2>1. About Us</h2>
-      <p>One Silk Ribbon is an online retailer of handcrafted silk ribbons operating at <a href="https://onesilkribbon.com">onesilkribbon.com</a>. For any queries, contact us at <a href="mailto:hello@onesilkribbon.com">hello@onesilkribbon.com</a>.</p>
+      <p>One Silk Ribbon is an online retailer of handcrafted silk ribbons operating at <a href="https://onesilkribbon.com">onesilkribbon.com</a>. For any queries, contact us at <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a>.</p>
 
       <h2>2. Ordering</h2>
       <p>All orders are subject to availability and acceptance. We reserve the right to refuse or cancel any order. Once you place an order, you will receive a confirmation email — this constitutes acceptance of your order.</p>

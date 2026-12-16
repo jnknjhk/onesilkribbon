@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const { NextRequest, NextResponse } = require('next/server')
+const countries = require('../lib/checkout-countries.js')
 
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n')
@@ -75,6 +76,7 @@ test('#88/#89 addresses route adds private no-store headers and rejects malforme
   const errorResponse = (err, options) => Response.json({ error: 'safe' }, { status: options?.status || 500 })
   const load = (db, user = { id: 'user-1' }) => loadSource('app/api/user/addresses/route.js', {
     supabaseAdmin: db, getUser: async () => user, errorResponse,
+    checkoutAdminAreaError: countries.checkoutAdminAreaError, isCheckoutCountry: countries.isCheckoutCountry,
   }, '{ GET, POST, PATCH, DELETE }')
 
   const route = load(makeDb())

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { loopTabFocus } = require('../lib/loop-tab-focus.js')
+const countries = require('../lib/checkout-countries.js')
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const compile = (source, bindings, result) => new Function(...Object.keys(bindings),
@@ -37,6 +38,7 @@ function addressHarness(request, { confirm = true, initial = {} } = {}) {
   const run = compile(`function Component() {${section}\nreturn {load,saveAddress,remove};}`, {
     ...h.bindings, useAuth: () => ({ user: { id: 'test-user', accessToken: 'test-token' } }),
     accountRequest: request, window: { confirm: () => confirm },
+    COUNTRIES: countries.CHECKOUT_COUNTRIES, checkoutAdminAreaError: countries.checkoutAdminAreaError,
   }, 'Component')
   return { ...h, render() { h.begin(); return run() } }
 }
@@ -169,6 +171,21 @@ test('successful address save closes the form only after the server confirms it'
   assert.deepEqual(methods, ['POST', 'GET'])
   assert.equal(h.states[3], null)
   assert.deepEqual(h.states[0], [{ id: 'new' }])
+})
+
+test('saved address form validates US/CA/AU state before sending the request', async () => {
+  const methods = []
+  const h = addressHarness(async (_path, _user, options = {}) => {
+    methods.push(options.method || 'GET')
+    return options.method ? { address: { id: 'new' } } : { addresses: [] }
+  }, { initial: { 3: 'add' } })
+  const actions = h.render()
+  await actions.saveAddress({ first_name: 'Test', country: 'US', line1: '1 Main', city: 'Los Angeles', postcode: '90001' })
+  assert.deepEqual(methods, [])
+  assert.equal(h.states[3], 'add')
+  assert.match(h.states[5], /Please enter a state/)
+  await actions.saveAddress({ first_name: 'Test', country: 'US', line1: '1 Main', city: 'Los Angeles', postcode: '90001', admin_area1: 'CA' })
+  assert.deepEqual(methods, ['POST', 'GET'])
 })
 
 test('failed removal keeps the address visible, while a declined confirmation sends nothing', async () => {

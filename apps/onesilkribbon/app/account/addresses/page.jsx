@@ -4,9 +4,9 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import AccountLayout from '@osr/core/components/AccountLayout'
 import { useAuth } from '@osr/core/lib/auth'
 import { accountRequest } from '@/lib/account-request'
-import { CHECKOUT_COUNTRIES as COUNTRIES } from '@/lib/checkout-countries'
+import { CHECKOUT_COUNTRIES as COUNTRIES, checkoutAdminAreaError } from '@/lib/checkout-countries'
 
-const EMPTY_FORM = { label: 'Home', first_name: '', last_name: '', line1: '', line2: '', city: '', postcode: '', country: 'GB', phone: '', is_default: false }
+const EMPTY_FORM = { label: 'Home', first_name: '', last_name: '', line1: '', line2: '', city: '', postcode: '', country: 'GB', admin_area1: '', phone: '', is_default: false }
 
 function Field({ label, id, children }) {
   return (
@@ -23,8 +23,9 @@ const inputStyle = {
 }
 
 function AddressForm({ initial, onSave, onCancel, saving }) {
-  const [form, setForm] = useState(initial || EMPTY_FORM)
+  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...(initial || {}), admin_area1: initial?.admin_area1 || '' }))
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  const country = COUNTRIES.find(c => c.code === form.country) || COUNTRIES[0]
   const inp = (k, label, opts = {}) => (
     <Field label={label} id={`address-${k}`}>
       <input {...opts} id={`address-${k}`} name={k} value={form[k]} onChange={e => set(k, e.target.value)}
@@ -51,8 +52,11 @@ function AddressForm({ initial, onSave, onCancel, saving }) {
         {inp('city', 'City')}
         {inp('postcode', 'Postcode')}
       </div>
+      {country.adminAreaRequired && inp('admin_area1', country.adminAreaLabel, {
+        autoComplete: 'address-level1', required: true, placeholder: `e.g. ${country.adminAreaTip}`,
+      })}
       <Field label="Country" id="address-country">
-        <select id="address-country" value={form.country} onChange={e => set('country', e.target.value)} className="account-input" style={{ ...inputStyle, cursor: 'pointer' }}>
+        <select id="address-country" value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value, admin_area1: '' }))} className="account-input" style={{ ...inputStyle, cursor: 'pointer' }}>
           {COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
         </select>
       </Field>
@@ -112,6 +116,13 @@ export default function AddressesPage() {
 
   const saveAddress = async (form) => {
     if (!user || operation.current) return
+    const countryCode = typeof form?.country === 'string' && form.country.trim() ? form.country.trim().toUpperCase() : 'GB'
+    const adminError = checkoutAdminAreaError(countryCode, form?.admin_area1)
+    if (adminError) {
+      const label = COUNTRIES.find(c => c.code === countryCode)?.adminAreaLabel || 'State or Province'
+      setError(adminError === 'Required' ? `Please enter a ${label.toLowerCase()}.` : adminError)
+      return
+    }
     operation.current = true
     setSaving(true)
     setError('')
@@ -202,7 +213,7 @@ export default function AddressesPage() {
                     <p style={{ fontSize: 13, color: 'var(--ink)', lineHeight: 1.8, overflowWrap: 'anywhere' }}>
                       {addr.first_name} {addr.last_name}<br />
                       {addr.line1}{addr.line2 ? `, ${addr.line2}` : ''}<br />
-                      {addr.city}{addr.postcode ? `, ${addr.postcode}` : ''}<br />
+                      {addr.city}{addr.admin_area1 ? `, ${addr.admin_area1}` : ''}{addr.postcode ? `, ${addr.postcode}` : ''}<br />
                       {COUNTRIES.find(c => c.code === addr.country)?.name || addr.country}
                     </p>
                     {addr.phone && <p style={{ fontSize: 11, color: 'var(--taupe)', marginTop: 6, overflowWrap: 'anywhere' }}>{addr.phone}</p>}

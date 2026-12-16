@@ -104,6 +104,7 @@ export async function saveCheckoutDetailsToAccount({ userId, form }) {
         city: form.city,
         postcode: form.postcode || '',
         country: form.country || 'GB',
+        admin_area1: form.adminArea1 || null,
         phone,
       },
       p_default: null,

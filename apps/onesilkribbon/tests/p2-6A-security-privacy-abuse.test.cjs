@@ -151,13 +151,16 @@ test('contact returns Retry-After for an owner bucket denial and rejects oversiz
 })
 
 function loadSubscribe({ rpc, sendEmail }) {
+  const afterTasks = []
   const supabaseAdmin = {
     rpc,
     from: () => ({ update: () => ({ eq: async () => ({ error: null }) }) }),
   }
-  return loadSource('app/api/subscribe/route.js', {
+  const POST = loadSource('app/api/subscribe/route.js', {
     supabaseAdmin, NextResponse: Response, createHmac, randomBytes, sendEmail,
+    after: task => afterTasks.push(task),
   }, 'POST').POST
+  return { POST, drain: async () => { while (afterTasks.length) await afterTasks.shift()() } }
 }
 
 test('subscribe endpoint applies atomic IP/global budgets before preparing mail', async () => {
@@ -179,7 +182,7 @@ test('subscribe endpoint applies atomic IP/global budgets before preparing mail'
       }
       throw Error('unexpected rpc ' + name)
     }
-    const POST = loadSubscribe({ rpc, sendEmail: async message => { sent.push(message) } })
+    const { POST, drain } = loadSubscribe({ rpc, sendEmail: async message => { sent.push(message) } })
     const request = () => new Request('https://example.org/api/subscribe', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.8' },
@@ -205,6 +208,8 @@ test('subscribe endpoint applies atomic IP/global budgets before preparing mail'
     const callsBeforeAllowed = calls.length
     const allowed = await POST(request())
     assert.equal(allowed.status, 200)
+    assert.equal(sent.length, 0, 'sending is deferred to after()')
+    await drain()
     assert.equal(sent.length, 1)
     assert.equal(sent[0].kind, 'subscription_verification')
     assert.equal(sent[0].deliveryKey, 'subscription/req-1')

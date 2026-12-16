@@ -33,9 +33,8 @@ const nextConfig = {
     ]
   },
   async headers() {
-    // 注意：这里没有加 Content-Security-Policy——站内大量页面用内联 <style> 标签和
-    // dangerouslySetInnerHTML（JSON-LD）渲染，且没有 nonce 机制，贸然加严格 CSP
-    // 会直接打坏全站样式和结构化数据；要上 CSP 需要先给这些内联内容接入 nonce，属于单独的改造。
+    // 每请求 CSP nonce 与 Content-Security-Policy-Report-Only 由 proxy.js 生成并写入
+    // 请求/响应头（静态 headers 无法承载每请求 nonce）；这里保留全局安全头。
     return [
       {
         source: '/:path*',

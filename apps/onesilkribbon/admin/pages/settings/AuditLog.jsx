@@ -5,6 +5,7 @@ import { dateTime } from '../../lib/format'
 import { Card, DataTable, Pager, Badge, EmptyState, Notice, styles as s } from '../../ui'
 
 const ACTIONS = {
+  'auth.login': { label: '管理员登录', tone: 'success' },
   'translations.update': { label: '发布译文', tone: 'warning' },
   'markets.update': { label: '修改全球市场', tone: 'warning' },
   'profit.actual': { label: '修改订单实际费用', tone: 'info' },
@@ -46,6 +47,7 @@ const ACTIONS = {
   'settings.update':         { label: '修改设置', tone: 'warning' },
   'maintenance.close_orders':{ label: '关闭未付款订单', tone: 'warning' },
   'maintenance.delete_sessions': { label: '清理临时数据', tone: 'danger' },
+  'maintenance.prune_operational_data': { label: '清理过期邮件与订阅日志', tone: 'warning' },
   'media.delete':            { label: '删除媒体', tone: 'danger' },
 }
 

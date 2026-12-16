@@ -211,7 +211,7 @@ export default function OrderDetail({ number }) {
 
 function Address({ order }) {
   const toast = useToast()
-  const lines = [order.shipping_name, order.shipping_line1, order.shipping_line2, [order.shipping_city, order.shipping_postcode].filter(Boolean).join(' '), order.shipping_country].filter(Boolean)
+  const lines = [order.shipping_name, order.shipping_line1, order.shipping_line2, [order.shipping_city, order.shipping_state, order.shipping_postcode].filter(Boolean).join(' '), order.shipping_country].filter(Boolean)
   return (
     <div>
       {lines.slice(1).map((l, i) => <div key={i}>{l}</div>)}

@@ -1,6 +1,6 @@
 import {
   FABRIC_COLLECTION, fabricView, fabricSkuColour, fabricGreigeContactRequired, fabricQuantityLimit,
-  fabricColourNameMissing, normalizeColourName, orderFabricSkus,
+  fabricColourNameMissing, normalizeColourName, orderFabricSkus, productIsPubliclySellable,
 } from '../../../lib/fabric.js'
 import { validSkus, variantImage, skuAttributes } from '../../../lib/product-variants.js'
 import { storefrontCopy } from '../../../lib/storefront-copy.js'
@@ -75,6 +75,10 @@ export function presentation(product, skus = [], fabricTypes = []) {
     if (selling.some(k => !(Number(k.price_gbp)>0))) issues.push('缺少有效价格')
     if (selling.some(k => !clean(k.stock_qty) || !Number.isSafeInteger(Number(k.stock_qty)*(isFabric?10:1)) || Number(k.stock_qty)<0)) issues.push('库存异常')
   }
+  // Active listings that fail the shared public-sellability predicate would be
+  // absent from sitemap/collections/search/feed; surface that in the admin too.
+  const listingActive = product?.is_active !== false && product?.active !== false
+  if (listingActive && !productIsPubliclySellable(product, skus)) issues.push('缺少可售规格')
   const shades = new Map()
   const hexes = new Map()
   const colourOptions = product.attribute_config?.find(a => colourField(a.name))?.options || []

@@ -9,29 +9,69 @@ import RibbonHouseCards from '@/components/RibbonHouseCards'
 import { COLLECTION_META } from '@/lib/collections'
 import { pageMetadata } from '@/lib/page-metadata'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
+import { requestCspNonce } from '@/lib/csp-nonce'
 import { RIBBON_HOUSES, RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
+import { sellablePublicProducts } from '@/lib/fabric'
+import { displayImageUrl } from '@/lib/display-image'
 
 export const revalidate = 60
 
 const origin = 'https://onesilkribbon.com'
 const title = 'Mulberry Silk Ribbons'
 
+async function readActiveSkuRows(productIds) {
+  const byProduct = new Map()
+  const batchSize = 200
+  const pageSize = 500
+  for (let start = 0; start < productIds.length; start += batchSize) {
+    const batch = productIds.slice(start, start + batchSize)
+    let cursor
+    for (;;) {
+      let query = supabaseAdmin.from('product_skus')
+        .select('id, product_id, price_gbp, is_active')
+        .in('product_id', batch).eq('is_active', true)
+        .order('id').limit(pageSize)
+      if (cursor) query = query.gt('id', cursor)
+      const { data, error } = await query
+      if (error) throw new Error('Unable to load silk ribbons.')
+      const rows = data || []
+      for (const sku of rows) {
+        if (!sku?.product_id) continue
+        if (!byProduct.has(sku.product_id)) byProduct.set(sku.product_id, [])
+        byProduct.get(sku.product_id).push(sku)
+      }
+      if (rows.length < pageSize) break
+      cursor = rows.at(-1).id
+    }
+  }
+  return byProduct
+}
+
 const getHouses = cache(async () => {
-  const { data, error } = await supabaseAdmin.from('products')
-    .select('collection, first_image:images->>0')
-    .in('collection', RIBBON_HOUSE_SLUGS)
-    .eq('is_active', true)
-    .order('sort_order', { ascending: true, nullsFirst: false })
-    .order('id')
-  if (error) throw new Error('Unable to load silk ribbons.')
+  const rows = []
+  const pageSize = 500
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabaseAdmin.from('products')
+      .select('id, collection, first_image:images->>0, specifications, attribute_config')
+      .in('collection', RIBBON_HOUSE_SLUGS)
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true, nullsFirst: false })
+      .order('id')
+      .range(offset, offset + pageSize - 1)
+    if (error) throw new Error('Unable to load silk ribbons.')
+    rows.push(...(data || []))
+    if ((data || []).length < pageSize) break
+  }
+  const skusByProduct = await readActiveSkuRows(rows.map(product => product.id).filter(Boolean))
+  const products = sellablePublicProducts(rows, skusByProduct)
 
   return RIBBON_HOUSES.flatMap(house => {
-    const products = (data || []).filter(product => product.collection === house.slug)
-    if (products.length === 0) return []
+    const items = products.filter(product => product.collection === house.slug)
+    if (items.length === 0) return []
     return [{
       ...house,
-      count: products.length,
-      image: products.find(product => product.first_image)?.first_image,
+      count: items.length,
+      image: displayImageUrl(items.find(product => product.first_image)?.first_image),
       bg: COLLECTION_META[house.slug].bg,
     }]
   })
@@ -75,9 +115,10 @@ export default async function SilkRibbonHub({ params }) {
     },
   }
 
+  const nonce = await requestCspNonce()
   return (
     <div className="collections-page">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />
+      <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />
       <header className="osr-collections-head osr-container">
         <nav aria-label="Breadcrumb"><Link className="osr-textlink" href={lang ? localPath("/",lang) : "/collections"}>{lang ? "One Silk Ribbon" : <T>All collections</T>}</Link></nav>
         <h1 className="osr-title"><T>{title}</T></h1>

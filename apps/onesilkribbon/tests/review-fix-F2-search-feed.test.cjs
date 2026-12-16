@@ -27,16 +27,16 @@ function ilike(pattern) {
 
 function loadSearchRoute({ supabase }) {
   const fabric = new Function('storefrontCopy', `${strip(read('lib/fabric.js'))};return {
-    fabricColourSearchTerms, FABRIC_COLLECTION, FABRIC_COLOUR_NAMES,
+    fabricColourSearchTerms, FABRIC_COLLECTION, FABRIC_COLOUR_NAMES, productIsPubliclySellable,
   }`)(storefrontCopy)
   const clientIp = new Function(strip(read('lib/client-ip.js')) + ';return { trustedClientIp, clientIpKey }')()
   const source = strip(read('app/api/search/route.js'))
   return new Function(
     'storefrontCopy', 'sharedSearchTerms', 'fabricColourSearchTerms', 'supabase', 'NextResponse',
-    'sharedClientIpKey', 'sharedTrustedClientIp',
+    'sharedClientIpKey', 'sharedTrustedClientIp', 'productIsPubliclySellable', 'displayImageUrl',
     `${source};return { GET, trustedClientIp, clientIpKey }`
   )(storefrontCopy, searchTerms, fabric.fabricColourSearchTerms, supabase, Response,
-    clientIp.clientIpKey, clientIp.trustedClientIp)
+    clientIp.clientIpKey, clientIp.trustedClientIp, fabric.productIsPubliclySellable, src => src)
 }
 
 function searchFake({ products = [], skus = [], rpc = null } = {}) {
@@ -53,6 +53,8 @@ function searchFake({ products = [], skus = [], rpc = null } = {}) {
         eq(key, value) { call.eqs[key] = value; return query },
         in(key, ids) { call.inIds = ids; return query },
         ilike(column, pattern) { call.column = column; call.pattern = pattern; return query },
+        order() { return query },
+        gt(field, value) { call.gt = value; return query },
         limit(n) {
           call.limit = n
           calls.push(call)
@@ -60,11 +62,14 @@ function searchFake({ products = [], skus = [], rpc = null } = {}) {
             let rows = products.filter(row => Object.entries(call.eqs).every(([key, value]) => row[key] === value))
             if (call.inIds) rows = rows.filter(row => call.inIds.includes(row.id))
             if (call.column && call.pattern) rows = rows.filter(row => ilike(call.pattern).test(String(row[call.column] ?? '')))
+            if (call.gt != null) rows = rows.filter(row => row.id > call.gt)
             return Promise.resolve({ data: rows.slice(0, n), error: null })
           }
           if (table === 'product_skus') {
             let rows = skus.filter(row => Object.entries(call.eqs).every(([key, value]) => row[key] === value))
+            if (call.inIds) rows = rows.filter(row => call.inIds.includes(row.product_id))
             if (call.column && call.pattern) rows = rows.filter(row => ilike(call.pattern).test(String(row[call.column] ?? '')))
+            if (call.gt != null) rows = rows.filter(row => row.id > call.gt)
             return Promise.resolve({ data: rows.slice(0, n), error: null })
           }
           return Promise.resolve({ data: [], error: null })
@@ -82,8 +87,8 @@ test('storefront search finds legacy attribute-only colours by English display n
     description: 'Silk chiffon', search_text: '19 momme silk chiffon silk-fabric', is_active: true,
   }]
   const skus = [{
-    product_id: 'p-legacy', is_active: true, colour: '默认', colour_search: '默认 孔雀蓝',
-    search_text: '默认 {"color":"孔雀蓝"} 6mm 2m',
+    id: 'sku-p-legacy', product_id: 'p-legacy', is_active: true, colour: '默认', colour_search: '默认 孔雀蓝',
+    search_text: '默认 {"color":"孔雀蓝"} 6mm 2m', price_gbp: 12,
   }]
   const { supabase, calls } = searchFake({ products, skus })
   const { GET } = loadSearchRoute({ supabase })
@@ -106,10 +111,10 @@ test('storefront search only sends integer width/length values to integer column
     { id: 'p-two', name: 'Crepe', slug: 'two', images: [], collection: 'ribbons', description: '', search_text: 'crepe length 2m', is_active: true },
   ]
   const skus = [
-    { product_id: 'p-int', is_active: true, colour: 'Ivory', colour_search: 'ivory', search_text: 'ivory 6mm', width_mm: 6 },
-    { product_id: 'p-dec', is_active: true, colour: 'Ivory', colour_search: 'ivory', search_text: 'ivory 140.5mm' },
-    { product_id: 'p-half', is_active: true, colour: 'Ivory', colour_search: 'ivory', search_text: 'ivory 2.5m' },
-    { product_id: 'p-two', is_active: true, colour: 'Ivory', colour_search: 'ivory', search_text: 'ivory 2m', length_m: 2 },
+    { id: 'sku-int', product_id: 'p-int', is_active: true, colour: 'Ivory', colour_search: 'ivory', search_text: 'ivory 6mm', width_mm: 6, price_gbp: 10 },
+    { id: 'sku-dec', product_id: 'p-dec', is_active: true, colour: 'Ivory', colour_search: 'ivory', search_text: 'ivory 140.5mm', price_gbp: 10 },
+    { id: 'sku-half', product_id: 'p-half', is_active: true, colour: 'Ivory', colour_search: 'ivory', search_text: 'ivory 2.5m', price_gbp: 10 },
+    { id: 'sku-two', product_id: 'p-two', is_active: true, colour: 'Ivory', colour_search: 'ivory', search_text: 'ivory 2m', length_m: 2, price_gbp: 10 },
   ]
   const { supabase, calls } = searchFake({ products, skus })
   const { GET } = loadSearchRoute({ supabase })
@@ -222,13 +227,14 @@ test('Google feed uses shared fabric colour helper, legacy attributes and filter
   const GET = new Function(
     'storefrontCopy', 'supabaseAdmin', 'variantUrl', 'variantImage', 'merchantVariantAttributes',
     'merchantFeedIds', 'skuLabel', 'merchantSkuInStock', 'readFineSilkFamily', 'readWoodSpoolFamily',
-    'toPlainParagraphs', 'displayImageUrl', 'fabricSkuColour',
+    'toPlainParagraphs', 'displayImageUrl', 'fabricSkuColour', 'sellablePublicProducts',
     `${source};return GET`
   )(
     storefrontCopy, supabase, variants.variantUrl, variants.variantImage, variants.merchantVariantAttributes,
     variants.merchantFeedIds, variants.skuLabel, variants.merchantSkuInStock,
     async () => null, async () => null, text => [String(text || '')], src => src,
-    sku => { colourHelperCalls++; return fabric.fabricSkuColour(sku) }
+    sku => { colourHelperCalls++; return fabric.fabricSkuColour(sku) },
+    fabric.sellablePublicProducts
   )
   const response = await GET()
   assert.equal(response.status, 200)

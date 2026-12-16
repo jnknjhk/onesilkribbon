@@ -68,6 +68,38 @@ test('fractional quantities stay rejected for non-fabric goods and invalid fabri
   assert.deepEqual(fabric.sent, [])
 })
 
+test('fabric product analytics accepts select_item for colour SKU changes with quantity one', () => {
+  const h = analytics()
+  const secondSku = { ...fabricSku, id: 'fabric-sku-2', sku_code: 'F-CHIFFON-2', price_gbp: '15.00' }
+  assert.equal(h.trackProductEvent('select_item', fabricProduct, fabricSku), true)
+  assert.equal(h.trackProductEvent('select_item', fabricProduct, secondSku), true)
+  assert.deepEqual(h.sent.map(event => event[1]), ['select_item', 'select_item'])
+  const [, event, data] = h.sent[1]
+  assert.equal(event, 'select_item')
+  assert.equal(data.currency, 'GBP')
+  assert.equal(data.value, 15)
+  assert.equal(data.items[0].item_id, 'F-CHIFFON-2')
+  assert.equal(data.items[0].item_name, '19 Momme Silk Chiffon')
+  assert.equal(data.items[0].item_brand, 'One Silk Ribbon')
+  assert.equal(data.items[0].item_category, 'silk-fabric')
+  assert.equal(data.items[0].item_variant, 'Ivory')
+  assert.equal(data.items[0].price, 15)
+  assert.equal(data.items[0].quantity, 1)
+  assert.equal(h.trackProductEvent('select_item', fabricProduct, { ...fabricSku, is_active: false }), false)
+  assert.equal(h.trackProductEvent('select_item', fabricProduct, { ...fabricSku, price_gbp: '0' }), false)
+})
+
+test('fabric product client passes the selected colour SKU to product analytics', () => {
+  const client = read('components/fabric/FabricProductClient.jsx')
+  assert.match(client, /const colour = colours\.find\(item => item\.skuId === colourId\) \|\| colours\[0\]/)
+  assert.match(client, /const analyticsSku = skus\.find\(item => item\.id === colour\?\.skuId\) \|\| null/)
+  const colourAt = client.indexOf('const colour = colours.find')
+  const skuAt = client.indexOf('const analyticsSku = skus.find')
+  const hookAt = client.indexOf('useProductAnalytics(product, analyticsSku)')
+  const emptyAt = client.indexOf('if (!colour)')
+  assert.ok(colourAt > 0 && skuAt > colourAt && hookAt > skuAt && emptyAt > hookAt)
+})
+
 test('unsubscribe URLs are private analytics paths and never wait in the product event queue', () => {
   const h = analytics({ pathname: '/unsubscribe', ready: false })
   assert.equal(h.isPrivateAnalyticsPath('/unsubscribe'), true)

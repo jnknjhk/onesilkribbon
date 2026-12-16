@@ -59,7 +59,14 @@ export default function PrivacyPolicy() {
       <p>We never sell your personal data to third parties.</p>
 
       <h2>6. Data Retention</h2>
-      <p>We retain order data for 7 years for tax and legal compliance. Newsletter subscriptions are held until you unsubscribe. You may request deletion of your account at any time.</p>
+      <p>We retain order and payment records for 7 years for tax, accounting and legal compliance. Newsletter subscriptions are held until you unsubscribe. Unsubscribe links carry only a random token; the server-side token-to-email mapping is kept so the link can be honoured and is deleted if you request erasure of your data. You may request deletion of your account at any time.</p>
+      <p>Operational logs have shorter, automatic retention limits:</p>
+      <ul>
+        <li><strong>Subscription rate-limit records</strong> (email address and attempt time) are deleted after 48 hours.</li>
+        <li><strong>Subscription verification requests</strong> (email address, verification token and timestamps) are deleted after 30 days once the verification email has been sent or the verification token has expired; verification tokens expire after 24 hours.</li>
+        <li><strong>Email delivery logs</strong> (recipient address, subject, error details, email type, delivery status, related order number and timestamps): after 12 months we clear the subject and error details; after 24 months we replace the recipient email address with the placeholder <code>deleted-customer@invalid</code>. The email type, delivery status, related order number and timestamps are retained for operational statistics and order history.</li>
+      </ul>
+      <p>These operational log cleanups run automatically once a day as a scheduled privacy task and can also be triggered manually by the site administrator. They do not delete orders, payment evidence or administrative audit logs. Other records are not automatically deleted.</p>
 
       <h2>7. Your Rights</h2>
       <p>Under UK GDPR, you have the right to:</p>

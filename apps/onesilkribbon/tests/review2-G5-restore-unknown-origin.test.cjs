@@ -2,10 +2,9 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
-const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
-const { spawn, spawnSync } = require('node:child_process')
+const { spawnSync } = require('node:child_process')
 
 const root = path.resolve(__dirname, '..')
 const sha256 = buffer => crypto.createHash('sha256').update(buffer).digest('hex')
@@ -37,48 +36,13 @@ function runRestore(dir, target, args = []) {
     cwd: root,
     env: {
       ...process.env,
+      SUPABASE_DB_URL: '',
+      DATABASE_URL: '',
       NEXT_PUBLIC_SUPABASE_URL: target,
       SUPABASE_SERVICE_KEY: 'test-only-key',
     },
     encoding: 'utf8',
     timeout: 15000,
-  })
-}
-
-function runRestoreAsync(dir, target, args = []) {
-  return new Promise(resolve => {
-    const child = spawn(process.execPath, [
-      path.join(root, 'scripts', 'restore-import.mjs'), '--dir', dir, ...args,
-    ], {
-      cwd: root,
-      env: {
-        ...process.env,
-        NEXT_PUBLIC_SUPABASE_URL: target,
-        SUPABASE_SERVICE_KEY: 'test-only-key',
-      },
-    })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.on('data', chunk => { stdout += chunk })
-    child.stderr.on('data', chunk => { stderr += chunk })
-    child.on('close', status => resolve({ status, stdout, stderr }))
-  })
-}
-
-function startEmptySupabase() {
-  return new Promise(resolve => {
-    const requests = []
-    const server = http.createServer((req, res) => {
-      requests.push({ method: req.method, url: req.url })
-      if (req.url.startsWith('/rest/v1/')) {
-        res.writeHead(200, { 'content-type': 'application/json', 'content-range': '*/0' })
-        res.end(req.method === 'HEAD' ? undefined : '[]')
-        return
-      }
-      res.writeHead(404, { 'content-type': 'application/json' })
-      res.end('{}')
-    })
-    server.listen(0, '127.0.0.1', () => resolve({ server, requests }))
   })
 }
 
@@ -189,20 +153,22 @@ test('legacy manifest without supabaseUrl refuses non-TTY apply to production or
 test('legacy manifest dry-run and local-target apply stay safe without confirmation', async t => {
   const manifest = legacyManifest()
 
-  // Dry-run against production only validates files and does not require confirmation.
+  // Dry-run against production only validates files and does not require confirmation
+  // or a PostgreSQL connection string.
   const dryRunDir = writeBackup(t, manifest)
   const dryRun = runRestore(dryRunDir, 'https://onesilkribbon.com')
   assert.equal(dryRun.status, 0, dryRun.stderr)
   assert.match(dryRun.stdout, /备份来源: 未知/)
   assert.match(dryRun.stdout, /dry-run 完成/)
 
-  // Local target applies without typed confirmation and reaches the local Supabase API.
-  const { server, requests } = await startEmptySupabase()
-  t.after(() => server.close())
-  const localTarget = `http://127.0.0.1:${server.address().port}`
+  // Local target applies bypass the typed target confirmation, then fail clearly
+  // because no direct PostgreSQL connection string is configured.
   const localDir = writeBackup(t, manifest)
-  const applied = await runRestoreAsync(localDir, localTarget, ['--apply', '--yes'])
-  assert.equal(applied.status, 0, applied.stderr)
-  assert.match(applied.stdout, /恢复完成/)
-  assert.ok(requests.some(request => request.url.startsWith('/rest/v1/')), 'local apply should query the local Supabase API')
+  const localTarget = 'http://127.0.0.1:54321'
+  const applied = runRestore(localDir, localTarget, ['--apply', '--yes'])
+  assert.notEqual(applied.status, 0)
+  assert.match(applied.stderr, /SUPABASE_DB_URL/)
+  assert.match(applied.stderr, /DATABASE_URL/)
+  assert.doesNotMatch(applied.stderr, /交互终端|目标项目地址|--cross-environment|同一个项目/)
+  assert.doesNotMatch(applied.stdout, /恢复完成/)
 })

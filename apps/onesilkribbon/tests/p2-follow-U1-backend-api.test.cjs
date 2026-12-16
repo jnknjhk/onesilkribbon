@@ -19,7 +19,7 @@ const SOURCE_ID = '22222222-2222-4222-8222-222222222222'
 const fabric = (() => {
   const source = read('lib/fabric.js')
   const code = source.replace(/^import .*$/gm, '').replace(/^export /gm, '')
-  return new Function('storefrontCopy', `${code};return { FABRIC_COLLECTION, FABRIC_COLOUR_NAMES, fabricPublishErrors, normalizeFabricDraftSkus, normalizeFabricSpecifications }`)(storefrontCopy)
+  return new Function('storefrontCopy', `${code};return { FABRIC_COLLECTION, FABRIC_COLOUR_NAMES, fabricPublishErrors, normalizeFabricDraftSkus, normalizeFabricSpecifications, productIsPubliclySellable }`)(storefrontCopy)
 })()
 const parseStockQuantity = new Function(read('admin/lib/stock-quantity.js').replace(/^export /gm, '') + ';return parseStockQuantity')()
 
@@ -459,8 +459,9 @@ function loadSearch({ supabase, fabricColourSearchTerms = () => [] }) {
   const source = read('app/api/search/route.js').replace(/^import .*$/gm, '').replace(/^export /gm, '')
   return new Function(
     'storefrontCopy', 'sharedSearchTerms', 'fabricColourSearchTerms', 'supabase', 'NextResponse',
+    'productIsPubliclySellable', 'displayImageUrl',
     `${source};return { GET }`
-  )(storefrontCopy, searchTerms, fabricColourSearchTerms, supabase, Response)
+  )(storefrontCopy, searchTerms, fabricColourSearchTerms, supabase, Response, fabric.productIsPubliclySellable, src => src)
 }
 
 function searchSupabase({ rpc, handler }) {
@@ -477,6 +478,8 @@ function searchSupabase({ rpc, handler }) {
         eq(key, value) { call.eqs[key] = value; return query },
         in(key, ids) { call.inIds = ids; return query },
         ilike(column, pattern) { call.column = column; call.pattern = pattern; return query },
+        order() { return query },
+        gt(field, value) { call.gt = value; return query },
         limit(n) {
           call.limit = n
           calls.push(call)
@@ -534,6 +537,12 @@ test('search uses generated search_text columns, caches repeated queries and sti
       return { data: [], error: null }
     }
     if (table === 'product_skus') {
+      if (call.inIds) {
+        return {
+          data: call.inIds.map(product_id => ({ id: 'sku-' + product_id, product_id, price_gbp: 10, is_active: true })),
+          error: null,
+        }
+      }
       if (call.column === 'search_text' && call.pattern.includes('China Red')) {
         return { data: [{ product_id: 'p-attr' }], error: null }
       }

@@ -53,7 +53,7 @@ test('ribbon widths sharing one shade do not create false duplicate warnings',()
   const rows = ['7','12'].map(Width=>({...skus[0],stock_qty:99,attributes:{Colour:options[0].value,Width}}))
   assert.deepEqual(presentation(ribbon,rows).issues,[])
   const view = presentation({...ribbon,images:[]},[{...rows[0],stock_qty:0.5,price_gbp:0},{...rows[1],is_active:false}])
-  assert.deepEqual(view.issues,['缺少主图','缺少有效价格','库存异常'])
+  assert.deepEqual(view.issues,['缺少主图','缺少有效价格','库存异常','缺少可售规格'])
   assert.equal(view.previews.length,0)
 })
 

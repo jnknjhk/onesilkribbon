@@ -4,6 +4,7 @@ import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
 import { marketDocument } from '@/lib/markets'
 import { safeJsonLd } from '@/lib/safe-json-ld'
+import { requestCspNonce } from '@/lib/csp-nonce'
 import { attachFaqTemplates } from '@/lib/translations-server'
 import FAQContent from './FAQContent'
 import { getFaqs } from './faq-data'
@@ -37,10 +38,13 @@ export default async function FAQPage() {
     })),
   }
 
+  const nonce = await requestCspNonce()
+
   return (
     <>
       <script
         type="application/ld+json"
+        nonce={nonce}
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <FAQContent faqs={attachFaqTemplates(faqs, shippingDesc, marketRules)} />

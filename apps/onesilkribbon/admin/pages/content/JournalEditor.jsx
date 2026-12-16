@@ -1,7 +1,7 @@
 'use client'
 // 写文章 / 改文章。保存提交的数据和旧编辑页完全一样（包括 was_published，
 // 后端靠它判断"第一次发布"时记发布时间），只是换了布局，并且删除前会先确认。
-import { displayImageUrl } from '@/lib/display-image'
+import { displayImageUrl } from '@/lib/display-image-admin'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'

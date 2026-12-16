@@ -16,7 +16,7 @@ import { mergeCheckoutAutofill } from '@/lib/checkout-autofill'
 import { hasCheckoutTrunkZero, splitCheckoutPhone } from '@/lib/checkout-phone'
 import {
   CHECKOUT_COUNTRIES as COUNTRIES, CONTINENTS, checkoutCountry as getCountry, isCheckoutCountry,
-  CHECKOUT_DIAL_CODES as DIAL_CODES, checkoutDialCodes as dialCodes, checkoutPostcodeError,
+  CHECKOUT_DIAL_CODES as DIAL_CODES, checkoutDialCodes as dialCodes, checkoutPostcodeError, checkoutAdminAreaError,
 } from '@/lib/checkout-countries'
 import { checkoutRequestKey, saveCheckoutDraft, takeCheckoutDraft } from '@/lib/checkout-browser'
 import { languageTag } from '@/lib/locale-paths'
@@ -49,13 +49,14 @@ const deliveryFields = [
   { id: 'city', label: 'City / Town', half: true, autoComplete: 'address-level2' },
 ]
 
-function DeliveryInput({ id, type = 'text', delivery, disabled, opacity, placeholder = '', autoComplete }) {
+function DeliveryInput({ id, type = 'text', delivery, disabled, opacity, placeholder = '', autoComplete, required = false }) {
   const { form, errors, touched, onChange, onBlur } = delivery
   const error = errors[id]
   return (
     <>
       <input id={`checkout-${id}`} name={id} type={type} value={form[id]} autoComplete={autoComplete} placeholder={placeholder} className="input"
         aria-invalid={!!error} aria-describedby={error ? `checkout-${id}-error` : undefined}
+        aria-required={required || undefined} required={required}
         onChange={e => onChange(id, e.target.value)} onBlur={() => onBlur(id)} disabled={disabled}
         style={{ borderColor: error ? '#C0392B' : touched[id] ? '#5a8a5a' : undefined, opacity }} />
       {error && <p id={`checkout-${id}-error`} role="alert" style={{ fontSize:11, color:'#C0392B', marginTop:4 }}>{error}</p>}
@@ -80,7 +81,7 @@ function CheckoutContent() {
   const market = useMarket()
   const [form, setForm] = useState({
     email:'', firstName:'', lastName:'',
-    line1:'', line2:'', city:'', postcode:'', country:market.country,
+    line1:'', line2:'', city:'', adminArea1:'', postcode:'', country:market.country,
     dialCode:getCountry(market.country).dialCode, phone:'',
   })
   const [touched, setTouched] = useState({})
@@ -238,12 +239,12 @@ function CheckoutContent() {
   const retryShipping = () => setShippingRetry(value => value + 1)
 
   const handleCountryChange = code => {
-    for (const field of ['country', 'dialCode', 'postcode']) editedFields.current.add(field)
+    for (const field of ['country', 'dialCode', 'postcode', 'adminArea1']) editedFields.current.add(field)
     setUpdatedQuote(null)
     market.choose(code)
     const c = getCountry(code)
-    setForm(p => ({ ...p, country:code, dialCode:c.dialCode, postcode:'' }))
-    setErrors(p => ({ ...p, postcode:'', phone:'' }))
+    setForm(p => ({ ...p, country:code, dialCode:c.dialCode, adminArea1:'', postcode:'' }))
+    setErrors(p => ({ ...p, postcode:'', adminArea1:'', phone:'' }))
   }
 
   const handleChange = (field, value) => {
@@ -263,6 +264,7 @@ function CheckoutContent() {
     if (field === 'lastName' && !value.trim()) err = 'Required'
     if (field === 'line1' && !value.trim()) err = 'Required'
     if (field === 'city' && !value.trim()) err = 'Required'
+    if (field === 'adminArea1') err = checkoutAdminAreaError(c.code, value)
     if (field === 'postcode') err = checkoutPostcodeError(c.code, value)
     if (field === 'phone') {
       const { dialCode, phone } = splitCheckoutPhone(value, form.dialCode, dialCodes)
@@ -275,7 +277,11 @@ function CheckoutContent() {
   }
 
   const validate = () => {
-    const fields = ['email','firstName','lastName','line1','city','postcode','phone']
+    const fields = [
+      'email','firstName','lastName','line1','city','postcode',
+      ...(getCountry(form.country).adminAreaRequired ? ['adminArea1'] : []),
+      'phone',
+    ]
     setTouched(Object.fromEntries(fields.map(f => [f, true])))
     const results = fields.map(f => validateField(f, form[f]))
     const firstInvalid = fields.find((field, index) => !results[index])
@@ -486,6 +492,16 @@ function CheckoutContent() {
                     placeholder={country.noPostcode ? 'N/A' : country.postcodeTip} opacity={country.noPostcode ? 0.5 : 1} />
                 </div>
 
+                {country.adminAreaRequired && (
+                  <div style={{ gridColumn:'span 2' }}>
+                    <label htmlFor="checkout-adminArea1" className="input-label">
+                      <T>{country.adminAreaLabel}</T> <span aria-hidden="true">*</span>
+                    </label>
+                    <DeliveryInput id="adminArea1" delivery={delivery} autoComplete="address-level1" required
+                      placeholder={t('e.g. {example}', { example:country.adminAreaTip })} />
+                  </div>
+                )}
+
                 <div style={{ gridColumn:'span 2' }}>
                   <label htmlFor="checkout-country" className="input-label"><T>Country</T></label>
                   <select id="checkout-country" name="country" autoComplete="country" className="input" value={form.country} onChange={e => handleCountryChange(e.target.value)}>
@@ -527,7 +543,7 @@ function CheckoutContent() {
               <div className="checkout-delivery-summary" style={{ background:'var(--mist)', padding:28, marginBottom:36, fontSize:13, color:'var(--deep)', lineHeight:1.7, borderRadius:0, boxShadow:'none' }}>
                 <p style={{ fontSize:10, letterSpacing:'0.2em', textTransform:'uppercase', color:'var(--taupe)', marginBottom:8 }}><T>Delivering to</T></p>
                 <p><strong style={{ fontWeight:400 }}>{form.firstName} {form.lastName}</strong></p>
-                <p>{form.line1}{form.line2 ? `, ${form.line2}` : ''}, {form.city}{form.postcode ? `, ${form.postcode}` : ''}</p>
+                <p>{form.line1}{form.line2 ? `, ${form.line2}` : ''}, {form.city}{form.adminArea1 ? `, ${form.adminArea1}` : ''}{form.postcode ? `, ${form.postcode}` : ''}</p>
                 <p>{country.name}</p>
                 <p>{form.email} · {form.dialCode} {form.phone}</p>
                 <button className="checkout-edit" onClick={() => setStep('details')} style={{ background:'none', border:'none', fontSize:11, color:'var(--gold)', letterSpacing:'0.12em', marginTop:8, cursor:'pointer' }}>Edit details</button>

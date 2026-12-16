@@ -175,9 +175,10 @@ function loadVerify({ rpc, sendEmail } = {}) {
     if (sendEmail) return sendEmail(message)
   }
   const { GET, POST } = new Function(
-    'supabaseAdmin', 'NextResponse', 'errorResponse', 'sendEmail', 'unsubscribeFooter', 'unsubscribePageUrl', 'unsubscribeHeaders',
+    'supabaseAdmin', 'NextResponse', 'errorResponse', 'sendEmail', 'unsubscribeFooter', 'prepareUnsubscribeLinks',
     strip(read('app/api/verify-email/route.js')) + ';return {GET,POST}'
-  )(supabaseAdmin, NextResponse, errorResponse, sendMock, () => '', () => '', () => ({}))
+  )(supabaseAdmin, NextResponse, errorResponse, sendMock, () => '',
+    async () => ({ token: 't'.repeat(64), pageUrl: '', apiUrl: '', headers: {} }))
   return { GET, POST, calls }
 }
 

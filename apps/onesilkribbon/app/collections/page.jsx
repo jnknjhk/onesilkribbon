@@ -4,6 +4,8 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { COLLECTION_META } from '@/lib/collections'
+import { sellablePublicProducts } from '@/lib/fabric'
+import { displayImageUrl } from '@/lib/display-image'
 import { RIBBON_HOUSES, RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import Reveal from '@/components/home/Reveal'
 import RibbonHouseCards from '@/components/RibbonHouseCards'
@@ -18,9 +20,39 @@ export const metadata = pageMetadata({
 
 const COLLECTIONS = Object.entries(COLLECTION_META).map(([slug, meta]) => ({ slug, ...meta }))
 
+const PRODUCT_FIELDS = 'id, collection, images, specifications, attribute_config'
+
+async function readActiveSkuRows(productIds) {
+  const byProduct = new Map()
+  const batchSize = 200
+  const pageSize = 500
+  for (let start = 0; start < productIds.length; start += batchSize) {
+    const batch = productIds.slice(start, start + batchSize)
+    let cursor
+    for (;;) {
+      let query = supabaseAdmin.from('product_skus')
+        .select('id, product_id, price_gbp, is_active')
+        .in('product_id', batch).eq('is_active', true)
+        .order('id').limit(pageSize)
+      if (cursor) query = query.gt('id', cursor)
+      const { data, error } = await query
+      if (error) throw new Error('Unable to load collections')
+      const rows = data || []
+      for (const sku of rows) {
+        if (!sku?.product_id) continue
+        if (!byProduct.has(sku.product_id)) byProduct.set(sku.product_id, [])
+        byProduct.get(sku.product_id).push(sku)
+      }
+      if (rows.length < pageSize) break
+      cursor = rows.at(-1).id
+    }
+  }
+  return byProduct
+}
+
 export default async function CollectionsPage() {
   const [catalog, pictures] = await Promise.all([
-    supabaseAdmin.from('products').select('collection, images').eq('is_active', true),
+    supabaseAdmin.from('products').select(PRODUCT_FIELDS).eq('is_active', true),
     supabaseAdmin.from('site_images').select('key, url').in('key', COLLECTIONS.map(collection => `home_col_${collection.slug}`)),
   ])
   if (catalog.error) throw new Error('Unable to load collections')
@@ -30,20 +62,22 @@ export default async function CollectionsPage() {
     const pageSize = 500
     for (let offset = 0; ; offset += pageSize) {
       const { data, error } = await supabaseAdmin.from('products')
-        .select('collection, images').eq('is_active', true)
+        .select(PRODUCT_FIELDS).eq('is_active', true)
         .order('id').range(offset, offset + pageSize - 1)
       if (error) throw new Error('Unable to load collections')
       products.push(...(data || []))
       if ((data || []).length < pageSize) break
     }
   }
-  const imageMap = Object.fromEntries((pictures.data || []).map(row => [row.key, row.url]))
+  const skusByProduct = await readActiveSkuRows(products.map(product => product.id).filter(Boolean))
+  products = sellablePublicProducts(products, skusByProduct)
+  const imageMap = Object.fromEntries((pictures.data || []).map(row => [row.key, displayImageUrl(row.url)]))
   const available = COLLECTIONS.map(collection => {
     const items = products.filter(product => product.collection === collection.slug)
     return {
       ...collection,
       count: items.length,
-      image: imageMap[`home_col_${collection.slug}`] || items.find(product => Array.isArray(product.images) && product.images[0])?.images[0] || null,
+      image: imageMap[`home_col_${collection.slug}`] || displayImageUrl(items.find(product => Array.isArray(product.images) && product.images[0])?.images[0] || null) || null,
     }
   }).filter(collection => collection.count > 0)
 

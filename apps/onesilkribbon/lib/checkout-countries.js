@@ -3,9 +3,9 @@
 // validator, and the shipping policy page so the three cannot drift apart.
 export const CHECKOUT_COUNTRIES = [
   { code:'GB', name:'United Kingdom',  dialCode:'+44',  continent:'Popular',      postcodeReg:/^[A-Z]{1,2}[0-9][0-9A-Z]?\s*[0-9][A-Z]{2}$/i, postcodeTip:'SW1A 2AA',   phoneReg:/^[0-9]{10,11}$/, noPostcode:false },
-  { code:'US', name:'United States',   dialCode:'+1',   continent:'Popular',      postcodeReg:/^[0-9]{5}(-[0-9]{4})?$/,                       postcodeTip:'10001',      phoneReg:/^[0-9]{10}$/,    noPostcode:false },
-  { code:'CA', name:'Canada',          dialCode:'+1',   continent:'Popular',      postcodeReg:/^[A-Z][0-9][A-Z]\s*[0-9][A-Z][0-9]$/i,         postcodeTip:'K1A 0B1',    phoneReg:/^[0-9]{10}$/,    noPostcode:false },
-  { code:'AU', name:'Australia',       dialCode:'+61',  continent:'Popular',      postcodeReg:/^[0-9]{4}$/,                                   postcodeTip:'2000',       phoneReg:/^[0-9]{9,10}$/,  noPostcode:false },
+  { code:'US', name:'United States',   dialCode:'+1',   continent:'Popular',      postcodeReg:/^[0-9]{5}(-[0-9]{4})?$/,                       postcodeTip:'10001',      phoneReg:/^[0-9]{10}$/,    noPostcode:false, adminAreaLabel:'State',             adminAreaRequired:true, adminAreaReg:/^[\p{L}][\p{L}\p{M} .'-]{1,49}$/u, adminAreaTip:'CA'  },
+  { code:'CA', name:'Canada',          dialCode:'+1',   continent:'Popular',      postcodeReg:/^[A-Z][0-9][A-Z]\s*[0-9][A-Z][0-9]$/i,         postcodeTip:'K1A 0B1',    phoneReg:/^[0-9]{10}$/,    noPostcode:false, adminAreaLabel:'Province',          adminAreaRequired:true, adminAreaReg:/^[\p{L}][\p{L}\p{M} .'-]{1,49}$/u, adminAreaTip:'ON'  },
+  { code:'AU', name:'Australia',       dialCode:'+61',  continent:'Popular',      postcodeReg:/^[0-9]{4}$/,                                   postcodeTip:'2000',       phoneReg:/^[0-9]{9,10}$/,  noPostcode:false, adminAreaLabel:'State or Territory', adminAreaRequired:true, adminAreaReg:/^[\p{L}][\p{L}\p{M} .'-]{1,49}$/u, adminAreaTip:'NSW' },
   { code:'DE', name:'Germany',         dialCode:'+49',  continent:'Europe',       postcodeReg:/^[0-9]{5}$/,                                   postcodeTip:'10115',      phoneReg:/^[0-9]{10,11}$/, noPostcode:false },
   { code:'FR', name:'France',          dialCode:'+33',  continent:'Europe',       postcodeReg:/^[0-9]{5}$/,                                   postcodeTip:'75001',      phoneReg:/^[0-9]{9,10}$/,  noPostcode:false },
   { code:'NL', name:'Netherlands',     dialCode:'+31',  continent:'Europe',       postcodeReg:/^[0-9]{4}\s*[A-Z]{2}$/i,                       postcodeTip:'1011 AB',    phoneReg:/^[0-9]{9,10}$/,  noPostcode:false },
@@ -36,4 +36,18 @@ export function checkoutPostcodeError(code, value) {
   if (country.noPostcode) return ''
   if (!postcode) return 'Required'
   return country.postcodeReg.test(postcode) ? '' : `Invalid postcode — e.g. ${country.postcodeTip}`
+}
+
+// US/CA/AU carriers and PayPal require the state/province/territory
+// (PayPal admin_area_1). Other destinations keep accepting legacy checkouts
+// without this field.
+export function checkoutAdminAreaError(code, value) {
+  const country = checkoutCountry(code)
+  if (!country.adminAreaRequired) return ''
+  const adminArea = String(value ?? '').trim()
+  if (!adminArea) return 'Required'
+  if (adminArea.length > 50 || !country.adminAreaReg.test(adminArea)) {
+    return `Invalid ${country.adminAreaLabel.toLowerCase()} — e.g. ${country.adminAreaTip}`
+  }
+  return ''
 }

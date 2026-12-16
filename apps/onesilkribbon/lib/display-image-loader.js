@@ -1,7 +1,7 @@
 'use client'
 
-import { displayImageUrl } from './display-image'
+import { clientDisplayImageUrl } from './display-image-client.mjs'
 
 export default function displayImageLoader({ src, width }) {
-  return displayImageUrl(src, width)
+  return clientDisplayImageUrl(src, width)
 }

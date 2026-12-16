@@ -308,7 +308,7 @@ test('FAQ page validates delivery settings, tolerates corrupt market rules and u
   const markets = require('../lib/markets.js')
   const render = result => compile(`async function render() {${body}\nreturn { faqs, jsonLd };}`, {
     ...pricing, getFaqs, marketDocument: markets.marketDocument,
-    readShippingSettings: async () => result, supabaseServer: {},
+    readShippingSettings: async () => result, supabaseServer: {}, requestCspNonce: async () => 'test-nonce',
   }, 'render')
   await assert.rejects(render({ settings: {}, error: { message: 'down' } })(), /Unable to load delivery settings/)
   const originalError = console.error

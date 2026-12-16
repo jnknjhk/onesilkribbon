@@ -44,7 +44,7 @@ function FabricBreadcrumb({ typePage }) {
   )
 }
 
-function FabricCatalogueDetail({ product, typePage }) {
+function FabricCatalogueDetail({ product, typePage, originalImages = {} }) {
   const { money: marketMoney, currency, ready } = useMarket()
   const { lang } = useLanguage()
   const formatMoney = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
@@ -68,7 +68,7 @@ function FabricCatalogueDetail({ product, typePage }) {
             </>
           )}
         </div>
-        <FullResolutionImageLink src={image} />
+        <FullResolutionImageLink src={image} originalSrc={originalImages[image]} />
       </div>}
       <div className="fabric-detail-panel">
         <FabricBreadcrumb typePage={typePage} />
@@ -108,11 +108,11 @@ function FabricCatalogueDetail({ product, typePage }) {
 }
 
 export default function FabricProductClient(props) {
-  if (props.product.fabric?.catalogueOnly) return <FabricCatalogueDetail product={props.product} typePage={props.typePage} />
+  if (props.product.fabric?.catalogueOnly) return <FabricCatalogueDetail product={props.product} typePage={props.typePage} originalImages={props.originalImages} />
   return <OrderableFabricProduct {...props} />
 }
 
-function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialShippingSettings, related = [], skus = EMPTY_SKUS }) {
+function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialShippingSettings, related = [], skus = EMPTY_SKUS, originalImages = {} }) {
   const { money: marketMoney, shipping: marketShipping, currency, ready } = useMarket()
   const { lang } = useLanguage()
   const formatMoney = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
@@ -263,7 +263,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           <span>{colour.name}{product.fabric.width ? ` · ${product.fabric.width} wide` : ''}</span>
           <span className="fabric-colour-dot" style={{ background: colour.hex }} aria-hidden="true" />
         </div>
-        {!greigeContact && <FullResolutionImageLink src={image} />}
+        {!greigeContact && <FullResolutionImageLink src={image} originalSrc={originalImages[image]} />}
       </div>
 
       <div className="fabric-detail-panel">

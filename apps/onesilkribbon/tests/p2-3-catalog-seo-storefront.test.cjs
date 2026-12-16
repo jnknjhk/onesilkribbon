@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { storefrontProduct } = require('../lib/storefront-copy.js')
-const { isFabricCatalogueListing } = require('../lib/fabric.js')
+const { isFabricCatalogueListing, productIsPubliclySellable, sellablePublicProducts } = require('../lib/fabric.js')
 
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n')
@@ -28,7 +28,7 @@ test('product page degrades optional family navigation and keeps redirect target
   assert.match(source, /const target = await splitLegacyTarget\(supabaseServer, WOOD_SPOOL_SPLIT, query\?\.sku\)/)
   // Fabric and non-fabric clients reset state on product/SKU changes and pass analytics SKUs.
   assert.match(source, /<FabricProductClient\s+key=\{`\$\{product\.id\}:\$\{initialSku\?\.id \|\| ''\}`\}/)
-  assert.match(source, /skus=\{orderedSkus\}/)
+  assert.match(source, /skus=\{clientSkus\}/)
   assert.match(source, /careInstructionsHtml: safeProductHtml\(product\.care_instructions\)/)
 })
 
@@ -62,6 +62,7 @@ test('collection cards ignore zero-price active SKUs and related prices do the s
     cache: fn => fn,
     unstable_cache: fn => fn,
     storefrontProduct,
+    sellablePublicProducts,
     FABRIC_COLLECTION: 'silk-fabric',
     COLLECTION_META: { fine: { name: 'Fine', desc: 'Ribbon' } },
     displayImageUrl: src => src,
@@ -76,27 +77,43 @@ test('collection cards ignore zero-price active SKUs and related prices do the s
 
 test('collection index reads catalogues larger than the PostgREST row cap', async () => {
   const source = read('app/collections/page.jsx')
+  const prefix = source.split('export default async function CollectionsPage() {')[0]
   const body = source.split('export default async function CollectionsPage() {')[1].split('\n  return (')[0]
-  const rows = Array.from({ length: 620 }, (_, index) => ({ collection: 'fine', images: [`/img-${index}.jpg`] }))
+  const rows = Array.from({ length: 620 }, (_, index) => ({
+    id: `p-${String(index).padStart(4, '0')}`, collection: 'fine', images: [`/img-${index}.jpg`],
+  }))
+  const skus = rows.map((row, index) => ({
+    id: `s-${String(index).padStart(4, '0')}`, product_id: row.id, price_gbp: 10, is_active: true,
+  }))
   const supabaseAdmin = { from(table) {
-    const state = { table, range: null }
+    const state = { table, range: null, inIds: null, limit: null, cursor: null }
     const query = {
       select() { return query },
       eq() { return query },
-      in() { return query },
+      in(key, ids) { state.inIds = ids; return query },
       order() { return query },
       range(from, to) { state.range = [from, to]; return query },
+      limit(value) { state.limit = value; return query },
+      gt(key, value) { state.cursor = value; return query },
       then(resolve, reject) {
         let data
         if (state.table === 'site_images') data = []
-        else data = state.range ? rows.slice(state.range[0], state.range[1] + 1) : rows.slice(0, 500)
+        else if (state.table === 'products') data = state.range ? rows.slice(state.range[0], state.range[1] + 1) : rows.slice(0, 500)
+        else {
+          data = skus.filter(row => !state.inIds || state.inIds.includes(row.product_id))
+          if (state.cursor != null) data = data.filter(row => row.id > state.cursor)
+          if (state.limit != null) data = data.slice(0, state.limit)
+        }
         Promise.resolve({ data, error: null }).then(resolve, reject)
       },
     }
     return query
   } }
-  const render = evaluate(`async function render() {${body}\nreturn available;}`, {
-    COLLECTIONS: [{ slug: 'fine', name: 'Fine', desc: 'Ribbon', bg: '#fff' }],
+  const render = evaluate(prefix + `\nasync function render() {${body}\nreturn available;}`, {
+    pageMetadata: value => value,
+    COLLECTION_META: { fine: { name: 'Fine', desc: 'Ribbon', bg: '#fff' } },
+    sellablePublicProducts,
+    displayImageUrl: src => src,
     supabaseAdmin,
   }, 'render')
   const available = await render()
@@ -189,6 +206,7 @@ test('fabric navigation availability recognises normalised catalogue-only specif
       } },
       FABRIC_COLLECTION: 'silk-fabric',
       isFabricCatalogueListing,
+      productIsPubliclySellable,
     }, 'readAvailability')
     return readAvailability()
   }
@@ -197,8 +215,20 @@ test('fabric navigation availability recognises normalised catalogue-only specif
   })).fabricAvailable, true)
   assert.equal((await run({
     limit: { data: [], error: null },
-    range: { data: [{ id: 'f1', collection: 'silk-fabric', specifications: [{ key: 'Catalogue Only:', value: 'Yes' }] }], error: null },
+    range: { data: [{
+      id: 'f1', collection: 'silk-fabric',
+      specifications: [{ key: 'Catalogue Only:', value: 'Yes' }],
+      attribute_config: [{ name: 'Colour', options: [{ value: 'Red' }] }],
+    }], error: null },
   })).fabricAvailable, true)
+  assert.equal((await run({
+    limit: { data: [], error: null },
+    range: { data: [{
+      id: 'f1', collection: 'silk-fabric',
+      specifications: [{ key: 'Catalogue Only:', value: 'Yes' }],
+      attribute_config: [],
+    }], error: null },
+  })).fabricAvailable, false, 'catalogue-only listings need at least one colour option')
   assert.equal((await run({
     limit: { data: [], error: null },
     range: { data: [{ id: 'f1', collection: 'silk-fabric', specifications: [] }], error: null },

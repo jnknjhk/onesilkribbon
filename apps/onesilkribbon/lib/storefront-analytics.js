@@ -50,7 +50,7 @@ function fractionalQuantityPence(pricePence, quantity) {
 
 export function trackProductEvent(name, product, sku, quantity = 1) {
   try {
-    if (!['view_item', 'add_to_cart'].includes(name) || !canTrackProduct()) return false
+    if (!['view_item', 'select_item', 'add_to_cart'].includes(name) || !canTrackProduct()) return false
     if (!product?.id || !sku?.id || sku.is_active === false) return false
     const wholeUnits = Number.isSafeInteger(quantity) && quantity >= 1
     const fabricMetres = product?.collection === 'silk-fabric' &&

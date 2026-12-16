@@ -49,7 +49,7 @@ export default function PrintSlips() {
             <div style={{ fontWeight: 600 }}>{o.shipping_name}</div>
             <div>{o.shipping_line1}</div>
             {o.shipping_line2 && <div>{o.shipping_line2}</div>}
-            <div>{[o.shipping_city, o.shipping_postcode].filter(Boolean).join(' ')}</div>
+            <div>{[o.shipping_city, o.shipping_state, o.shipping_postcode].filter(Boolean).join(' ')}</div>
             <div>{o.shipping_country}</div>
             {o.phone && <div>{o.phone}</div>}
           </div>

@@ -7,7 +7,7 @@ function load(file, bindings, exported) {
   const source = read(file).replace(/^import .*$/gm, '').replace(/^export (?=const |function |async function)/gm, '')
   return new Function(...Object.keys(bindings), source + `;return ${exported}`)(...Object.values(bindings))
 }
-const countries = load('lib/checkout-countries.js', {}, '({ CHECKOUT_COUNTRIES, CONTINENTS, checkoutCountry, isCheckoutCountry, checkoutPostcodeError, CHECKOUT_DIAL_CODES })')
+const countries = load('lib/checkout-countries.js', {}, '({ CHECKOUT_COUNTRIES, CONTINENTS, checkoutCountry, isCheckoutCountry, checkoutPostcodeError, checkoutAdminAreaError, CHECKOUT_DIAL_CODES })')
 const phone = load('lib/checkout-phone.js', {}, '({ splitCheckoutPhone, hasCheckoutTrunkZero })')
 const checkoutForm = load('lib/checkout-form.js', { ...countries, ...phone }, 'checkoutForm')
 
@@ -29,7 +29,8 @@ test('the server accepts every destination the checkout offers and rejects other
   }
   for (const country of countries.CHECKOUT_COUNTRIES) {
     const postcode = country.noPostcode ? '' : country.postcodeTip
-    const parsed = checkoutForm({ ...base, country: country.code, postcode })
+    const adminArea1 = country.adminAreaRequired ? country.adminAreaTip : undefined
+    const parsed = checkoutForm({ ...base, country: country.code, postcode, adminArea1 })
     assert.equal(parsed.country, country.code)
     assert.equal(parsed.postcode, postcode)
   }

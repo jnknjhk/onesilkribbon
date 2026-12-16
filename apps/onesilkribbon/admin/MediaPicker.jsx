@@ -3,7 +3,7 @@
 // 都从这里选：图片先进媒体库，之后哪里都能重复选用，不用每个地方各自上传一份。
 //
 // props: open, onClose, multiple, namespace（'product'|'journal'|'site'|'general'），onSelect(urls[])
-import { displayImageUrl } from '@/lib/display-image'
+import { displayImageUrl } from '@/lib/display-image-admin'
 import { useEffect, useRef, useState } from 'react'
 import { uploadImages, useMedia } from './lib/use-media'
 import { useDebouncedValue } from './lib/use-debounced-value'

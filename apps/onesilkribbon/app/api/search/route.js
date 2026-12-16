@@ -1,11 +1,17 @@
 import { storefrontCopy, searchTerms as sharedSearchTerms } from '@/lib/storefront-copy'
-import { fabricColourSearchTerms } from '@/lib/fabric'
+import { fabricColourSearchTerms, productIsPubliclySellable } from '@/lib/fabric'
 import { clientIpKey as sharedClientIpKey, trustedClientIp as sharedTrustedClientIp } from '@/lib/client-ip'
+import { displayImageUrl } from '@/lib/display-image'
 import { supabaseAdmin as supabase } from '@osr/core/lib/supabase'
 import { NextResponse } from 'next/server'
 
 const COLUMNS = ['name', 'description', 'collection']
+const PRODUCT_COLUMNS = 'id,name,slug,images,collection,description,specifications,attribute_config'
+const SELLABLE_SKU_BATCH = 200
+const SELLABLE_SKU_PAGE = 500
 const RESULT_LIMIT = 8
+const CANDIDATE_LIMIT = Math.max(40, RESULT_LIMIT * 5)
+const SEARCH_SKU_ID_LIMIT = 96
 const SEARCH_IP_LIMIT_PER_MINUTE = 30
 const SEARCH_CACHE_TTL_MS = 60 * 1000
 const SEARCH_CACHE_MAX = 300
@@ -117,7 +123,13 @@ function searchTerms(query) {
 const escapePattern = term => `%${term.replace(/[\\%_]/g, character => '\\' + character).replace(/\*/g, '_')}%`
 const publicRow = row => {
   const { id, name, slug, images, collection } = row
-  return { id, name: storefrontCopy(name), slug, images, collection }
+  return {
+    id,
+    name: storefrontCopy(name),
+    slug,
+    images: Array.isArray(images) ? images.map(image => displayImageUrl(image)) : images,
+    collection,
+  }
 }
 
 async function findSkuProductIds(terms) {
@@ -188,19 +200,28 @@ async function findSkuProductIds(terms) {
       }
     }
   }
-  return { ids: ids.slice(0, 24), failed }
+  return { ids: ids.slice(0, SEARCH_SKU_ID_LIMIT), failed }
 }
 
 async function readSkuProducts(ids, seen) {
   const missing = ids.filter(id => !seen.has(id))
   if (!missing.length) return { rows: [], failed: false }
-  const { data, error } = await supabase.from('products')
-    .select('id,name,slug,images,collection,description')
-    .in('id', missing.slice(0, 24))
-    .eq('is_active', true)
-    .limit(RESULT_LIMIT)
-  if (error) return { rows: [], failed: true }
-  return { rows: (data || []).filter(row => row?.id && !seen.has(row.id)), failed: false }
+  const rows = []
+  let failed = false
+  for (let start = 0; start < missing.length && rows.length < CANDIDATE_LIMIT; start += 40) {
+    const batch = missing.slice(start, start + 40)
+    const { data, error } = await supabase.from('products')
+      .select(PRODUCT_COLUMNS)
+      .in('id', batch)
+      .eq('is_active', true)
+      .limit(CANDIDATE_LIMIT)
+    if (error) { failed = true; break }
+    for (const row of data || []) {
+      if (!row || row.id == null || seen.has(row.id) || rows.some(item => item.id === row.id)) continue
+      rows.push(row)
+    }
+  }
+  return { rows: rows.slice(0, CANDIDATE_LIMIT), failed }
 }
 
 // specifications/care_instructions and other product-level indexed text.
@@ -211,8 +232,8 @@ async function findProductTextProductIds(terms) {
     const pattern = escapePattern(term)
     if (patterns.has(pattern)) continue
     patterns.add(pattern)
-    queries.push(supabase.from('products').select('id,name,slug,images,collection,description')
-      .eq('is_active', true).ilike('search_text', pattern).limit(RESULT_LIMIT))
+    queries.push(supabase.from('products').select(PRODUCT_COLUMNS)
+      .eq('is_active', true).ilike('search_text', pattern).limit(CANDIDATE_LIMIT))
   }
   if (!queries.length) return { rows: [], failed: false }
   const settled = await Promise.allSettled(queries)
@@ -229,13 +250,56 @@ async function findProductTextProductIds(terms) {
       continue
     }
     for (const row of outcome.value?.data || []) {
-      if (row?.id && !seenIds.has(row.id)) {
+      if (row && row.id != null && !seenIds.has(row.id)) {
         seenIds.add(row.id)
         rows.push(row)
       }
     }
   }
-  return { rows: rows.slice(0, RESULT_LIMIT), failed }
+  return { rows: rows.slice(0, CANDIDATE_LIMIT), failed }
+}
+
+// Active SKU price evidence for the matched products, in bounded batches with
+// an ID cursor so the PostgREST row cap cannot hide a sellable variant.
+async function readSellableSkuEvidence(productIds) {
+  const skusByProduct = new Map()
+  let failed = false
+  for (let start = 0; start < productIds.length; start += SELLABLE_SKU_BATCH) {
+    const batch = productIds.slice(start, start + SELLABLE_SKU_BATCH)
+    let cursor
+    for (;;) {
+      let query = supabase.from('product_skus')
+        .select('id, product_id, price_gbp, is_active')
+        .in('product_id', batch).eq('is_active', true)
+        .order('id').limit(SELLABLE_SKU_PAGE)
+      if (cursor) query = query.gt('id', cursor)
+      let result
+      try {
+        result = await query
+      } catch {
+        failed = true
+        break
+      }
+      if (result?.error) {
+        failed = true
+        break
+      }
+      const rows = Array.isArray(result?.data) ? result.data : []
+      for (const sku of rows) {
+        if (sku?.product_id == null) continue
+        if (!skusByProduct.has(sku.product_id)) skusByProduct.set(sku.product_id, [])
+        skusByProduct.get(sku.product_id).push(sku)
+      }
+      if (rows.length < SELLABLE_SKU_PAGE) break
+      cursor = rows.at(-1)?.id
+      if (!cursor) {
+        failed = true
+        break
+      }
+    }
+    if (failed) break
+  }
+  return { skusByProduct, failed }
 }
 
 export async function GET(req) {
@@ -257,50 +321,75 @@ export async function GET(req) {
     const terms = searchTerms(q)
     const queries = terms.flatMap(term => COLUMNS.map(column => {
       const pattern = escapePattern(term)
-      return supabase.from('products').select('id,name,slug,images,collection,description')
-        .eq('is_active', true).ilike(column, pattern).limit(RESULT_LIMIT)
+      return supabase.from('products').select(PRODUCT_COLUMNS)
+        .eq('is_active', true).ilike(column, pattern).limit(CANDIDATE_LIMIT)
     }))
     const settled = await Promise.allSettled(queries)
-    const seen = new Map()
     let failures = 0
+    const candidates = new Map()
+    const sellable = new Map()
+    // Verify public sellability before capping results. Candidates are checked
+    // in discovery order; unsellable matches never consume the visible limit or
+    // hide later SKU/specification matches.
+    const addCandidates = async rows => {
+      const fresh = []
+      for (const row of rows) {
+        if (!row || row.id == null || candidates.has(row.id)) continue
+        candidates.set(row.id, row)
+        fresh.push(row)
+      }
+      if (!fresh.length) return
+      const { skusByProduct, failed } = await readSellableSkuEvidence(fresh.map(row => row.id))
+      if (failed) failures++
+      for (const row of fresh) {
+        if (productIsPubliclySellable(row, skusByProduct.get(row.id) || [])) sellable.set(row.id, row)
+      }
+    }
+    const initialRows = []
     for (const outcome of settled) {
       if (outcome.status === 'rejected' || outcome.value?.error) { failures++; continue }
       for (const row of outcome.value.data || []) {
         if (q.includes('*') && !COLUMNS.some(column =>
-          typeof row[column] === 'string' && terms.some(term => row[column].toLowerCase().includes(term.toLowerCase())))) continue
-        if (!seen.has(row.id)) seen.set(row.id, publicRow(row))
+          typeof row?.[column] === 'string' && terms.some(term => row[column].toLowerCase().includes(term.toLowerCase())))) continue
+        initialRows.push(row)
       }
     }
     if (failures === queries.length) {
       return NextResponse.json({ code: 'search_unavailable', error: 'Search is temporarily unavailable. Please try again.', results: [], partial: false }, { status: 503 })
     }
+    await addCandidates(initialRows)
     // Colour, width and length live on the SKU rows. Only search them when the
-    // product-text matches did not already fill the result list.
-    if (seen.size < RESULT_LIMIT && !q.includes('*')) {
+    // product-text matches did not already fill the sellable result list.
+    if (sellable.size < RESULT_LIMIT && !q.includes('*')) {
       try {
         const skuMatches = await findSkuProductIds(terms)
-        const productMatches = skuMatches.ids.length
-          ? await readSkuProducts(skuMatches.ids, seen)
-          : { rows: [], failed: false }
-        if (skuMatches.failed || productMatches.failed) failures++
-        for (const row of productMatches.rows) {
-          if (!seen.has(row.id)) seen.set(row.id, publicRow(row))
+        if (skuMatches.failed) failures++
+        if (skuMatches.ids.length) {
+          const productMatches = await readSkuProducts(skuMatches.ids, candidates)
+          if (productMatches.failed) failures++
+          await addCandidates(productMatches.rows)
         }
         // Specifications, care instructions and other indexed product text.
-        if (seen.size < RESULT_LIMIT) {
+        if (sellable.size < RESULT_LIMIT) {
           const textMatches = await findProductTextProductIds(terms)
           if (textMatches.failed) failures++
-          for (const row of textMatches.rows) {
-            if (!seen.has(row.id)) seen.set(row.id, publicRow(row))
-          }
+          await addCandidates(textMatches.rows)
         }
       } catch {
         failures++
       }
     }
+    // Only publicly sellable products are searchable. If SKU evidence cannot
+    // be read, keep the partial flag set and include only catalogue-only rows
+    // that are qualified by product data alone.
+    const results = []
+    for (const row of sellable.values()) {
+      results.push(publicRow(row))
+      if (results.length >= RESULT_LIMIT) break
+    }
     // A partial failure still returns the readable matches, flagged so the UI can
     // say that some sources are missing instead of "no products found".
-    const payload = { results: [...seen.values()].slice(0, RESULT_LIMIT), partial: failures > 0 }
+    const payload = { results, partial: failures > 0 }
     if (failures === 0) writeCachedSearch(cacheKey, payload)
     return NextResponse.json(payload)
   } catch {

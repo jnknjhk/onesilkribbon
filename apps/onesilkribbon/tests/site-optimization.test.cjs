@@ -26,24 +26,58 @@ test('only the obsolete collection search placeholder redirects to the clean URL
 test('sitemap keeps real dates and rejects a database outage instead of silently dropping URLs', async () => {
   let failed = false
   let ribbonProductUpdatedAt = '2026-11-18'
-  globalThis.__sitemapDb = { from: table => ({ select: () => ({ eq: () => ({ order: () => ({ limit: async () => failed
-    ? { data: null, error: { message: 'private database failure' } }
-    : { data: table === 'products'
-      ? [
-        { slug: 'ribbon', collection: 'silk', updated_at: '2026-01-02', images: [
-          '/images/ribbon.jpg#detail', '/images/ribbon.jpg', 'https://cdn.example/ribbon.jpg?width=640&format=webp',
-          'data:image/png;base64,invalid', '//private.example/ribbon.jpg', '/\\private.example/ribbon.jpg', null,
-        ] },
-        { slug: 'sheer-fabric', collection: 'silk-fabric', specifications: { 'Fabric type': 'Chiffon' }, updated_at: '2026-12-01' },
-        { slug: 'bow', collection: 'silk', updated_at: 'invalid' },
-        { slug: 'mulberry-silk-ribbon-cloud-white', collection: 'fine-silk-ribbons', updated_at: '2026-10-01' },
-        { slug: 'pearl-white-hand-frayed-silk-ribbon', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-10-01' },
-        { slug: 'lotus-pink-hand-frayed-silk-ribbon', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-11-22' },
-        { slug: 'burgundy', collection: 'hand-frayed-silk-ribbons', updated_at: ribbonProductUpdatedAt },
-      ]
-      : [{ slug: 'story', updated_at: null, cover_image: '/images/cover.jpg', sections: [
-        { type: 'image', url: 'https://cdn.example/story.jpg' }, { type: 'text', url: '/images/ignored.jpg' }, null,
-      ] }, { slug: 'halloween-silk-ribbon-ideas', updated_at: '2026-10-28T04:05:00.000Z' }] } }) }) }) }) }
+  const productIds = ['p-ribbon', 'p-sheer', 'p-bow', 'p-cloud', 'p-pearl', 'p-lotus', 'p-burgundy']
+  globalThis.__sitemapDb = { from: table => {
+    let cursor = null
+    let inIds = null
+    let limit = null
+    const builder = {
+      select() { return builder },
+      eq() { return builder },
+      in(key, ids) { inIds = ids; return builder },
+      order() { return builder },
+      limit(value) { limit = value; return builder },
+      gt(field, value) { assert.equal(field, 'id'); cursor = value; return builder },
+      then(resolve) {
+        if (failed) {
+          resolve({ data: null, error: { message: 'private database failure' } })
+          return
+        }
+        if (table === 'product_skus') {
+          const data = productIds
+            .map((productId, index) => ({ id: `s-${String(index).padStart(2, '0')}`, product_id: productId, price_gbp: 10, is_active: true }))
+            .filter(row => (!inIds || inIds.includes(row.product_id)) && (cursor == null || row.id > cursor))
+            .slice(0, limit || 500)
+          resolve({ data, error: null })
+          return
+        }
+        if (table === 'products') {
+          const products = [
+            { id: 'p-ribbon', slug: 'ribbon', collection: 'silk', updated_at: '2026-01-02', images: [
+              '/images/ribbon.jpg#detail', '/images/ribbon.jpg', 'https://cdn.example/ribbon.jpg?width=640&format=webp',
+              'data:image/png;base64,invalid', '//private.example/ribbon.jpg', '/\\private.example/ribbon.jpg', null,
+            ] },
+            { id: 'p-sheer', slug: 'sheer-fabric', collection: 'silk-fabric', specifications: { 'Fabric type': 'Chiffon' }, updated_at: '2026-12-01' },
+            { id: 'p-bow', slug: 'bow', collection: 'silk', updated_at: 'invalid' },
+            { id: 'p-cloud', slug: 'mulberry-silk-ribbon-cloud-white', collection: 'fine-silk-ribbons', updated_at: '2026-10-01' },
+            { id: 'p-pearl', slug: 'pearl-white-hand-frayed-silk-ribbon', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-10-01' },
+            { id: 'p-lotus', slug: 'lotus-pink-hand-frayed-silk-ribbon', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-11-22' },
+            { id: 'p-burgundy', slug: 'burgundy', collection: 'hand-frayed-silk-ribbons', updated_at: ribbonProductUpdatedAt },
+          ]
+          resolve({ data: products.filter(row => cursor == null || row.id > cursor).slice(0, limit || 500), error: null })
+          return
+        }
+        const posts = [
+          { id: 'j-story', slug: 'story', updated_at: null, cover_image: '/images/cover.jpg', sections: [
+            { type: 'image', url: 'https://cdn.example/story.jpg' }, { type: 'text', url: '/images/ignored.jpg' }, null,
+          ] },
+          { id: 'j-halloween', slug: 'halloween-silk-ribbon-ideas', updated_at: '2026-10-28T04:05:00.000Z', sections: [] },
+        ]
+        resolve({ data: posts.filter(row => cursor == null || row.id > cursor).slice(0, limit || 500), error: null })
+      },
+    }
+    return builder
+  } }
   try {
     const notesModule = 'data:text/javascript;base64,' + Buffer.from(read('lib/fine-silk-colour-notes.js')).toString('base64')
     const handFrayedNotesModule = 'data:text/javascript;base64,' + Buffer.from(read('lib/hand-frayed-colour-notes.js')).toString('base64')
@@ -53,6 +87,7 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
       .replace('@/lib/hand-frayed-colour-notes', handFrayedNotesModule)
       .replace('@/lib/locale-paths', require('node:url').pathToFileURL(path.join(root, 'lib/locale-paths.js')).href)
       .replace('@/lib/fabric-seo', require('node:url').pathToFileURL(path.join(root, 'lib/fabric-seo.js')).href)
+      .replace("import { sellablePublicProducts } from '@/lib/fabric'", "import { sellablePublicProducts } from '" + require('node:url').pathToFileURL(path.join(root, 'lib/fabric.js')).href + "'")
       .replace('@/lib/storefront-nav', require('node:url').pathToFileURL(path.join(root, 'lib/storefront-nav.js')).href))
     const result = await sitemap()
     assert.equal(result.find(row => row.url.endsWith('/silk/ribbon')).lastModified.toISOString(), '2026-01-02T00:00:00.000Z')
@@ -100,21 +135,28 @@ test('sitemap reads every product and article page with an ID cursor', async () 
   const products = Array.from({ length: 1201 }, (_, index) => ({
     id: `p-${String(index).padStart(4, '0')}`, slug: `product-${index}`, collection: 'silk', updated_at: '2026-01-02',
   }))
+  const skus = products.map((product, index) => ({
+    id: `s-${String(index).padStart(4, '0')}`, product_id: product.id, price_gbp: 10, is_active: true,
+  }))
   const posts = Array.from({ length: 601 }, (_, index) => ({
     id: `j-${String(index).padStart(4, '0')}`, slug: `post-${index}`, updated_at: '2026-01-03',
   }))
   const pages = []
   globalThis.__sitemapDb = { from: table => {
-    const rows = table === 'products' ? products : posts
+    let inIds = null
     let cursor = ''
     const builder = {
       select() { return builder },
       eq() { return builder },
+      in(key, ids) { inIds = ids; return builder },
       order() { return builder },
       limit() { return builder },
       gt(field, value) { assert.equal(field, 'id'); cursor = value; return builder },
       then(resolve) {
-        const data = rows.filter(row => row.id > cursor).slice(0, 500)
+        const rows = table === 'products' ? products : table === 'product_skus' ? skus : posts
+        let data = rows.filter(row => row.id > cursor)
+        if (table === 'product_skus' && inIds) data = data.filter(row => inIds.includes(row.product_id))
+        data = data.slice(0, 500)
         pages.push([table, data.length])
         resolve({ data, error: null })
       },
@@ -130,6 +172,7 @@ test('sitemap reads every product and article page with an ID cursor', async () 
       .replace('@/lib/hand-frayed-colour-notes', handFrayedNotesModule)
       .replace('@/lib/locale-paths', require('node:url').pathToFileURL(path.join(root, 'lib/locale-paths.js')).href)
       .replace('@/lib/fabric-seo', require('node:url').pathToFileURL(path.join(root, 'lib/fabric-seo.js')).href)
+      .replace("import { sellablePublicProducts } from '@/lib/fabric'", "import { sellablePublicProducts } from '" + require('node:url').pathToFileURL(path.join(root, 'lib/fabric.js')).href + "'")
       .replace('@/lib/storefront-nav', require('node:url').pathToFileURL(path.join(root, 'lib/storefront-nav.js')).href)
       + '\n// cursor pagination fixture')
     const result = await sitemap()

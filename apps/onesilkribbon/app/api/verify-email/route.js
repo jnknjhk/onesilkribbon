@@ -2,7 +2,7 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { NextResponse } from 'next/server'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { sendEmail, unsubscribeFooter } from '@/lib/email'
-import { unsubscribeHeaders, unsubscribePageUrl } from '@/lib/unsubscribe'
+import { prepareUnsubscribeLinks } from '@/lib/unsubscribe'
 
 const styles = `
   body{margin:0;padding:0;background:#F7F3EE;font-family:'Georgia',serif}
@@ -58,6 +58,7 @@ function redirectResponse(req, path) {
 async function sendCouponEmail(email, couponCode) {
   const site = siteBase()
   const host = site.replace(/^https?:\/\//, '')
+  const unsubscribe = await prepareUnsubscribeLinks(email)
   const html = `
 <!DOCTYPE html><html><head><meta charset="utf-8"><style>${styles}</style></head>
 <body><div class="wrapper">
@@ -69,7 +70,7 @@ async function sendCouponEmail(email, couponCode) {
     <p class="text">Choose Shop Now to apply your discount at checkout in this tab, or enter the code above. Valid for one use.</p>
     <a href="${site}/collections#osr-promo=${encodeURIComponent(couponCode)}" class="btn">Shop Now</a>
     <p class="text" style="margin-top:40px;font-size:13px">Each ribbon is handcrafted from the finest mulberry silk — made to bring a little beauty to your everyday moments.</p>
-    ${unsubscribeFooter(unsubscribePageUrl(email))}
+    ${unsubscribeFooter(unsubscribe.pageUrl)}
   </div>
   <div class="footer">
     <p><a href="${site}">${host}</a> · <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a></p>
@@ -83,7 +84,7 @@ async function sendCouponEmail(email, couponCode) {
     html,
     kind: 'welcome_coupon',
     deliveryKey: `welcome/${couponCode}`,
-    headers: unsubscribeHeaders(email),
+    headers: unsubscribe.headers,
   })
 }
 

@@ -1,36 +1,7 @@
-import { MEDIA_PATH, normalizeMediaUrl } from './media-url.mjs'
 import manifest from './display-image-manifest.json'
-import {
-  DISPLAY_IMAGE_WIDTHS, displayVariant, hasUploadDisplayImages, uploadDisplayImageBase,
-} from './display-image-settings.mjs'
+import { createDisplayImageUrl } from './display-image-core.mjs'
 
-const SITE = 'https://onesilkribbon.com'
-
-export function displayImageUrl(source, width = DISPLAY_IMAGE_WIDTHS.at(-1)) {
-  if (typeof source !== 'string' || !source) return source
-
-  source = normalizeMediaUrl(source)
-  let url
-  try {
-    url = new URL(source, SITE)
-  } catch {
-    return source
-  }
-  const ownSite = url.origin === SITE || url.origin === 'https://www.onesilkribbon.com'
-  const key = ownSite ? url.pathname : url.href
-  let base = Object.hasOwn(manifest, key) ? manifest[key] : null
-  const publicMedia = MEDIA_PATH
-
-  if (!base && (ownSite || url.origin === process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, '')) &&
-      url.pathname.startsWith(publicMedia)) {
-    const objectPath = url.pathname.slice(publicMedia.length)
-    if (hasUploadDisplayImages(objectPath)) {
-      base = `${url.origin}${publicMedia}${uploadDisplayImageBase(objectPath)}`
-    }
-  }
-  if (!base) return source
-
-  const target = DISPLAY_IMAGE_WIDTHS.find(candidate => candidate >= width) ?? DISPLAY_IMAGE_WIDTHS.at(-1)
-  const variant = displayVariant(base, target)
-  return ownSite && !source.startsWith('/') ? new URL(variant, SITE).href : variant
-}
+// 服务端专用：manifest 只有 579 条历史映射，不要从 'use client' 文件导入本模块，
+// 否则 124 KB 映射会被打进前台客户端包。客户端只通过 display-image-client.mjs
+// 处理服务端已解析好的 display-webp-v1 地址；管理后台图片由 display-image-admin.js 解析。
+export const displayImageUrl = createDisplayImageUrl(manifest)

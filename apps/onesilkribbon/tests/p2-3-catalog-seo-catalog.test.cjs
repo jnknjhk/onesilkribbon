@@ -42,9 +42,17 @@ test('search falls back to SKU colours and fabric colour spellings beyond produc
           if (key !== 'is_active') call[key] = value
           return query
         },
+        order() { return query },
+        gt() { return query },
         async limit() {
           calls.push(call)
           if (table === 'product_skus') {
+            if (Array.isArray(call.ids)) {
+              return {
+                data: call.ids.map(product_id => ({ id: 'sku-' + product_id, product_id, price_gbp: 10, is_active: true })),
+                error: null,
+              }
+            }
             if (call.pattern?.includes('孔雀蓝')) return { data: [{ product_id: 'peacock' }], error: null }
             if (call.width_mm === 6) return { data: [{ product_id: 'six-mm' }], error: null }
             return { data: [], error: null }
@@ -66,8 +74,10 @@ test('search falls back to SKU colours and fabric colour spellings beyond produc
     storefrontCopy,
     sharedSearchTerms: searchTerms,
     fabricColourSearchTerms: f.fabricColourSearchTerms,
+    productIsPubliclySellable: f.productIsPubliclySellable,
     supabase,
     NextResponse: Response,
+    displayImageUrl: src => src,
   }, '{ GET }')
   const english = await (await GET({ url: 'https://example.test/?q=' + encodeURIComponent('Peacock Blue') })).json()
   assert.deepEqual(english.results.map(row => row.id), ['peacock'])

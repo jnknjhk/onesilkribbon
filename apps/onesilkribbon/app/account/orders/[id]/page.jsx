@@ -224,7 +224,7 @@ export default function OrderDetailPage() {
               {order.shipping_name}<br />
               {order.shipping_line1}<br />
               {order.shipping_line2 && <>{order.shipping_line2}<br /></>}
-              {order.shipping_city}{order.shipping_postcode ? `, ${order.shipping_postcode}` : ''}<br />
+              {order.shipping_city}{order.shipping_state ? `, ${order.shipping_state}` : ''}{order.shipping_postcode ? `, ${order.shipping_postcode}` : ''}<br />
               {order.shipping_country}
             </p>
           </div>

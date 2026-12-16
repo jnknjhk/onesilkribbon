@@ -13,7 +13,11 @@ import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
 import { loopTabFocus } from '@/lib/loop-tab-focus'
 import { shopGroupsFor } from '@/lib/storefront-nav'
 
-export function Navbar({ fabricAvailable = false } = {}) {
+export function Navbar({
+  fabricAvailable = false,
+  logoImage = '/images/logo.png',
+  megaImage = '/images/silk-gallery/hero-desktop.jpg',
+} = {}) {
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -231,7 +235,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
       <nav ref={navRef} className={`site-nav osr-nav is-solid ${scrolled ? 'is-scrolled' : ''}`} aria-label={t('Main navigation')}>
         <Link href={localPath("/",lang)} onClick={closeAll} className="osr-brand">
           <Image
-            src="/images/logo.png"
+            src={logoImage}
             alt="One Silk Ribbon"
             width={30}
             height={30}
@@ -426,7 +430,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
             </div>
           ))}
           <Link href={localPath('/collections/hand-frayed-silk-ribbons', lang)} className="osr-mega-tile" onClick={() => setShopOpen(false)}>
-            <Image src="/images/silk-gallery/hero-desktop.jpg" alt="Pearl White hand-frayed silk ribbon on a vintage wooden spool" fill sizes="280px" style={{ objectFit: 'cover' }} />
+            <Image src={megaImage} alt="Pearl White hand-frayed silk ribbon on a vintage wooden spool" fill sizes="280px" style={{ objectFit: 'cover' }} />
             <div className="osr-mega-tile-body">
               <h3><T>The Ribbon House</T></h3>
               <p><T>Pearl White · hand-torn crepe satin</T></p>

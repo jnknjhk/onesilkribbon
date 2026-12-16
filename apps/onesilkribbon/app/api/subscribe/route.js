@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { createHmac, randomBytes } from 'crypto'
 import { sendEmail } from '@/lib/email'
 
@@ -151,6 +151,54 @@ async function sendVerificationEmail(email, token, requestId, createdAt) {
   })
 }
 
+// Background delivery bookkeeping lives per process so a repeated prepare RPC
+// for the same unsent request (e.g. overlapping instances) cannot schedule a
+// second provider send; Resend's deliveryKey remains the cross-instance guard.
+const subscriptionDeliveries = new Set()
+
+function runAfter(task) {
+  if (typeof after === 'function') {
+    after(task)
+    return
+  }
+  // Non-Next/test fallback: still return the HTTP response without awaiting.
+  Promise.resolve().then(task).catch(() => {})
+}
+
+async function deliverSubscriptionEmail(request) {
+  try {
+    await sendVerificationEmail(request.email, request.verify_token, request.id, request.created_at)
+    const { error: saveError } = await supabaseAdmin.from('subscription_email_requests')
+      .update({ sent_at: new Date().toISOString() }).eq('id', request.id)
+    if (saveError) throw saveError
+  } catch {
+    // Never log subscriber addresses, verification links or provider response bodies.
+    console.error('Subscription email delivery failed; retry is safe')
+  }
+}
+
+function scheduleSubscriptionDelivery(request) {
+  // schedule even a no-op for verified (skip) responses so both branches take
+  // the same synchronous path and return identical latency/shape.
+  if (!request || request.skip) {
+    runAfter(() => {})
+    return
+  }
+  const key = String(request.id || request.verify_token || '')
+  if (key && subscriptionDeliveries.has(key)) {
+    runAfter(() => {})
+    return
+  }
+  if (key) subscriptionDeliveries.add(key)
+  runAfter(async () => {
+    try {
+      await deliverSubscriptionEmail(request)
+    } finally {
+      if (key) subscriptionDeliveries.delete(key)
+    }
+  })
+}
+
 export async function POST(req) {
   const contentLength = Number(req?.headers?.get?.('content-length'))
   if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
@@ -193,12 +241,10 @@ export async function POST(req) {
     if (error || !request) throw new Error('Subscription preparation unavailable')
     if (request.limited) return NextResponse.json({ error: 'Please wait before requesting another email.' },
       { status: 429, headers: { 'Retry-After': String(request.retry_after) } })
-    // Do not reveal whether an address was already verified.
-    if (request.skip) return NextResponse.json({ ok: true })
-    await sendVerificationEmail(request.email, request.verify_token, request.id, request.created_at)
-    const { error: saveError } = await supabaseAdmin.from('subscription_email_requests')
-      .update({ sent_at: new Date().toISOString() }).eq('id', request.id)
-    if (saveError) throw new Error('Email delivery acknowledgement unavailable')
+    // Do not reveal whether an address was already verified: both verified
+    // (skip) and pending addresses return immediately after the RPC with the
+    // same body, and delivery/sent_at work happens in after() for both.
+    scheduleSubscriptionDelivery(request)
     return NextResponse.json({ ok: true })
 
   } catch {

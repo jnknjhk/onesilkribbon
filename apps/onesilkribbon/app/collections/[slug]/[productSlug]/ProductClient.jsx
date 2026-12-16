@@ -74,7 +74,7 @@ function ProductFamilyNav({ active, choices, className, label, heading, attribut
   )
 }
 
-export default function ProductClient({ initialProduct, initialSkus, initialSku, initialShippingSettings, slug, related, colours = EMPTY_LIST, colourNote, spoolSizes = EMPTY_LIST }) {
+export default function ProductClient({ initialProduct, initialSkus, initialSku, initialShippingSettings, slug, related, colours = EMPTY_LIST, colourNote, spoolSizes = EMPTY_LIST, originalImages = {} }) {
   const { t, lang } = useLanguage()
   const { money: marketMoney, shipping: marketShipping, currency, ready } = useMarket()
   const fmt = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
@@ -319,7 +319,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 ))}
               </div>
             )}
-            <FullResolutionImageLink src={images[imgIdx]} />
+            <FullResolutionImageLink src={images[imgIdx]} originalSrc={originalImages[images[imgIdx]]} />
           </div>
 
           {/* RIGHT: attributes */}

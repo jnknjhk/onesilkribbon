@@ -5,6 +5,8 @@ import { safeJsonLd } from '@/lib/safe-json-ld'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import Link from 'next/link'
 import Image from 'next/image'
+import { displayImageUrl } from '@/lib/display-image'
+import { requestCspNonce } from '@/lib/csp-nonce'
 import { notFound } from 'next/navigation'
 import { COLLECTION_META } from '@/lib/collections'
 import HalloweenArticle from '@/components/journal/HalloweenArticle'
@@ -156,16 +158,25 @@ export default async function JournalPost({ params }) {
     },
   }
 
+  const displayPost = {
+    ...post,
+    ...(post.cover_image ? { cover_image: displayImageUrl(post.cover_image) } : {}),
+    ...(Array.isArray(post.sections) ? { sections: post.sections.map(section =>
+      section?.type === 'image' && section.url ? { ...section, url: displayImageUrl(section.url) } : section) } : {}),
+  }
+
   // The CMS owns the content, slug and publication state for this layout too.
+  const nonce = await requestCspNonce()
   if (usesAutumnLayout(post)) return <>
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
-    <HalloweenArticle post={post} />
+    <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
+    <HalloweenArticle post={displayPost} />
   </>
 
   return (
     <>
       <script
         type="application/ld+json"
+        nonce={nonce}
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <article style={{ paddingTop: 68, background: 'var(--cream)', minHeight: '100vh' }}>
@@ -193,7 +204,7 @@ export default async function JournalPost({ params }) {
         {post.cover_image && (
           <div style={{ maxWidth: 1360, margin: '0 auto', padding: '0 60px' }} className="post-cover-pad">
             <div style={{ width: '100%', aspectRatio: '16/6', overflow: 'hidden', background: 'var(--sand)', marginTop: 48, position: 'relative' }}>
-              <Image src={post.cover_image} alt={post.title} fill loading="eager" fetchPriority="high" sizes="(max-width: 1360px) 100vw, 1360px" style={{ objectFit: 'cover' }} />
+              <Image src={displayImageUrl(post.cover_image)} alt={post.title} fill loading="eager" fetchPriority="high" sizes="(max-width: 1360px) 100vw, 1360px" style={{ objectFit: 'cover' }} />
             </div>
           </div>
         )}
@@ -218,7 +229,7 @@ export default async function JournalPost({ params }) {
               return (
                 <figure key={i} style={{ margin: '0 0 48px', marginLeft: -60, marginRight: -60 }} className="post-figure">
                   <div style={{ width: '100%', aspectRatio: '16/9', overflow: 'hidden', background: 'var(--sand)', position: 'relative' }}>
-                    <Image src={s.url} alt={s.caption || post.title} fill loading="lazy" sizes="(max-width: 700px) 100vw, 700px" style={{ objectFit: 'cover' }} />
+                    <Image src={displayImageUrl(s.url)} alt={s.caption || post.title} fill loading="lazy" sizes="(max-width: 700px) 100vw, 700px" style={{ objectFit: 'cover' }} />
                   </div>
                   {s.caption && (
                     <figcaption style={{ fontSize: 11, letterSpacing: '.04em', color: 'var(--osr-muted)', textAlign: 'center', marginTop: 14, padding: '0 60px' }} className="post-figcaption">

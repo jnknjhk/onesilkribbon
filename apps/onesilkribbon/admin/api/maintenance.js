@@ -1,6 +1,7 @@
 // /api/admin/maintenance —— 数据维护（设置 → 数据维护）。
+// 除定时执行的隐私保留期日志清理（admin_prune_operational_data，只清理过期邮件与订阅临时数据）外，
 // 所有清理都要人工点击确认，程序不会自动删任何东西——这些数据删了就回不来。
-// 未付款订单只“关闭 + 释放库存预留”，不物理删除；支付证据和历史订单都保留。
+// 未付款订单只“关闭 + 释放库存预留”，不物理删除；支付证据、历史订单和审计记录都保留。
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
@@ -10,6 +11,13 @@ import { recordAdminAction } from '../lib/audit'
 import { reconcileExpiredStripeReservations } from '../../lib/stripe-reservations'
 
 const STALE_DAYS = 7 // 超过这么多天还停在待付款的订单，视为顾客已放弃
+// 与 2026-12-18-retention-cleanup.sql 中的保留期保持一致。
+const RETENTION_POLICY = {
+  attemptsHours: 48,
+  requestsDays: 30,
+  emailSubjectMonths: 12,
+  emailRecipientMonths: 24,
+}
 
 export async function GET() {
   const admin = await verifyAdmin()
@@ -61,6 +69,7 @@ export async function GET() {
 
     return Response.json({
       staleDays: STALE_DAYS,
+      retentionPolicy: RETENTION_POLICY,
       stalePending: stalePending.data,
       expiredSessions: deletableSessions,
       missingItems,
@@ -71,12 +80,27 @@ export async function GET() {
 }
 
 // body: { action: 'closeOrders' | 'deleteSessions', ids: [...] }
+//   或 { action: 'pruneOperationalData' }（立即执行隐私保留期日志清理，不需要 ids）
 export async function POST(req) {
   const admin = await verifyAdmin()
   if (!admin) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
     const { action, ids } = await req.json()
+
+    if (action === 'pruneOperationalData') {
+      const { data, error } = await supabaseAdmin.rpc('admin_prune_operational_data')
+      if (error) {
+        if (error.code === 'PGRST202' || error.code === '42883') {
+          return Response.json({ error: '数据库迁移尚未执行，请先执行 2026-12-18-retention-cleanup.sql' }, { status: 503 })
+        }
+        throw error
+      }
+      const counts = data && typeof data === 'object' && !Array.isArray(data) ? data : {}
+      await recordAdminAction(admin, 'maintenance.prune_operational_data', { detail: counts })
+      return Response.json({ success: true, counts })
+    }
+
     if (!Array.isArray(ids) || ids.length === 0) {
       return Response.json({ error: '没有选中任何记录' }, { status: 400 })
     }

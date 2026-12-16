@@ -10,6 +10,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\
 const load = source => import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 const { storefrontCopy } = require('../lib/storefront-copy.js')
 const variants = import('../lib/product-variants.js')
+const fabricLib = import('../lib/fabric.js')
 let moduleVersion = 0
 
 async function loadSitemap(db) {
@@ -22,6 +23,7 @@ async function loadSitemap(db) {
     .replace('@/lib/hand-frayed-colour-notes', handFrayedNotesModule)
     .replace('@/lib/locale-paths', require('node:url').pathToFileURL(path.join(root, 'lib/locale-paths.js')).href)
     .replace('@/lib/fabric-seo', require('node:url').pathToFileURL(path.join(root, 'lib/fabric-seo.js')).href)
+    .replace("import { sellablePublicProducts } from '@/lib/fabric'", "import { sellablePublicProducts } from '" + require('node:url').pathToFileURL(path.join(root, 'lib/fabric.js')).href + "'")
     .replace('@/lib/storefront-nav', require('node:url').pathToFileURL(path.join(root, 'lib/storefront-nav.js')).href)
   const module = await load(source + `\n// sitemap fixture ${++moduleVersion}`)
   return module.default
@@ -50,16 +52,25 @@ test('sitemap normalises legacy media, rejects private hosts and XML-encodes slu
     cover_image: 'http://127.0.0.1:8100/storage/v1/object/public/media/journal/cover.jpg',
     sections: [],
   }]
+  const skus = [{ id: 's-1', product_id: 'p-1', price_gbp: 12, is_active: true }]
   const db = { from: table => {
-    const rows = table === 'products' ? products : posts
+    const rows = table === 'products' ? products : table === 'product_skus' ? skus : posts
     let cursor = ''
+    let inIds = null
     const builder = {
       select() { return builder },
       eq() { return builder },
+      in(key, ids) { inIds = ids; return builder },
       order() { return builder },
       limit() { return builder },
       gt(field, value) { assert.equal(field, 'id'); cursor = value; return builder },
-      then(resolve) { resolve({ data: rows.filter(row => row.id > cursor).slice(0, 500), error: null }) },
+      then(resolve) {
+        const data = rows
+          .filter(row => table !== 'product_skus' || !inIds || inIds.includes(row.product_id))
+          .filter(row => row.id > cursor)
+          .slice(0, 500)
+        resolve({ data, error: null })
+      },
     }
     return builder
   } }
@@ -117,6 +128,7 @@ function feedDb(products, skus) {
 
 async function feedGet({ products, skus }) {
   const v = await variants
+  const f = await fabricLib
   const db = feedDb(products, skus)
   const { GET } = loadPaymentModule('app/api/google-feed/route.js', {
     storefrontCopy,
@@ -131,6 +143,7 @@ async function feedGet({ products, skus }) {
     readWoodSpoolFamily: async () => null,
     toPlainParagraphs: text => [String(text || '')],
     displayImageUrl: src => src,
+    sellablePublicProducts: f.sellablePublicProducts,
   }, '{ GET }')
   const response = await GET()
   assert.equal(response.status, 200)

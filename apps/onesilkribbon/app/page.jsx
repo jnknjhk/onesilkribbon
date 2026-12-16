@@ -3,9 +3,11 @@ import { alternateLinks } from '@/lib/locale-paths'
 import { storefrontCopy } from '@/lib/storefront-copy'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { COLLECTION_SLUGS } from '@/lib/collections'
+import { sellablePublicProducts } from '@/lib/fabric'
 import { FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
 import { RIBBON_HOUSES, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
+import { displayImageUrl } from '@/lib/display-image'
 import HomeClient from './HomeClient'
 
 export const revalidate = 60
@@ -13,11 +15,12 @@ export const metadata = { alternates: alternateLinks('/') }
 
 const firstImage = product => {
   const images = Array.isArray(product?.images) ? product.images : []
-  return normalizeMediaUrl(images.find(image => typeof image === 'string' && image.trim())) || null
+  const image = normalizeMediaUrl(images.find(image => typeof image === 'string' && image.trim())) || null
+  return image ? displayImageUrl(image) : null
 }
 
 async function readActiveHomepageProducts() {
-  const columns = 'id, name, slug, images, collection, sort_order, created_at'
+  const columns = 'id, name, slug, images, collection, sort_order, created_at, specifications, attribute_config'
   const pageSize = 500
   const rows = []
   for (let offset = 0; ; offset += pageSize) {
@@ -68,7 +71,7 @@ export default async function HomePage({ params }) {
   ])
 
   const imgMap = {}
-  for (const row of siteImageResult.data || []) imgMap[row.key] = normalizeMediaUrl(row.url)
+  for (const row of siteImageResult.data || []) imgMap[row.key] = displayImageUrl(normalizeMediaUrl(row.url))
 
   const productIds = products.map(product => product.id)
   const skuRows = []
@@ -81,6 +84,7 @@ export default async function HomePage({ params }) {
     if (!skusByProduct.has(sku.product_id)) skusByProduct.set(sku.product_id, [])
     skusByProduct.get(sku.product_id).push(sku)
   }
+  const sellableProducts = sellablePublicProducts(products, skusByProduct)
 
   const productSummary = product => {
     const skus = skusByProduct.get(product.id) || []
@@ -98,12 +102,12 @@ export default async function HomePage({ params }) {
     }
   }
 
-  const summaryById = new Map(products.map(product => [product.id, productSummary(product)]))
-  const bySlug = new Map(products.map(product => [product.slug, product]))
+  const summaryById = new Map(sellableProducts.map(product => [product.id, productSummary(product)]))
+  const bySlug = new Map(sellableProducts.map(product => [product.slug, product]))
 
   const collectionStats = {}
   for (const slug of COLLECTION_SLUGS) {
-    const items = products.filter(product => product.collection === slug)
+    const items = sellableProducts.filter(product => product.collection === slug)
     const prices = items
       .map(product => summaryById.get(product.id).minPrice)
       .filter(price => price > 0)
@@ -118,8 +122,8 @@ export default async function HomePage({ params }) {
     }
   }
 
-  const handFrayed = products.filter(product => product.collection === 'hand-frayed-silk-ribbons')
-  const vintage = products.filter(product => product.collection === 'vintage-inspired-ribbons')
+  const handFrayed = sellableProducts.filter(product => product.collection === 'hand-frayed-silk-ribbons')
+  const vintage = sellableProducts.filter(product => product.collection === 'vintage-inspired-ribbons')
   const cabinetSlugs = [
     'pearl-white-hand-frayed-silk-ribbon',
     'lotus-pink-hand-frayed-silk-ribbon',
@@ -142,7 +146,7 @@ export default async function HomePage({ params }) {
     return { ...house, count: stats?.count || 0, skuCount: stats?.skuCount || 0, minPrice: stats?.minPrice || 0, image: stats?.image || null }
   }).filter(house => house.count > 0)
 
-  const studioToolsCollection = products.filter(product => product.collection === 'studio-tools')
+  const studioToolsCollection = sellableProducts.filter(product => product.collection === 'studio-tools')
   const toolSlugs = [
     'artisan-wooden-spool-2-3-x-3cm',
     'adjustable-beechwood-embroidery-hoop',
@@ -203,7 +207,7 @@ export default async function HomePage({ params }) {
   const freeThreshold = settingsMap.free_shipping_threshold || FREE_SHIPPING_THRESHOLD
   const freeEnabled = settingsMap.free_shipping_enabled !== 'false'
 
-  const storyImage = imgMap.home_story || collectionStats['hand-frayed-silk-ribbons']?.image || '/images/silk-gallery/hero-desktop.jpg'
+  const storyImage = imgMap.home_story || collectionStats['hand-frayed-silk-ribbons']?.image || displayImageUrl('/images/silk-gallery/hero-desktop.jpg')
 
   return (
     <HomeClient
@@ -213,7 +217,10 @@ export default async function HomePage({ params }) {
       ribbonCabinet={ribbonCabinet}
       studioTools={studioTools}
       storyImage={storyImage}
-      journalPosts={(journalResult.data || []).map(post => ({ ...post, cover_image: normalizeMediaUrl(post.cover_image) }))}
+      journalPosts={(journalResult.data || []).map(post => ({
+        ...post,
+        cover_image: post.cover_image ? displayImageUrl(normalizeMediaUrl(post.cover_image)) : normalizeMediaUrl(post.cover_image),
+      }))}
       freeThreshold={freeThreshold}
       freeEnabled={freeEnabled}
     />

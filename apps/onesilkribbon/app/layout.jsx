@@ -3,6 +3,7 @@ import { MarketProvider } from '@/components/Market'
 import './globals.css'
 import './gallery.css'
 import { Suspense } from 'react'
+import { headers } from 'next/headers'
 import { Playfair_Display, Lora, Jost } from 'next/font/google'
 import Analytics from '@/components/Analytics'
 import { CartProvider } from '@/components/CartProvider'
@@ -13,6 +14,8 @@ import CookieBanner from '@/components/CookieBanner'
 import { AuthProvider } from '@osr/core/lib/auth'
 import { StorefrontNavbar, StorefrontFooter } from '@/components/StorefrontChrome'
 import { safeJsonLd } from '@/lib/safe-json-ld'
+import { targets } from '@/lib/languages'
+import { localizedChromeEntries } from '@/lib/localized-seo'
 
 const playfairDisplay = Playfair_Display({
   subsets: ['latin'],
@@ -100,15 +103,31 @@ export const metadata = {
   metadataBase: new URL('https://onesilkribbon.com'),
 }
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  const requestHeaders = await headers()
+  const requested = requestHeaders?.get?.('x-osr-lang') || ''
+  const lang = targets.includes(requested) ? requested : ''
+  const nonce = typeof requestHeaders?.get === 'function'
+    ? requestHeaders.get('x-nonce') || undefined
+    : undefined
+  let entries = {}
+  if (lang) {
+    try {
+      entries = await localizedChromeEntries(lang)
+    } catch {
+      entries = {}
+    }
+    if (!entries || typeof entries !== 'object') entries = {}
+  }
   return (
     <StoreDocument className={`${playfairDisplay.variable} ${lora.variable} ${jost.variable}`}>
       <body>
         <script
           type="application/ld+json"
+          nonce={nonce}
           dangerouslySetInnerHTML={{ __html: safeJsonLd(organizationSchema) }}
         />
-        <LanguageProvider>
+        <LanguageProvider initialLang={lang} initialEntries={entries}>
         <MarketProvider>
         <CartProvider>
           <AuthProvider>
@@ -122,7 +141,7 @@ export default function RootLayout({ children }) {
         </CartProvider>
         </MarketProvider>
         </LanguageProvider>
-        <Analytics />
+        <Analytics nonce={nonce} />
       </body>
     </StoreDocument>
   )

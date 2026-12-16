@@ -63,7 +63,7 @@ export default function OrdersList() {
       </>
     ) },
     { key: 'items', header: '商品', render: o => <span style={{ color: 'var(--text-2)' }}>{o.item_summary || <span className={s.muted}>无明细</span>}</span> },
-    { key: 'country', header: '寄往', render: o => [o.shipping_city, o.shipping_country].filter(Boolean).join(', ') || '—' },
+    { key: 'country', header: '寄往', render: o => [o.shipping_city, o.shipping_state, o.shipping_country].filter(Boolean).join(', ') || '—' },
     { key: 'total', header: '金额', align: 'right', render: o => <span className={s.num}>{money(o.total_gbp)}</span> },
     { key: 'status', header: '状态', render: o => <Badge tone={ORDER_STATUS[o.status]?.tone}>{ORDER_STATUS[o.status]?.label || o.status}</Badge> },
     tab === 'to_ship'
@@ -187,7 +187,7 @@ function BatchShip({ open, orders, onClose, onDone }) {
               <div key={o.order_number} className={s.batchRow}>
                 <div className={s.batchOrder}>
                   <div className={s.mono}>{o.order_number}</div>
-                  <div className={s.cellSub}>{o.shipping_name} · {o.shipping_city}</div>
+                  <div className={s.cellSub}>{o.shipping_name} · {[o.shipping_city, o.shipping_state].filter(Boolean).join(' ')}</div>
                   {r && <div style={{ fontSize: 12, marginTop: 2 }} className={r.ok ? s.textSuccess : s.textDanger}>
                     {r.ok ? (r.emailSent ? '已发货，已通知顾客' : '已发货，但通知邮件没发出去') : r.error}
                   </div>}

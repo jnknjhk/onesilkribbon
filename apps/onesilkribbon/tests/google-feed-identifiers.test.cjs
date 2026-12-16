@@ -13,6 +13,7 @@ function load(file, bindings, exported) {
 const variants = load('lib/product-variants.js', {
   FABRIC_COLLECTION: 'silk-fabric', FABRIC_METRE_STEP: 0.1, fabricQuantityError: () => null, toPlainParagraphs: text => [text],
 }, '({ structuredSku, merchantFeedIds, productGroupSchema, variantImage })')
+const fabric = load('lib/fabric.js', { storefrontCopy }, '({ sellablePublicProducts })')
 const uuidA = '70000000-0000-4000-8000-000000000001'
 const uuidB = '70000000-0000-4000-8000-000000000002'
 const uuidC = '70000000-0000-4000-8000-000000000003'
@@ -74,6 +75,7 @@ function feed({ products, skus }) {
     readFineSilkFamily: async () => null,
     readWoodSpoolFamily: async () => null,
     toPlainParagraphs: text => [text],
+    sellablePublicProducts: fabric.sellablePublicProducts,
   }, 'GET')
   return GET()
 }

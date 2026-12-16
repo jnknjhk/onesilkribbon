@@ -5,11 +5,12 @@ import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { storefrontProduct } from '@/lib/storefront-copy'
 import { safeJsonLd } from '@/lib/safe-json-ld'
+import { requestCspNonce } from '@/lib/csp-nonce'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { notFound } from 'next/navigation'
 import CollectionClient from './CollectionClient'
 import { COLLECTION_META } from '@/lib/collections'
-import { FABRIC_COLLECTION, buildFabricFilters, fabricCollectionCard, parseFabricFilters } from '@/lib/fabric'
+import { FABRIC_COLLECTION, buildFabricFilters, fabricCollectionCard, parseFabricFilters, sellablePublicProducts } from '@/lib/fabric'
 import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 import { displayImageUrl } from '@/lib/display-image'
 
@@ -79,6 +80,49 @@ const getActiveProducts = cache(async (slug) => {
 
 const firstProductImage = product => normalizePublicImage(product?.first_image) || null
 
+// Metadata and the visible catalog share one snapshot of active products and
+// their sellable SKU evidence, so unsellable active rows never reach either.
+const getCollectionSnapshot = cache(async (slug) => {
+  const rawProducts = await getActiveProducts(slug)
+  if (!rawProducts.length) {
+    return { rawProducts, sellableProducts: [], skusByProduct: new Map(), fallbackImage: null }
+  }
+  const fabric = slug === FABRIC_COLLECTION
+  const productIds = rawProducts.map(product => product.id).filter(Boolean)
+  const skusByProduct = new Map()
+  const pageSize = 500
+  const batchSize = 200
+  for (let start = 0; start < productIds.length; start += batchSize) {
+    const batch = productIds.slice(start, start + batchSize)
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabaseServer
+        .from('product_skus')
+        .select(fabric ? 'product_id, id, price_gbp, colour_hex, colour, attributes, is_active' : 'product_id, id, price_gbp, is_active')
+        .in('product_id', batch)
+        .eq('is_active', true)
+        .order('price_gbp', { ascending: true })
+        .order('id')
+        .range(offset, offset + pageSize - 1)
+      if (error) throw new Error('Unable to load collection prices. Please try again.')
+      for (const sku of data || []) {
+        const price = Number(sku.price_gbp)
+        if (!Number.isFinite(price) || price <= 0) continue
+        if (!skusByProduct.has(sku.product_id)) skusByProduct.set(sku.product_id, [])
+        const group = skusByProduct.get(sku.product_id)
+        if (fabric || group.length === 0) group.push(sku)
+      }
+      if ((data || []).length < pageSize) break
+    }
+  }
+  const sellableProducts = sellablePublicProducts(rawProducts, skusByProduct)
+  return {
+    rawProducts,
+    sellableProducts,
+    skusByProduct,
+    fallbackImage: firstProductImage(sellableProducts[0]),
+  }
+})
+
 export async function generateMetadata({ params }) {
   const { slug } = await params
   const meta = COLLECTION_META[slug]
@@ -87,10 +131,17 @@ export async function generateMetadata({ params }) {
   // 系列还没上架商品时先别让它进索引（比如 patterned-ribbons 是特意留空等新品的）。
   // follow 保持开启，页面上的导航链接权重照常传递；上架第一个商品后会自动恢复收录，
   // 不需要回来改代码。
-  const [products, socialImage] = slug === FABRIC_COLLECTION
-    ? await getFabricCollection().then(({ products, hero }) => [products, hero])
-    : await Promise.all([getActiveProducts(slug), getHeroImage(slug)])
-      .then(([products, hero]) => [products, hero || firstProductImage(products[0])])
+  let products
+  let socialImage
+  if (slug === FABRIC_COLLECTION) {
+    const fabric = await getFabricCollection()
+    products = fabric.products
+    socialImage = fabric.hero
+  } else {
+    const [snapshot, hero] = await Promise.all([getCollectionSnapshot(slug), getHeroImage(slug)])
+    products = snapshot.sellableProducts
+    socialImage = hero || snapshot.fallbackImage
+  }
   const socialImageUrl = absoluteImageUrl(
     typeof displayImageUrl === 'function' ? displayImageUrl(normalizePublicImage(socialImage)) : socialImage,
   )
@@ -123,45 +174,25 @@ export async function generateMetadata({ params }) {
 }
 
 async function readCollectionCards(slug, fabricTypes = []) {
-  const rawProducts = await getActiveProducts(slug)
+  const { sellableProducts: rawProducts, skusByProduct, fallbackImage } = await getCollectionSnapshot(slug)
   const fabric = slug === FABRIC_COLLECTION
-  const fallbackImage = firstProductImage(rawProducts[0])
   if (!rawProducts.length) return { products: [], fallbackImage }
 
-  const productIds = rawProducts.map(product => product.id)
-  const skusByProduct = new Map()
-  const pageSize = 500
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabaseServer
-      .from('product_skus')
-      .select(fabric ? 'product_id, price_gbp, colour_hex, colour, attributes' : 'product_id, id, price_gbp')
-      .in('product_id', productIds)
-      .eq('is_active', true)
-      .order('price_gbp', { ascending: true })
-      .order('id')
-      .range(offset, offset + pageSize - 1)
-    if (error) throw new Error('Unable to load collection prices. Please try again.')
-    for (const sku of data || []) {
-      const price = Number(sku.price_gbp)
-      if (!Number.isFinite(price) || price <= 0) continue
-      if (!skusByProduct.has(sku.product_id)) skusByProduct.set(sku.product_id, [])
-      const group = skusByProduct.get(sku.product_id)
-      if (fabric || group.length === 0) group.push(sku)
-    }
-    if ((data || []).length < pageSize) break
-  }
-
   if (fabric) {
-    const products = rawProducts.map(product => fabricCollectionCard({
-      ...product, images: firstProductImage(product) ? [firstProductImage(product)] : [],
-    }, skusByProduct.get(product.id) || [], fabricTypes))
+    const products = rawProducts.map(product => {
+      const firstImage = firstProductImage(product)
+      const image = firstImage ? displayImageUrl(firstImage) : null
+      return fabricCollectionCard({
+        ...product, images: image ? [image] : [],
+      }, skusByProduct.get(product.id) || [], fabricTypes)
+    })
     return { products, fallbackImage }
   }
 
   // Keep the catalogue order within each group, including older unmarked products.
   const products = rawProducts.toSorted((a, b) => Number(b.is_featured === true) - Number(a.is_featured === true))
     .map(({ id, name, slug: productSlug, first_image }) => ({
-      id, name, slug: productSlug, image: first_image || null,
+      id, name, slug: productSlug, image: displayImageUrl(first_image || null),
       lowestPrice: parseFloat(skusByProduct.get(id)?.[0]?.price_gbp || 0),
       firstSku: skusByProduct.get(id)?.[0] || null,
     }))
@@ -177,7 +208,7 @@ async function readCollection(slug, fabricTypes = []) {
       : { data: null },
     readCollectionCards(slug, fabricTypes),
   ])
-  return { hero: heroImage || fallbackImage, relatedArticle, products }
+  return { hero: displayImageUrl(heroImage || fallbackImage), relatedArticle, products }
 }
 
 // Share the same catalogue snapshot across fabric filter URLs.
@@ -236,10 +267,11 @@ export default async function CollectionPage({ params, searchParams }) {
     } : {}),
   }
 
+  const nonce = await requestCspNonce()
   return (
     <>
       <script
-        type="application/ld+json"
+        type="application/ld+json" nonce={nonce}
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <CollectionClient locale={lang} initialProducts={products || []} slug={slug} initialHeroImage={hero} relatedArticle={relatedArticle}

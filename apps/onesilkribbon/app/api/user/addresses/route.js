@@ -1,6 +1,12 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { getAuthUser as getUser } from '@osr/core/lib/get-auth-user'
 import { errorResponse } from '@osr/core/lib/api-error'
+import { checkoutAdminAreaError, isCheckoutCountry } from '@/lib/checkout-countries'
+
+const adminAreaText = body => {
+  const raw = body?.admin_area1 ?? body?.adminArea1
+  return typeof raw === 'string' ? raw.trim() : ''
+}
 
 const addressPayload = body => ({
   label: body?.label ?? null,
@@ -11,8 +17,20 @@ const addressPayload = body => ({
   city: body?.city ?? null,
   postcode: body?.postcode ?? null,
   country: body?.country ?? null,
+  admin_area1: adminAreaText(body) || null,
   phone: body?.phone ?? null,
 })
+
+const invalidAdminArea = body => {
+  const raw = body?.admin_area1 ?? body?.adminArea1
+  if (raw != null && typeof raw !== 'string') return true
+  const value = adminAreaText(body)
+  if (value.length > 50 || /[\x00-\x1f\x7f]/.test(value)) return true
+  const country = typeof body?.country === 'string' && body.country.trim()
+    ? body.country.trim().toUpperCase()
+    : 'GB'
+  return isCheckoutCountry(country) ? Boolean(checkoutAdminAreaError(country, value)) : false
+}
 
 const missingAddress = error => /address_not_found|invalid_address/.test(error?.message || '')
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -53,6 +71,7 @@ export async function POST(request) {
 
   try {
     const body = await request.json()
+    if (invalidAdminArea(body)) return reply({ error: 'Please check the address details.' }, { status: 400 })
     const { data: address, error } = await supabaseAdmin.rpc('save_user_address', {
       p_user_id: user.id,
       p_id: null,
@@ -78,6 +97,7 @@ export async function PATCH(request) {
     const body = await request.json()
     if (!body?.id) return reply({ error: 'Missing id' }, { status: 400 })
     if (invalidAddressId(body)) return reply({ error: 'Invalid address id' }, { status: 400 })
+    if (invalidAdminArea(body)) return reply({ error: 'Please check the address details.' }, { status: 400 })
     const { data: address, error } = await supabaseAdmin.rpc('save_user_address', {
       p_user_id: user.id,
       p_id: body.id,

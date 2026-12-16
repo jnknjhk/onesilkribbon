@@ -215,7 +215,7 @@ function CheckoutContent() {
         setForm(prev => mergeCheckoutAutofill(prev, {
           email: user.email, firstName: def?.first_name, lastName: def?.last_name,
           line1: def?.line1, line2: def?.line2, city: def?.city,
-          postcode: def?.postcode, country: savedCountry,
+          adminArea1: def?.admin_area1 || '', postcode: def?.postcode, country: savedCountry,
           ...(def?.phone ? splitCheckoutPhone(def.phone, getCountry(savedCountry).dialCode, dialCodes)
             : { dialCode: getCountry(savedCountry).dialCode }),
         }, editedFields.current))

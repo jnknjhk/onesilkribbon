@@ -175,7 +175,7 @@ function CustomerDetail({ email, onBack }) {
                     {a.label && <span className={s.muted} style={{ fontSize: 13 }}>{a.label}</span>}
                     {a.is_default && <Badge tone="brand">默认</Badge>}
                   </div>
-                  <div style={{ color: 'var(--text-2)' }}>{[a.line1, a.line2, a.city, a.postcode, a.country].filter(Boolean).join(', ')}</div>
+                  <div style={{ color: 'var(--text-2)' }}>{[a.line1, a.line2, a.city, a.admin_area1, a.postcode, a.country].filter(Boolean).join(', ')}</div>
                   {a.phone && <div className={s.cellSub}>{a.phone}</div>}
                 </div>
               ))}

@@ -11,6 +11,7 @@ import { parseStockQuantity } from '../../lib/stock-quantity'
 import QuickProduct from './QuickProduct'
 import FabricTypeManager from './FabricTypeManager'
 import ProductStockEditor from './ProductStockEditor'
+import { activeProductQuery, productSearchPatch } from './product-editor-helpers'
 import p from './products.module.css'
 import {
   Card, Modal, SearchInput, Select, DataTable, Pager, Badge, Button,
@@ -20,7 +21,8 @@ import {
 export default function ProductList({ data, loading, reload, get, set, grid, status, counts }) {
   const cfg = useAdminConfig()
   const toast = useToast()
-  const q = get('q').toLowerCase()
+  const rawQ = get('q')
+  const q = activeProductQuery(rawQ).toLowerCase()
   const collection = get('collection')
   const focused = get('productId')
   const sortKey = 'sort'
@@ -47,10 +49,16 @@ export default function ProductList({ data, loading, reload, get, set, grid, sta
   const anyOpen = products.some(item => isStockOpen(item.id))
   const { data: profit, error: profitError, reload: reloadProfit } = useListRequest(anyOpen ? '/api/admin/profit?view=model' : null)
 
-  const queryText = get('q')
-  useEffect(() => { setSearch(queryText) }, [queryText])
+  const queryText = rawQ
   useEffect(() => {
-    const t = setTimeout(() => { if (search !== get('q')) set({ q: search, page: 1 }) }, 250)
+    setSearch(prev => activeProductQuery(prev) === activeProductQuery(queryText) ? prev : queryText)
+  }, [queryText])
+  useEffect(() => {
+    const patch = productSearchPatch(search, get('q'))
+    if (!patch) return
+    const t = setTimeout(() => {
+      if (productSearchPatch(search, get('q'))) set(patch)
+    }, 250)
     return () => clearTimeout(t)
   }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -201,7 +209,7 @@ export default function ProductList({ data, loading, reload, get, set, grid, sta
   return (
     <>
       <div className={s.toolbar + ' ' + p.controls}>
-        <SearchInput value={search} onChange={setSearch} placeholder="名称、颜色、SKU" style={{ flex: '1 1 245px', minWidth: 0 }} />
+        <SearchInput value={search} onChange={setSearch} placeholder="名称、颜色、规格" minLength={2} style={{ flex: '1 1 245px', minWidth: 0 }} />
         <Select aria-label="商品系列" value={collection} style={{flex:'1 1 150px',maxWidth:240}}
           onChange={e => set({ productId:'', collection: e.target.value, fabricType: '', page: 1 })}>
           <option value="">全部系列</option>

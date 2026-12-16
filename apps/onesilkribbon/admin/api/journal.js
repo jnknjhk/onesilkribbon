@@ -6,8 +6,9 @@
 import { supabaseAdmin as supabase } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
-import { pageRange } from './_helpers'
+import { cleanSearch, pageRange } from './_helpers'
 import { revalidatePath } from 'next/cache'
+import { recordAdminAction } from '../lib/audit'
 
 function refreshJournal() {
   revalidatePath('/')
@@ -31,11 +32,19 @@ export async function GET(req) {
     }
 
     const { page, pageSize, from, to } = pageRange(searchParams)
+    const search = cleanSearch(searchParams.get('q'))
+    const applySearch = query => search
+      ? query.or(`title.ilike.%${search}%,slug.ilike.%${search}%`)
+      : query
+    const listQuery = applySearch(supabase.from('journal_posts').select('*', { count: 'exact' }))
+    const publishedQuery = applySearch(
+      supabase.from('journal_posts').select('id', { count: 'exact', head: true }).eq('is_published', true)
+    )
     const [listRes, publishedRes] = await Promise.all([
-      supabase.from('journal_posts').select('*', { count: 'exact' })
+      listQuery
         .order('created_at', { ascending: false }).order('id', { ascending: false })
         .range(from, to),
-      supabase.from('journal_posts').select('id', { count: 'exact', head: true }).eq('is_published', true),
+      publishedQuery,
     ])
     if (listRes.error) return errorResponse(listRes.error, { tag: 'admin-journal-get' })
     if (publishedRes.error) return errorResponse(publishedRes.error, { tag: 'admin-journal-count' })
@@ -82,6 +91,11 @@ export async function POST(req) {
         .insert({ ...postRow(post), published_at: post.is_published ? new Date().toISOString() : null })
         .select('id').single()
       if (error) return dbError(error, 'admin-journal-create')
+      if (typeof recordAdminAction === 'function') {
+        await recordAdminAction(admin, 'journal.create', {
+          targetType: 'journal_post', targetId: data.id, detail: { slug: post.slug, is_published: Boolean(post.is_published) },
+        })
+      }
       refreshJournal()
       return Response.json({ id: data.id })
     }
@@ -92,6 +106,11 @@ export async function POST(req) {
       if (post.is_published && !post.was_published) row.published_at = new Date().toISOString()
       const { error } = await supabase.from('journal_posts').update(row).eq('id', post.id)
       if (error) return dbError(error, 'admin-journal-update')
+      if (typeof recordAdminAction === 'function') {
+        await recordAdminAction(admin, 'journal.update', {
+          targetType: 'journal_post', targetId: post.id, detail: { slug: post.slug, is_published: Boolean(post.is_published) },
+        })
+      }
       refreshJournal()
       return Response.json({ ok: true })
     }
@@ -100,11 +119,16 @@ export async function POST(req) {
       // 以前删除失败也会返回成功
       const { error } = await supabase.from('journal_posts').delete().eq('id', post.id)
       if (error) return errorResponse(error, { tag: 'admin-journal-delete', message: '删除失败，请重试' })
+      if (typeof recordAdminAction === 'function') {
+        await recordAdminAction(admin, 'journal.delete', {
+          targetType: 'journal_post', targetId: post.id,
+        })
+      }
       refreshJournal()
       return Response.json({ ok: true })
     }
 
-    return Response.json({ error: 'Unknown action' }, { status: 400 })
+    return Response.json({ error: '不支持的操作' }, { status: 400 })
   } catch (err) {
     return errorResponse(err, { tag: 'admin-journal-post' })
   }

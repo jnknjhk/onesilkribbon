@@ -7,8 +7,10 @@ import { escapeHtml } from '@osr/core/lib/escape-html'
 import { sendEmail, unsubscribeFooter } from '@/lib/email'
 import { normalizeEmail, unsubscribeHeaders, unsubscribePageUrl } from '@/lib/unsubscribe'
 import { auditEmail, recordAdminAction } from '@/admin/lib/audit'
-import { validateEmailAttachments, validateEmailAttachmentDetails } from '@/admin/lib/email-attachments'
+import { validateEmailAttachments, validateEmailAttachmentContents, validateEmailAttachmentDetails } from '@/admin/lib/email-attachments'
 import { prepareEmailAttachmentUploads, readEmailAttachments, removeEmailAttachmentUploads, validEmailAttachmentIds } from '@/admin/lib/email-attachment-storage'
+
+const isMissingTable = error => error?.code === 'PGRST205' || error?.code === '42P01'
 
 const styles = `
   body { margin:0; padding:0; background:#F7F3EE; font-family:'Georgia',serif; }
@@ -103,6 +105,17 @@ export async function POST(req) {
           error: '该邮箱已退订营销邮件。订单类通知请到订单页使用“重发”按钮。',
         }, { status: 409 })
       }
+      // 退信/投诉抑制表由 Resend 事件回调维护；迁移尚未执行时保持旧行为。
+      const { data: suppressed, error: suppressionError } = await supabaseAdmin.from('email_suppressions')
+        .select('email').eq('email', recipient).maybeSingle()
+      if (suppressionError && !isMissingTable(suppressionError)) {
+        return errorResponse(suppressionError, { tag: 'admin-send-email-suppression' })
+      }
+      if (suppressed) {
+        return Response.json({
+          error: '该邮箱此前退信或投诉过，已停止发送营销邮件。订单类通知请到订单页使用“重发”按钮。',
+        }, { status: 409 })
+      }
     }
 
     const files = multipart ? input.getAll('attachments') : (input.attachments ?? [])
@@ -115,12 +128,27 @@ export async function POST(req) {
     if (ids.length && !validEmailAttachmentIds(ids)) return Response.json({ error: '附件引用无效' }, { status: 400 })
     let attachments = []
     if (files.length) {
-      attachments = multipart
-        ? await Promise.all(files.map(async file => ({
-            filename: file.name,
-            content: Buffer.from(await file.arrayBuffer()).toString('base64'),
+      if (multipart) {
+        const contents = await Promise.all(files.map(async file => Buffer.from(await file.arrayBuffer())))
+        const contentError = validateEmailAttachmentContents(files.map((file, index) => ({ name: file.name, content: contents[index] })))
+        if (contentError) return Response.json({ error: contentError }, { status: 400 })
+        attachments = files.map((file, index) => ({ filename: file.name, content: contents[index].toString('base64') }))
+      } else {
+        attachments = await readEmailAttachments(admin.email, files)
+        if (attachments) {
+          const contentError = validateEmailAttachmentContents(attachments.map(file => ({
+            name: file.filename,
+            content: Buffer.from(file.content, 'base64'),
           })))
-        : await readEmailAttachments(admin.email, files)
+          if (contentError) {
+            if (ids.length) {
+              try { await removeEmailAttachmentUploads(admin.email, ids) }
+              catch (error) { console.error('Email attachment cleanup failed', error?.status) }
+            }
+            return Response.json({ error: contentError }, { status: 400 })
+          }
+        }
+      }
     }
     if (!attachments) return Response.json({ error: '附件上传未完成，请重试' }, { status: 409 })
     const html = buildHtml(subject, body, unsubscribePageUrl(recipient, siteConfig.siteUrl))

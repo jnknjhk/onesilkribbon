@@ -29,7 +29,7 @@ export default function ProductImagesCard({ photos, images, setImages, setAttrCo
     else if (picker && urls[0]) updatePhoto(picker,urls[0],bindings)
     setPicker(null)
   }
-  return <Card title={'商品图片 · ' + photos.length} subtitle="点图管理用途，拖动商品图排序。"
+  return <Card title={'商品图片 · ' + photos.length} subtitle="点图管理用途，拖动或使用箭头排序商品图。"
     actions={<><Button size="sm" onClick={()=>setPreview(view.fabric?.catalogueOnly ? -1 : 0)}>顾客预览</Button>
       <Button size="sm" icon="plus" onClick={()=>setPicker('add')}>上传图片</Button></>}>
     {broken.length>0 && <Notice tone="warning">{broken.length} 张图片加载失败，请检查链接或替换图片。</Notice>}
@@ -48,6 +48,10 @@ export default function ProductImagesCard({ photos, images, setImages, setAttrCo
             <span>{failed[url]?'加载失败':index===0?'主图':index!=null?'商品图':refs[0].kind==='sku'?'规格图':refs[0].colour?'颜色图':'选项图'}</span>
           </button>
           <small title={labels.join('、')}>{labels[0] || '通用'}{labels.length>1 && ' 等 '+labels.length+' 项'}</small>
+          {index!=null && images.length>1 && <div className={p.row} style={{justifyContent:'center'}}>
+            <Button iconOnly size="sm" variant="ghost" icon="chevronLeft" title="前移" aria-label={'前移商品图 ' + (i+1)} disabled={index===0} onClick={()=>reorder(index,index-1)}/>
+            <Button iconOnly size="sm" variant="ghost" icon="chevronRight" title="后移" aria-label={'后移商品图 ' + (i+1)} disabled={index===images.length-1} onClick={()=>reorder(index,index+1)}/>
+          </div>}
           {index!==0 && <Button size="sm" variant="ghost" onClick={()=>setImages(promote(images,url))}>设为主图</Button>}
         </div>
       })}

@@ -1,25 +1,31 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
 import { targets, languages, validTranslation } from '@/lib/languages'
 import { api } from '../lib/api'
+import { useDebouncedQuery, useUrlState } from '../lib/url-state'
 import { PageHeader, Card, Field, Select, Input, Textarea, Notice, Button, SaveBar, Badge, SkeletonRows, useToast, useUnsavedWarning, styles as s } from '../ui'
 
 const endpoint = '/api/admin/translations'
 const pageSize = 10
+const DEFAULTS = { lang: 'zh', q: '', group: '', filter: '', page: '0', product: '' }
 export default function TranslationsPage() {
-  const product = useSearchParams().get('product')
-  const [lang,setLang] = useState('zh')
+  const [get, set] = useUrlState(DEFAULTS)
+  const product = get('product')
+  const rawLang = get('lang')
+  const lang = targets.includes(rawLang) ? rawLang : 'zh'
   const [data,setData] = useState(null)
   const [changes,setChanges] = useState({})
   const [error,setError] = useState('')
   const [saving,setSaving] = useState(false)
-  const [query,setQuery] = useState('')
-  const [group,setGroup] = useState('')
-  const [filter,setFilter] = useState('')
-  const [page,setPage] = useState(0)
+  const q = get('q')
+  // useDebouncedQuery 默认把页码设成 1（1-based 列表页）；翻译页是 0-based，这里覆盖回 0。
+  const setDebouncedSearch = useCallback(patch => set({ ...patch, page: 0 }), [set])
+  const [search,setSearch] = useDebouncedQuery(q, setDebouncedSearch)
+  const group = get('group')
+  const filter = get('filter')
+  const page = Math.max(0, parseInt(get('page'), 10) || 0)
   const toast = useToast()
   const dirty = Object.keys(changes).length
   useUnsavedWarning(!!dirty)
@@ -31,18 +37,16 @@ export default function TranslationsPage() {
     return () => controller.abort()
   },[lang])
   function resetFilters() {
-    setPage(0)
-    setGroup('')
-    setFilter('')
-    setQuery('')
+    setSearch('')
+    set({ q: '', group: '', filter: '', page: 0 })
   }
   function switchLanguage(next) {
     if (dirty && !window.confirm('切换语言将放弃未发布的译文，确认继续？')) return
     setChanges({})
     setData(null)
     setError('')
-    resetFilters()
-    setLang(next)
+    setSearch('')
+    set({ lang: next, q: '', group: '', filter: '', page: 0 })
   }
   const allRows = data?.rows || []
   const rows = product ? allRows.filter(row => row.id === 'name:' + product || row.id === 'description:' + product) : allRows
@@ -53,7 +57,7 @@ export default function TranslationsPage() {
   const missing = rows.filter(row => !saved(row) && !row.base).length
   const results = rows.filter(row => (!group || row.group === group) &&
     (!filter || (filter === 'missing' ? !saved(row) && !row.base : filter === 'edited' ? saved(row) : Object.hasOwn(changes,row.id))) &&
-    [row.title,row.source,row.base,saved(row)].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+    [row.title,row.source,row.base,saved(row)].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
   const last = Math.max(0,Math.ceil(results.length / pageSize)-1)
   const index = Math.min(last,page)
   function update(row,value) {
@@ -79,20 +83,20 @@ export default function TranslationsPage() {
       {!!rows.length && <div className={s.summaryLine}>
         <strong>翻译覆盖率 {Math.floor((rows.length - missing) * 100 / rows.length)}%</strong>
         <progress aria-label="翻译覆盖率" value={rows.length - missing} max={rows.length}/>
-        <Button size="sm" onClick={() => {resetFilters();setFilter('missing')}}>查看待翻译</Button>
+        <Button size="sm" onClick={() => {setSearch('');set({ q: '', group: '', filter: 'missing', page: 0 })}}>查看待翻译</Button>
       </div>}
       <div className={s.grid3}>
         <Field label="目标语言"><Select disabled={saving} value={lang} onChange={e => switchLanguage(e.target.value)}>
           {targets.map(code => <option key={code} value={code}>{languages[code]}</option>)}
         </Select></Field>
-        <Field label="内容分类"><Select value={group} onChange={e => {setPage(0);setGroup(e.target.value)}}>
+        <Field label="内容分类"><Select value={group} onChange={e => set({ group: e.target.value, page: 0 })}>
           <option value="">全部分类</option>{[...new Set(rows.map(row => row.group))].map(name => <option key={name}>{name}</option>)}
         </Select></Field>
-        <Field label="翻译状态"><Select value={filter} onChange={e => {setPage(0);setFilter(e.target.value)}}>
+        <Field label="翻译状态"><Select value={filter} onChange={e => set({ filter: e.target.value, page: 0 })}>
           <option value="">全部状态</option><option value="missing">待翻译</option><option value="edited">已手动发布</option><option value="dirty">未发布修改</option>
         </Select></Field>
       </div>
-      <Field label="搜索"><Input placeholder="商品名、英文原文或已发布译文" value={query} onChange={e => {setPage(0);setQuery(e.target.value)}} /></Field>
+      <Field label="搜索"><Input placeholder="商品名、英文原文或已发布译文" value={search} onChange={e => setSearch(e.target.value)} /></Field>
     </Card>
     {error ? <Notice tone="danger">{error} <Button onClick={() => window.location.reload()}>重新加载</Button></Notice> : !data ? <SkeletonRows rows={5}/> :
       <Card title={'匹配 ' + results.length + ' 项'} subtitle="仅限纯文本。请原样保留花括号内的变量，例如 {amount}。商品介绍为纯文本，换行会保留。">
@@ -113,8 +117,8 @@ export default function TranslationsPage() {
           </div>
           </div></div>
         </div>)}
-        <div className={s.toolbar}><Button disabled={!index} onClick={() => setPage(index-1)}>上一页</Button>
-          {index+1} / {last+1}<Button disabled={index >= last} onClick={() => setPage(index+1)}>下一页</Button></div>
+        <div className={s.toolbar}><Button disabled={!index} onClick={() => set({ page: index-1 })}>上一页</Button>
+          {index+1} / {last+1}<Button disabled={index >= last} onClick={() => set({ page: index+1 })}>下一页</Button></div>
       </Card>}
     <SaveBar dirty={!!dirty} saving={saving} disabled={!dirty || !!bad} error={bad ? '请检查译文 · ' + bad.source.slice(0,45) : ''} onSave={save}>发布译文（{dirty}）</SaveBar>
   </div>

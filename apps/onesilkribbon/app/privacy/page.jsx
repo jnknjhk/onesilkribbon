@@ -12,12 +12,12 @@ export default function PrivacyPolicy() {
   return (
     <PolicyPage>
       <h1>Privacy Policy</h1>
-      <p className="updated">Last updated: March 2026</p>
+      <p className="updated">Last updated: December 2026</p>
 
       <p>One Silk Ribbon (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;) is committed to protecting your personal data. This policy explains what information we collect, how we use it, and your rights under UK GDPR and the Data Protection Act 2018.</p>
 
       <h2>1. Who We Are</h2>
-      <p>One Silk Ribbon is an online retailer of handcrafted mulberry silk ribbons, operating at <a href="https://onesilkribbon.com">onesilkribbon.com</a>. For data enquiries, contact us at <a href="mailto:hello@onesilkribbon.com">hello@onesilkribbon.com</a>.</p>
+      <p>One Silk Ribbon is an online retailer of handcrafted mulberry silk ribbons, operating at <a href="https://onesilkribbon.com">onesilkribbon.com</a>. For data protection or privacy enquiries, contact us at <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a>.</p>
 
       <h2>2. Data We Collect</h2>
       <p>When you place an order or create an account, we may collect:</p>
@@ -25,7 +25,9 @@ export default function PrivacyPolicy() {
         <li>Name, email address, delivery address and phone number</li>
         <li>Payment information (processed securely by PayPal / Stripe — we never store card details)</li>
         <li>Order history and preferences</li>
-        <li>IP address and browser information for fraud prevention</li>
+        <li>IP address, browser and device information for fraud prevention and security</li>
+        <li>Account details when you sign in with Google, such as your name, email address and profile information that Google shares with us</li>
+        <li>Technical error and performance diagnostics collected when something goes wrong on the site, so we can detect and fix problems</li>
       </ul>
       <p>If you sign up to our newsletter, we collect your email address only.</p>
 
@@ -35,19 +37,23 @@ export default function PrivacyPolicy() {
         <li>To send order confirmations and shipping updates</li>
         <li>To respond to customer service enquiries</li>
         <li>To send marketing emails (only with your consent — you may unsubscribe at any time)</li>
-        <li>To improve our website and services</li>
+        <li>To analyse how visitors use our site, only where you have accepted analytics cookies</li>
+        <li>To monitor errors and performance, improve our website and services, and keep the site secure</li>
         <li>To comply with legal obligations</li>
       </ul>
 
       <h2>4. Legal Basis for Processing</h2>
-      <p>We process your data on the following legal bases: <strong>contract performance</strong> (to fulfil your order), <strong>legitimate interests</strong> (fraud prevention, site improvement), and <strong>consent</strong> (marketing emails).</p>
+      <p>We process your data on the following legal bases: <strong>contract performance</strong> (to fulfil your order), <strong>legitimate interests</strong> (fraud prevention, security, error and performance monitoring, site improvement), and <strong>consent</strong> (marketing emails and analytics cookies). You can withdraw consent at any time.</p>
 
       <h2>5. Sharing Your Data</h2>
-      <p>We share your data only where necessary:</p>
+      <p>We share your data only where necessary, with the following service providers and authorities:</p>
       <ul>
         <li><strong>Payment processors</strong> — PayPal, Stripe (PCI-DSS compliant)</li>
         <li><strong>Delivery couriers</strong> — Royal Mail and other carriers, for delivery purposes only</li>
-        <li><strong>Email service provider</strong> — for transactional and marketing emails</li>
+        <li><strong>Hosting, database and authentication</strong> — Supabase, which hosts our database and provides account authentication services</li>
+        <li><strong>Email service provider</strong> — Resend, which delivers transactional and marketing emails on our behalf</li>
+        <li><strong>Google</strong> — Google Sign-In when you choose to sign in with Google to access your account; and Google Analytics 4 to understand site usage, which is loaded only after you accept analytics cookies</li>
+        <li><strong>Error and performance monitoring</strong> — Sentry, which helps us detect, diagnose and fix errors and performance problems on the site</li>
         <li><strong>Legal authorities</strong> — if required by law</li>
       </ul>
       <p>We never sell your personal data to third parties.</p>
@@ -65,10 +71,10 @@ export default function PrivacyPolicy() {
         <li>Data portability</li>
         <li>Withdraw consent at any time</li>
       </ul>
-      <p>To exercise any of these rights, email <a href="mailto:hello@onesilkribbon.com">hello@onesilkribbon.com</a>. You also have the right to lodge a complaint with the <a href="https://ico.org.uk" target="_blank" rel="noopener">ICO (Information Commissioner&rsquo;s Office)</a>.</p>
+      <p>To exercise any of these rights, email <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a>. You also have the right to lodge a complaint with the <a href="https://ico.org.uk" target="_blank" rel="noopener">ICO (Information Commissioner&rsquo;s Office)</a>.</p>
 
-      <h2>8. Cookies</h2>
-      <p>We use cookies to keep your basket, remember preferences, and analyse site usage. See our <Link href="/cookies">Cookie Policy</Link> for full details.</p>
+      <h2>8. Cookies and Local Storage</h2>
+      <p>We store your basket and your cookie consent choice in your browser&apos;s local storage rather than in cookies. With your consent, we load Google Analytics 4, which sets cookies such as <code>_ga</code> and <code>_ga_&lt;container-id&gt;</code> to help us understand how visitors use the site; if you decline or withdraw consent, Google Analytics 4 is not loaded. We use Sentry for error and performance monitoring, which does not use advertising cookies. See our <Link href="/cookies">Cookie Policy</Link> for full details, including how to change or withdraw your consent using the Cookie settings button in the footer.</p>
 
       <h2>9. Changes to This Policy</h2>
       <p>We may update this policy from time to time. The &ldquo;last updated&rdquo; date at the top of this page will reflect any changes. Continued use of our site after changes constitutes acceptance.</p>

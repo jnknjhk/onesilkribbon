@@ -28,6 +28,7 @@ export default function OrderDetail({ number }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [modal, setModal] = useState(null) // 'ship' | 'refund' | 'cancel' | 'resend' | 'deliver'
+  const [resending, setResending] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -167,24 +168,30 @@ export default function OrderDetail({ number }) {
       </div>
 
       {modal === 'ship' && <ShipModal order={order} onClose={() => setModal(null)} onDone={done} />}
-      {modal === 'refund' && <RefundModal order={order} onClose={() => setModal(null)} onDone={done} />}
+      {modal === 'refund' && <RefundModal order={order} items={items} onClose={() => setModal(null)} onDone={done} />}
       {modal === 'cancel' && <CancelModal order={order} onClose={() => setModal(null)} onDone={done} />}
       <ConfirmDialog open={modal === 'resend'} title="重新发送订单确认邮件"
-        message={`将重新发送订单确认邮件给 ${order.customer_email}。`} confirmLabel="发送"
+        message={`将重新发送订单确认邮件给 ${order.customer_email}。`} confirmLabel="发送" loading={resending}
         onCancel={() => setModal(null)}
         onConfirm={async () => {
+          if (resending) return
+          setResending(true)
           try { await api('/api/admin/resend-order-email', { method: 'POST', body: { orderId: order.id } }); toast.success('确认邮件已重新发送'); done() }
           catch (e) { toast.error('发送失败：' + e.message) }
+          finally { setResending(false) }
         }} />
       <ConfirmDialog open={modal === 'resend-shipping'} title="重发发货通知"
-        message={`将使用订单中保存的物流信息，发送发货通知给 ${order.customer_email}。`} confirmLabel="发送"
+        message={`将使用订单中保存的物流信息，发送发货通知给 ${order.customer_email}。`} confirmLabel="发送" loading={resending}
         onCancel={() => setModal(null)}
         onConfirm={async () => {
+          if (resending) return
+          setResending(true)
           try {
             await api('/api/admin/resend-shipping-email', { method: 'POST', body: { orderId: order.id } })
             toast.success('发货通知已重新发送')
             done()
           } catch (e) { toast.error('发送失败：' + e.message) }
+          finally { setResending(false) }
         }} />
       <ConfirmDialog open={modal === 'deliver'} title="确认已送达" confirmLabel="确认送达"
         message="物流没有自动回传签收时，用这个手动把订单标记为已送达。"
@@ -308,7 +315,7 @@ function ShipModal({ order, onClose, onDone }) {
   )
 }
 
-function RefundModal({ order, onClose, onDone }) {
+function RefundModal({ order, items = [], onClose, onDone }) {
   const toast = useToast()
   const canAuto = order.payment_method === 'stripe'
   const [mode, setMode] = useState(canAuto ? 'auto' : 'manual')
@@ -325,7 +332,13 @@ function RefundModal({ order, onClose, onDone }) {
           try {
             const res = await api('/api/admin/refund', { method: 'POST', body: { orderId: order.id, reason, manual: mode === 'manual', restock } })
             if (res.success === false) { toast.error(res.error); if (res.needsManual) setMode('manual'); setSaving(false); return }
-            toast.success(`已退款${res.restocked ? `，已加回 ${res.restocked.ok} 件库存` : ''}`)
+            const restockedCount = Number(res.restocked?.ok)
+            const hasFractionalQuantity = items.some(item => {
+              const qty = Number(item?.quantity)
+              return Number.isFinite(qty) && !Number.isInteger(qty)
+            })
+            const unit = hasFractionalQuantity || (Number.isFinite(restockedCount) && !Number.isInteger(restockedCount)) ? '米' : '件'
+            toast.success(`已退款${res.restocked ? `，已加回 ${res.restocked.ok} ${unit}库存` : ''}`)
             if (res.restocked?.failed) toast.error(`有 ${res.restocked.failed} 个 SKU 的库存没能加回，请到商品里手动调整`)
             onDone()
           } catch (e) { toast.error('退款失败：' + e.message); setSaving(false) }

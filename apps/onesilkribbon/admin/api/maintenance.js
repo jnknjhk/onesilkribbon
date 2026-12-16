@@ -7,6 +7,7 @@ import { errorResponse } from '@osr/core/lib/api-error'
 import { REVENUE_STATUSES } from '../lib/status'
 import { fetchAll } from './_helpers'
 import { recordAdminAction } from '../lib/audit'
+import { reconcileExpiredStripeReservations } from '../../lib/stripe-reservations'
 
 const STALE_DAYS = 7 // 超过这么多天还停在待付款的订单，视为顾客已放弃
 
@@ -15,6 +16,12 @@ export async function GET() {
   if (!admin) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
+    // 打开数据维护页时顺带清理过期且已经 Stripe 确认未付款的结账预占，
+    // 避免漏投的 checkout.session.expired webhook 永久占用库存。
+    if (typeof reconcileExpiredStripeReservations === 'function') {
+      try { await reconcileExpiredStripeReservations() }
+      catch (err) { console.error('[maintenance] expired Stripe reservation sweep failed:', err?.message || err) }
+    }
     const cutoff = new Date(Date.now() - STALE_DAYS * 86400000).toISOString()
     const [stalePending, expiredSessions, allOrders, items] = await Promise.all([
       // 滞留的待付款订单：顾客点了结账但没付钱，会一直混在订单和客户统计里
@@ -110,15 +117,44 @@ export async function POST(req) {
     }
 
     if (action === 'deleteSessions') {
-      const { error } = await supabaseAdmin.from('paypal_sessions').delete().in('id', ids)
-      if (error) return errorResponse(error, { tag: 'admin-maintenance-delete-sessions' })
+      // Never trust client ids: only rows that are already expired and have no
+      // payment evidence may be deleted. Re-check both conditions server-side.
+      const nowIso = new Date().toISOString()
+      const { data: expired, error: readErr } = await supabaseAdmin.from('paypal_sessions')
+        .select('id, order_number').in('id', ids).lt('expires_at', nowIso)
+      if (readErr) return errorResponse(readErr, { tag: 'admin-maintenance-delete-sessions' })
+
+      const eligible = (expired || []).filter(session => session?.id)
+      const orderNumbers = [...new Set(eligible.map(session => session.order_number).filter(Boolean))]
+      let protectedSessions = new Set()
+      if (orderNumbers.length > 0) {
+        const [checkouts, receipts] = await Promise.all([
+          supabaseAdmin.from('payment_checkouts').select('order_number').in('order_number', orderNumbers),
+          supabaseAdmin.from('payment_receipts').select('order_number').in('order_number', orderNumbers),
+        ])
+        if (checkouts.error) return errorResponse(checkouts.error, { tag: 'admin-maintenance-delete-sessions' })
+        if (receipts.error) return errorResponse(receipts.error, { tag: 'admin-maintenance-delete-sessions' })
+        protectedSessions = new Set([...(checkouts.data || []), ...(receipts.data || [])].map(r => r.order_number))
+      }
+
+      const deletableIds = eligible
+        .filter(session => !session.order_number || !protectedSessions.has(session.order_number))
+        .map(session => session.id)
+      let deleted = 0
+      if (deletableIds.length > 0) {
+        const { error } = await supabaseAdmin.from('paypal_sessions').delete()
+          .in('id', deletableIds).lt('expires_at', nowIso)
+        if (error) return errorResponse(error, { tag: 'admin-maintenance-delete-sessions' })
+        deleted = deletableIds.length
+      }
+      const skipped = Math.max(0, ids.length - deleted)
       await recordAdminAction(admin, 'maintenance.delete_sessions', {
-        detail: { deleted: ids.length },
+        detail: { requested: ids.length, deleted, skipped },
       })
-      return Response.json({ success: true, deleted: ids.length })
+      return Response.json({ success: true, deleted, skipped })
     }
 
-    return Response.json({ error: 'Unknown action' }, { status: 400 })
+    return Response.json({ error: '不支持的操作' }, { status: 400 })
   } catch (err) {
     return errorResponse(err, { tag: 'admin-maintenance-post' })
   }

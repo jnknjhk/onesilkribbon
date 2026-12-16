@@ -26,6 +26,7 @@ before(async () => {
   await db.exec(read('migrations/2026-11-07-payment-refunds.sql'))
   await db.exec(read('migrations/2026-11-30-payment-refund-ordering.sql'))
   await db.exec(read('migrations/2026-12-01-refund-evidence-dedup.sql'))
+  await db.exec(read('migrations/2026-12-01-refund-zero-total-guard.sql'))
   await db.exec(`
     insert into orders(order_number,customer_email,status,subtotal_gbp,total_gbp,
       shipping_name,shipping_line1,shipping_city,shipping_postcode) values
@@ -90,4 +91,11 @@ test('invalid refunds are rejected before writing', async () => {
     "select record_external_refund('stripe','re_missing','OSR-MISSING','pi',100,'gbp',true)"
   ), /order_not_found/)
   assert.equal((await rows("select count(*)::int n from payment_refunds where refund_id like 're_%' and refund_id in ('re_bad','re_missing')"))[0].n, 0)
+})
+
+test('zero-total orders are never treated as fully refunded by the final production guard', async () => {
+  await rows(`insert into orders(order_number,customer_email,status,subtotal_gbp,total_gbp,
+    shipping_name,shipping_line1,shipping_city,shipping_postcode,payment_method)
+    values('OSR-ZERO','refund@example.com','paid',0,0,'Refund Customer','1 Street','London','A1 1AA','stripe')`)
+  assert.equal((await rows("select order_has_full_refund('stripe','OSR-ZERO',0) as v"))[0].v, false)
 })

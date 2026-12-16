@@ -54,8 +54,10 @@ before(async () => {
   for (const file of [
     '2026-10-14-payment-reliability.sql',
     '2026-10-14-inventory-coupons.sql',
+    '2026-10-14-subscription-safety.sql',
     '2026-11-06-pii-erasure-and-order-closing.sql',
     '2026-11-08-admin-backoffice.sql',
+    '2026-12-15-erase-tracking-pii.sql',
   ]) {
     await db.exec(migration(file))
   }
@@ -94,6 +96,9 @@ test('customer erasure strips payment evidence PII but keeps money, IDs and rows
     select id,true,true,'Customer asked for a refund: customer@example.com' from orders where order_number='privacy'`)
   await db.query(`insert into email_log(kind,to_email,subject,order_number,status)
     values('order_confirmation','customer@example.com','Order for Test Customer','privacy','sent')`)
+  await db.query(`insert into tracking_events(order_id,tracking_number,carrier,status,message,location,event_time)
+    select id,'TN-PRIVACY','Royal Mail','In transit','Delivered to Test Customer, 1 Street','London',now()
+      from orders where order_number='privacy'`)
 
   const { rows: result } = await db.query("select anonymize_customer_payment_evidence(array['privacy']) as n")
   assert.equal(result[0].n, 1)
@@ -133,7 +138,7 @@ test('customer erasure strips payment evidence PII but keeps money, IDs and rows
   assert.equal(email.subject, null)
 
   // 只脱敏，不删除任何一条业务/支付记录。
-  for (const table of ['orders', 'order_items', 'payment_checkouts', 'payment_notifications', 'payment_receipts', 'paypal_sessions', 'refund_requests', 'email_log']) {
+  for (const table of ['orders', 'order_items', 'payment_checkouts', 'payment_notifications', 'payment_receipts', 'paypal_sessions', 'refund_requests', 'email_log', 'tracking_events']) {
     const { n } = (await rows(`select count(*)::int n from ${table}`))[0]
     assert.ok(n > 0, `${table} should still have rows`)
   }
@@ -204,6 +209,9 @@ test('admin_erase_customer_data removes accounts and subscriptions but keeps ano
     values('ERASE10','percent',10,'Welcome discount for ' || $1)`, [email])
   await db.query(`insert into email_log(kind,to_email,subject,order_number,status)
     values('contact',$1,'Hello','erase-me','sent')`, [email])
+  await db.query(`insert into tracking_events(order_id,tracking_number,carrier,status,message,location,event_time)
+    select id,'TN-ERASE','Royal Mail','In transit','Delivered to Test Customer, 1 Street, London','London',now()
+      from orders where order_number='erase-me'`)
 
   const { rows: result } = await db.query(
     `select admin_erase_customer_data($1, array[$2]::uuid[], array['erase-me']) as r`,
@@ -211,6 +219,7 @@ test('admin_erase_customer_data removes accounts and subscriptions but keeps ano
   )
   assert.equal(result[0].r.closedOrders, 1)
   assert.equal(result[0].r.anonymizedOrders, 1)
+  assert.equal(result[0].r.trackingEvents, 1)
 
   const order = (await rows("select customer_email, shipping_name, user_id, phone, status from orders where order_number='erase-me'"))[0]
   assert.equal(order.customer_email, 'deleted-customer@invalid')
@@ -229,5 +238,13 @@ test('admin_erase_customer_data removes accounts and subscriptions but keeps ano
 
   // 订单本身和商品明细保留（财务记录），只是个人信息被替换。
   assert.equal((await rows("select count(*)::int n from order_items where order_id=(select id from orders where order_number='erase-me')"))[0].n, 1)
+
+  // 物流轨迹保留状态/时间/单号，但清掉自由文本里的姓名地址与地点。
+  const tracked = (await rows(`select t.status, t.message, t.location from tracking_events t
+    join orders o on o.id = t.order_id where o.order_number='erase-me'`))[0]
+  assert.equal(tracked.status, 'In transit')
+  assert.match(tracked.message, /^客户已删除 /)
+  assert.doesNotMatch(tracked.message, /Test Customer|1 Street|London/)
+  assert.equal(tracked.location, null)
 })
 

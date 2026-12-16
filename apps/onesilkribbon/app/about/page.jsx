@@ -70,7 +70,7 @@ export default async function About() {
         {/* WHERE IT BEGAN */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', maxWidth: 1360, margin: '0 auto', padding: '0 60px' }} className="about-grid">
           <div style={{ padding: '96px 80px 96px 0', borderRight: '1px solid var(--sand)' }}>
-            <p style={{ fontSize: 9, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>Where it began</p>
+            <h2 style={{ fontFamily: 'var(--font-body)', fontSize: 9, fontWeight: 400, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>Where it began</h2>
             <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 18 }}>
               One Silk Ribbon began with a simple frustration: I couldn&rsquo;t find a ribbon that felt truly beautiful.
             </p>
@@ -107,7 +107,7 @@ export default async function About() {
               { title: 'The Detail',   head: 'Small details matter.', body: 'Every piece is prepared with attention to the details that are easy to overlook — the texture, the edge, the colour and the way it feels in your hands.' },
             ].map(({ title, head, body }) => (
               <div key={title} style={{ paddingTop: 32, borderTop: '1px solid var(--sand)' }}>
-                <p style={{ fontSize: 9, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>{title}</p>
+                <h3 style={{ fontFamily: 'var(--font-body)', fontSize: 9, fontWeight: 400, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>{title}</h3>
                 <p style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 300, color: 'var(--ink)', marginBottom: 12, lineHeight: 1.4 }}>{head}</p>
                 <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.1, color: 'var(--osr-muted)' }}>{body}</p>
               </div>
@@ -123,10 +123,10 @@ export default async function About() {
         {/* A WORLD OF COLOUR */}
         <div style={{ maxWidth: 1360, margin: '0 auto', padding: '96px 60px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 80, alignItems: 'center' }} className="colour-grid">
           <div style={{ order: imgMap.about_colour ? 0 : 1 }}>
-            <p style={{ fontSize: 9, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>A World of Colour</p>
-            <p style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 300, color: 'var(--ink)', marginBottom: 20, lineHeight: 1.35 }}>
+            <h2 style={{ fontFamily: 'var(--font-body)', fontSize: 9, fontWeight: 400, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>A World of Colour</h2>
+            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 300, color: 'var(--ink)', marginBottom: 20, lineHeight: 1.35 }}>
               Colour is one of the ways we tell stories.
-            </p>
+            </h3>
             <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 28 }}>
               From quiet neutrals and soft, faded tones to deeper, more expressive shades, our collections offer colour for many kinds of making. Explore the available shades on each product page and choose the combination that suits your project.
             </p>
@@ -154,7 +154,7 @@ export default async function About() {
                       : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(160deg, #E8DDD0 0%, #C4A882 100%)' }} />}
                   </div>
                   <div style={{ padding: '28px 28px 32px' }}>
-                    <p style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 300, color: 'var(--ink)', marginBottom: 12 }}>{title}</p>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 300, color: 'var(--ink)', marginBottom: 12 }}>{title}</h3>
                     <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2, color: 'var(--osr-muted)', marginBottom: 18 }}>{body}</p>
                     <span style={{ fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--osr-gold)' }}>{cta} →</span>
                   </div>
@@ -174,7 +174,7 @@ export default async function About() {
               { title: 'Meant to be used', body: 'Beautiful things should not simply sit on a shelf. Our ribbons are made to be tied, wrapped, gathered, sewn, worn and made part of something else.' },
             ].map(({ title, body }) => (
               <div key={title} style={{ paddingTop: 32, borderTop: '1px solid var(--sand)' }}>
-                <p style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 300, color: 'var(--ink)', marginBottom: 16, lineHeight: 1.4 }}>{title}.</p>
+                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 300, color: 'var(--ink)', marginBottom: 16, lineHeight: 1.4 }}>{title}.</h3>
                 <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.1, color: 'var(--osr-muted)' }}>{body}</p>
               </div>
             ))}

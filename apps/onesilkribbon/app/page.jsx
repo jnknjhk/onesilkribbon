@@ -16,16 +16,48 @@ const firstImage = product => {
   return normalizeMediaUrl(images.find(image => typeof image === 'string' && image.trim())) || null
 }
 
-export default async function HomePage({ params }) {
-  const { lang } = await params
-  const [siteImageResult, productResult, journalResult, { settings: settingsMap }] = await Promise.all([
-    supabaseServer.from('site_images').select('key, url'),
-    supabaseServer
+async function readActiveHomepageProducts() {
+  const columns = 'id, name, slug, images, collection, sort_order, created_at'
+  const pageSize = 500
+  const rows = []
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabaseServer
       .from('products')
-      .select('id, name, slug, images, collection, sort_order, created_at')
+      .select(columns)
       .eq('is_active', true)
       .order('sort_order', { ascending: true, nullsFirst: false })
-      .order('created_at', { ascending: true }),
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(offset, offset + pageSize - 1)
+    if (error) throw new Error('Unable to load the studio catalogue. Please try again.')
+    rows.push(...(data || []))
+    if ((data || []).length < pageSize) return rows
+  }
+}
+
+async function readActivePriceSkus(productIds) {
+  const rows = []
+  const pageSize = 500
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabaseServer
+      .from('product_skus')
+      .select('product_id, price_gbp, colour_hex')
+      .in('product_id', productIds)
+      .eq('is_active', true)
+      .order('price_gbp', { ascending: true })
+      .order('id')
+      .range(offset, offset + pageSize - 1)
+    if (error) throw new Error('Unable to load studio prices. Please try again.')
+    rows.push(...(data || []))
+    if ((data || []).length < pageSize) return rows
+  }
+}
+
+export default async function HomePage({ params }) {
+  const { lang } = await params
+  const [siteImageResult, products, journalResult, { settings: settingsMap }] = await Promise.all([
+    supabaseServer.from('site_images').select('key, url'),
+    readActiveHomepageProducts(),
     supabaseServer
       .from('journal_posts')
       .select('slug, title, category, excerpt, cover_image, published_at')
@@ -35,24 +67,13 @@ export default async function HomePage({ params }) {
     readShippingSettings(supabaseServer, ['free_shipping_threshold', 'free_shipping_enabled']),
   ])
 
-  if (productResult.error) throw new Error('Unable to load the studio catalogue. Please try again.')
-
   const imgMap = {}
   for (const row of siteImageResult.data || []) imgMap[row.key] = normalizeMediaUrl(row.url)
 
-  const products = productResult.data || []
   const productIds = products.map(product => product.id)
-
-  let skuRows = []
-  if (productIds.length > 0) {
-    const { data, error } = await supabaseServer
-      .from('product_skus')
-      .select('product_id, price_gbp, colour_hex')
-      .in('product_id', productIds)
-      .eq('is_active', true)
-      .order('price_gbp', { ascending: true })
-    if (error) throw new Error('Unable to load studio prices. Please try again.')
-    skuRows = data || []
+  const skuRows = []
+  for (let start = 0; start < productIds.length; start += 80) {
+    skuRows.push(...await readActivePriceSkus(productIds.slice(start, start + 80)))
   }
 
   const skusByProduct = new Map()

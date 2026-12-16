@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
-import { fetchAll, isMissingRpc } from './_helpers'
+import { fetchAll, isMissingRpc, escapeLike } from './_helpers'
 import { recordAdminAction } from '../lib/audit'
 import { publicMediaUrl, normalizeMediaUrl, mediaReferences } from '../../lib/media-url.mjs'
 import { encodeDisplayImage } from '../../lib/encode-display-image.mjs'
@@ -64,7 +64,7 @@ export async function GET(req) {
 
   let query = supabaseAdmin.from('media').select('*', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id')
-  if (search) query = query.ilike('filename', `%${search}%`)
+  if (search) query = query.ilike('filename', `%${escapeLike(search)}%`)
 
   const { data, error, count } = await query.range(from, from + PAGE_SIZE - 1)
   if (error) return errorResponse(error, { tag: 'admin-media-get' })
@@ -76,6 +76,10 @@ export async function POST(req) {
   if (!admin) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
+    const contentLength = Number(req?.headers?.get?.('content-length'))
+    if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BYTES + 256 * 1024) {
+      return Response.json({ error: '图片太大，请压缩后重试（最大 4MB）' }, { status: 413 })
+    }
     const formData = await req.formData()
     const file = formData.get('file')
     const namespace = String(formData.get('namespace') || 'general')
@@ -190,20 +194,48 @@ export async function DELETE(req) {
   if (!admin) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
-    const { id } = await req.json()
-    if (!id) return Response.json({ error: 'Missing id' }, { status: 400 })
+    const body = await req.json().catch(() => null)
+    const id = body?.id
+    if (!id || typeof id !== 'string' || !id.trim()) {
+      return Response.json({ error: 'Missing id' }, { status: 400 })
+    }
 
-    const { data: record } = await supabaseAdmin.from('media').select('path, url').eq('id', id).maybeSingle()
-    if (!record) return Response.json({ error: '这张图已经不在媒体库里了' }, { status: 404 })
+    let record = null
+    // Atomic path: the database locks the media row/reference path, re-checks
+    // usages and deletes the row in one transaction before storage is touched.
+    if (typeof supabaseAdmin?.rpc === 'function') {
+      const { data, error } = await supabaseAdmin.rpc('admin_delete_media', { p_id: id })
+      if (error) {
+        if (!isMissingRpc(error)) return errorResponse(error, { tag: 'admin-media-delete' })
+      } else if (data && typeof data === 'object' && !Array.isArray(data) && typeof data.ok === 'boolean') {
+        if (data.notFound) return Response.json({ error: '这张图已经不在媒体库里了' }, { status: 404 })
+        const usedBy = Array.isArray(data.usedBy) ? data.usedBy : []
+        if (usedBy.length) {
+          return Response.json({
+            error: `这张图正在被使用：${usedBy.slice(0, 5).join('、')}${usedBy.length > 5 ? ` 等 ${usedBy.length} 处` : ''}。请先在那里换掉或移除，再来删除。`,
+            usedBy,
+          }, { status: 409 })
+        }
+        if (data.ok) record = { path: data.path, url: data.url }
+      }
+    }
 
-    // The media record and its references may have been saved on different releases.
-    const usages = await Promise.all(mediaReferences(record.url).map(findUsage))
-    const usedBy = [...new Set(usages.flat())]
-    if (usedBy.length) {
-      return Response.json({
-        error: `这张图正在被使用：${usedBy.slice(0, 5).join('、')}${usedBy.length > 5 ? ` 等 ${usedBy.length} 处` : ''}。请先在那里换掉或移除，再来删除。`,
-        usedBy,
-      }, { status: 409 })
+    if (!record) {
+      // Fallback for databases before 2026-12-17-admin-media-atomic-delete.sql.
+      const { data } = await supabaseAdmin.from('media').select('path, url').eq('id', id).maybeSingle()
+      if (!data) return Response.json({ error: '这张图已经不在媒体库里了' }, { status: 404 })
+      record = data
+      // The media record and its references may have been saved on different releases.
+      const usages = await Promise.all(mediaReferences(record.url).map(findUsage))
+      const usedBy = [...new Set(usages.flat())]
+      if (usedBy.length) {
+        return Response.json({
+          error: `这张图正在被使用：${usedBy.slice(0, 5).join('、')}${usedBy.length > 5 ? ` 等 ${usedBy.length} 处` : ''}。请先在那里换掉或移除，再来删除。`,
+          usedBy,
+        }, { status: 409 })
+      }
+      const { error } = await supabaseAdmin.from('media').delete().eq('id', id)
+      if (error) return errorResponse(error, { tag: 'admin-media-delete' })
     }
 
     const paths = [record.path]
@@ -211,9 +243,11 @@ export async function DELETE(req) {
       paths.push(...DISPLAY_IMAGE_WIDTHS.map(width => displayVariant(uploadDisplayImageBase(record.path), width)))
     }
     const { error: storageError } = await supabaseAdmin.storage.from('media').remove(paths)
-    if (storageError) return errorResponse(storageError, { tag: 'admin-media-storage-delete' })
-    const { error } = await supabaseAdmin.from('media').delete().eq('id', id)
-    if (error) return errorResponse(error, { tag: 'admin-media-delete' })
+    if (storageError) {
+      // The database row is already gone; keep the deletion durable and log the
+      // orphaned file for retry instead of resurrecting a broken record.
+      console.error('[admin-media-delete] storage cleanup failed:', storageError?.message || storageError)
+    }
     await recordAdminAction(admin, 'media.delete', { targetType: 'media', targetId: id })
     return Response.json({ success: true })
   } catch (err) {

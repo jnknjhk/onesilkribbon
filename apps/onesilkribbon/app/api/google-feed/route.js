@@ -5,6 +5,7 @@ import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'
 import { readWoodSpoolFamily } from '@/lib/wooden-spools'
 import { toPlainParagraphs } from '@/lib/seo-meta'
 import { displayImageUrl } from '@/lib/display-image'
+import { fabricSkuColour } from '@/lib/fabric'
 
 // Google Merchant Center 商品数据源（RSS 2.0 / Google Shopping XML）。
 // Match the collection cache so external catalog changes reach the feed promptly.
@@ -29,16 +30,19 @@ function xmlEscape(value) {
     .replace(/'/g, '&apos;')
 }
 
-function buildItemXml({ product, sku, family, feedId }) {
+function buildItemXml({ product, sku, family, feedId, colourLabel }) {
   if (!feedId) return ''
   if (!Number.isFinite(Number(sku.price_gbp)) || Number(sku.price_gbp) <= 0) return ''
   const image = displayImageUrl(variantImage(product, sku))
   if (!image) return '' // 没有图片的变体，Google 一定会拒收，不如干脆不提交这一条
 
   const link = variantUrl(`${SITE_URL}/collections/${product.collection}/${product.slug}`, sku)
-  const { color, size } = merchantVariantAttributes(product, sku)
+  const { color: attributeColor, size } = merchantVariantAttributes(product, sku)
+  const color = colourLabel === undefined ? attributeColor : colourLabel
   const fixedSize = family?.sizes?.[product.id]
-  const label = family ? (fixedSize ? color : size) : skuLabel(sku, product)
+  const label = family
+    ? (fixedSize ? color : size)
+    : colourLabel === undefined ? skuLabel(sku, product) : [color, size].filter(Boolean).join(', ')
   const title = [storefrontCopy(product.name), label].filter(Boolean).join(' - ')
   const description = Array.from(storefrontCopy(toPlainParagraphs(product.description).join(' '))).slice(0, 5000).join('')
   const availability = merchantSkuInStock(product, sku) ? 'in_stock' : 'out_of_stock'
@@ -77,49 +81,168 @@ function buildItemXml({ product, sku, family, feedId }) {
   return `    <item>\n${fieldsXml}\n    </item>`
 }
 
+const PRODUCT_COLUMNS = 'id, name, slug, description, collection, images, attribute_config, specifications'
+const SKU_COLUMNS = 'id, product_id, sku_code, colour, width_mm, length_m, price_gbp, stock_qty, images, attributes'
+const PAGE_SIZE = 500
+const SKU_PRODUCT_BATCH = 200
+const FEED_CJK = /[\u3400-\u9fff\uf900-\ufaff]/
+
+async function readActiveProducts() {
+  // A capped first page means the catalogue is larger than one PostgREST
+  // response; re-read every page with an ID cursor so nothing is dropped.
+  const probe = await supabaseAdmin.from('products').select(PRODUCT_COLUMNS).eq('is_active', true)
+  if (probe.error) throw probe.error
+  if ((probe.data || []).length < PAGE_SIZE) return probe.data || []
+  const rows = []
+  let cursor
+  for (;;) {
+    let query = supabaseAdmin.from('products').select(PRODUCT_COLUMNS).eq('is_active', true)
+      .order('id').limit(PAGE_SIZE)
+    if (cursor) query = query.gt('id', cursor)
+    const { data, error } = await query
+    if (error) throw error
+    rows.push(...(data || []))
+    if (!data || data.length < PAGE_SIZE) return rows
+    cursor = data.at(-1).id
+  }
+}
+
+async function readActiveSkus(productIds) {
+  const rows = []
+  for (let start = 0; start < productIds.length; start += SKU_PRODUCT_BATCH) {
+    const batch = productIds.slice(start, start + SKU_PRODUCT_BATCH)
+    let lastId = null
+    for (;;) {
+      let query = supabaseAdmin.from('product_skus')
+        .select(SKU_COLUMNS)
+        .in('product_id', batch).eq('is_active', true)
+        .order('id').limit(PAGE_SIZE)
+      if (lastId) query = query.gt('id', lastId)
+      const { data, error } = await query
+      if (error) throw error
+      rows.push(...(data || []))
+      if (!data || data.length < PAGE_SIZE) break
+      lastId = data.at(-1).id
+    }
+  }
+  return rows
+}
+
+const feedText = value => typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
+const feedDefaultColour = value => /^(默认|default)$/i.test(value)
+const normalizeFeedColour = value => feedText(value).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ')
+
+// Legacy rows may store the colour only as COLOR/color attributes. Reuse the
+// shared fabric helper when bound (production); the local fallback implements
+// the same lookup for isolated script tests.
+function fallbackSkuColour(sku) {
+  const direct = feedText(sku?.colour)
+  if (direct && !feedDefaultColour(direct)) return direct
+  const attributes = sku?.attributes && typeof sku.attributes === 'object' ? sku.attributes : {}
+  for (const key of ['Colour', 'Color', '颜色']) {
+    const value = feedText(attributes[key])
+    if (value && !feedDefaultColour(value)) return value
+  }
+  for (const [key, raw] of Object.entries(attributes)) {
+    if (!/^(colou?r|颜色)$/i.test(key.trim())) continue
+    const value = feedText(raw)
+    if (value && !feedDefaultColour(value)) return value
+  }
+  return ''
+}
+
+function fabricRawColour(sku) {
+  return typeof fabricSkuColour === 'function' ? (fabricSkuColour(sku) || '') : fallbackSkuColour(sku)
+}
+
+function feedSellableSku(sku) {
+  if (!sku || sku.is_active === false) return false
+  const price = Number(sku.price_gbp)
+  return Number.isFinite(price) && price > 0
+}
+
+function orderedFabricSkus(product, list) {
+  const optionOrder = new Map()
+  const colourAttribute = (Array.isArray(product.attribute_config) ? product.attribute_config : [])
+    .find(item => /^(colou?r|颜色)$/i.test(feedText(item?.name)))
+  for (const [index, option] of (Array.isArray(colourAttribute?.options) ? colourAttribute.options : []).entries()) {
+    const value = feedText(option && typeof option === 'object' ? option.value : option)
+    if (value && !optionOrder.has(value)) optionOrder.set(value, index)
+  }
+  return list
+    .map((sku, index) => ({ sku, index, name: fabricRawColour(sku) || 'Natural' }))
+    .sort((a, b) => Number(a.sku.price_gbp) - Number(b.sku.price_gbp) || a.index - b.index)
+    .map((entry, index) => ({ ...entry, index }))
+    .sort((a, b) => {
+      const aOrder = optionOrder.has(a.name) ? optionOrder.get(a.name) : Number.POSITIVE_INFINITY
+      const bOrder = optionOrder.has(b.name) ? optionOrder.get(b.name) : Number.POSITIVE_INFINITY
+      if (aOrder !== bOrder) return aOrder - bOrder
+      return a.name.localeCompare(b.name, undefined, { numeric: true }) || a.index - b.index
+    })
+}
+
+// Match the product page: skip duplicate raw colour rows hidden by fabricView
+// and give colliding English display names the same shade suffix.
+function fabricColourLabels(product, list) {
+  const seen = new Set()
+  const colours = []
+  for (const entry of orderedFabricSkus(product, list)) {
+    const key = normalizeFeedColour(entry.name)
+    if (seen.has(key)) continue
+    seen.add(key)
+    colours.push(entry)
+  }
+  const counts = new Map()
+  for (const entry of colours) {
+    const color = merchantVariantAttributes(product, entry.sku).color || (FEED_CJK.test(entry.name) ? 'Unnamed colour' : entry.name)
+    const key = normalizeFeedColour(color)
+    counts.set(key, (counts.get(key) || 0) + 1)
+  }
+  const labels = new Map()
+  colours.forEach((entry, index) => {
+    let color = merchantVariantAttributes(product, entry.sku).color || (FEED_CJK.test(entry.name) ? 'Unnamed colour' : entry.name)
+    if (counts.get(normalizeFeedColour(color)) > 1) {
+      const code = entry.name.match(/^(\d+)\s*#/)?.[1]
+      color += code ? ` (Shade ${code})` : ` (Option ${index + 1})`
+    }
+    labels.set(entry.sku.id, color)
+  })
+  return labels
+}
+
 export async function GET() {
   try {
-    const [{ data: products, error }, family, spoolFamily] = await Promise.all([
-      supabaseAdmin.from('products')
-        .select('id, name, slug, description, collection, images, attribute_config, specifications')
-        .eq('is_active', true),
+    const [products, family, spoolFamily] = await Promise.all([
+      readActiveProducts(),
       readFineSilkFamily(supabaseAdmin),
       readWoodSpoolFamily(supabaseAdmin),
     ])
 
-    if (error) throw error
-
     const productIds = (products || []).map(p => p.id)
-    const skus = []
-    if (productIds.length > 0) {
-      const pageSize = 500
-      let lastId = null
-      for (;;) {
-        let query = supabaseAdmin.from('product_skus')
-          .select('id, product_id, sku_code, colour, width_mm, length_m, price_gbp, stock_qty, images, attributes')
-          .in('product_id', productIds).eq('is_active', true)
-          .order('id').limit(pageSize)
-        if (lastId) query = query.gt('id', lastId)
-        const { data, error: skuError } = await query
-        if (skuError) throw skuError
-        skus.push(...(data || []))
-        if (!data || data.length < pageSize) break
-        lastId = data.at(-1).id
-      }
-    }
+    const skus = productIds.length > 0 ? await readActiveSkus(productIds) : []
+    // Filter zero/invalid-price or inactive rows before ordering/deduplicating
+    // colours so a stale zero-price duplicate cannot hide the sellable colour.
+    const sellableSkus = skus.filter(feedSellableSku)
 
     const skusByProduct = {}
-    for (const sku of skus) {
+    for (const sku of sellableSkus) {
       if (!skusByProduct[sku.product_id]) skusByProduct[sku.product_id] = []
       skusByProduct[sku.product_id].push(sku)
     }
 
-    const feedIds = merchantFeedIds(skus)
+    const feedIds = merchantFeedIds(sellableSkus)
     const itemsXml = (products || [])
-      .flatMap(product => (skusByProduct[product.id] || []).map(sku => buildItemXml({
-        product, sku, feedId: feedIds.get(sku.id),
-        family: family?.colours[product.id] ? family : (spoolFamily?.sizes[product.id] ? spoolFamily : null),
-      })))
+      .flatMap(product => {
+        const productSkus = skusByProduct[product.id] || []
+        const colours = product.collection === 'silk-fabric' ? fabricColourLabels(product, productSkus) : null
+        return productSkus
+          .filter(sku => !colours || colours.has(sku.id))
+          .map(sku => buildItemXml({
+            product, sku, feedId: feedIds.get(sku.id),
+            family: family?.colours[product.id] ? family : (spoolFamily?.sizes[product.id] ? spoolFamily : null),
+            ...(colours ? { colourLabel: colours.get(sku.id) } : {}),
+          }))
+      })
       .filter(Boolean)
       .join('\n')
 

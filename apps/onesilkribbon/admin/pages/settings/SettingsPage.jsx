@@ -7,7 +7,7 @@ import { api } from '../../lib/api'
 import { money, date, daysSince } from '../../lib/format'
 import { useUrlState } from '../../lib/url-state'
 import {
-  PageHeader, Card, Tabs, DataTable, Badge, Button, Field, Input, Segmented, Checkbox, ConfirmDialog,
+  PageHeader, Card, Tabs, TabPanel, DataTable, Badge, Button, Field, Input, Segmented, Checkbox, ConfirmDialog,
   EmptyState, Notice, SkeletonRows, SaveBar, useToast, useUnsavedWarning, styles as s,
 } from '../../ui'
 import { ORDER_STATUS } from '../../lib/status'
@@ -31,15 +31,17 @@ export default function SettingsPage() {
   return (
     <div>
       <PageHeader title="设置" />
-      <Tabs value={tab} onChange={v => {
+      <Tabs idPrefix="settings" value={tab} onChange={v => {
         if (v === tab) return
         if (tab === 'store' && dirty && !window.confirm('店铺设置未保存，确定离开？')) return
         setDirty(false)
         set({ tab: v, page: 1 })
       }} tabs={TABS} />
-      {tab === 'maintenance' ? <Maintenance />
-        : tab === 'audit' ? <AuditLog />
-        : <StoreSettings onDirty={setDirty} />}
+      <TabPanel idPrefix="settings" tabKey={tab}>
+        {tab === 'maintenance' ? <Maintenance />
+          : tab === 'audit' ? <AuditLog />
+          : <StoreSettings onDirty={setDirty} />}
+      </TabPanel>
     </div>
   )
 }

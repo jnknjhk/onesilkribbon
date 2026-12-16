@@ -7,7 +7,7 @@ import { createSupabaseBrowserClient } from '@osr/core/lib/supabase-browser'
 import { useBodyScrollLock } from '../../lib/use-body-scroll-lock'
 import { loopTabFocus } from '../../lib/loop-tab-focus'
 import { AdminConfigProvider } from '../config'
-import { Icon, ToastProvider, Button, cx, styles as s } from '../ui'
+import { Icon, ToastProvider, Button, confirmLeaveUnsaved, cx, styles as s } from '../ui'
 import { AdminCountsProvider, useAdminCounts, clearAdminCountsCache } from './AdminCounts'
 
 import { groups, entries, Tools } from './Tools'
@@ -78,6 +78,7 @@ function ShellBody({ config, children }) {
   }, [navOpen])
 
   async function signOut() {
+    if (!confirmLeaveUnsaved()) return
     clearAdminCountsCache()
     await createSupabaseBrowserClient().auth.signOut()
     router.push('/admin-login')
@@ -96,7 +97,7 @@ function ShellBody({ config, children }) {
     const active = current?.[1] === href
     const favorite = !!prefs[href]
     return <div key={href} className={cx(s.navRow, active && s.navItemActive)}>
-      <Link href={href} title={label} aria-label={label} className={s.navItem} aria-current={active ? 'page' : undefined} onClick={() => setNavOpen(false)}>
+      <Link href={href} title={label} aria-label={label === '订单' && toShip > 0 ? `${label}，${toShip} 个待发货` : label} className={s.navItem} aria-current={active ? 'page' : undefined} onClick={() => setNavOpen(false)}>
         <Icon name={icon} size={18}/><span>{label}</span>
         {label === '订单' && toShip > 0 && <span className={s.navBadge}>{toShip}</span>}
       </Link>

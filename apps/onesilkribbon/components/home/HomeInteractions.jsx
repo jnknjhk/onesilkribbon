@@ -1,21 +1,23 @@
 'use client'
 
 import { useState } from 'react'
+import { T, useLanguage } from '@/components/Language'
 import { subscribeEmail, isValidEmail } from '@osr/core/lib/client/subscribe'
 import Reveal from './Reveal'
 
 export function WelcomeInvite() {
   return (
     <div className="osr-welcome-invite">
-      <p>10% off your first order</p>
+      <p><T>10% off your first order</T></p>
       <button type="button" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event('osr:welcome-open'))}>
-        View welcome offer
+        <T>View welcome offer</T>
       </button>
     </div>
   )
 }
 
 export function NewsletterSection() {
+  const { t } = useLanguage()
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState('')
   const [msg, setMsg] = useState('')
@@ -30,11 +32,11 @@ export function NewsletterSection() {
     const result = await subscribeEmail(email, 'home_newsletter')
     if (result.ok) {
       setStatus('success')
-      setMsg(result.already ? "You're already subscribed — thank you!" : 'Thank you! Please check your inbox to confirm.')
+      setMsg('Thank you! Please check your inbox to confirm.')
       setEmail('')
     } else {
       setStatus('error')
-      setMsg(result.error)
+      setMsg('We could not subscribe right now. Please try again.')
     }
   }
 
@@ -42,15 +44,15 @@ export function NewsletterSection() {
     <section className="osr-newsletter">
       <div className="osr-container">
         <Reveal className="osr-newsletter-inner">
-          <h2>Studio Newsletter</h2>
-          <p>Receive seasonal palette updates and artisan stories.</p>
+          <h2><T>Studio Newsletter</T></h2>
+          <p><T>Receive seasonal palette updates and artisan stories.</T></p>
           {status === 'success' ? (
-            <p style={{ color: '#d7b7a2', fontSize: 13 }}>{msg}</p>
+            <p style={{ color: '#d7b7a2', fontSize: 13 }}><T>{msg}</T></p>
           ) : (
             <>
               <div className="osr-newsletter-form">
                 <input
-                  aria-label="Email address for newsletter"
+                  aria-label={t('Email address for newsletter')}
                   aria-invalid={status === 'error'}
                   aria-describedby={status === 'error' ? 'newsletter-error' : undefined}
                   name="email"
@@ -59,13 +61,13 @@ export function NewsletterSection() {
                   value={email}
                   onChange={event => { setEmail(event.target.value); setStatus(''); setMsg('') }}
                   onKeyDown={event => event.key === 'Enter' && handleSubscribe()}
-                  placeholder="Email address"
+                  placeholder={t('Email address')}
                 />
                 <button type="button" onClick={handleSubscribe} disabled={status === 'loading'} aria-busy={status === 'loading'}>
-                  {status === 'loading' ? '…' : 'Subscribe'}
+                  <T>{status === 'loading' ? '…' : 'Subscribe'}</T>
                 </button>
               </div>
-              {status === 'error' && <p id="newsletter-error" className="osr-newsletter-error" role="alert">{msg}</p>}
+              {status === 'error' && <p id="newsletter-error" className="osr-newsletter-error" role="alert"><T>{msg}</T></p>}
             </>
           )}
           <span className="osr-sr-only" role="status" aria-live="polite">{status === 'success' ? msg : ''}</span>

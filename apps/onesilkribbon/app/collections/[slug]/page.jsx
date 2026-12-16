@@ -11,8 +11,21 @@ import CollectionClient from './CollectionClient'
 import { COLLECTION_META } from '@/lib/collections'
 import { FABRIC_COLLECTION, buildFabricFilters, fabricCollectionCard, parseFabricFilters } from '@/lib/fabric'
 import { getPublicFabricTypes } from '@/lib/fabric-types-server'
+import { displayImageUrl } from '@/lib/display-image'
 
 export const revalidate = 60
+
+const PUBLIC_ORIGIN = 'https://onesilkribbon.com'
+const normalizePublicImage = value => typeof value === 'string'
+  ? value.replace(/^http:\/\/(?:127\.0\.0\.1|localhost):8100(\/storage\/v1\/object\/public\/media\/)/i, PUBLIC_ORIGIN + '$1')
+  : value
+const absoluteImageUrl = value => {
+  if (typeof value !== 'string' || !value.trim()) return null
+  const normalized = normalizePublicImage(value.trim())
+  if (/^https?:\/\//i.test(normalized)) return normalized
+  if (normalized.startsWith('/') && !normalized.startsWith('//')) return PUBLIC_ORIGIN + normalized
+  return null
+}
 
 // seoTitle 只用于 <title>，name 继续给 H1、面包屑、结构化数据用。
 // 原来集合页 <title> 直接取 name，拼上品牌模板也只有 36 个字符——
@@ -24,25 +37,47 @@ export const revalidate = 60
 // generateMetadata 和页面组件都要用同一张 hero 图，用 cache() 包一层避免同一次请求打两次库
 const getHeroImage = cache(async (slug) => {
   const { data } = await supabaseServer.from('site_images').select('url').eq('key', `hero_${slug}`).single()
-  return data?.url || null
+  return normalizePublicImage(data?.url) || null
 })
 
 // Metadata and the visible catalog must use the same successful snapshot.
 const getActiveProducts = cache(async (slug) => {
+  const columns = slug === FABRIC_COLLECTION
+    ? 'id, name, slug, first_image:images->>0, collection, specifications, attribute_config'
+    : 'id, name, slug, first_image:images->>0, is_featured'
   const { data, error } = await supabaseServer
     .from('products')
-    .select(slug === FABRIC_COLLECTION
-      ? 'id, name, slug, first_image:images->>0, collection, specifications, attribute_config'
-      : 'id, name, slug, first_image:images->>0, is_featured')
+    .select(columns)
     .eq('collection', slug)
     .eq('is_active', true)
     .order('sort_order', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true })
   if (error) throw new Error('Unable to load collection products. Please try again.')
-  return (data || []).map(storefrontProduct)
+  let rows = data || []
+  // A capped first response could silently truncate a large collection; re-read
+  // every row in stable pages once the response reaches the page size.
+  if (rows.length >= 500) {
+    rows = []
+    const pageSize = 500
+    for (let offset = 0; ; offset += pageSize) {
+      const { data: page, error: pageError } = await supabaseServer
+        .from('products')
+        .select(columns)
+        .eq('collection', slug)
+        .eq('is_active', true)
+        .order('sort_order', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(offset, offset + pageSize - 1)
+      if (pageError) throw new Error('Unable to load collection products. Please try again.')
+      rows.push(...(page || []))
+      if ((page || []).length < pageSize) break
+    }
+  }
+  return rows.map(storefrontProduct)
 })
 
-const firstProductImage = product => product?.first_image || null
+const firstProductImage = product => normalizePublicImage(product?.first_image) || null
 
 export async function generateMetadata({ params }) {
   const { slug } = await params
@@ -56,6 +91,9 @@ export async function generateMetadata({ params }) {
     ? await getFabricCollection().then(({ products, hero }) => [products, hero])
     : await Promise.all([getActiveProducts(slug), getHeroImage(slug)])
       .then(([products, hero]) => [products, hero || firstProductImage(products[0])])
+  const socialImageUrl = absoluteImageUrl(
+    typeof displayImageUrl === 'function' ? displayImageUrl(normalizePublicImage(socialImage)) : socialImage,
+  )
   // 根布局的 title.template 会自动拼上 "| One Silk Ribbon"，<title> 用短标题；
   // openGraph/twitter 不走 template，单独给带完整品牌的版本
   const title = meta.seoTitle || meta.name
@@ -73,13 +111,13 @@ export async function generateMetadata({ params }) {
       siteName: 'One Silk Ribbon',
       locale: 'en_GB',
       type: 'website',
-      images: socialImage ? [{ url: socialImage, alt: meta.name }] : [],
+      images: socialImageUrl ? [{ url: socialImageUrl, alt: meta.name }] : [],
     },
     twitter: {
       card: 'summary_large_image',
       title: socialTitle,
       description: meta.desc,
-      images: socialImage ? [socialImage] : [],
+      images: socialImageUrl ? [socialImageUrl] : [],
     },
   }
 }
@@ -104,6 +142,8 @@ async function readCollectionCards(slug, fabricTypes = []) {
       .range(offset, offset + pageSize - 1)
     if (error) throw new Error('Unable to load collection prices. Please try again.')
     for (const sku of data || []) {
+      const price = Number(sku.price_gbp)
+      if (!Number.isFinite(price) || price <= 0) continue
       if (!skusByProduct.has(sku.product_id)) skusByProduct.set(sku.product_id, [])
       const group = skusByProduct.get(sku.product_id)
       if (fabric || group.length === 0) group.push(sku)

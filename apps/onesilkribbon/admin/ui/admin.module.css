@@ -14,7 +14,7 @@
   --brand-soft: #E6F0EB;
   --gold: #B49461;
   --success: #1F7A45;  --success-soft: #E6F4EC;
-  --warning: #9A6412;  --warning-soft: #FCF1DD;
+  --warning: #8A5A0F;  --warning-soft: #FCF1DD;
   --danger: #B42318;   --danger-soft: #FCEBEA;
   --info: #2459A6;     --info-soft: #E8F0FB;
   --radius: 12px;
@@ -378,7 +378,8 @@
   .compact .sidebar {width:72px}
   .compact .main {margin-left:72px}
   .compact .brand {padding-inline:18px}
-  .compact .brand>div,.compact .navItem span,.compact .groupTitle,.compact .pin,.compact .duplicate {display:none}
+  .compact .brand>div,.compact .navItem span:not(.navBadge),.compact .groupTitle,.compact .pin,.compact .duplicate {display:none}
+  .compact .navBadge {display:inline-flex;min-width:18px;height:18px;padding:0 4px;font-size:11px}
   .compact .folded {display:block}
   .compact .navItem {padding:0;justify-content:center}
   .compact .nav section+section {padding-top:8px;margin-top:8px;border-top:1px solid var(--border)}

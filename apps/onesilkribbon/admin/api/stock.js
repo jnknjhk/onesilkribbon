@@ -20,7 +20,7 @@ export async function PATCH(req) {
   if (!admin) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
-    const body = await req.json()
+    const body = await req.json().catch(() => null)
     const updates = body?.updates
     if (!Array.isArray(updates) || updates.length === 0) {
       return Response.json({ error: '没有要保存的修改' }, { status: 400 })

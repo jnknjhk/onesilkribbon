@@ -4,6 +4,14 @@ import { createBrowserClient } from '@supabase/ssr'
 export function createSupabaseBrowserClient() {
   return createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    {
+      // @supabase/ssr 默认不写 Secure；生产环境的会话 Cookie 必须只在 HTTPS 发送。
+      cookieOptions: {
+        path: '/',
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+      },
+    }
   )
 }

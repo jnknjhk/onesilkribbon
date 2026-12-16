@@ -74,7 +74,7 @@ export async function deliverNotifications(orderNumber) {
   if (!job) return
   const { order, items } = job.payload
   const details = orderMailDetails(order, {
-    discount: order.discount_gbp || 0,
+    discount: Number(order.discount_gbp) > 0 ? order.discount_gbp : null,
     freeShipping: Number(order.shipping_gbp) === 0,
   })
   const failures = []

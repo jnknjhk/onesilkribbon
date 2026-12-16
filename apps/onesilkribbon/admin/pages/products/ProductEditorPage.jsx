@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '../../lib/api'
-import { PageHeader, Notice, SkeletonRows, Card } from '../../ui'
+import { PageHeader, Notice, SkeletonRows, Card, Button } from '../../ui'
 import ProductEditor from './ProductEditor'
 
 export default function ProductEditorPage({ id }) {
@@ -35,21 +35,36 @@ export default function ProductEditorPage({ id }) {
     return () => controller.abort()
   }, [isNew, load])
 
+  const retry = async () => { if (await load()) setVersion(v => v + 1) }
+  const refreshAfterSave = useCallback(async () => {
+    const ok = await load()
+    if (ok) setVersion(v => v + 1)
+    return ok
+  }, [load])
+
   if (isNew) {
     return <ProductEditor key="new" product="new" initialSkus={[]} onSaved={newId => router.replace(`/admin/products/${newId}`)} />
   }
-  if (error) {
-    return (
-      <div>
-        <PageHeader back="/admin/products" title="商品" />
-        <Notice tone="danger">{error}</Notice>
-      </div>
-    )
+  if (!data) {
+    if (error) {
+      return (
+        <div>
+          <PageHeader back="/admin/products" title="商品" />
+          <Notice tone="danger">{error} <Button size="sm" style={{ marginLeft: 8 }} onClick={() => { setError(''); load() }}>重试</Button></Notice>
+        </div>
+      )
+    }
+    return <div><PageHeader back="/admin/products" title="加载中…" /><Card><SkeletonRows rows={8} /></Card></div>
   }
-  if (!data || data.product.id !== id) return <div><PageHeader back="/admin/products" title="加载中…" /><Card><SkeletonRows rows={8} /></Card></div>
+  if (data.product.id !== id) return <div><PageHeader back="/admin/products" title="加载中…" /><Card><SkeletonRows rows={8} /></Card></div>
 
   return (
-    <ProductEditor key={`${id}:${version}`} product={data.product} initialSkus={data.skus}
-      onSaved={async () => { if (await load()) setVersion(v => v + 1) }} />
+    <div>
+      {error && <Notice tone="danger" style={{ marginBottom: 16 }}>
+        刷新商品数据失败：{error} <Button size="sm" style={{ marginLeft: 8 }} onClick={retry}>重试</Button>
+      </Notice>}
+      <ProductEditor key={`${id}:${version}`} product={data.product} initialSkus={data.skus}
+        onSaved={refreshAfterSave} />
+    </div>
   )
 }

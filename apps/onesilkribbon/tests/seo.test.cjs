@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const load = source => import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 const helper = import('../lib/product-variants.js')
+const fabricLib = import('../lib/fabric.js')
 const seoMeta = import('../lib/seo-meta.js')
 const product = { id: 'product-1', name: 'Ribbon', slug: 'ribbon', collection: 'fine-silk-ribbons', images: ['https://example.org/ribbon.jpg'] }
 const skus = [
@@ -109,6 +110,7 @@ let feedModuleVersion = 0
 async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null) {
   const variants = await helper
   globalThis.__seoVariants = variants
+  globalThis.__seoFabricSkuColour = (await fabricLib).fabricSkuColour
   globalThis.__seoMeta = await seoMeta
   globalThis.__storefrontCopy = storefrontCopy
   globalThis.__seoFamily = family
@@ -126,6 +128,7 @@ async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null)
       .replace("import { storefrontCopy } from '@/lib/storefront-copy'", 'const storefrontCopy = globalThis.__storefrontCopy')
       .replace("import { toPlainParagraphs } from '@/lib/seo-meta'", 'const { toPlainParagraphs } = globalThis.__seoMeta')
       .replace("import { displayImageUrl } from '@/lib/display-image'", 'const displayImageUrl = src => src')
+      .replace("import { fabricSkuColour } from '@/lib/fabric'", 'const fabricSkuColour = globalThis.__seoFabricSkuColour')
       .replace("import { supabaseAdmin } from '@osr/core/lib/supabase'", 'const supabaseAdmin = globalThis.__seoDb')
       .replace("import { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } from '@/lib/product-variants'", 'const { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } = globalThis.__seoVariants')
       .replace("import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'", 'const readFineSilkFamily = async () => globalThis.__seoFamily')
@@ -134,7 +137,7 @@ async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null)
     const response = await GET()
     assert.equal(response.status, 200)
     return await response.text()
-  } finally { delete globalThis.__seoDb; delete globalThis.__seoVariants; delete globalThis.__seoMeta; delete globalThis.__seoFamily; delete globalThis.__seoSpoolFamily; delete globalThis.__storefrontCopy }
+  } finally { delete globalThis.__seoDb; delete globalThis.__seoVariants; delete globalThis.__seoFabricSkuColour; delete globalThis.__seoMeta; delete globalThis.__seoFamily; delete globalThis.__seoSpoolFamily; delete globalThis.__storefrontCopy }
 }
 
 test('feed advertises matching variant URLs, sizes and prices', async () => {

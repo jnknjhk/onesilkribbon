@@ -5,21 +5,76 @@ import { fetchAll, readSettings, isMissingRpc } from '@/admin/api/_helpers'
 import { recordAdminAction } from '@/admin/lib/audit'
 import { initialProfit, profitError, validCost } from '@/admin/lib/profit'
 import { shippingSettingsFromApi } from '@/lib/pricing'
+import { marketDocument, marketKey } from '@/lib/markets'
 
 const key = 'admin_profit_v1'
 const conflict = () => Response.json({ error: '其他窗口已保存成本，请刷新后重新核对' }, { status: 409 })
+const moneyPattern = /^\d{1,5}(?:\.\d{1,2})?$/
+const marketSettingsKey = typeof marketKey === 'string' ? marketKey : 'store_markets_v1'
+
+// Resolve per-market delivery rules from store_markets_v1. Falls back to the
+// local safe subset only when imports are stripped by isolated route tests.
+function readMarketRules(settings = {}) {
+  if (typeof marketDocument === 'function') {
+    try {
+      const model = marketDocument(settings)?.model
+      return model?.rules && typeof model.rules === 'object' && !Array.isArray(model.rules) ? model.rules : {}
+    } catch { return {} }
+  }
+  try {
+    const raw = settings?.[marketSettingsKey]
+    if (raw == null) return {}
+    const doc = typeof raw === 'string' ? JSON.parse(raw) : raw
+    const rules = doc?.model?.rules
+    if (!rules || typeof rules !== 'object' || Array.isArray(rules)) return {}
+    const output = {}
+    for (const [code, rule] of Object.entries(rules)) {
+      if (!/^[A-Z]{2}$/.test(code) || code === 'GB' || !rule || typeof rule !== 'object' || Array.isArray(rule)) continue
+      if (!['inherit', 'custom', 'closed'].includes(rule.mode)) continue
+      if (rule.mode === 'custom' &&
+          !(moneyPattern.test(String(rule.shipping ?? '')) && moneyPattern.test(String(rule.threshold ?? '')) && typeof rule.free === 'boolean')) continue
+      output[code] = rule
+    }
+    return output
+  } catch { return {} }
+}
+
+function resolveMarketShipping(country, baseShipping, rules = {}) {
+  if (!country) return { mode: 'inherit', closed: false, shipping: baseShipping }
+  const code = String(country).trim().toUpperCase()
+  if (!/^[A-Z]{2}$/.test(code)) return null
+  const rule = rules && Object.hasOwn(rules, code) ? rules[code] : null
+  if (rule?.mode === 'closed') return { code, mode: 'closed', closed: true, blocked: true, shipping: null }
+  if (rule?.mode === 'custom' &&
+      moneyPattern.test(String(rule.shipping ?? '')) && moneyPattern.test(String(rule.threshold ?? '')) &&
+      typeof rule.free === 'boolean') {
+    return {
+      code, mode: 'custom', closed: false,
+      shipping: shippingSettingsFromApi({
+        shipping_rate: rule.shipping,
+        free_shipping_threshold: rule.threshold,
+        free_shipping_enabled: rule.free,
+      }),
+    }
+  }
+  return { code, mode: 'inherit', closed: false, shipping: baseShipping }
+}
 
 export async function GET(req) {
   if (!await verifyAdmin()) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   try {
-    const orderId = req.nextUrl.searchParams.get('order')
+    const searchParams = req.nextUrl?.searchParams
+    const orderId = searchParams?.get('order')
     if (orderId && !uuid.test(orderId)) return Response.json({ error: '无效订单' }, { status: 400 })
+    const rawCountry = searchParams?.get('country')
+    const country = rawCountry == null ? '' : rawCountry.trim().toUpperCase()
+    if (country && !/^[A-Z]{2}$/.test(country)) return Response.json({ error: '无效的配送地区' }, { status: 400 })
     const stored = await db.rpc('admin_profit_model')
     const migrated = !stored.error
     if (!migrated && !isMissingRpc(stored.error)) throw stored.error
-    const modelOnly = !!orderId || req.nextUrl.searchParams.get('view') === 'model'
+    const modelOnly = !!orderId || searchParams?.get('view') === 'model'
     const [settings, skus, captured] = await Promise.all([
-      readSettings(db, [...(migrated ? [] : [key]), 'shipping_rate', 'free_shipping_threshold', 'free_shipping_enabled']),
+      readSettings(db, [...(migrated ? [] : [key]), 'shipping_rate', 'free_shipping_threshold', 'free_shipping_enabled', marketSettingsKey]),
       modelOnly ? { data: [] } : fetchAll(() => db.from('product_skus')
         .select('id, product_id, sku_code, stock_qty, colour, attributes, width_mm, length_m, price_gbp, products!inner(name, collection)')
         .eq('is_active', true).eq('products.is_active', true).order('sku_code').order('id')),
@@ -30,8 +85,16 @@ export async function GET(req) {
     const source = migrated ? stored.data : settings[key] == null ? null : JSON.parse(settings[key])
     const { revision, model } = source ?? { revision: null, model: initialProfit }
     if (profitError(model)) throw new Error('Invalid model')
-    return Response.json({ migrated, captured: captured?.data || null, revision, model, skus: skus.data, shipping: shippingSettingsFromApi(settings) },
-      { headers: { 'Cache-Control': 'private, no-store' } })
+    const baseShipping = shippingSettingsFromApi(settings)
+    const rules = readMarketRules(settings)
+    const market = resolveMarketShipping(country, baseShipping, rules)
+    return Response.json({
+      migrated, captured: captured?.data || null, revision, model, skus: skus.data,
+      shipping: market.shipping,
+      baseShipping,
+      markets: { rules },
+      ...(country ? { country: market.code, market, blocked: Boolean(market.blocked) } : {}),
+    }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch {
     return Response.json({ error: '加载成本或商品失败，请刷新重试' }, { status: 500 })
   }

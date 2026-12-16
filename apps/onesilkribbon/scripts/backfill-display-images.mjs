@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
-import { readdir, readFile, rename, writeFile, mkdir } from 'node:fs/promises'
+import { access, readdir, readFile, rename, writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import nextEnv from '@next/env'
 import { createClient } from '@supabase/supabase-js'
 import { encodeDisplayImage } from '../lib/encode-display-image.mjs'
 import {
@@ -10,6 +11,7 @@ import {
 import { IMAGE_FORMAT, classifyImageSource, selectManifestEntries, storageObject } from './display-image-sources.mjs'
 
 const APP = fileURLToPath(new URL('../', import.meta.url))
+const { loadEnvConfig } = nextEnv
 const PUBLIC = path.join(APP, 'public')
 const MANIFEST = path.join(APP, 'lib', 'display-image-manifest.json')
 const SOURCE_TABLES = [
@@ -23,16 +25,27 @@ const EXTERNAL_HOSTS = new Set(['cdn.shopify.com'])
 const args = process.argv.slice(2)
 const requestedMode = args.shift()
 const mode = requestedMode === '--dry-run' ? '--inventory' : requestedMode
-if (!['--inventory', '--sample', '--apply'].includes(mode)) {
-  throw new Error('Use --inventory (or --dry-run), --sample, or --apply [--prune]')
+if (!['--inventory', '--sample', '--verify', '--apply'].includes(mode)) {
+  throw new Error('Use --inventory (or --dry-run), --sample, --verify, or --apply [--prune]')
 }
 const prune = args.includes('--prune')
 const rest = args.filter(arg => arg !== '--prune')
 if (rest.length > 1) throw new Error(`未知参数: ${rest.slice(1).join(' ')}`)
 const sampleDir = rest[0] || null
 
-const host = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin
-const db = createClient(host, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } })
+loadEnvConfig(APP)
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+const serviceKey = process.env.SUPABASE_SERVICE_KEY
+if (!supabaseUrl || !serviceKey) {
+  throw new Error('NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_KEY are required (set them in apps/onesilkribbon/.env.local or export them)')
+}
+let host
+try {
+  host = new URL(supabaseUrl).origin
+} catch {
+  throw new Error('NEXT_PUBLIC_SUPABASE_URL must be a valid URL')
+}
+const db = createClient(host, serviceKey, { auth: { persistSession: false } })
 const bucket = db.storage.from('media')
 const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'))
 const candidates = new Set()
@@ -86,8 +99,76 @@ function imageGroup(source) {
 
 async function saveManifest() {
   const entries = selectManifestEntries(manifest, candidates, prune)
+  if (prune) {
+    const removed = Object.keys(manifest).filter(source => !candidates.has(source))
+    if (removed.length) {
+      await writeFile(`${MANIFEST}.bak`, JSON.stringify(manifest, null, 2) + '\n')
+      console.error(`已备份原 manifest 到 ${MANIFEST}.bak（prune 删除 ${removed.length} 项）`)
+    }
+  }
   await writeFile(`${MANIFEST}.tmp`, JSON.stringify(Object.fromEntries(entries), null, 2) + '\n')
   await rename(`${MANIFEST}.tmp`, MANIFEST)
+  const kept = new Set(entries.map(([source]) => source))
+  for (const source of Object.keys(manifest)) if (!kept.has(source)) delete manifest[source]
+}
+
+// Every exported mapping points at generated WebP variants; verify all widths
+// actually exist so a storage migration that dropped variants cannot silently
+// pass as complete.
+async function findMissingVariants(entries) {
+  const directoryCache = new Map()
+  const missing = []
+  const listDirectory = async (bucketName, dir) => {
+    const bucketKey = `${bucketName}:${dir}`
+    if (!directoryCache.has(bucketKey)) {
+      directoryCache.set(bucketKey, (async () => {
+        const names = new Set()
+        const storage = db.storage.from(bucketName)
+        for (let offset = 0; ; offset += 1000) {
+          const { data, error } = await storage.list(dir, {
+            limit: 1000, offset, sortBy: { column: 'name', order: 'asc' },
+          })
+          if (error) throw new Error(`storage list ${dir || '/'}: ${error.message}`)
+          for (const item of data || []) {
+            if (item.id !== null || item.metadata !== null) names.add(item.name)
+          }
+          if (!data || data.length < 1000) break
+        }
+        return names
+      })())
+    }
+    return directoryCache.get(bucketKey)
+  }
+  for (const [source, base] of Object.entries(entries)) {
+    if (typeof base !== 'string' || !base) { missing.push(source); continue }
+    let complete = true
+    if (base.startsWith('/')) {
+      for (const width of DISPLAY_IMAGE_WIDTHS) {
+        try {
+          await access(path.join(PUBLIC, displayVariant(base.slice(1), width)))
+        } catch {
+          complete = false
+          break
+        }
+      }
+    } else {
+      const object = storageObject(base)
+      if (!object || !STORAGE_BUCKETS.has(object.bucket)) {
+        complete = false
+      } else {
+        for (const width of DISPLAY_IMAGE_WIDTHS) {
+          const variant = displayVariant(object.path, width)
+          const slash = variant.lastIndexOf('/')
+          const dir = slash === -1 ? '' : variant.slice(0, slash)
+          const name = slash === -1 ? variant : variant.slice(slash + 1)
+          const names = await listDirectory(object.bucket, dir)
+          if (!names.has(name)) { complete = false; break }
+        }
+      }
+    }
+    if (!complete) missing.push(source)
+  }
+  return missing
 }
 
 async function convert(source, sample) {
@@ -149,11 +230,19 @@ console.log(JSON.stringify({
   skippedHosts: [...skippedHosts],
 }))
 if (mode === '--inventory') process.exit(0)
+if (mode === '--verify') {
+  const missingSources = await findMissingVariants(manifest)
+  console.log(JSON.stringify({ verified: Object.keys(manifest).length, missing: missingSources.length, missingSources }))
+  process.exit(missingSources.length ? 1 : 0)
+}
 if (mode === '--sample' && !sampleDir) throw new Error('--sample requires an output directory')
+const repairSources = mode === '--apply'
+  ? (await findMissingVariants(manifest)).filter(source => !prune || candidates.has(source))
+  : []
 const queue = mode === '--sample'
   ? pending.filter(source => /shared-fabric\/(?:habotai|crepe-de-chine|organza)\//.test(source))
       .filter((source, _, all) => all.find(item => item.split('/').at(-2) === source.split('/').at(-2)) === source)
-  : pending
+  : [...new Set([...pending, ...repairSources])]
 
 let complete = 0
 let failed = 0
@@ -177,5 +266,9 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: 5 }, worker))
 if (mode === '--apply') await saveManifest()
-console.log(JSON.stringify({ complete, failed, originalBytes, fullBytes }))
-if (failed) process.exitCode = 1
+const remainingMissing = mode === '--apply' ? await findMissingVariants(manifest) : []
+console.log(JSON.stringify({
+  complete, failed, originalBytes, fullBytes,
+  ...(mode === '--apply' ? { missing: remainingMissing.length } : {}),
+}))
+if (failed || remainingMissing.length) process.exitCode = 1

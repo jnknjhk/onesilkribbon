@@ -31,9 +31,16 @@ export function validMarkets(model) {
 }
 
 export function marketDocument(settings) {
-  const doc = settings[marketKey] == null ? { revision: null, model: emptyMarkets } : JSON.parse(settings[marketKey])
-  if (!validMarkets(doc.model)) throw new Error('Invalid market settings')
-  return doc
+  const raw = settings?.[marketKey]
+  if (raw == null) return { revision: null, model: emptyMarkets }
+  try {
+    const doc = typeof raw === 'string' ? JSON.parse(raw) : raw
+    if (validMarkets(doc?.model)) return doc
+  } catch {}
+  // Corrupted or partially written settings must not take down public delivery
+  // and checkout endpoints; fall back to base UK delivery rules and log it.
+  console.error('[markets] Invalid market settings; falling back to default delivery rules')
+  return { revision: null, model: emptyMarkets }
 }
 
 export function deliveryFor(base, rules, country) {
@@ -56,8 +63,8 @@ export function rateFor(model, fx, currency) {
   return Number.isFinite(rate) && rate > 0 ? rate : null
 }
 
-export function localPrice(pounds, currency, rate) {
-  return new Intl.NumberFormat('en-GB', { style: 'currency', currency, currencyDisplay: 'code' })
+export function localPrice(pounds, currency, rate, locale = 'en-GB') {
+  return new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: 'code' })
     .format(Number(pounds) * rate)
 }
 

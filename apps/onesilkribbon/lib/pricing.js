@@ -53,9 +53,9 @@ export function calculateTotals(subtotal, shippingSettings, discount = 0) {
   }
 }
 
-export function formatGBP(amount) {
+export function formatGBP(amount, locale = 'en-GB') {
   const safeAmount = gbpToPence(amount) / 100
-  return new Intl.NumberFormat('en-GB', {
+  return new Intl.NumberFormat(locale || 'en-GB', {
     style: 'currency',
     currency: 'GBP'
   }).format(safeAmount)

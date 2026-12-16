@@ -1,6 +1,8 @@
 export function formatJournalDate(iso) {
   if (!iso) return ''
-  return new Date(iso).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+  const date = new Date(iso)
+  if (!Number.isFinite(date.getTime())) return ''
+  return date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 }
 
 export function safeJournalHref(value) {
@@ -14,7 +16,7 @@ export function safeJournalHref(value) {
 
 // Only labelled links are interpreted. HTML and executable Markdown remain text.
 export function journalInlineParts(value = '') {
-  const text = String(value)
+  const text = String(value ?? '')
   const parts = []
   const pattern = /\[([^\]\n]+)\]\(([^\s)]+)\)/g
   let cursor = 0
@@ -28,7 +30,7 @@ export function journalInlineParts(value = '') {
 }
 
 export function journalTextBlocks(value = '') {
-  return String(value).replace(/\r\n/g, '\n').split(/\n\s*\n/).map(text => text.trim()).filter(Boolean).map(text => {
+  return String(value ?? '').replace(/\r\n/g, '\n').split(/\n\s*\n/).map(text => text.trim()).filter(Boolean).map(text => {
     const lines = text.split('\n')
     return lines.every(line => /^> ?/.test(line))
       ? { type: 'quote', lines: lines.map(line => line.replace(/^> ?/, '')) }

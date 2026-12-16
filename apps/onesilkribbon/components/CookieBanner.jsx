@@ -2,7 +2,9 @@
 import { T } from '@/components/Language'
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { CONSENT_KEY, setConsent } from '@/lib/consent'
+import { needsConsentPrompt, setConsent } from '@/lib/consent'
+
+export const OPEN_CONSENT_EVENT = 'osr-open-cookie-settings'
 
 export default function CookieBanner() {
   const [visible, setVisible] = useState(false)
@@ -10,11 +12,22 @@ export default function CookieBanner() {
 
   useEffect(() => {
     try {
-      if (!localStorage.getItem(CONSENT_KEY)) setVisible(true)
+      // Probe storage access before prompting: private-mode/denied localStorage
+      // cannot persist a choice, so keep the banner hidden instead of showing
+      // it on every visit. When storage works, version changes still re-prompt.
+      const probeKey = '__osr_consent_probe__'
+      localStorage.setItem(probeKey, '1')
+      localStorage.removeItem(probeKey)
+      if (needsConsentPrompt()) setVisible(true)
     } catch {
       // localStorage 不可用（隐私模式）——存不住选择，就别反复弹横幅烦人了。
       // Analytics 那边同样读不到同意状态，默认不会加载 GA。
     }
+    // Footer's "Cookie settings" control lets visitors change or withdraw a
+    // previous choice at any time by reopening the same banner.
+    const openSettings = () => setVisible(true)
+    window.addEventListener(OPEN_CONSENT_EVENT, openSettings)
+    return () => window.removeEventListener(OPEN_CONSENT_EVENT, openSettings)
   }, [])
 
   // Reserve the banner's real height at the end of the page and in scroll

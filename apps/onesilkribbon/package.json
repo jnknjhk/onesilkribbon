@@ -7,10 +7,11 @@
     "build": "npm run lint && next build --webpack",
     "start": "next start",
     "test": "node --test --test-concurrency=1 tests/*.test.cjs",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-include=\"admin/pages/products/**\" --test-coverage-include=\"admin/lib/profit.js\" --test-coverage-include=\"admin/lib/stock-quantity.js\" --test-coverage-lines=60 --test-coverage-branches=65 --test-coverage-functions=65 --test --test-concurrency=1 tests/*.test.cjs",
     "test:e2e": "playwright test",
     "backup": "node scripts/backup-export.mjs",
     "restore": "node scripts/restore-import.mjs",
-    "lint": "eslint --ext .js,.jsx app admin components lib instrumentation.js instrumentation-client.js sentry.server.config.js sentry.edge.config.js next.config.js proxy.js"
+    "lint": "eslint --ext .js,.jsx,.mjs,.cjs app admin components lib tests e2e scripts instrumentation.js instrumentation-client.js sentry.server.config.js sentry.edge.config.js next.config.js proxy.js && cd ../.. && node node_modules/eslint/bin/eslint.js --config apps/onesilkribbon/eslint.config.mjs packages/core/lib scripts/site.js"
   },
   "dependencies": {
     "@next/third-parties": "^16.4.3",

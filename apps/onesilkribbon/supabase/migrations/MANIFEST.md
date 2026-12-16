@@ -51,6 +51,22 @@
 | 42 | `2026-12-15-product-save-version.sql` | 商品保存校验打开时的 updated_at，阻止旧标签页覆盖新改动 |
 | 43 | `2026-12-15-erase-tracking-pii.sql` | 客户删除时同时擦除物流轨迹中的自由文本与地点 |
 | 44 | `2026-12-15-admin-fabric-types.sql` | 后台可管理的布种表（含 24 个现有布种）及删除时替换商品的函数；移除已下线的面料类目表与函数 |
+| 45 | `2026-12-16-admin-media-usage-jsonb.sql` | 媒体用途查询同时兼容 JSONB 和文本数组图片列 |
+| 46 | `2026-12-16-product-save-safety.sql` | 商品保存保留省略的 SKU 字段、校验负库存与两位小数价格、稳定锁序并加库存非负约束 |
+| 47 | `2026-12-16-refund-fractional-restock.sql` | 退款回补数量按小数米返回，不再四舍五入为整数 |
+| 48 | `2026-12-16-catalog-write-privileges.sql` | 收回匿名/登录用户对商品与 SKU 表的写权限并清理非只读策略 |
+| 49 | `2026-12-16-orders-guest-email-index.sql` | 重建无主订单邮箱索引以匹配 lower(btrim(customer_email)) 查询 |
+| 50 | `2026-12-16-customer-summary-privileges.sql` | 回收 customer_summary 对 PUBLIC 及匿名/登录角色的访问权限 |
+| 51 | `2026-12-16-welcome-coupon-reclaim.sql` | 重新订阅验证复用已有欢迎券领取记录并刷新验证令牌 |
+| 52 | `2026-12-16-pii-erasure-evidence-fixes.sql` | 支付快照脱敏包含订单备注，且只改写发给客户本人的邮件日志 |
+| 53 | `2026-12-16-tracking-archive-upgrades.sql` | 物流归档跳过非法时间并在重复检查点更新状态与地点 |
+| 54 | `2026-12-16-dashboard-low-stock-price.sql` | 工作台库存预警只统计售价大于零的启用 SKU |
+| 55 | `2026-12-17-product-search-index.sql` | 商品与 SKU 生成搜索列，覆盖规格参数、SKU 属性和旧颜色键 |
+| 56 | `2026-12-17-email-suppressions.sql` | Resend 退信/投诉邮箱抑制表（仅 service_role 可读写）及清理函数 |
+| 57 | `2026-12-17-product-save-hardening.sql` | 商品保存严格解析 mm/m 尺寸、拒绝错误 JSON 类型、保存洗护说明、复制 SKU 成本并加媒体引用锁 |
+| 58 | `2026-12-17-product-save-idempotency.sql` | 商品保存幂等请求表与扩展 RPC，重试不会重复插入 SKU |
+| 59 | `2026-12-17-admin-media-atomic-delete.sql` | 媒体删除事务函数：锁引用路径并在同一事务内复查用途后删除记录 |
+| 60 | `2026-12-17-coupon-code-search.sql` | 优惠码去连字符搜索列与同步触发器，支持后台无连字符搜索并保持一致 |
 
 ## 安全说明
 

@@ -44,7 +44,7 @@ test('Next 16 is installed and scripts keep Webpack while running lint separatel
   assert.match(read('components/Language.jsx'), /<html[^>]*data-scroll-behavior="smooth"/)
 })
 
-test('Next 16 proxy removes spoofed admin headers on every public route without auth calls', async () => {
+test('Next 16 proxy removes spoofed admin headers on every dynamic route without auth calls', async () => {
   const h = middlewareHarness()
   for (const route of ['/', '/admin-login', '/api/settings', '/api/email', '/api/payment-confirmation']) {
     const response = await h.run(route)
@@ -53,7 +53,7 @@ test('Next 16 proxy removes spoofed admin headers on every public route without 
   }
   assert.equal(h.calls(), 0)
   assert.match(read('proxy.js'), /export function proxy\(request\)/)
-  assert.match(read('proxy.js'), /matcher: \['\/\(\(\?!_next\/static\|_next\/image\)\.\*\)'\]/)
+  assert.match(read('proxy.js'), /matcher: \['\/\(\(\?!_next\/static\|_next\/image\|images\/\|storage\/\|favicon\.ico\|robots\.txt\|sitemap\.xml\)\.\*\)'\]/)
 })
 
 test('anonymous or non-admin users cannot enter admin APIs even with a forged admin header', async () => {

@@ -2,10 +2,25 @@ import { storefrontCopy } from './storefront-copy.js'
 // ─── Email sender via Resend ──────────────────────────────────────────────────
 import { logEmail } from '@/lib/email-log'
 import { escapeHtml } from '@osr/core/lib/escape-html'
-import { lineSubtotalPence, penceToGBP } from '@/lib/pricing'
+import { gbpToPence, lineSubtotalPence, penceToGBP } from '@/lib/pricing'
 
 function orderLineAmount(item) {
   try { return `£${penceToGBP(lineSubtotalPence(item))}` } catch { return '—' }
+}
+
+// Format order amounts (numbers or strings from jsonb/numeric columns) with two decimals.
+function money(value) {
+  try { return penceToGBP(gbpToPence(value)) } catch { return '0.00' }
+}
+
+function discountAmount(value) {
+  try { return gbpToPence(value) > 0 ? money(value) : '' } catch { return '' }
+}
+
+// Preview/test deployments must not link customers back to the production site.
+function siteBase() {
+  try { return new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://onesilkribbon.com').origin }
+  catch { return 'https://onesilkribbon.com' }
 }
 
 function safeTrackingUrl(value) {
@@ -102,7 +117,10 @@ const styles = `
   .gold { color:#B89B6A; }
 `
 
-const layout = (content) => `
+const layout = (content) => {
+  const site = siteBase()
+  const host = new URL(site).host
+  return `
 <!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${styles}</style></head>
@@ -115,19 +133,20 @@ const layout = (content) => `
   <div class="body">${content}</div>
   <div class="footer">
     <p>
-      <a href="https://onesilkribbon.com">onesilkribbon.com</a> &nbsp;·&nbsp;
+      <a href="${escapeHtml(site)}">${escapeHtml(host)}</a> &nbsp;·&nbsp;
       <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a>
     </p>
     <p style="margin-top:8px;">© ${new Date().getFullYear()} One Silk Ribbon. All rights reserved.</p>
     <p style="margin-top:8px;">
-      <a href="https://onesilkribbon.com/privacy">Privacy Policy</a> &nbsp;·&nbsp;
-      <a href="https://onesilkribbon.com/terms">Terms of Service</a>
+      <a href="${escapeHtml(site)}/privacy">Privacy Policy</a> &nbsp;·&nbsp;
+      <a href="${escapeHtml(site)}/terms">Terms of Service</a>
     </p>
   </div>
 </div>
 </body>
 </html>
 `
+}
 
 // ─── 1. Order Confirmation ────────────────────────────────────────────────────
 export async function sendOrderConfirmation({ order, items, form, totals, deliveryKey }) {
@@ -140,11 +159,12 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
     </div>
   `).join('')
 
+  const discount = discountAmount(totals.discount)
   const html = layout(`
     <p class="greeting">Thank you for your order</p>
     <p class="text">
       Dear ${escapeHtml(form.firstName)},<br><br>
-      We've received your order and it's being lovingly prepared. 
+      We've received your order and it's being lovingly prepared.
       You'll receive a shipping notification once your ribbons are on their way.
     </p>
 
@@ -154,10 +174,10 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
       <p style="font-size:12px;color:#9A8878;margin:0 0 16px;">Placed on ${escapeHtml(new Date(order.created_at || Date.now()).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' }))}</p>
       ${itemsHtml}
       <div class="totals">
-        <div class="total-row"><span>Subtotal (tax included)</span><span>£${escapeHtml(totals.subtotal || totals.subtotalExVat || '0.00')}</span></div>
-        ${totals.discount != null ? `<div class="total-row"><span>Discount</span><span>−£${escapeHtml(totals.discount)}</span></div>` : ''}
-        <div class="total-row"><span>Shipping</span><span>${totals.freeShipping ? 'Free' : '£' + escapeHtml(totals.shipping)}</span></div>
-        <div class="total-row grand"><span>Total</span><span>£${escapeHtml(totals.total)}</span></div>
+        <div class="total-row"><span>Subtotal (tax included)</span><span>£${escapeHtml(money(totals.subtotal ?? totals.subtotalExVat))}</span></div>
+        ${discount ? `<div class="total-row"><span>Discount</span><span>−£${escapeHtml(discount)}</span></div>` : ''}
+        <div class="total-row"><span>Shipping</span><span>${totals.freeShipping ? 'Free' : '£' + escapeHtml(money(totals.shipping))}</span></div>
+        <div class="total-row grand"><span>Total</span><span>£${escapeHtml(money(totals.total))}</span></div>
       </div>
     </div>
 
@@ -171,7 +191,7 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
       </p>
     </div>
 
-    <a href="https://onesilkribbon.com/track-order?order=${escapeHtml(encodeURIComponent(order.order_number))}" class="btn">Track Your Order</a>
+    <a href="${escapeHtml(siteBase())}/track-order?order=${escapeHtml(encodeURIComponent(order.order_number))}" class="btn">Track Your Order</a>
 
     <hr class="divider">
     <p class="text" style="font-size:13px;">
@@ -193,6 +213,7 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
 // ─── Owner Notification ───────────────────────────────────────────────────────
 export async function sendOwnerNotification({ order, items, form, totals, deliveryKey }) {
   const itemsText = items.map(i => `${escapeHtml(storefrontCopy(i.name))}${i.skuDesc ? ' · ' + escapeHtml(i.skuDesc) : ''} × ${escapeHtml(i.qty)} · £${escapeHtml(Number(i.price).toFixed(2))} — ${escapeHtml(orderLineAmount(i))}`).join('<br>')
+  const discount = discountAmount(totals.discount)
 
   const html = layout(`
     <p class="greeting">New Order Received 🎉</p>
@@ -201,8 +222,8 @@ export async function sendOwnerNotification({ order, items, form, totals, delive
       <p class="order-number">${escapeHtml(order.order_number)}</p>
       <p style="font-size:13px;color:#4a4039;margin:8px 0;">${itemsText}</p>
       <div class="totals">
-        ${totals.discount != null ? `<div class="total-row"><span>Discount</span><span>−£${escapeHtml(totals.discount)}</span></div>` : ''}
-        <div class="total-row grand"><span>Total</span><span>£${escapeHtml(totals.total)}</span></div>
+        ${discount ? `<div class="total-row"><span>Discount</span><span>−£${escapeHtml(discount)}</span></div>` : ''}
+        <div class="total-row grand"><span>Total</span><span>£${escapeHtml(money(totals.total))}</span></div>
       </div>
     </div>
     <div class="address-box">
@@ -214,12 +235,12 @@ export async function sendOwnerNotification({ order, items, form, totals, delive
         ${escapeHtml(form.line1)}${form.line2 ? ', ' + escapeHtml(form.line2) : ''}, ${escapeHtml(form.city)}${form.postcode ? ', ' + escapeHtml(form.postcode) : ''}, ${escapeHtml(form.country)}
       </p>
     </div>
-    <a href="https://onesilkribbon.com/admin/orders/${escapeHtml(encodeURIComponent(order.order_number))}" class="btn">View in Admin</a>
+    <a href="${escapeHtml(siteBase())}/admin/orders/${escapeHtml(encodeURIComponent(order.order_number))}" class="btn">View in Admin</a>
   `)
 
   await sendEmail({
     to: OWNER,
-    subject: `New Order £${totals.total} — ${order.order_number}`,
+    subject: `New Order £${money(totals.total)} — ${order.order_number}`,
     html,
     kind: 'owner_notification',
     deliveryKey,

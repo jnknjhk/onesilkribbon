@@ -1,33 +1,36 @@
 // Storefront navigation for the live catalogue.
 // The fabric group appears only when shopGroupsFor(true) confirms an active
 // fabric product; preview-only rooms (pillowcases, masks, scrunchies) stay out.
+import { COLLECTIONS } from './collections.js'
+
 export const RIBBON_HUB_PATH = '/collections/silk-ribbons'
 // Update this date when the hub's main content changes.
 export const RIBBON_HUB_CONTENT_UPDATED_AT = '2026-12-03T03:06:24Z'
 
-export const RIBBON_HOUSES = [
-  {
-    slug: 'fine-silk-ribbons',
-    label: 'Fine Silk Ribbons',
-    href: '/collections/fine-silk-ribbons',
+// Display-only copy for the ribbon houses on the hub. Slug, label and href are
+// derived from the shared collection directory in lib/collections.js so adding
+// or renaming a house only needs to happen in one place.
+const RIBBON_HOUSE_COPY = new Map([
+  ['fine-silk-ribbons', {
     note: '2–13 mm · 10 m spool',
     blurb: 'Ultra-fine mulberry silk ribbon for embroidery, miniatures and fine stationery.',
-  },
-  {
-    slug: 'hand-frayed-silk-ribbons',
-    label: 'Hand-Frayed Silk Ribbons',
-    href: '/collections/hand-frayed-silk-ribbons',
+  }],
+  ['hand-frayed-silk-ribbons', {
     note: '5 widths · 3 lengths',
     blurb: 'Hand-torn crepe satin on reusable wooden spools, with a soft, organic edge.',
-  },
-  {
-    slug: 'vintage-inspired-ribbons',
-    label: 'Vintage-Inspired Ribbons',
-    href: '/collections/vintage-inspired-ribbons',
+  }],
+  ['vintage-inspired-ribbons', {
     note: '10 mm crinkle · wooden spool',
     blurb: 'Hand-distressed mulberry silk with an heirloom texture and a quiet lustre.',
-  },
-]
+  }],
+])
+
+export const RIBBON_HOUSES = COLLECTIONS.filter(collection => RIBBON_HOUSE_COPY.has(collection.slug)).map(collection => ({
+  slug: collection.slug,
+  label: collection.name,
+  href: '/collections/' + collection.slug,
+  ...RIBBON_HOUSE_COPY.get(collection.slug),
+}))
 
 export const RIBBON_HOUSE_SLUGS = RIBBON_HOUSES.map(house => house.slug)
 
@@ -71,7 +74,7 @@ const SHOP_GROUPS = [
       {
         label: 'Wooden Spool · 2.3 × 3 cm',
         href: '/collections/studio-tools/artisan-wooden-spool-2-3-x-3cm',
-        note: 'Beechwood · from £0.40',
+        note: 'Beechwood',
       },
       {
         label: 'Embroidery Hoops',

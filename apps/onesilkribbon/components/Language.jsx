@@ -27,6 +27,18 @@ export function LanguageProvider({ children }) {
   const param = useParams().lang
   const route = targets.includes(param) ? param : ''
   const path = route ? pathname.slice(route.length+1) || '/' : pathname
+  // Only these routes have localized URLs (and hreflang alternates), so only
+  // they advertise a non-English document language. Static English-only pages
+  // (About, FAQ, policies, etc.) must keep html lang en-GB.
+  const hasLocalizedUrl = indexedPaths.includes(path)
+  // Some single-URL storefront routes still translate client-side (product
+  // detail, checkout); they load translations and change language in place
+  // without a localized URL redirect.
+  const contentPath = path.length > 1 ? path.replace(/\/+$/, '') || '/' : path
+  const translatesContent = hasLocalizedUrl || contentPath === '/checkout' ||
+    contentPath === '/collections' ||
+    /^\/collections\/[^/]+$/.test(contentPath) ||
+    /^\/collections\/[^/]+\/[^/]+$/.test(contentPath)
   const [choice, setChoice] = useState(null)
   const [loaded, setLoaded] = useState(null)
   useEffect(() => {
@@ -36,6 +48,10 @@ export function LanguageProvider({ children }) {
   }, [route])
   useEffect(() => {
     if (admin) return
+    if (!translatesContent) {
+      setLoaded({ lang:'en', entries:{} })
+      return
+    }
     let saved
     try { saved = localStorage.getItem(key) } catch {}
     const code = route || detectLanguage(saved || choice?.code, navigator.languages || [navigator.language])
@@ -57,17 +73,36 @@ export function LanguageProvider({ children }) {
     }
     load().finally(() => clearTimeout(timeout))
     return () => { active = false; clearTimeout(timeout); controller.abort() }
-  }, [admin, choice, route])
-  const lang = admin ? 'zh' : route || loaded?.lang || 'en'
+  }, [admin, choice, route, translatesContent])
+  const lang = admin ? 'zh' : !translatesContent ? 'en' : route || loaded?.lang || 'en'
   useEffect(() => {
-    document.documentElement.lang = lang === 'en' ? 'en-GB' : lang === 'zh' ? 'zh-Hans' : lang
-  }, [lang])
+    if (admin) {
+      document.documentElement.lang = 'zh-Hans'
+      return
+    }
+    // Only actual /[lang] routes advertise a non-English document language.
+    // Translations loaded on English URLs (home, collections, product detail,
+    // checkout) must keep html lang en-GB for canonical SEO; mark their
+    // translated subtree with body lang instead.
+    document.documentElement.lang = route ? languageTag(lang) : 'en-GB'
+    if (document.body) {
+      document.body.lang = translatesContent && lang !== 'en' ? languageTag(lang) : 'en-GB'
+    }
+  }, [admin, lang, route, translatesContent])
   function choose(code) {
     if (!Object.hasOwn(languages,code)) return
+    if (!translatesContent) {
+      if (targets.includes(code)) {
+        const destination = localPath('/', code)
+        if (destination !== pathname) router.replace(destination + window.location.search + window.location.hash, { scroll:false })
+      }
+      return
+    }
     try { localStorage.setItem(key,code) } catch {}
     setChoice({ code })
+    if (!hasLocalizedUrl) return
     const destination = localPath(path,code)
-    if (indexedPaths.includes(path) && destination !== pathname) {
+    if (destination !== pathname) {
       router.replace(destination + window.location.search + window.location.hash, { scroll:false })
     }
   }
@@ -87,8 +122,11 @@ export function T({ children, values, fallback }) {
 }
 
 export function ProductName({ id, name }) {
-  const { entries } = useLanguage()
-  return productTitle(entries,id,name)
+  const { entries, lang } = useLanguage()
+  const title = productTitle(entries,id,name)
+  return lang !== 'en' && title === name && typeof name === 'string' && /[A-Za-z]/.test(name)
+    ? <span lang="en">{title}</span>
+    : title
 }
 
 export function ProductDescription({ id, children }) {
@@ -101,11 +139,11 @@ export function LanguageSelect() {
   const { t, lang, choose, failed } = useLanguage()
   return <label style={{ display:'grid',gap:5,fontSize:13 }}>
     {t('Language')}
-    <select aria-label="Language" value={lang} onChange={e => choose(e.target.value)}
+    <select aria-label={t('Language')} value={lang} onChange={e => choose(e.target.value)}
       style={{ background:'white',color:'#382f28',border:'1px solid #d9cdbd',padding:10,maxWidth:'100%' }}>
       {Object.entries(languages).map(([code,name]) => <option key={code} value={code} lang={code}>{name}</option>)}
     </select>
-    {failed && <span role="status">Translations unavailable. Showing English. <button type="button" onClick={() => window.location.reload()}>Retry</button></span>}
+    {failed && <span role="status"><T>Translations unavailable. Showing English.</T> <button type="button" onClick={() => window.location.reload()}><T>Retry</T></button></span>}
   </label>
 }
 

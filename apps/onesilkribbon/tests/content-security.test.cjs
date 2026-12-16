@@ -49,7 +49,7 @@ test('confirmation and owner email escape every supplied HTML field and preserve
   for (const email of sent) {
     assert.ok(!email.html.includes(attack))
     assert.ok(email.html.includes(escape(attack)))
-    assert.ok(email.html.includes(`<span>Discount</span><span>−£${escape(attack)}</span>`))
+    assert.ok(!email.html.includes('<span>Discount</span>'))
     assert.ok(email.html.includes(escape(encodeURIComponent(input.order.order_number))))
     assert.ok(!email.html.includes('<img'))
   }
@@ -57,20 +57,25 @@ test('confirmation and owner email escape every supplied HTML field and preserve
   assert.ok(sent[0].subject.includes(input.order.order_number))
 })
 
-test('discount is rendered when present, including zero, and omitted when absent', async () => {
+test('discount is rendered only for positive amounts and formatted to two decimals', async () => {
   const { context, sent } = emailHarness()
-  for (const discount of [undefined, null, 0, '2.50']) {
+  for (const discount of [undefined, null, 0, -1, 'not-a-number']) {
     const input = fixture()
     input.totals.discount = discount
     await context.sendOrderConfirmation(input)
     await context.sendOwnerNotification(input)
     for (const email of sent.slice(-2)) {
-      assert.equal(email.html.includes('<span>Discount</span>'), discount != null)
-      if (discount != null) assert.ok(email.html.includes(`−£${discount}`))
+      assert.equal(email.html.includes('<span>Discount</span>'), false)
     }
   }
+  const input = fixture()
+  input.totals.discount = '2.5'
+  await context.sendOrderConfirmation(input)
+  await context.sendOwnerNotification(input)
+  for (const email of sent.slice(-2)) {
+    assert.ok(email.html.includes('<span>Discount</span><span>−£2.50</span>'))
+  }
 })
-
 test('shipping email escapes text and accepts only HTTPS tracking links without credentials', async () => {
   const { context, sent, escape } = emailHarness()
   const { order } = fixture()

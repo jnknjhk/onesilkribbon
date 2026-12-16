@@ -1,0 +1,82 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const root = path.resolve(__dirname, '..')
+const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n')
+
+function analytics({ pathname = '/collections/silk-fabric/silk-chiffon', consent = true, ready = true } = {}) {
+  const sent = []
+  const window = { location: { origin: 'https://onesilkribbon.com', pathname, search: '?email=PRIVATE&token=SECRET', hash: '#X' } }
+  if (ready) window.gtag = (...args) => sent.push(args)
+  const source = read('lib/storefront-analytics.js')
+  const methods = new Function('hasConsented', 'gbpToPence', 'merchantVariantAttributes', 'window',
+    source.replace(/^import .*$/gm, '').replace(/^export /gm, '') +
+      '; return { trackProductEvent, flushProductEvents, isPrivateAnalyticsPath, GA_ID }'
+  )(() => consent, value => Math.round(Number(value) * 100), () => ({ color: 'Ivory' }), window)
+  return { ...methods, sent, window }
+}
+
+const fabricProduct = { id: 'fabric-1', name: '19 Momme Silk Chiffon', collection: 'silk-fabric' }
+const fabricSku = { id: 'fabric-sku-1', sku_code: 'F-CHIFFON-1', price_gbp: '12.34', is_active: true }
+const ribbonProduct = { id: 'ribbon-1', name: 'Fine Silk Ribbon', collection: 'fine-silk-ribbons' }
+
+test('silk fabric add_to_cart accepts fractional metres with an exact integer-pence value', () => {
+  const h = analytics()
+  assert.equal(h.trackProductEvent('add_to_cart', fabricProduct, fabricSku, 1.5), true)
+  assert.equal(h.sent.length, 1)
+  const [command, event, data] = h.sent[0]
+  assert.equal(command, 'event')
+  assert.equal(event, 'add_to_cart')
+  assert.equal(data.currency, 'GBP')
+  assert.equal(data.value, 18.51)
+  assert.equal(data.items[0].price, 12.34)
+  assert.equal(data.items[0].quantity, 1.5)
+  assert.equal(data.items[0].item_id, 'F-CHIFFON-1')
+  assert.equal(data.page_location, 'https://onesilkribbon.com/collections/silk-fabric/silk-chiffon')
+  assert.doesNotMatch(JSON.stringify(data), /PRIVATE|SECRET|\?email/)
+
+  const tenth = analytics()
+  assert.equal(tenth.trackProductEvent('add_to_cart', fabricProduct, { ...fabricSku, price_gbp: '3.33' }, 0.1), true)
+  assert.equal(tenth.sent[0][2].value, 0.33)
+  assert.equal(tenth.sent[0][2].items[0].quantity, 0.1)
+
+  const whole = analytics()
+  assert.equal(whole.trackProductEvent('add_to_cart', fabricProduct, fabricSku, 2), true)
+  assert.equal(whole.sent[0][2].value, 24.68)
+  assert.equal(whole.trackProductEvent('view_item', fabricProduct, fabricSku), true)
+  assert.equal(whole.sent.length, 2)
+})
+
+test('fractional quantities stay rejected for non-fabric goods and invalid fabric values', () => {
+  const h = analytics({ pathname: '/collections/fine-silk-ribbons/ribbon' })
+  for (const quantity of [1.5, 0, -1, '2', Infinity, Number.MAX_SAFE_INTEGER]) {
+    assert.equal(h.trackProductEvent('add_to_cart', ribbonProduct, fabricSku, quantity), false, String(quantity))
+  }
+  assert.deepEqual(h.sent, [])
+
+  const fabric = analytics()
+  for (const quantity of [0, -0.5, NaN, Infinity, '1.5', 1.2345]) {
+    assert.equal(fabric.trackProductEvent('add_to_cart', fabricProduct, fabricSku, quantity), false, String(quantity))
+  }
+  for (const price_gbp of ['bad', -1, 0, null]) {
+    assert.equal(fabric.trackProductEvent('add_to_cart', fabricProduct, { ...fabricSku, price_gbp }, 1.5), false, String(price_gbp))
+  }
+  assert.equal(fabric.trackProductEvent('add_to_cart', fabricProduct, { ...fabricSku, is_active: false }, 1.5), false)
+  assert.equal(fabric.trackProductEvent('purchase', fabricProduct, fabricSku, 1.5), false)
+  assert.deepEqual(fabric.sent, [])
+})
+
+test('unsubscribe URLs are private analytics paths and never wait in the product event queue', () => {
+  const h = analytics({ pathname: '/unsubscribe', ready: false })
+  assert.equal(h.isPrivateAnalyticsPath('/unsubscribe'), true)
+  assert.equal(h.isPrivateAnalyticsPath('/unsubscribe/confirm'), true)
+  assert.equal(h.isPrivateAnalyticsPath('/api/unsubscribe'), true)
+  assert.equal(h.isPrivateAnalyticsPath('/collections/silk-fabric/silk-chiffon'), false)
+  assert.equal(h.trackProductEvent('view_item', fabricProduct, fabricSku), false)
+  h.trackProductEvent('add_to_cart', fabricProduct, fabricSku, 1.5)
+  h.window.gtag = (...args) => h.sent.push(args)
+  h.flushProductEvents()
+  assert.deepEqual(h.sent, [])
+})

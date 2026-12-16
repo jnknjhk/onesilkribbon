@@ -4,6 +4,40 @@ import { useEffect, useRef, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 
 const STATUS_STEPS = ['Order Placed', 'Processing', 'Dispatched', 'In Transit', 'Delivered']
+const STATUS_LABELS = {
+  Pending: 'Pending',
+  InfoReceived: 'Label created',
+  InTransit: 'In transit',
+  OutForDelivery: 'Out for delivery',
+  AttemptFail: 'Delivery attempt failed',
+  Delivered: 'Delivered',
+  Exception: 'Delivery exception',
+  Expired: 'Tracking expired',
+  Processing: 'Processing',
+  pending: 'Order placed',
+  paid: 'Processing',
+  shipped: 'In transit',
+  delivered: 'Delivered',
+  refunded: 'Refunded',
+  cancelled: 'Cancelled',
+}
+function statusLabel(status) {
+  if (STATUS_LABELS[status]) return STATUS_LABELS[status]
+  return typeof status === 'string' && status
+    ? status.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, char => char.toUpperCase())
+    : 'Pending'
+}
+function trackingErrorMessage(status) {
+  if (status === 404) return 'Order not found. Please check your order number and email address.'
+  if (status === 429) return 'Too many tracking requests. Please wait a moment and try again.'
+  if (status >= 500) return 'Tracking is temporarily unavailable. Please try again.'
+  return 'We could not check this order. Please check your order number and email address and try again.'
+}
+function trackEstimate(order) {
+  if (['refunded', 'cancelled'].includes(String(order.status).toLowerCase())) return null
+  const value = order.estimatedDelivery
+  return Boolean(value) && value !== 'To be confirmed' ? value : 'Estimated delivery to be confirmed'
+}
 
 function TrackOrderContent() {
   const params = useSearchParams()
@@ -30,7 +64,7 @@ function TrackOrderContent() {
         '/api/tracking', {method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({order:orderNum.trim(),email:email.trim()}),cache:'no-store'}
       )
-      if (!res.ok) { setError('Order not found. Please check your order number and email address.'); setLoading(false); return }
+      if (!res.ok) { setError(trackingErrorMessage(res.status)); setLoading(false); return }
       const data = await res.json()
       setResult(data)
     } catch {
@@ -85,6 +119,10 @@ function TrackOrderContent() {
 
         {result && (() => {
           const d = result
+          const label = statusLabel(d.status)
+          const closed = ['refunded', 'cancelled'].includes(String(d.status).toLowerCase())
+          const trackingLine = [d.carrier, d.trackingNumber].filter(Boolean).join(' · ')
+          const estimate = trackEstimate(d)
           return (
             <div ref={resultRef} className="tracking-result" role="region" aria-label="Order tracking result" tabIndex={-1}>
               {/* Order header */}
@@ -92,32 +130,48 @@ function TrackOrderContent() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
                   <div>
                     <p className="eyebrow" style={{ marginBottom: 6 }}>Order {d.orderNumber}</p>
-                    <p style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--ink)' }}>{d.status}</p>
+                    <p style={{ fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--ink)' }}>{label}</p>
                   </div>
                   <div className="tracking-carrier" style={{ textAlign: 'right' }}>
-                    <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 4 }}>{d.carrier} · {d.trackingNumber}</p>
-                    <p style={{ fontSize: 11, color: 'var(--taupe)' }}>Est. delivery: <strong style={{ color: 'var(--deep)', fontWeight: 400 }}>{d.estimatedDelivery}</strong></p>
+                    {d.trackingNumber && (
+                      <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 4 }}>{trackingLine}</p>
+                    )}
+                    {estimate && (
+                      <p style={{ fontSize: 11, color: 'var(--taupe)' }}>
+                        {estimate === 'Estimated delivery to be confirmed'
+                          ? estimate
+                          : <>Est. delivery: <strong style={{ color: 'var(--deep)', fontWeight: 400 }}>{estimate}</strong></>}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
 
               {/* Progress bar */}
-              <div style={{ background: 'var(--mist)', padding: '28px', marginBottom: 2 }}>
-                <ol className="tracking-steps" aria-label="Delivery progress">
-                  {STATUS_STEPS.map((s, i) => (
-                    <li key={s} aria-current={i === d.statusStep ? 'step' : undefined} style={{ color: i <= d.statusStep ? 'var(--deep)' : 'var(--taupe)' }}>
-                      <span className="tracking-dot" aria-hidden="true" style={{
-                        width: 12, height: 12, borderRadius: '50%',
-                        background: i <= d.statusStep ? 'var(--gold)' : 'var(--warm)',
-                        border: i === d.statusStep ? '3px solid var(--cream)' : 'none',
-                        boxShadow: i === d.statusStep ? '0 0 0 2px var(--gold)' : 'none',
-                        transition: 'background 0.5s',
-                      }} />
-                      <span>{s}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
+              {closed ? (
+                <div style={{ background: 'var(--mist)', padding: '28px', marginBottom: 2 }}>
+                  <p style={{ fontSize: 13, color: 'var(--deep)', lineHeight: 1.8 }}>
+                    This order is {label.toLowerCase()} and is no longer in delivery.
+                  </p>
+                </div>
+              ) : (
+                <div style={{ background: 'var(--mist)', padding: '28px', marginBottom: 2 }}>
+                  <ol className="tracking-steps" aria-label="Delivery progress">
+                    {STATUS_STEPS.map((s, i) => (
+                      <li key={s} aria-current={i === d.statusStep ? 'step' : undefined} style={{ color: i <= d.statusStep ? 'var(--deep)' : 'var(--taupe)' }}>
+                        <span className="tracking-dot" aria-hidden="true" style={{
+                          width: 12, height: 12, borderRadius: '50%',
+                          background: i <= d.statusStep ? 'var(--gold)' : 'var(--warm)',
+                          border: i === d.statusStep ? '3px solid var(--cream)' : 'none',
+                          boxShadow: i === d.statusStep ? '0 0 0 2px var(--gold)' : 'none',
+                          transition: 'background 0.5s',
+                        }} />
+                        <span>{s}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
 
               {/* Events timeline */}
               <div style={{ background: 'var(--sand)', padding: '24px 28px' }}>
@@ -145,7 +199,7 @@ function TrackOrderContent() {
         {/* Help */}
         <div style={{ marginTop: 48, textAlign: 'center', padding: '28px', background: 'var(--mist)', borderTop: '1px solid var(--sand)' }}>
           <p style={{ fontSize: 14, fontWeight: 400, color: 'var(--taupe)', lineHeight: 1.9 }}>
-            Can&apos;t find your order? <a href="mailto:orders@onesilkribbon.com" className="checkout-text-link">Contact us</a> and we&apos;ll help you track it down.
+            Can&apos;t find your order? <a href="mailto:song@onesilkribbon.com" className="checkout-text-link">Contact us</a> and we&apos;ll help you track it down.
           </p>
         </div>
       </div>

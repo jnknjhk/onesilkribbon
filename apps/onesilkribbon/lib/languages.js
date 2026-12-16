@@ -20,7 +20,9 @@ export function productTitle(entries, id, name, ignoreOverride = false) {
       return entries[type] + ' · ' + translate(entries, colour)
     }
   }
-  return name
+  // Catalog/override entries keyed by the full product name cover the other
+  // collections (vintage, adornments, tools) without guessing word order.
+  return translate(entries, name)
 }
 
 export function validTranslation(source, value, description = false) {

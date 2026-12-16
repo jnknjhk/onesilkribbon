@@ -37,6 +37,7 @@ before(async () => {
     'migrations/20261130074929_fabric_decimal_metres.sql',
     'migrations/2026-11-30-payment-refund-ordering.sql',
     'migrations/2026-12-01-refund-evidence-dedup.sql',
+    'migrations/2026-12-01-refund-zero-total-guard.sql',
   ]) {
     await db.exec(read(file))
   }
@@ -68,4 +69,14 @@ test('a fractional fabric refund first still returns all 2.5 metres and never fu
   assert.equal((await db.query("select status from orders where order_number='fabric-refund'")).rows[0].status, 'refunded')
   assert.equal(await stock(), 97.5, 'only the 2.5m reservation is returned; the earlier paid order remains deducted')
   assert.equal((await db.query("select count(*)::int n from payment_notifications where order_number='fabric-refund'")).rows[0].n, 0)
+})
+
+test('the final production refund guard never treats a zero-total fabric order as fully refunded', async () => {
+  await db.query(`
+    insert into orders(order_number,customer_email,status,subtotal_gbp,total_gbp,payment_method,
+      shipping_name,shipping_line1,shipping_city,shipping_postcode)
+    values('fabric-free','fabric@example.com','paid',0,0,'stripe','Fabric Customer','1 Street','London','A1 1AA')
+  `)
+  const result = (await db.query("select order_has_full_refund('stripe','fabric-free',0) as v")).rows[0]
+  assert.equal(result.v, false)
 })

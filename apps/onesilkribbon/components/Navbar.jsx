@@ -228,7 +228,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
 
   return (
     <>
-      <nav ref={navRef} className={`site-nav osr-nav is-solid ${scrolled ? 'is-scrolled' : ''}`} aria-label="Main navigation">
+      <nav ref={navRef} className={`site-nav osr-nav is-solid ${scrolled ? 'is-scrolled' : ''}`} aria-label={t('Main navigation')}>
         <Link href={localPath("/",lang)} onClick={closeAll} className="osr-brand">
           <Image
             src="/images/logo.png"
@@ -275,7 +275,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
           <button
             type="button"
             className="osr-icon-btn"
-            aria-label="Search"
+            aria-label={t('Search')}
             aria-expanded={searchOpen}
             onClick={() => {
               setSearchOpen(value => !value)
@@ -297,7 +297,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                   type="button"
                   onClick={() => setAccountOpen(value => !value)}
                   className="osr-icon-btn"
-                  aria-label="My account"
+                  aria-label={t('My account')}
                   aria-expanded={accountOpen}
                   style={{ padding: 4 }}
                 >
@@ -317,7 +317,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                   )}
                 </button>
               ) : (
-                <Link href="/login" className="osr-icon-btn" aria-label="Sign in" style={{ display: 'flex', padding: 6 }}>
+                <Link href="/login" className="osr-icon-btn" aria-label={t('Sign in')} style={{ display: 'flex', padding: 6 }}>
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                     <circle cx="12" cy="7" r="4" />
@@ -351,7 +351,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                     onClick={handleSignOut}
                     style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px', fontSize: 11, color: 'var(--osr-muted)', letterSpacing: '.08em', textTransform: 'uppercase', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-body)' }}
                   >
-                    Sign out
+                    <T>Sign Out</T>
                   </button>
                 </div>
               )}
@@ -368,7 +368,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
               toggleCart()
             }}
             className="osr-icon-btn"
-            aria-label="Basket"
+            aria-label={t('Basket')}
             style={{ position: 'relative' }}
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4">
@@ -382,7 +382,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
           <button
             type="button"
             className={`osr-burger ${menuOpen ? 'is-open' : ''}`}
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-label={menuOpen ? t('Close menu') : t('Open menu')}
             aria-expanded={menuOpen}
             aria-controls="osr-mobile-menu"
             onClick={() => {
@@ -402,7 +402,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
         ref={megaRef}
         className={`osr-mega ${shopOpen ? 'is-open' : ''}`}
         id="osr-mega"
-        aria-label="Shop menu"
+        aria-label={t('Shop menu')}
         inert={!shopOpen}
         aria-hidden={!shopOpen}
         onBlur={handleMegaBlur}
@@ -411,25 +411,25 @@ export function Navbar({ fabricAvailable = false } = {}) {
           {groups.map(group => (
             <div key={group.id} className="osr-mega-group">
               <Link href={localPath(group.href,lang)} onClick={() => setShopOpen(false)}>
-                <T>{group.label}</T> <span>{group.note}</span>
+                <T>{group.label}</T> <span><T>{group.note}</T></span>
               </Link>
               <ul className="osr-mega-list">
                 {group.links.map(link => (
                   <li key={link.href}>
                     <Link href={localPath(link.href,lang)} onClick={() => setShopOpen(false)}>
                       <strong><T>{link.label}</T></strong>
-                      <small>{link.note}</small>
+                      <small><T>{link.note}</T></small>
                     </Link>
                   </li>
                 ))}
               </ul>
             </div>
           ))}
-          <Link href="/collections/hand-frayed-silk-ribbons" className="osr-mega-tile" onClick={() => setShopOpen(false)}>
+          <Link href={localPath('/collections/hand-frayed-silk-ribbons', lang)} className="osr-mega-tile" onClick={() => setShopOpen(false)}>
             <Image src="/images/silk-gallery/hero-desktop.jpg" alt="Pearl White hand-frayed silk ribbon on a vintage wooden spool" fill sizes="280px" style={{ objectFit: 'cover' }} />
             <div className="osr-mega-tile-body">
-              <h3>The Ribbon House</h3>
-              <p>Pearl White · hand-torn crepe satin</p>
+              <h3><T>The Ribbon House</T></h3>
+              <p><T>Pearl White · hand-torn crepe satin</T></p>
             </div>
           </Link>
         </div>
@@ -444,12 +444,12 @@ export function Navbar({ fabricAvailable = false } = {}) {
         id="osr-mobile-menu"
         role="dialog"
         aria-modal={menuOpen ? 'true' : undefined}
-        aria-label="Mobile navigation"
+        aria-label={t('Mobile navigation')}
         inert={!menuOpen}
         aria-hidden={!menuOpen}
       >
         <div className="osr-mobile-top">
-          <Link href={localPath("/",lang)} onClick={() => setMenuOpen(false)}>Home</Link>
+          <Link href={localPath("/",lang)} onClick={() => setMenuOpen(false)}><T>Home</T></Link>
           <Link href="/collections" onClick={() => setMenuOpen(false)}><T>Shop all collections</T></Link>
         </div>
 
@@ -459,7 +459,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
 
         <div className="osr-mobile-footer">
           <Link href="/about" onClick={() => setMenuOpen(false)}><T>Our Story</T></Link>
-          <Link href="/bespoke" onClick={() => setMenuOpen(false)}>Bespoke &amp; Trade</Link>
+          <Link href="/bespoke" onClick={() => setMenuOpen(false)}><T>Bespoke &amp; Trade</T></Link>
           <Link href="/journal" onClick={() => setMenuOpen(false)}><T>Journal</T></Link>
           <Link href="/contact" onClick={() => setMenuOpen(false)}><T>Contact</T></Link>
           <Link href="/track-order" onClick={() => setMenuOpen(false)}><T>Track Order</T></Link>
@@ -473,7 +473,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                 onClick={() => { setMenuOpen(false); signOut() }}
                 style={{ textAlign: 'left', border: 0, background: 'none', cursor: 'pointer', fontFamily: 'var(--font-body)' }}
               >
-                Sign out
+                <T>Sign Out</T>
               </button>
             </>
           ) : (
@@ -485,7 +485,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
       {searchOpen && (
         <>
           <div className="osr-search-scrim" onClick={() => setSearchOpen(false)} />
-          <div ref={searchRef} className="osr-search-panel" role="search" aria-label="Product search">
+          <div ref={searchRef} className="osr-search-panel" role="search" aria-label={t('Product search')}>
             <div className="osr-search-inner">
               <div className="osr-search-input-wrap">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--osr-muted)" strokeWidth="1.4" style={{ flexShrink: 0 }}>
@@ -495,7 +495,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                 <input
                   ref={searchInputRef}
                   type="search"
-                  aria-label="Search products"
+                  aria-label={t('Search products')}
                   maxLength={100}
                   value={searchQuery}
                   onChange={event => setSearchQuery(event.target.value)}
@@ -504,7 +504,7 @@ export function Navbar({ fabricAvailable = false } = {}) {
                 />
                 <button
                   type="button"
-                  aria-label="Close search"
+                  aria-label={t('Close search')}
                   onClick={() => setSearchOpen(false)}
                   style={{ background: 'none', border: 'none', color: 'var(--osr-muted)', fontSize: 18, cursor: 'pointer', padding: 4, minWidth: 44, minHeight: 44, lineHeight: 1 }}
                 >
@@ -515,23 +515,23 @@ export function Navbar({ fabricAvailable = false } = {}) {
                 {searching && <p style={{ padding: '20px 0', fontSize: 12, color: 'var(--osr-muted)', textAlign: 'center' }}><T>Searching…</T></p>}
                 {searchError && (
                   <div role="alert" style={{ padding: '16px 0', fontSize: 13, color: 'var(--osr-ink)' }}>
-                    <p>{searchError}</p>
+                    <p><T>{searchError}</T></p>
                     <button type="button" className="osr-textlink" style={{ border: 0, background: 'none', padding: 0 }} onClick={() => setSearchRetry(value => value + 1)}>
-                      Retry search
+                      <T>Retry search</T>
                     </button>
                   </div>
                 )}
                 {!searching && !searchError && searchPartial && searchResults.length > 0 && (
                   <p style={{ padding: '8px 0 12px', fontSize: 12, color: 'var(--osr-muted)', textAlign: 'center' }}>
-                    Some results could not be loaded.{' '}
+                    <T>Some results could not be loaded.</T>{' '}
                     <button type="button" className="osr-textlink" style={{ border: 0, background: 'none', padding: 0 }} onClick={() => setSearchRetry(value => value + 1)}>
-                      Retry
+                      <T>Retry</T>
                     </button>
                   </p>
                 )}
                 {!searching && !searchError && searchQuery.trim().length >= 2 && searchResults.length === 0 && (
                   <p style={{ padding: '20px 0', fontSize: 13, color: 'var(--osr-muted)', textAlign: 'center' }}>
-                    No products found for &quot;{searchQuery}&quot;
+                    {t('No products found for "{query}"', { query: searchQuery })}
                   </p>
                 )}
                 {searchResults.map(product => {
@@ -586,7 +586,7 @@ function MobileGroup({ group, index, onNavigate }) {
       >
         <span>
           <T>{group.label}</T>
-          <small>{group.note}</small>
+          <small><T>{group.note}</T></small>
         </span>
         <span className="osr-mobile-plus" aria-hidden="true" />
       </button>
@@ -603,7 +603,7 @@ function MobileGroup({ group, index, onNavigate }) {
               <li key={link.href}>
                 <Link href={localPath(link.href,lang)} onClick={onNavigate}>
                   <T>{link.label}</T>
-                  <small>{link.note}</small>
+                  <small><T>{link.note}</T></small>
                 </Link>
               </li>
             ))}

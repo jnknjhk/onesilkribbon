@@ -1,6 +1,6 @@
 import { unstable_cache } from 'next/cache'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
-import { FABRIC_CATALOGUE_SPEC, FABRIC_COLLECTION } from './fabric'
+import { FABRIC_COLLECTION, isFabricCatalogueListing } from './fabric'
 
 async function readAvailability() {
   try {
@@ -13,10 +13,20 @@ async function readAvailability() {
       .gt('product_skus.price_gbp', 0)
       .limit(1)
     if (!error && data?.length) return { fabricAvailable: true }
-    const catalogue = await supabaseAdmin.from('products').select('id')
-      .eq('collection', FABRIC_COLLECTION).eq('is_active', true)
-      .contains('specifications', [FABRIC_CATALOGUE_SPEC]).limit(1)
-    return { fabricAvailable: !catalogue.error && Boolean(catalogue.data?.length) }
+    // Catalogue-only listings are recognised by a normalised specification key,
+    // so read active fabrics in pages and apply the same predicate as the pages.
+    const pageSize = 500
+    for (let offset = 0; ; offset += pageSize) {
+      const { data: rows, error: catalogueError } = await supabaseAdmin.from('products')
+        .select('id, collection, specifications')
+        .eq('collection', FABRIC_COLLECTION).eq('is_active', true)
+        .order('id').range(offset, offset + pageSize - 1)
+      if (catalogueError) return { fabricAvailable: false }
+      if ((rows || []).some(product => isFabricCatalogueListing({ ...product, collection: FABRIC_COLLECTION }))) {
+        return { fabricAvailable: true }
+      }
+      if ((rows || []).length < pageSize) return { fabricAvailable: false }
+    }
   } catch {
     return { fabricAvailable: false }
   }

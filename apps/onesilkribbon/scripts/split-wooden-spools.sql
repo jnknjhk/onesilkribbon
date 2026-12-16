@@ -11,6 +11,8 @@ declare
   size_products jsonb := '{}'::jsonb;
   target_id uuid;
   moved_count integer;
+  target_slugs text[];
+  slug_conflicts text;
 begin
   perform set_config('lock_timeout', '5s', true);
   select * into strict source_product from public.products
@@ -39,6 +41,26 @@ begin
       is distinct from array['Espresso', 'Original Wood']
     or (select count(*) from public.product_skus where product_id = source_product.id) <> 22 then
     raise exception 'Source sizes, finishes, images or SKU count changed since preflight';
+  end if;
+  if jsonb_typeof(source_product.specifications) is distinct from 'array' then
+    raise exception 'Wooden spool specifications must be a JSON array, found %',
+      coalesce(jsonb_typeof(source_product.specifications), 'null');
+  end if;
+
+  -- 预检目标 slug：组内重复或与现有商品冲突时在写入前一次性列出。
+  select array_agg('artisan-wooden-spool-' || replace(replace(option->>'value', 'cm*', '-x-'), '.', '-'))
+    into target_slugs
+    from jsonb_array_elements(size_options) as option
+    where nullif(option->>'value', '') is not null;
+  select string_agg(conflict.slug, ', ' order by conflict.slug) into slug_conflicts
+    from (
+      select entries.slug from unnest(target_slugs) as entries(slug)
+       group by entries.slug having count(*) > 1
+      union
+      select product.slug from public.products as product where product.slug = any(target_slugs)
+    ) conflict;
+  if slug_conflicts is not null then
+    raise exception 'Target product slug conflict(s) for Wooden Spools: %', slug_conflicts;
   end if;
 
   for size_option in select value, position from jsonb_array_elements(size_options) with ordinality as options(value, position) loop
@@ -72,7 +94,11 @@ begin
       jsonb_build_array(finish_config), jsonb_build_array(
         jsonb_build_object('key', 'Size', 'value', size_label),
         jsonb_build_object('key', 'Material', 'value', 'Hardwood')
-      ) || coalesce(source_product.specifications, '[]'::jsonb)
+      ) || coalesce((
+        select jsonb_agg(spec order by position)
+          from jsonb_array_elements(source_product.specifications) with ordinality as specs(spec, position)
+         where lower(coalesce(spec->>'key', '')) not in ('size', 'material')
+      ), '[]'::jsonb)
     ) returning id into target_id;
 
     update public.product_skus set product_id = target_id, colour = attributes->>'COLOR', attributes = attributes - 'Size'

@@ -2,8 +2,31 @@ import { supabaseAdmin as db } from '@osr/core/lib/supabase'
 import { targets, validTranslation, productTitle } from './languages.js'
 import { getFaqs } from '../app/faq/faq-data.js'
 import { COLLECTIONS } from './collections.js'
+import { CHECKOUT_COUNTRIES } from './checkout-countries.js'
 import { catalog } from './translation-catalog.js'
 import { storefrontCopy } from './storefront-copy.js'
+
+// Live delivery values stay out of translated text; dynamic FAQ answers are
+// translated as templates and interpolated at render time.
+export const FAQ_ANSWER_TEMPLATES = {
+  'Do you offer free shipping?': 'UK shipping is {shipping}. For other destinations, select your delivery country to see rates and free shipping thresholds.',
+  'Do you ship internationally?': 'We ship to the destinations available at checkout: {destinations}. This is the complete list of destinations the storefront can currently accept, and we do not currently ship to other countries. International orders may be subject to customs duties, import taxes, or VAT, which are the responsibility of the customer unless otherwise stated at checkout.',
+}
+
+export function attachFaqTemplates(faqs, shippingDesc, rules = {}) {
+  return faqs.map(group => ({
+    ...group,
+    items: group.items.map(item => {
+      if (!item.dynamic || item.template) return item
+      const template = FAQ_ANSWER_TEMPLATES[item.q]
+      if (!template) return item
+      const values = item.q === 'Do you offer free shipping?'
+        ? { shipping: shippingDesc }
+        : { destinations: CHECKOUT_COUNTRIES.filter(c => rules[c.code]?.mode !== 'closed').map(c => c.name).join(', ') }
+      return { ...item, template, values }
+    }),
+  }))
+}
 
 export const languageKey = lang => 'store_translations_v1_' + lang
 export async function dictionary(lang) {
@@ -23,11 +46,13 @@ export async function translationEditor(lang) {
     if (source && !rows.some(row => row.id === source)) rows.push({ id:source, group, source, base:'' })
   }
   for (const collection of COLLECTIONS) addSource('系列说明',collection.desc)
-  // Dynamic FAQ answers must keep using the current delivery settings.
+  // Dynamic FAQ answers keep their live delivery data in values and expose
+  // only the stable placeholder template for translation.
   for (const group of getFaqs('')) {
     for (const item of group.items) {
       addSource('常见问题',item.q)
-      if (!item.dynamic) addSource('常见问题',item.a)
+      const answer = item.dynamic ? (item.template || FAQ_ANSWER_TEMPLATES[item.q]) : item.a
+      if (answer) addSource('常见问题',answer)
     }
   }
   for (let start = 0; ; start += 250) {

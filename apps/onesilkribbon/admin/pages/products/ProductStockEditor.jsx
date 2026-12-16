@@ -52,9 +52,11 @@ export default function ProductStockEditor({ product, threshold, edits, conflict
               </div>
               <div className={p.skuCell} data-label="价格">{money(k.price_gbp)}{fabric && ' /米'}</div>
               <div className={p.skuCell} data-label="成本（元）">
-                <Button size="sm" variant="ghost" disabled={saving} aria-label={'编辑成本 ' + k.sku_code} onClick={() => setCostSku(k)}>
-                  {profitError ? '重试' : !profit ? '…' : profit.model.costs[k.id] ?? (active ? '待补' : '已停用')}
-                </Button>
+                {profitError
+                  ? <Button size="sm" variant="ghost" disabled={saving} aria-label={'重试加载成本 ' + k.sku_code} onClick={() => reloadProfit?.()}>重试</Button>
+                  : <Button size="sm" variant="ghost" disabled={saving} aria-label={'编辑成本 ' + k.sku_code} onClick={() => setCostSku(k)}>
+                      {!profit ? '…' : profit.model.costs[k.id] ?? (active ? '待补' : '已停用')}
+                    </Button>}
               </div>
               <div className={p.skuCell} data-label="状态">{state}</div>
               <div className={p.skuQty}>

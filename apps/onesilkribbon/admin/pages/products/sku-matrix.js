@@ -64,3 +64,46 @@ export function applyMatrix(skus, field, changes) {
   for (const {index, next:value} of changes) next[index] = {...skus[index], [field]:value}
   return next
 }
+
+// Batch filter semantics: the absence of a key means "all"; a present key with
+// '' means the blank (未填写) attribute value. Never drop '' entries.
+export const BATCH_FILTER_ALL = ''
+
+export function normalizeBatchFilter(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const entries = []
+  for (const [name, raw] of Object.entries(value)) {
+    if (!name || raw == null || typeof raw === 'object') continue
+    entries.push([name, String(raw)])
+  }
+  return Object.fromEntries(entries)
+}
+
+// The select control uses '' for "全部"; real option values (including blank
+// 未填写) are JSON-encoded so they can never collide with that sentinel.
+export function encodeBatchFilterOption(value) {
+  return JSON.stringify(String(value))
+}
+
+export function decodeBatchFilterOption(encoded) {
+  return JSON.parse(encoded)
+}
+
+export function setBatchFilterOption(filter, name, encoded) {
+  const next = { ...normalizeBatchFilter(filter) }
+  if (encoded === BATCH_FILTER_ALL) delete next[name]
+  else next[name] = decodeBatchFilterOption(encoded)
+  return next
+}
+
+export function batchFilterTargets(skus, filter = {}) {
+  const active = normalizeBatchFilter(filter)
+  return (Array.isArray(skus) ? skus : []).filter(sku =>
+    Object.entries(active).every(([attr, value]) => String(sku?.attributes?.[attr] ?? '') === value))
+}
+
+export function batchFilterSummary(filter = {}) {
+  return Object.entries(normalizeBatchFilter(filter))
+    .map(([name, value]) => `${name}=${value === '' ? '未填写' : value}`)
+    .join('，')
+}

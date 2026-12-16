@@ -1,15 +1,17 @@
 'use client'
 
-import { localPath } from '@/lib/locale-paths'
+import { localPath, languageTag } from '@/lib/locale-paths'
 import { T, useLanguage } from '@/components/Language'
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { useMarket } from '@/components/Market'
 import { RIBBON_HUB_PATH } from '@/lib/storefront-nav'
+import { formatGBP } from '@/lib/pricing'
 
 export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) {
   const { lang } = useLanguage()
-  const { shipping, money, available } = useMarket()
+  const { shipping, money: marketMoney, available, currency, ready } = useMarket()
+  const money = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
   const sectionRef = useRef(null)
 
   useEffect(() => {
@@ -119,7 +121,7 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
           <small>
             {(shipping?.freeShippingEnabled ?? freeEnabled)
               ? <T values={{ amount:money(shipping?.freeShippingThreshold ?? freeThreshold) }}>{"Free shipping on orders of {amount} or more"}</T>
-              : `International shipping to ${available.length} destinations`}
+              : <T values={{ count: available.length }}>{'International shipping to {count} destinations'}</T>}
           </small>
         </div>
       </div>

@@ -10,12 +10,21 @@ import { createCancelProof } from '@/lib/payment-proof'
 import { releaseFailedStripeCreation, refreshCheckoutReservations, prepareStripeOrder, beginStripeCreation, recoverStripeCheckout } from '@/lib/stripe-reservations'
 import { claimCheckout, saveCheckoutReply, discardUnusedCheckoutClaim, assertCheckoutClaim, priceCheckout } from '@/lib/checkout-requests'
 import { consumeCheckoutBudget } from '@/lib/checkout-budget'
+import { publicOrigin } from '@/lib/public-origin'
 import { checkoutInProgress, checkoutAlreadyCompleted, checkoutRestarted, invalidCheckoutDetails, checkoutStockChanged } from '@/lib/checkout-conflicts'
+
+function paymentOrigin(req) {
+  if (typeof publicOrigin === 'function' && typeof req?.headers?.get === 'function') {
+    try { return publicOrigin(req).replace(/\/+$/, '') } catch {}
+  }
+  const configured = process.env.NEXT_PUBLIC_SITE_URL || 'https://onesilkribbon.com'
+  try { return new URL(configured).origin } catch { return 'https://onesilkribbon.com' }
+}
 
 export async function POST(req) {
   let orderNumber, stripe, session
   let prepared = false, attempted = false
-  let claimKey, preparationStarted = false, boundReply = false, recovering = false
+  let claimKey, preparationStarted = false, boundReply = false, recovering = false, pricingContext = null
   try {
     const { items, form: rawForm, coupon, totals: reviewedTotals, requestKey } = (await req.json()) || {}
     const form = checkoutForm(rawForm)
@@ -52,6 +61,7 @@ export async function POST(req) {
 
     const { response, lineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals, country: form.country })
     if (response) return response
+    pricingContext = { items, country: form.country, couponCode: totals.couponCode || coupon?.code || '' }
     // Never prepare after losing the claim (another tab/retry may own it now).
     if (!await assertCheckoutClaim(claimKey, orderNumber)) return checkoutRestarted()
     // The order, every item, and its recovery snapshot commit BEFORE a payable URL exists.
@@ -74,8 +84,8 @@ export async function POST(req) {
       line_items: [{ price_data: { currency: 'gbp', unit_amount: gbpToPence(totals.total),
         product_data: { name: 'One Silk Ribbon Order',
           description: lineItems.map(i => `${i.unit === 'm' && i.skuDesc ? `${i.name} — ${i.skuDesc}` : i.name} ×${i.qty}`).join(', ').slice(0, 500) } }, quantity: 1 }],
-      success_url: `${process.env.NEXT_PUBLIC_SITE_URL}/api/payment-confirmation?order=${orderNumber}&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.NEXT_PUBLIC_SITE_URL}/api/stripe/cancel?order=${encodeURIComponent(orderNumber)}&proof=${encodeURIComponent(createCancelProof(orderNumber))}`,
+      success_url: `${paymentOrigin(req)}/api/payment-confirmation?order=${orderNumber}&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${paymentOrigin(req)}/api/stripe/cancel?order=${encodeURIComponent(orderNumber)}&proof=${encodeURIComponent(createCancelProof(orderNumber))}`,
       metadata: { orderNumber, couponCode: totals.couponCode || '' },
       payment_intent_data: { metadata: { orderNumber } },
     }, { idempotencyKey: `checkout/${orderNumber}` })
@@ -105,6 +115,20 @@ export async function POST(req) {
     // safely (payment evidence exists); it must go to reconciliation, not be
     // reported as a basket/promo problem.
     if (err?.code === 'P0001' && recovering) return errorResponse(err, { tag: 'stripe-checkout-recovery' })
+    if (err?.code === 'P0001' && pricingContext?.couponCode && /promo|discount/i.test(err.message || '')) {
+      // The preview passed but the coupon lost a race before preparation.
+      // Return a quote without the coupon so the customer can review and retry.
+      try {
+        const base = await priceCheckout({ items: pricingContext.items, coupon: null, country: pricingContext.country })
+        if (!base.response) return Response.json({
+          code: 'coupon_unavailable',
+          error: 'This promo code is no longer valid. It has been removed from this order; review the updated total and place your order again.',
+          totals: base.totals,
+          lineItems: base.lineItems.map(({ skuId, price }) => ({ skuId, price })),
+        }, { status: 409 })
+        return base.response
+      } catch {}
+    }
     if (err?.code === 'P0001') return checkoutStockChanged()
     return errorResponse(err, { tag: 'stripe-create-checkout-session' })
   } finally {

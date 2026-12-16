@@ -3,6 +3,7 @@ import PolicyPage from '@/components/PolicyPage'
 import { pageMetadata } from '@/lib/page-metadata'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
+import { marketDocument } from '@/lib/markets'
 import { shippingSettingsFromApi, shippingDescription } from '@/lib/pricing'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
@@ -17,11 +18,13 @@ export const metadata = pageMetadata({
 })
 
 export default async function ShippingReturns() {
-  const { settings, error } = await readShippingSettings(supabaseServer)
+  const { settings, error } = await readShippingSettings(supabaseServer, ['shipping_rate', 'free_shipping_threshold', 'free_shipping_enabled', 'store_markets_v1'])
   if (error) throw new Error('Unable to load delivery charges. Please try again.')
 
   const shippingDesc = shippingDescription(shippingSettingsFromApi(settings))
-  const destinations = CHECKOUT_COUNTRIES.map(country => country.name).join(', ')
+  const rules = settings.store_markets_v1 == null ? {} : marketDocument(settings).model.rules
+  const destinations = CHECKOUT_COUNTRIES.map(country => rules[country.code]?.mode === 'closed' ? null : country.name)
+    .filter(Boolean).join(', ')
 
   return (
     <PolicyPage>

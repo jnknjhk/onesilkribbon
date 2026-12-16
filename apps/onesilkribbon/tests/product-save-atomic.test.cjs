@@ -285,3 +285,81 @@ test('admin_delete_product soft-deletes when history exists and hard-deletes oth
   assert.equal(product.is_active, false)
   assert.ok(skus.every(row => row.is_active === false))
 })
+
+async function bootFullDatabase() {
+  const supabaseDir = path.resolve(__dirname, '../supabase')
+  const database = new PGlite()
+  await database.exec(`
+    create role anon;
+    create role authenticated;
+    create role service_role;
+    create schema auth;
+    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
+    create or replace function auth.jwt() returns jsonb language sql stable as $$ select '{}'::jsonb $$;
+  `)
+  await database.exec(fs.readFileSync(path.join(supabaseDir, 'schema.sql'), 'utf8'))
+  const manifest = fs.readFileSync(path.join(supabaseDir, 'migrations', 'MANIFEST.md'), 'utf8')
+  for (const match of manifest.matchAll(/^\|\s*\d+\s*\|\s*`([^`]+\.sql)`\s*\|/gm)) {
+    await database.exec(fs.readFileSync(path.join(supabaseDir, 'migrations', match[1]), 'utf8'))
+  }
+  return database
+}
+
+test('the production migration chain keeps fractional fabric stock through admin_save_product', async () => {
+  const database = await bootFullDatabase()
+  try {
+    const product = {
+      name: 'Silk Fabric', slug: 'fabric-save-numeric', description: '', collection: 'silk-fabric',
+      is_active: true, is_featured: false, sort_order: 0, images: [],
+      attribute_config: [{ name: 'Colour', options: [{ value: 'Blue' }] }], specifications: [],
+    }
+    const sku = {
+      attributes: { Colour: 'Blue' }, colour: 'Blue', colour_hex: '#AABBCC',
+      price_gbp: '28.00', stock_qty: 997.8, is_active: true, images: [],
+    }
+    const created = await database.query(
+      'select admin_save_product($1::jsonb,$2::jsonb,$3::jsonb) result',
+      [JSON.stringify(product), JSON.stringify([sku]), '[]']
+    )
+    const productId = created.rows[0].result.id
+    const savedSku = (await database.query(
+      'select id, stock_qty::text as stock_qty from product_skus where product_id=$1', [productId]
+    )).rows[0]
+    assert.equal(savedSku.stock_qty, '997.8')
+
+    await database.query(
+      'select admin_save_product($1::jsonb,$2::jsonb,$3::jsonb)',
+      [JSON.stringify({ id: productId }), JSON.stringify([{ id: savedSku.id, loaded_stock_qty: 997.8, stock_qty: 997.9 }]), '[]']
+    )
+    assert.equal((await database.query(
+      'select stock_qty::text as stock_qty from product_skus where id=$1', [savedSku.id]
+    )).rows[0].stock_qty, '997.9')
+
+    // Another order changed the decimal stock after this editor loaded it.
+    await database.query('update product_skus set stock_qty=997.7 where id=$1', [savedSku.id])
+    await assert.rejects(database.query(
+      'select admin_save_product($1::jsonb,$2::jsonb,$3::jsonb)',
+      [
+        JSON.stringify({ id: productId, name: 'Should Roll Back' }),
+        JSON.stringify([{ id: savedSku.id, loaded_stock_qty: 997.8, stock_qty: 998.0 }]),
+        '[]',
+      ]
+    ), /stock_conflict/)
+    const unchanged = (await database.query(
+      'select p.name, s.stock_qty::text as stock_qty from products p join product_skus s on s.product_id=p.id where p.id=$1',
+      [productId]
+    )).rows[0]
+    assert.equal(unchanged.name, 'Silk Fabric')
+    assert.equal(unchanged.stock_qty, '997.7')
+
+    await database.query(
+      'select admin_save_product($1::jsonb,$2::jsonb,$3::jsonb)',
+      [JSON.stringify({ id: productId }), JSON.stringify([{ id: savedSku.id, loaded_stock_qty: 997.7, stock_qty: 997.6 }]), '[]']
+    )
+    assert.equal((await database.query(
+      'select stock_qty::text as stock_qty from product_skus where id=$1', [savedSku.id]
+    )).rows[0].stock_qty, '997.6')
+  } finally {
+    await database.close()
+  }
+})

@@ -9,8 +9,10 @@ loadEnvConfig(app)
 const seed = require('../content-seeds/halloween-article.json')
 
 async function main() {
-  if (!process.env.SUPABASE_SERVICE_KEY) throw Error('The existing server service credential is required')
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_KEY
+  if (!url || !key) throw Error('The app Supabase URL and service key are required.')
+  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
   const audit = path.resolve(app, '../../.codex-remote-attachments/journal-cms-sync-2026-10-28')
   await fs.mkdir(audit, { recursive: true })
   const before = await db.from('journal_posts').select('id,title,slug,is_published').order('created_at')

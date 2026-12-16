@@ -1,9 +1,12 @@
+import { createHmac } from 'node:crypto'
+import { clientIpKey as sharedClientIpKey } from '@/lib/client-ip'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { escapeHtml } from '@osr/core/lib/escape-html'
 import { sendEmail } from '@/lib/email'
 
 // 和联系页输入框的 maxLength 保持一致
 const MAX_LEN = { name: 100, email: 254, subject: 200, message: 5000 }
+const MAX_BODY_BYTES = 64 * 1024
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 // 频率上限。这个接口不用登录、会以本站名义发邮件，不设上限就能被拿来刷：
@@ -12,6 +15,127 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ENQUIRIES_PER_HOUR = 30            // 全站每小时最多收这么多条留言
 const AUTOREPLIES_PER_HOUR = 20          // 全站每小时最多发这么多封自动回复
 const AUTOREPLIES_PER_ADDRESS_PER_DAY = 2 // 同一个邮箱一天最多收到这么多封自动回复
+const OWNER_PER_IP_PER_10_MIN = 5        // 单个来源每 10 分钟最多提交这么多条留言
+const OWNER_PER_EMAIL_PER_DAY = 3        // 同一个邮箱一天最多提交这么多条留言
+const AUTOREPLIES_PER_IP_PER_HOUR = 5    // 单个来源每小时最多触发这么多封自动回复
+
+// Shared rightmost-XFF parser (lib/client-ip.js); missing/invalid headers map
+// to the fixed fail-closed 'unknown' bucket.
+function clientIpKey(req) {
+  return typeof sharedClientIpKey === 'function' ? sharedClientIpKey(req) : 'unknown'
+}
+
+function fingerprint(value) {
+  const key = process.env.CONTACT_RATE_SALT || process.env.SUPABASE_SERVICE_KEY || 'osr-contact-rate'
+  return createHmac('sha256', key).update(String(value || '')).digest('hex').slice(0, 32)
+}
+
+// Sub-addressing (+tag) must not multiply a recipient's daily budget.
+function normalizeAddressKey(email) {
+  const normalized = String(email || '').trim().toLowerCase()
+  const at = normalized.lastIndexOf('@')
+  if (at <= 0) return normalized
+  return `${normalized.slice(0, at).split('+')[0]}@${normalized.slice(at + 1)}`
+}
+
+// Atomically reserve a single stage of buckets through consume_checkout_budget.
+// Source (per-IP/per-email) buckets are consumed before global buckets so a
+// throttled source never burns shared hourly quota; autoreply buckets are only
+// consumed after the owner enquiry has been accepted.
+async function consumeBuckets(specs) {
+  try {
+    const { data, error } = await supabaseAdmin.rpc('consume_checkout_budget', {
+      p_buckets: specs.map(bucket => ({
+        key: bucket.key, limit: bucket.limit, window_seconds: bucket.window_seconds,
+      })),
+    })
+    if (error) {
+      if (error.code === 'PGRST202' || error.code === '42883') {
+        console.error('[contact] 频率限制迁移尚未应用，回退到邮件记录计数')
+      } else {
+        console.error('[contact] 频率限制计数失败，回退到邮件记录计数:', error.message || error.code || 'unknown')
+      }
+      return null
+    }
+    const results = Array.isArray(data?.buckets)
+      ? new Map(data.buckets.map(bucket => [bucket.key, bucket]))
+      : null
+    let allowed = data?.allowed !== false
+    let retryAfter = 0
+    for (const spec of specs) {
+      const bucket = results?.get(spec.key)
+      if (bucket?.allowed !== false) continue
+      allowed = false
+      retryAfter = Math.max(retryAfter, Math.ceil(Number(bucket.retry_after) || 1))
+    }
+    if (!allowed && !retryAfter) {
+      for (const bucket of data?.buckets || []) {
+        if (bucket?.allowed === false) retryAfter = Math.max(retryAfter, Math.ceil(Number(bucket.retry_after) || 1))
+      }
+    }
+    return { allowed, retryAfter: allowed ? 0 : (retryAfter || 3600) }
+  } catch (err) {
+    console.error('[contact] 频率限制计数异常，回退到邮件记录计数:', err?.message || 'unknown')
+    return null
+  }
+}
+
+async function consumeContactBudget({ req, email }) {
+  const ipKey = fingerprint(`ip:${clientIpKey(req)}`)
+  const emailKey = fingerprint(`email:${normalizeAddressKey(email)}`)
+  const ownerSource = [
+    { key: `contact:owner:ip:${ipKey}:10m`, limit: OWNER_PER_IP_PER_10_MIN, window_seconds: 600 },
+    { key: `contact:owner:email:${emailKey}:24h`, limit: OWNER_PER_EMAIL_PER_DAY, window_seconds: 86400 },
+  ]
+  const ownerGlobal = [
+    { key: 'contact:owner:1h', limit: ENQUIRIES_PER_HOUR, window_seconds: 3600 },
+  ]
+  const replySource = [
+    { key: `contact:autoreply:email:${emailKey}:24h`, limit: AUTOREPLIES_PER_ADDRESS_PER_DAY, window_seconds: 86400 },
+    { key: `contact:autoreply:ip:${ipKey}:1h`, limit: AUTOREPLIES_PER_IP_PER_HOUR, window_seconds: 3600 },
+  ]
+  const replyGlobal = [
+    { key: 'contact:autoreply:1h', limit: AUTOREPLIES_PER_HOUR, window_seconds: 3600 },
+  ]
+
+  const ownerSourceResult = await consumeBuckets(ownerSource)
+  if (!ownerSourceResult) return countFallbackBudget(email)
+  if (!ownerSourceResult.allowed) {
+    return { ownerAllowed: false, replyAllowed: false, retryAfter: ownerSourceResult.retryAfter }
+  }
+  const ownerGlobalResult = await consumeBuckets(ownerGlobal)
+  if (!ownerGlobalResult) return countFallbackBudget(email)
+  if (!ownerGlobalResult.allowed) {
+    return { ownerAllowed: false, replyAllowed: false, retryAfter: ownerGlobalResult.retryAfter }
+  }
+  const replySourceResult = await consumeBuckets(replySource)
+  if (!replySourceResult) return countFallbackBudget(email)
+  if (!replySourceResult.allowed) {
+    return { ownerAllowed: true, replyAllowed: false, retryAfter: 0 }
+  }
+  const replyGlobalResult = await consumeBuckets(replyGlobal)
+  if (!replyGlobalResult) return countFallbackBudget(email)
+  return {
+    ownerAllowed: true,
+    replyAllowed: replyGlobalResult.allowed,
+    retryAfter: replyGlobalResult.allowed ? 0 : replyGlobalResult.retryAfter,
+  }
+}
+
+// Migration rollback window: keep the old email_log counts as a fallback.
+async function countFallbackBudget(email) {
+  const HOUR = 60 * 60 * 1000
+  const [enquiriesLastHour, repliesLastHour, repliesToAddress] = await Promise.all([
+    countRecent({ kind: 'contact', sinceMs: HOUR }),
+    countRecent({ kind: 'contact_autoreply', sinceMs: HOUR }),
+    countRecent({ kind: 'contact_autoreply', sinceMs: 24 * HOUR, to: email }),
+  ])
+  return {
+    ownerAllowed: enquiriesLastHour < ENQUIRIES_PER_HOUR,
+    replyAllowed: repliesLastHour < AUTOREPLIES_PER_HOUR && repliesToAddress < AUTOREPLIES_PER_ADDRESS_PER_DAY,
+    retryAfter: 3600,
+  }
+}
 
 // 最近一段时间内某类邮件发了多少封。查询出错（比如 email_log 表还没建）时按 0 算——
 // 宁可放过，也不能因为计数查不了就把真实客户的留言挡在外面。
@@ -41,7 +165,16 @@ function greetingName(name) {
 // 邮件标题是纯文本，去掉换行等控制字符
 const oneLine = (s) => String(s).replace(/[\u0000-\u001F\u007F]+/g, ' ').trim()
 
+function siteBase() {
+  try { return new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://onesilkribbon.com').origin }
+  catch { return 'https://onesilkribbon.com' }
+}
+
 export async function POST(req) {
+  const contentLength = Number(req?.headers?.get?.('content-length'))
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return Response.json({ error: 'Request is too large' }, { status: 413 })
+  }
   try {
     const body = await req.json()
     const name    = String(body.name    ?? '').trim()
@@ -64,21 +197,20 @@ export async function POST(req) {
       return Response.json({ error: 'Your message is too long — please shorten it and try again' }, { status: 400 })
     }
 
-    const HOUR = 60 * 60 * 1000
-    const [enquiriesLastHour, repliesLastHour, repliesToAddress] = await Promise.all([
-      countRecent({ kind: 'contact', sinceMs: HOUR }),
-      countRecent({ kind: 'contact_autoreply', sinceMs: HOUR }),
-      countRecent({ kind: 'contact_autoreply', sinceMs: 24 * HOUR, to: email }),
-    ])
-
-    if (enquiriesLastHour >= ENQUIRIES_PER_HOUR) {
-      console.error('[contact] 每小时留言数已达上限，拒绝本次提交')
+    const budget = await consumeContactBudget({ req, email })
+    if (!budget.ownerAllowed) {
+      console.error('[contact] 留言频率上限已触发，拒绝本次提交')
       return Response.json({
         error: "We're receiving a lot of messages right now. Please email us directly at song@onesilkribbon.com.",
-      }, { status: 429 })
+      }, {
+        status: 429,
+        headers: { 'Retry-After': String(budget.retryAfter || 3600), 'Cache-Control': 'no-store' },
+      })
     }
 
     // Email to owner — 所有用户填写的内容都先转义
+    const site = siteBase()
+    const host = site.replace(/^https?:\/\//, '')
     const ownerHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
       body{margin:0;padding:0;background:#F7F3EE;font-family:'Georgia',serif}
       .wrapper{max-width:600px;margin:0 auto;background:#fff}
@@ -98,7 +230,7 @@ export async function POST(req) {
         <p class="label">Message</p>
         <div class="message">${escapeHtml(message).replace(/\n/g, '<br>')}</div>
       </div>
-      <div class="footer">Sent via onesilkribbon.com contact form</div>
+      <div class="footer">Sent via ${escapeHtml(host)} contact form</div>
     </div></body></html>`
 
     // Auto-reply to customer — 除了过滤过的称呼，不含任何用户填写的内容（见 greetingName）
@@ -123,7 +255,7 @@ export async function POST(req) {
         <p class="text" style="font-size:13px;color:#9A8878">If your enquiry is urgent, please email us directly at<br><a href="mailto:song@onesilkribbon.com" style="color:#B89B6A">song@onesilkribbon.com</a></p>
       </div>
       <div class="footer">
-        <p><a href="https://onesilkribbon.com">onesilkribbon.com</a> · <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a></p>
+        <p><a href="${escapeHtml(site)}">${escapeHtml(host)}</a> · <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a></p>
         <p style="margin-top:8px">© ${new Date().getFullYear()} One Silk Ribbon. All rights reserved.</p>
       </div>
     </div></body></html>`
@@ -141,9 +273,8 @@ export async function POST(req) {
 
     // 超过上限就只是不发自动回复，留言照常送到站主；对客户的响应保持一样，
     // 不让刷接口的人看出自己被限了
-    const sendReply = repliesLastHour < AUTOREPLIES_PER_HOUR &&
-                      repliesToAddress < AUTOREPLIES_PER_ADDRESS_PER_DAY
-    if (!sendReply) console.error('[contact] 自动回复已达频率上限，本次跳过', { email })
+    const sendReply = budget.replyAllowed
+    if (!sendReply) console.error('[contact] 自动回复已达频率上限，本次跳过', { scope: 'autoreply', limited: true })
 
     const [ownerSent, replySent] = await Promise.all([
       send({ to: 'song@onesilkribbon.com', replyTo: email, subject: oneLine(`New Enquiry: ${subject || 'Website Contact'} — ${name}`), html: ownerHtml, kind: 'contact' }),

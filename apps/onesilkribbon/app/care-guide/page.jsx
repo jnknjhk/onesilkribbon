@@ -56,8 +56,11 @@ export default function CareGuide() {
 
         {/* Intro */}
         <div style={{ maxWidth: 780, margin: '0 auto', padding: '56px 60px 0' }} className="care-pad">
+          <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 16 }}>
+            Mulberry silk is a natural protein fibre — lustrous, strong, and responsive to how it is handled. With a little care, your ribbon will keep its sheen and softness indefinitely. These guidelines apply to our silk ribbons.
+          </p>
           <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)' }}>
-            Mulberry silk is a natural protein fibre — lustrous, strong, and responsive to how it is handled. With a little care, your ribbon will keep its sheen and softness indefinitely. These guidelines apply to all One Silk Ribbon products.
+            For our wooden spools and handcrafted brooches, wipe gently with a dry, soft cloth and avoid soaking or ironing.
           </p>
         </div>
 
@@ -71,7 +74,7 @@ export default function CareGuide() {
                   <div key={i} style={{ display: 'grid', gridTemplateColumns: '28px 1fr', gap: 20, alignItems: 'start' }}>
                     <span style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--osr-gold)', paddingTop: 2 }}>{i + 1}</span>
                     <div>
-                      <p style={{ fontSize: 14, fontWeight: 500, color: 'var(--ink)', marginBottom: 6, letterSpacing: '.03em' }}>{heading}</p>
+                      <h3 style={{ fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 500, color: 'var(--ink)', margin: '0 0 6px', letterSpacing: '.03em' }}>{heading}</h3>
                       <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.1, color: 'var(--osr-muted)' }}>{body}</p>
                     </div>
                   </div>

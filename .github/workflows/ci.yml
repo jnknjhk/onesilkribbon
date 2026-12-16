@@ -32,9 +32,9 @@ jobs:
         run: npm ci
       - name: ESLint
         run: npm run lint -w apps/onesilkribbon
-      - name: 单元测试
+      - name: 单元测试与覆盖率门槛
         working-directory: apps/onesilkribbon
-        run: npm test
+        run: npm run test:coverage
       - name: 生产依赖安全审计
         run: npm audit --omit=dev --audit-level=high
 
@@ -82,6 +82,93 @@ jobs:
           psql "$db" -Xq -c "NOTIFY pgrst, 'reload schema'"
       - name: 构建 Next.js
         run: npm run build -w apps/onesilkribbon
+
+  e2e-local:
+    name: 本地 E2E 回归
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    needs: checks
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+      ADMIN_EMAILS: e2e-admin@example.test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: 安装依赖
+        run: npm ci
+      - name: 启动本地 Supabase
+        working-directory: ${{ runner.temp }}
+        run: |
+          npx --yes supabase@2.65.5 init
+          npx --yes supabase@2.65.5 start -x studio,analytics,vector,realtime,storage-api,imgproxy,inbucket,edge-runtime,postgres-meta,supavisor > /dev/null
+          npx --yes supabase@2.65.5 status -o env > ci-supabase.env
+          source ci-supabase.env
+          test -n "$ANON_KEY" && test -n "$SERVICE_ROLE_KEY" || exit 1
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321"
+            echo "SUPABASE_INTERNAL_URL=http://127.0.0.1:54321"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+      - name: 按清单初始化临时数据库并写入 E2E 商品
+        working-directory: apps/onesilkribbon/supabase
+        run: |
+          db=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          export PGOPTIONS='-c client_min_messages=warning'
+          psql "$db" -Xq -v ON_ERROR_STOP=1 -f schema.sql
+          mapfile -t migrations < <(awk -F'`' '/^\| [0-9]+ \| / {print $2}' migrations/MANIFEST.md)
+          test "${#migrations[@]}" -gt 0
+          for migration in "${migrations[@]}"; do
+            echo "$migration"
+            psql "$db" -Xq -v ON_ERROR_STOP=1 -f "migrations/$migration"
+          done
+          psql "$db" -Xq -v ON_ERROR_STOP=1 <<'SQL'
+          insert into public.settings(key, value) values
+            ('shipping_rate', '3.95'),
+            ('free_shipping_threshold', '45.00'),
+            ('free_shipping_enabled', 'true')
+            on conflict (key) do update set value = excluded.value;
+          select public.admin_save_product(
+            '{"name":"E2E Silk Ribbon","slug":"e2e-silk-ribbon","description":"Seeded ribbon for local E2E tests.","care_instructions":"","collection":"fine-silk-ribbons","is_active":true,"is_featured":false,"sort_order":1,"images":["/images/silk-gallery/hero-atelier-desktop.webp"],"attribute_config":[{"name":"Width","options":[{"value":"7mm","image":""}]}],"specifications":[{"key":"Material","value":"100% Pure Mulberry Silk"}]}'::jsonb,
+            '[{"attributes":{"Width":"7mm"},"colour":"Ivory","colour_hex":"#F2E8DA","width_mm":7,"length_m":10,"price_gbp":"12.00","stock_qty":25,"is_active":true,"images":[]}]'::jsonb,
+            '[]'::jsonb
+          );
+          SQL
+          psql "$db" -Xq -c "NOTIFY pgrst, 'reload schema'"
+      - name: 创建本地测试管理员
+        run: |
+          curl -fsS -X POST "http://127.0.0.1:54321/auth/v1/admin/users" \
+            -H "apikey: $SUPABASE_SERVICE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"e2e-admin@example.test","password":"E2E-local-only-password-2026","email_confirm":true}' > /dev/null
+      - name: 构建 Next.js
+        run: npm run build -w apps/onesilkribbon
+      - name: 安装 Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright（本地只读 smoke + 后台写入 UI）
+        working-directory: apps/onesilkribbon
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3000
+          E2E_WRITE: '1'
+          E2E_LOCAL_WRITE: '1'
+          E2E_REQUIRE_AUTH: '1'
+        run: |
+          npm run start -- -p 3000 > /tmp/next-e2e.log 2>&1 &
+          server=$!
+          trap 'kill $server 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then ready=1; break; fi
+            if ! kill -0 "$server" 2>/dev/null; then cat /tmp/next-e2e.log; exit 1; fi
+            sleep 1
+          done
+          test "$ready" = 1 || { cat /tmp/next-e2e.log; exit 1; }
+          npx playwright test e2e/storefront.spec.js e2e/admin-smoke.spec.js e2e/admin-write.spec.js
 
   e2e-public:
     name: 线上公开页 smoke

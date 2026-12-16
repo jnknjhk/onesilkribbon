@@ -1,5 +1,6 @@
 'use client'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useListRequest } from '../lib/use-list-request'
 import { Icon, Modal, Button, Notice, styles as s } from '../ui'
@@ -93,6 +94,9 @@ function Finder() {
 
 export function Tools({ navOpen, pending, children }) {
   const [tool, open] = useState('')
+  const pathname = usePathname()
+  // 路由变化（浏览器后退/前进或页面内 router.push）时关闭弹窗，避免遮住新页面
+  useEffect(() => { open('') }, [pathname])
   useEffect(() => {
     const handle = e => {
       if (navOpen || e.isComposing || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') return

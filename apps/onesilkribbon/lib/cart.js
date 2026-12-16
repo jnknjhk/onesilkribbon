@@ -7,6 +7,26 @@ export const basketQuantityLimit = (stockQty, unit) =>
   (unit === 'm' ? isFabricLength(stockQty) : Number.isSafeInteger(stockQty)) && stockQty >= 0 ? stockQty : 99
 export const basketItemCount = items => items.reduce((total, item) => total + (item.unit === 'm' ? 1 : item.qty), 0)
 
+// Storage can be unavailable (blocked/private mode) or hold corrupt JSON.
+// Never let that reject hydration: fall back to an empty basket so the
+// persist middleware still completes and notifies hydration listeners.
+const safeCartStorage = {
+  getItem: (name) => {
+    try {
+      const raw = globalThis.localStorage?.getItem(name)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      return parsed && typeof parsed === 'object' ? parsed : null
+    } catch { return null }
+  },
+  setItem: (name, value) => {
+    try { globalThis.localStorage?.setItem(name, JSON.stringify(value)) } catch {}
+  },
+  removeItem: (name) => {
+    try { globalThis.localStorage?.removeItem(name) } catch {}
+  },
+}
+
 export const useCart = create(
   persist(
     (set, get) => ({
@@ -56,6 +76,9 @@ export const useCart = create(
     }),
     {
       name: 'osr-cart', version: 1,
+      storage: safeCartStorage,
+      // Accept older/corrupt version tags instead of failing hydration.
+      migrate: saved => saved,
       // Restore only after React's first render so saved items cannot change
       // the server-rendered basket count during hydration.
       skipHydration: true,

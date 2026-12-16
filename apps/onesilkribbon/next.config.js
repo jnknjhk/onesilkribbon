@@ -7,6 +7,12 @@ const { DISPLAY_IMAGE_WIDTHS } = require('./lib/display-image-settings.mjs')
 const nextConfig = {
   poweredByHeader: false,
   transpilePackages: ['@osr/core'],
+  experimental: {
+    // Proxy buffers request bodies for every matched path; keep that bounded
+    // (4MB media upload + multipart overhead) and reject oversized public
+    // payloads in route handlers before parsing.
+    proxyClientMaxBodySize: '6mb',
+  },
   images: {
     loader: 'custom',
     loaderFile: './lib/display-image-loader.js',
@@ -41,7 +47,7 @@ const nextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
       },
-      ...['/api/payment-confirmation','/api/paypal/capture','/api/stripe/cancel','/api/paypal/cancel','/api/order-status','/api/tracking','/api/auth/recovery','/order-confirmed','/track-order','/login','/auth/:path*','/account/:path*'].map(source=>({
+      ...['/api/payment-confirmation','/api/paypal/capture','/api/stripe/cancel','/api/paypal/cancel','/api/order-status','/api/tracking','/api/auth/recovery','/unsubscribe','/api/unsubscribe','/order-confirmed','/track-order','/login','/auth/:path*','/account/:path*'].map(source=>({
         source,headers:[{key:'Referrer-Policy',value:'no-referrer'}],
       })),
     ]

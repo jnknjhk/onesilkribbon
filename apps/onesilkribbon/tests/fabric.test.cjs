@@ -689,8 +689,10 @@ test('the admin fabric draft starts inactive with the required specification key
 
 test('fabric only enters navigation and footer when an active fabric collection is available', () => {
   const navSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'storefront-nav.js'), 'utf8')
+    .replace(/^import .*$/gm, '')
     .replace(/^export /gm, '')
-  const nav = new Function(`${navSource};return {shopGroupsFor,footerShopLinksFor}`)()
+  const { COLLECTIONS } = require('../lib/collections.js')
+  const nav = new Function('COLLECTIONS', `${navSource};return {shopGroupsFor,footerShopLinksFor}`)(COLLECTIONS)
   assert.equal(nav.shopGroupsFor(false).length, 3)
   assert.equal(nav.shopGroupsFor(true).length, 4)
   assert.equal(nav.shopGroupsFor(true)[1].href, '/collections/silk-fabric')

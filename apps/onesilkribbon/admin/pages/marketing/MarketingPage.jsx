@@ -2,7 +2,7 @@
 // 营销：优惠码、给顾客发邮件、邮件记录。三个页签各自在独立文件里。
 import { useState } from 'react'
 import { useUrlState } from '../../lib/url-state'
-import { PageHeader, Tabs } from '../../ui'
+import { PageHeader, Tabs, TabPanel } from '../../ui'
 import CouponsTab from './CouponsTab'
 import ComposeTab from './ComposeTab'
 import EmailLogTab from './EmailLogTab'
@@ -21,14 +21,14 @@ export default function MarketingPage() {
   return (
     <div>
       <PageHeader title="营销" subtitle="优惠码与邮件中心" />
-      <Tabs value={tab} onChange={v => {
+      <Tabs idPrefix="marketing" value={tab} onChange={v => {
         if (tab === v || (tab === 'email' && dirty && !window.confirm('邮件尚未发送，放弃草稿？'))) return
         setDirty(false)
         set({ tab: v, filter: '', days: '', q: '', kind: '', status: '', page: 1, order: '', to: '', name: '' })
       }} tabs={TABS} />
-      {tab === 'coupons' && <CouponsTab get={get} set={set} />}
-      {tab === 'email' && <ComposeTab onDirty={setDirty} get={get} set={set} />}
-      {tab === 'log' && <EmailLogTab get={get} set={set} />}
+      {tab === 'coupons' && <TabPanel idPrefix="marketing" tabKey="coupons"><CouponsTab get={get} set={set} /></TabPanel>}
+      {tab === 'email' && <TabPanel idPrefix="marketing" tabKey="email"><ComposeTab onDirty={setDirty} get={get} set={set} /></TabPanel>}
+      {tab === 'log' && <TabPanel idPrefix="marketing" tabKey="log"><EmailLogTab get={get} set={set} /></TabPanel>}
     </div>
   )
 }

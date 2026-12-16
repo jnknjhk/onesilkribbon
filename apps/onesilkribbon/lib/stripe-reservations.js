@@ -205,3 +205,89 @@ export async function refreshCheckoutReservations() {
   const { error } = await supabaseAdmin.rpc('release_abandoned_stripe_preparations')
   if (error) throw error
 }
+
+// Failures that need an operator (key/account change, ambiguous sessions,
+// identity mismatch) must not be retried on every sweep forever. Remember
+// them for a while so rotation still reaches newer expired reservations.
+const MANUAL_RECONCILE_HOLDS = [
+  'Multiple Stripe sessions require manual reconciliation',
+  'Stripe checkout identity/amount mismatch',
+  'Stripe key/account scope changed',
+  'Stripe binding conflict',
+  'Legacy Stripe checkout has no saved deadline',
+  'Stripe payment exists; reservation retained',
+  'Stripe payment identity missing',
+  'Stripe listing exceeded safe page limit',
+]
+const MANUAL_HOLD_MS = 10 * 60 * 1000
+let sweepCursor = null
+const sweepHolds = new Map()
+const sweepInFlight = new Set()
+
+function isManualReconcileError(error) {
+  const message = String(error?.message || '')
+  return MANUAL_RECONCILE_HOLDS.some(entry => message.includes(entry))
+}
+
+function pruneSweepHolds(now) {
+  for (const [orderNumber, until] of sweepHolds) {
+    if (until <= now) sweepHolds.delete(orderNumber)
+  }
+  while (sweepHolds.size > 2000) sweepHolds.delete(sweepHolds.keys().next().value)
+}
+
+// Stripe sessions expire after their attempt deadline and can no longer be
+// paid, but a missed checkout.session.expired webhook used to keep the local
+// stock reservation forever. This bounded sweep is for background admin
+// recovery/maintenance (never inline checkout): each candidate is verified
+// through Stripe so paid sessions are finalized and only confirmed expired or
+// unpaid sessions release their reservation.
+// Pages rotate forward through expired attempts (ordered by primary key) and
+// wrap around, so rows that keep failing or need manual review cannot block
+// newer expired reservations from ever being checked.
+export async function reconcileExpiredStripeReservations({ stripe = client(), graceMs = 10 * 60 * 1000, limit = 20 } = {}) {
+  const cutoff = new Date(Date.now() - Math.max(0, Number(graceMs) || 0)).toISOString()
+  const max = Math.min(100, Math.max(1, Number(limit) || 20))
+  const fetchPage = async cursor => {
+    let query = supabaseAdmin.from('stripe_checkout_attempts')
+      .select('order_number, expires_at, orders!inner(status, payment_method)')
+      .eq('orders.status', 'pending').eq('orders.payment_method', 'stripe')
+      .not('provider_started_at', 'is', null).lt('expires_at', cutoff)
+    if (cursor) query = query.gt('order_number', cursor)
+    const { data, error } = await query
+      .order('order_number', { ascending: true }).limit(max)
+    if (error) throw error
+    return data || []
+  }
+  let attempts = await fetchPage(sweepCursor)
+  if (!attempts.length && sweepCursor) {
+    sweepCursor = null
+    attempts = await fetchPage(null)
+  }
+  sweepCursor = attempts.length >= max ? attempts[attempts.length - 1].order_number : null
+  const summary = { checked: 0, released: 0, paid: 0, retained: 0, errors: 0, skipped: 0 }
+  const now = Date.now()
+  pruneSweepHolds(now)
+  for (const attempt of attempts) {
+    const orderNumber = attempt.order_number
+    const heldUntil = sweepHolds.get(orderNumber)
+    if (heldUntil && heldUntil > now) { summary.skipped++; continue }
+    if (heldUntil) sweepHolds.delete(orderNumber)
+    if (sweepInFlight.has(orderNumber)) { summary.skipped++; continue }
+    sweepInFlight.add(orderNumber)
+    try {
+      const outcome = await recoverStripeCheckout(orderNumber, { stripe })
+      summary.checked++
+      if (['restart', 'cancelled'].includes(outcome?.status)) summary.released++
+      else if (outcome?.status === 'paid') summary.paid++
+      else summary.retained++
+    } catch (err) {
+      summary.errors++
+      if (isManualReconcileError(err)) sweepHolds.set(orderNumber, now + MANUAL_HOLD_MS)
+      console.error('Stripe expired reservation reconciliation failed', orderNumber, err?.message)
+    } finally {
+      sweepInFlight.delete(orderNumber)
+    }
+  }
+  return summary
+}

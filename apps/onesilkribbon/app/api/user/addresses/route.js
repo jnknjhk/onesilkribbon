@@ -15,11 +15,25 @@ const addressPayload = body => ({
 })
 
 const missingAddress = error => /address_not_found|invalid_address/.test(error?.message || '')
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const PRIVATE_HEADERS = { 'Cache-Control': 'private, no-store', Vary: 'Authorization, Cookie' }
+const reply = (data, init = {}) => Response.json(data, {
+  ...init,
+  headers: { ...PRIVATE_HEADERS, ...(init.headers || {}) },
+})
+const privateError = (err, options) => {
+  const response = errorResponse(err, options)
+  response.headers?.set?.('Cache-Control', PRIVATE_HEADERS['Cache-Control'])
+  response.headers?.set?.('Vary', PRIVATE_HEADERS.Vary)
+  return response
+}
+const invalidAddressId = body =>
+  body?.id != null && (typeof body.id !== 'string' || !UUID_RE.test(body.id))
 
 // GET /api/user/addresses — 获取所有地址
 export async function GET(request) {
   const user = await getUser(request)
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return reply({ error: 'Unauthorized' }, { status: 401 })
 
   const { data: addresses, error } = await supabaseAdmin
     .from('user_addresses')
@@ -28,14 +42,14 @@ export async function GET(request) {
     .order('is_default', { ascending: false })
     .order('created_at', { ascending: false })
 
-  if (error) return errorResponse(error, { tag: 'user-addresses-get' })
-  return Response.json({ addresses })
+  if (error) return privateError(error, { tag: 'user-addresses-get' })
+  return reply({ addresses })
 }
 
 // POST /api/user/addresses — 新增地址（默认地址切换与插入同一事务）
 export async function POST(request) {
   const user = await getUser(request)
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return reply({ error: 'Unauthorized' }, { status: 401 })
 
   try {
     const body = await request.json()
@@ -48,21 +62,22 @@ export async function POST(request) {
     })
     if (error) throw error
     if (!address) throw new Error('Address was not saved')
-    return Response.json({ address }, { status: 201 })
+    return reply({ address }, { status: 201 })
   } catch (error) {
-    if (missingAddress(error)) return Response.json({ error: 'Please check the address details.' }, { status: 400 })
-    return errorResponse(error, { tag: 'user-addresses-create' })
+    if (missingAddress(error)) return reply({ error: 'Please check the address details.' }, { status: 400 })
+    return privateError(error, { tag: 'user-addresses-create' })
   }
 }
 
 // PATCH /api/user/addresses — 更新地址
 export async function PATCH(request) {
   const user = await getUser(request)
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return reply({ error: 'Unauthorized' }, { status: 401 })
 
   try {
     const body = await request.json()
-    if (!body?.id) return Response.json({ error: 'Missing id' }, { status: 400 })
+    if (!body?.id) return reply({ error: 'Missing id' }, { status: 400 })
+    if (invalidAddressId(body)) return reply({ error: 'Invalid address id' }, { status: 400 })
     const { data: address, error } = await supabaseAdmin.rpc('save_user_address', {
       p_user_id: user.id,
       p_id: body.id,
@@ -72,31 +87,32 @@ export async function PATCH(request) {
     })
     if (error) throw error
     if (!address) throw new Error('Address was not saved')
-    return Response.json({ address })
+    return reply({ address })
   } catch (error) {
     if (missingAddress(error)) {
-      return Response.json({ error: 'Forbidden' }, { status: /address_not_found/.test(error?.message || '') ? 403 : 400 })
+      return reply({ error: 'Forbidden' }, { status: /address_not_found/.test(error?.message || '') ? 403 : 400 })
     }
-    return errorResponse(error, { tag: 'user-addresses-update' })
+    return privateError(error, { tag: 'user-addresses-update' })
   }
 }
 
 // DELETE /api/user/addresses — 删除地址
 export async function DELETE(request) {
   const user = await getUser(request)
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return reply({ error: 'Unauthorized' }, { status: 401 })
 
   try {
     const body = await request.json()
-    if (!body?.id) return Response.json({ error: 'Missing id' }, { status: 400 })
+    if (!body?.id) return reply({ error: 'Missing id' }, { status: 400 })
+    if (invalidAddressId(body)) return reply({ error: 'Invalid address id' }, { status: 400 })
     const { data: deleted, error } = await supabaseAdmin.rpc('delete_user_address', {
       p_user_id: user.id, p_id: body.id,
     })
     if (error) throw error
-    if (!deleted) return Response.json({ error: 'Forbidden' }, { status: 403 })
-    return Response.json({ ok: true })
+    if (!deleted) return reply({ error: 'Forbidden' }, { status: 403 })
+    return reply({ ok: true })
   } catch (error) {
-    if (missingAddress(error)) return Response.json({ error: 'Please check the address details.' }, { status: 400 })
-    return errorResponse(error, { tag: 'user-addresses-delete' })
+    if (missingAddress(error)) return reply({ error: 'Please check the address details.' }, { status: 400 })
+    return privateError(error, { tag: 'user-addresses-delete' })
   }
 }

@@ -441,7 +441,7 @@ export const FABRIC_COLOUR_NAMES = [
   { raw: '62#藕紫色', english: 'Lotus Mauve', needsReview: false, note: '' },
 ]
 
-const normalizeColourName = value => cleanText(value).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ')
+export const normalizeColourName = value => cleanText(value).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ')
 
 const FABRIC_COLOUR_LOOKUP = new Map(
   FABRIC_COLOUR_NAMES.map(entry => [normalizeColourName(entry.raw), entry]),
@@ -451,11 +451,89 @@ function fabricColourNameEntry(raw) {
   return FABRIC_COLOUR_LOOKUP.get(normalizeColourName(raw)) || null
 }
 
+const CJK_TEXT = /[\u3400-\u9fff\uf900-\ufaff]/
+const containsCjk = value => CJK_TEXT.test(cleanText(value))
+
 export function fabricColourDisplayName(raw) {
   const text = cleanText(raw)
   if (!text || /^(默认|default)$/i.test(text)) return ''
   const codedName = text.match(/^\d+#\s*(.+)$/)?.[1]
-  return (fabricColourNameEntry(text) || fabricColourNameEntry(codedName))?.english || storefrontCopy(text)
+  const mapped = (fabricColourNameEntry(text) || fabricColourNameEntry(codedName))?.english
+  if (mapped) return mapped
+  // Never expose an unmapped supplier Chinese colour name to customers.
+  if (containsCjk(text)) return 'Unnamed colour'
+  return storefrontCopy(text)
+}
+
+export function fabricColourNameMissing(raw) {
+  const text = cleanText(raw)
+  if (!text || /^(默认|default)$/i.test(text)) return true
+  const codedName = text.match(/^\d+#\s*(.+)$/)?.[1]
+  if (fabricColourNameEntry(text) || fabricColourNameEntry(codedName)) return false
+  return containsCjk(text)
+}
+
+// Supplier/customer spelling pairs shared with lib/storefront-copy.js. Kept
+// local so tests and bundles that evaluate this module with only
+// storefrontCopy do not need another import binding.
+const SEARCH_ALIASES = [
+  ['China Red', 'Classic Red'],
+  ['Chazi Yanhong', 'Vivid Blossoms'],
+  ['Crêpe', 'Crepe'],
+  ['Boutonnière', 'Buttonhole'],
+]
+
+function searchAliasVariants(value) {
+  const variants = new Set()
+  const add = item => {
+    const text = cleanText(item)
+    if (text) variants.add(text)
+  }
+  add(value)
+  for (const item of [...variants]) add(storefrontCopy(item))
+  for (const [supplier, customer] of SEARCH_ALIASES) {
+    for (const item of [...variants]) {
+      for (const [from, to] of [[supplier, customer], [customer, supplier]]) {
+        const pattern = new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+        if (pattern.test(item)) add(item.replace(pattern, to))
+      }
+    }
+  }
+  return [...variants]
+}
+
+// English search spelling -> stored supplier spelling for silk-fabric colours.
+// Legacy rows may still store the old supplier wording ("China Red") in SKU
+// attributes, so both sides of the storefront alias are returned.
+export function fabricColourSearchTerms(term) {
+  const needle = normalizeColourName(term)
+  if (!needle) return []
+  const needles = [...new Set(searchAliasVariants(needle).map(normalizeColourName).filter(Boolean))]
+  const matches = []
+  const add = value => { if (value && !matches.includes(value)) matches.push(value) }
+  for (const entry of FABRIC_COLOUR_NAMES) {
+    const english = normalizeColourName(entry.english)
+    const raw = normalizeColourName(entry.raw)
+    if (needles.some(value => english.includes(value) || raw.includes(value) || value.includes(english) || value.includes(raw))) {
+      for (const spelling of [entry.raw, entry.english, ...searchAliasVariants(entry.english), ...searchAliasVariants(entry.raw)]) {
+        add(spelling)
+      }
+      if (matches.length >= 16) break
+    }
+  }
+  return matches
+}
+
+// Shared admin/storefront colour search expansion. Accepts the English display
+// name shown in the admin, its raw supplier spelling, or "Shade N" / "N#".
+export function colourSearchTerms(search) {
+  const query = cleanText(search).normalize('NFKC').toLowerCase()
+  if (!query) return []
+  const terms = new Set(fabricColourSearchTerms(query))
+  const shade = query.match(/^shade\s*(\d+)#?$/)
+  if (shade) terms.add(`${shade[1]}#`)
+  if (/^\d+#?$/.test(query)) terms.add(query.endsWith('#') ? query : `${query}#`)
+  return [...terms]
 }
 
 export function fabricGreigeContactRequired(product, colour) {
@@ -469,6 +547,11 @@ const explicitColour = sku => {
   const attributes = sku?.attributes && typeof sku.attributes === 'object' ? sku.attributes : {}
   for (const key of ['Colour', 'Color', '颜色']) {
     const value = cleanText(attributes[key])
+    if (value && !/^(默认|default)$/i.test(value)) return value
+  }
+  for (const [key, raw] of Object.entries(attributes)) {
+    if (!/^(colou?r|颜色)$/i.test(key.trim())) continue
+    const value = cleanText(raw)
     if (value && !/^(默认|default)$/i.test(value)) return value
   }
   return ''
@@ -545,11 +628,64 @@ export function fabricPublishErrors(product, skus = [], types = []) {
     const price = Number(sku.price_gbp)
     return Boolean(explicitColour(sku)) && Number.isFinite(price) && price > 0
   })
+  const activeSkus = (skus || []).filter(sku => sku && sku.is_active !== false)
+  const seenColours = new Set()
+  let missingColour = false
+  let duplicateColour = ''
+  let missingEnglishName = false
+  for (const sku of activeSkus) {
+    const rawColour = explicitColour(sku)
+    if (!rawColour) { missingColour = true; continue }
+    const key = normalizeColourName(rawColour)
+    if (seenColours.has(key)) duplicateColour ||= rawColour
+    else seenColours.add(key)
+    if (!fabricColourNameMissing(rawColour)) continue
+    missingEnglishName = true
+  }
+  if (missingColour) errors.push('每个启用的颜色 SKU 都必须填写色号或名称（不能留空或使用默认）')
+  if (duplicateColour) errors.push(`颜色重复：启用 SKU 中“${duplicateColour}”只能保留一个`)
+  if (missingEnglishName) errors.push('颜色英文名缺失：请为新增的颜色补充英文名（未映射的中文颜色不能上架）')
+  // Keep this last: callers surface the "at least one sellable SKU" error after
+  // per-colour diagnostics when there are no sellable rows at all.
   if (!hasSellableSku) errors.push('至少一个启用的颜色 SKU，并填写有效每米价')
   return errors
 }
 
 const colourHex = value => /^#[0-9a-f]{6}$/i.test(cleanText(value)) ? cleanText(value) : '#D4C5B0'
+
+function assignFabricColourLabels(colours) {
+  // A display-name collision must never hide a shade. The mapping is checked
+  // for uniqueness, and this is the last line of defence if a new colour is
+  // loaded before its English name is reviewed.
+  const labelCounts = new Map()
+  for (const colour of colours) {
+    const key = normalizeColourName(colour.name)
+    labelCounts.set(key, (labelCounts.get(key) || 0) + 1)
+  }
+  for (const [index, colour] of colours.entries()) {
+    if (labelCounts.get(normalizeColourName(colour.name)) > 1) {
+      const code = colour.rawName.match(/^(\d+)\s*#/)?.[1]
+      colour.name += code ? ` (Shade ${code})` : ` (Option ${index + 1})`
+    }
+  }
+  return colours
+}
+
+// Customer-facing colour labels for the active sellable SKUs, using the same
+// de-duplication and shade suffixes as the fabric product page.
+export function fabricColourLabels(skus = []) {
+  const seen = new Set()
+  const colours = []
+  for (const sku of skus || []) {
+    if (!sku || sku.is_active === false || !(Number.isFinite(Number(sku.price_gbp)) && Number(sku.price_gbp) > 0)) continue
+    const rawName = colourName(sku)
+    const key = normalizeColourName(rawName)
+    if (seen.has(key)) continue
+    seen.add(key)
+    colours.push({ skuId: sku.id, rawName, name: fabricColourDisplayName(rawName) || rawName })
+  }
+  return assignFabricColourLabels(colours)
+}
 
 export function fabricView(product, skus = [], types = []) {
   const activeSkus = (skus || []).filter(sku =>
@@ -592,20 +728,7 @@ export function fabricView(product, skus = [], types = []) {
       colours.push({ name: fabricColourDisplayName(rawName), rawName, hex: null, image: optionImages.get(key) || null })
     }
   }
-  // A display-name collision must never hide a shade. The mapping is checked
-  // for uniqueness, and this is the last line of defence if a new colour is
-  // loaded before its English name is reviewed.
-  const labelCounts = new Map()
-  for (const colour of colours) {
-    const key = normalizeColourName(colour.name)
-    labelCounts.set(key, (labelCounts.get(key) || 0) + 1)
-  }
-  for (const [index, colour] of colours.entries()) {
-    if (labelCounts.get(normalizeColourName(colour.name)) > 1) {
-      const code = colour.rawName.match(/^(\d+)\s*#/)?.[1]
-      colour.name += code ? ` (Shade ${code})` : ` (Option ${index + 1})`
-    }
-  }
+  assignFabricColourLabels(colours)
 
   const prices = colours.map(colour => colour.price).filter(price => price > 0)
   const listedPrice = catalogueOnly ? specificationValue(product, [FABRIC_CATALOGUE_PRICE_KEY]) : ''
@@ -643,6 +766,7 @@ export function fabricCollectionCard(product, skus, types = []) {
   const { fabric } = fabricView(product, skus, types)
   const { image, type, typeId, typeValue, weight, weightGroup, width, uses, catalogueOnly, cataloguePrice, priceFrom, colours } = fabric
   return {
+    id: product.id,
     name: product.name,
     slug: product.slug,
     fabric: {
@@ -651,6 +775,27 @@ export function fabricCollectionCard(product, skus, types = []) {
       colours: colours.map(({ name, rawName, hex }) => ({ name, rawName, hex })),
     },
   }
+}
+
+// Pick the first-screen colour for a fabric page. Without an explicit visible
+// ?sku= selection, start on the cheapest sellable colour so the page price
+// matches the collection card's priceFrom.
+export function initialFabricSku(fabricProduct, orderedSkus = [], requestedSkuId = '') {
+  const skus = Array.isArray(orderedSkus) ? orderedSkus : []
+  const requestedMatch = requestedSkuId ? skus.find(sku => sku?.id === requestedSkuId) || null : null
+  const visible = (fabricProduct?.fabric?.colours || []).filter(colour => colour?.skuId)
+  const skuForColour = colour => colour ? skus.find(sku => sku?.id === colour.skuId) || null : null
+  let chosen = null
+  if (requestedMatch && visible.some(colour => colour.skuId === requestedMatch.id)) chosen = requestedMatch
+  if (!chosen && requestedMatch) {
+    const raw = explicitColour(requestedMatch) || 'Natural'
+    chosen = skuForColour(visible.find(colour => colour.rawName === raw))
+  }
+  if (!chosen) {
+    const cheapest = visible.reduce((best, colour) => !best || colour.price < best.price ? colour : best, null)
+    chosen = skuForColour(cheapest)
+  }
+  return chosen || requestedMatch || skus[0] || null
 }
 
 export function fabricQuantityLimit(stock, maxCutM) {

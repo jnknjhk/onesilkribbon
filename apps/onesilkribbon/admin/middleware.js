@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
-import { isAdminEmail, ADMIN_HEADER } from './auth'
+import { isAdminEmail, isAdminUser, ADMIN_HEADER } from './auth'
 
 // 本站的后台鉴权中间件。
 //
@@ -33,6 +33,11 @@ export async function adminMiddleware(request) {
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
+      cookieOptions: {
+        path: '/',
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+      },
       cookies: {
         getAll() {
           return request.cookies.getAll()
@@ -47,7 +52,9 @@ export async function adminMiddleware(request) {
 
   // 获取当前登录用户（一次网络请求）
   const { data: { user }, error } = await supabase.auth.getUser()
-  const isAuthorized = !error && user && isAdminEmail(user.email)
+  const isAuthorized = !error && Boolean(user) && (
+    typeof isAdminUser === 'function' ? isAdminUser(user) : isAdminEmail(user.email)
+  )
 
   // 把验过的身份通过请求头传给下游的 route handler，让 verifyAdmin() 不必为同一个请求
   // 再向 Supabase 要一次 getUser()。原来每次后台请求要做两次网络鉴权（这里一次、

@@ -19,6 +19,7 @@ import {
   CHECKOUT_DIAL_CODES as DIAL_CODES, checkoutDialCodes as dialCodes, checkoutPostcodeError,
 } from '@/lib/checkout-countries'
 import { checkoutRequestKey, saveCheckoutDraft, takeCheckoutDraft } from '@/lib/checkout-browser'
+import { languageTag } from '@/lib/locale-paths'
 
 const PAYMENT_ERROR_MESSAGES = {
   paypal_declined: 'PayPal declined this payment. You can try again or choose card payment.',
@@ -68,12 +69,14 @@ function CheckoutContent() {
   const paymentMessage = paymentError && (Object.hasOwn(PAYMENT_ERROR_MESSAGES, paymentError)
     ? PAYMENT_ERROR_MESSAGES[paymentError] : PAYMENT_ERROR_MESSAGES.exception)
   const items = useCart(state => state.items)
+  const hasItems = items.length > 0
   const getSubtotal = useCart(state => state.getSubtotal)
   const { user } = useAuth()
   const subtotalValue = getSubtotal ? getSubtotal() : 0
 
   // ── 所有 state 必须在 useEffect 之前定义 ──────────────────────────────────
   const { t, lang } = useLanguage()
+  const gbpMoney = amount => formatGBP(amount, languageTag(lang))
   const market = useMarket()
   const [form, setForm] = useState({
     email:'', firstName:'', lastName:'',
@@ -95,11 +98,14 @@ function CheckoutContent() {
   const shippingSettings = !closed && deliveryQuote?.country === form.country ? deliveryQuote.settings : null
   const savedAddress = useRef(false)
   const [shippingError, setShippingError] = useState('')
+  const [shippingRetry, setShippingRetry] = useState(0)
+  const [hydrated, setHydrated] = useState(false)
   const [paymentRequestError, setPaymentRequestError] = useState('')
   const prefilledUser = useRef(null)
   const editedFields = useRef(new Set())
   const stepHeading = useRef(null)
   const manualCoupon = useRef(false)
+  const appliedCouponItems = useRef(null)
   const previousStep = useRef(step)
   const submittingRef = useRef(false)
   const fallbackRequest = useRef(null)
@@ -107,8 +113,21 @@ function CheckoutContent() {
   const [stockError, setStockError] = useState('')
   const [updatedQuote, setUpdatedQuote] = useState(null)
 
+  // The cart store rehydrates after mount; wait for it before deciding the
+  // basket is empty or loading delivery/coupon data for it.
   useEffect(() => {
-    if (!items.length || manualCoupon.current) return
+    const persist = useCart.persist
+    if (!persist?.hasHydrated || persist.hasHydrated()) { setHydrated(true); return }
+    const finish = () => setHydrated(true)
+    const unsubscribe = persist.onFinishHydration?.(finish)
+    // Defensive fallback: if storage access fails before firing the hydration
+    // event, unblock checkout instead of leaving it on an endless spinner.
+    const fallback = setTimeout(finish, 1500)
+    return () => { clearTimeout(fallback); if (typeof unsubscribe === 'function') unsubscribe() }
+  }, [])
+
+  useEffect(() => {
+    if (!hydrated || !items.length || manualCoupon.current) return
     let code
     try { code = sessionStorage.getItem('osr-welcome-code') } catch { return }
     if (!code) return
@@ -120,13 +139,24 @@ function CheckoutContent() {
       .then(res => res.json())
       .then(data => {
         if (controller.signal.aborted || manualCoupon.current) return
-        if (data.valid) { setCoupon(data); setCouponError('') }
-        else { clearWelcomeCode(); setCoupon(null); setCouponError(data.error || 'Invalid promo code') }
+        if (data.valid) { setCoupon(data); appliedCouponItems.current = items; setCouponError('') }
+        else { clearWelcomeCode(); setCoupon(null); appliedCouponItems.current = null; setCouponError(data.error || 'Invalid promo code') }
       })
       .catch(() => { if (!controller.signal.aborted) setCouponError('Could not verify code') })
       .finally(() => { if (!controller.signal.aborted) setCouponLoading(false) })
     return () => controller.abort()
-  }, [items, form.country])
+  }, [items, form.country, hydrated])
+
+  // An applied discount belongs to the basket it was calculated for. When the
+  // basket changes, drop the stale discount and ask the customer to apply again.
+  useEffect(() => {
+    if (!coupon) return
+    if (appliedCouponItems.current === items) return
+    appliedCouponItems.current = null
+    setCoupon(null)
+    setUpdatedQuote(null)
+    setCouponError('Your basket changed. Please apply the promo code again.')
+  }, [items, coupon])
 
   useEffect(() => {
     if (previousStep.current === step) return
@@ -144,16 +174,17 @@ function CheckoutContent() {
 
   // ── 加载运费设置 ──────────────────────────────────────────────────────────
   useEffect(() => {
+    if (!hydrated || !hasItems) return
     const controller = new AbortController()
     let active = true
     const timeout = setTimeout(() => controller.abort(), 15000)
     setShippingError('')
     fetchShippingSettings(controller.signal, form.country)
-      .then(settings => { if (!controller.signal.aborted) setDeliveryQuote({ country: form.country, settings }) })
-      .catch(() => { if (active) setShippingError('We could not load delivery charges. Please check your delivery country or refresh this page before paying.') })
+      .then(settings => { if (active && !controller.signal.aborted) setDeliveryQuote({ country: form.country, settings }) })
+      .catch(() => { if (active) { setDeliveryQuote(null); setShippingError('We could not load delivery charges. Please check your delivery country or try again before paying.') } })
       .finally(() => clearTimeout(timeout))
     return () => { active = false; clearTimeout(timeout); controller.abort() }
-  }, [form.country])
+  }, [form.country, shippingRetry, hydrated, hasItems])
 
   useEffect(() => {
     if (!paymentError) return
@@ -194,6 +225,7 @@ function CheckoutContent() {
   }, [user])
 
   if (items.length === 0) {
+    if (!hydrated) return <div style={{ paddingTop:160, textAlign:'center', minHeight:'70vh' }} aria-busy="true" />
     return (
       <div style={{ paddingTop:160, textAlign:'center', minHeight:'70vh' }}>
         {paymentMessage && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', maxWidth:520, margin:'0 auto 20px', color:'#B91C1C', fontSize:13, lineHeight:1.6 }}>{paymentMessage}</p>}
@@ -202,6 +234,8 @@ function CheckoutContent() {
       </div>
     )
   }
+
+  const retryShipping = () => setShippingRetry(value => value + 1)
 
   const handleCountryChange = code => {
     for (const field of ['country', 'dialCode', 'postcode']) editedFields.current.add(field)
@@ -261,8 +295,8 @@ function CheckoutContent() {
     try {
       const res = await fetch('/api/coupon', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ code:couponCode, country: form.country, items }) })
       const data = await res.json()
-      if (data.valid) { setCoupon(data); setCouponError('') }
-      else { setCouponError(data.error || 'Invalid promo code'); setCoupon(null) }
+      if (data.valid) { setCoupon(data); appliedCouponItems.current = items; setCouponError('') }
+      else { setCouponError(data.error || 'Invalid promo code'); setCoupon(null); appliedCouponItems.current = null }
     } catch { setCouponError('Could not verify code') }
     setCouponLoading(false)
   }
@@ -274,6 +308,7 @@ function CheckoutContent() {
     discount: discountAmount.toFixed(2),
     couponCode: coupon?.code || '',
   }
+  const shippingFailed = !shippingSettings && !!shippingError
 
   const handleContinue = async () => {
     if (!shippingSettings || couponLoading) return
@@ -287,9 +322,11 @@ function CheckoutContent() {
         if (!data.valid) {
           clearWelcomeCode()
           setCoupon(null)
+          appliedCouponItems.current = null
           setCouponError('Promo code is no longer valid')
         } else {
           setCoupon(data) // 用最新折扣金额更新
+          appliedCouponItems.current = items
         }
       } catch {}
     }
@@ -298,6 +335,11 @@ function CheckoutContent() {
   }
 
   const showNewQuote = (data, couponCode = coupon?.code || '') => {
+    if (!data?.totals || !Array.isArray(data?.lineItems)) {
+      setUpdatedQuote(null)
+      setPaymentRequestError(data?.error || 'Your prices or delivery charges changed. Please review the updated total, then place your order again.')
+      return
+    }
     setUpdatedQuote({ country: form.country, basket: items, couponCode, totals: data.totals, lineItems: data.lineItems })
     setPaymentRequestError(data.error)
   }
@@ -308,6 +350,7 @@ function CheckoutContent() {
   const removeCoupon = () => {
     manualCoupon.current = true
     clearWelcomeCode()
+    appliedCouponItems.current = null
     setCoupon(null)
     setCouponCode('')
     setCouponError('')
@@ -320,6 +363,7 @@ function CheckoutContent() {
     if (data.code === 'coupon_unavailable') {
       clearWelcomeCode()
       setCoupon(null)
+      appliedCouponItems.current = null
       setCouponError(data.error || 'This promo code is no longer valid.')
       showNewQuote(data, '')
       return true
@@ -405,7 +449,7 @@ function CheckoutContent() {
               {paymentMessage}
             </div>
           )}
-          <a className="checkout-summary-link" href="#checkout-summary">View order summary · {shippingSettings ? formatGBP(totals.total) : 'Calculating…'}</a>
+          <a className="checkout-summary-link" href="#checkout-summary">View order summary · {shippingSettings ? gbpMoney(totals.total) : 'Calculating…'}</a>
           <div className="checkout-steps" style={{ display:'flex', gap:32, marginBottom:48, borderBottom:'1px solid var(--sand)', paddingBottom:24 }}>
             {[['details','1. Your Details'],['payment','2. Payment']].map(([id, label]) => (
               <button type="button" key={id} disabled={step!=='payment' || id!=='details'} aria-current={step===id ? 'step' : undefined} onClick={() => { if (step==='payment' && id==='details') setStep('details') }}
@@ -468,7 +512,12 @@ function CheckoutContent() {
                 </div>
               </div>
               {closed && <p role="alert">Delivery is unavailable to this address. Please select another country.</p>}
-              <button className="btn-primary" onClick={handleContinue} disabled={couponLoading || continuing || !shippingSettings} aria-busy={continuing}>{continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : t('Continue to Payment')}</button>
+              {shippingFailed && !closed && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'12px 14px', color:'#B91C1C', fontSize:12, lineHeight:1.6, marginBottom:12 }}>{shippingError}</p>}
+              {shippingFailed && !closed ? (
+                <button className="btn-primary" onClick={retryShipping}><T>Retry delivery charges</T></button>
+              ) : (
+                <button className="btn-primary" onClick={handleContinue} disabled={couponLoading || continuing || !shippingSettings} aria-busy={continuing}>{continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : t('Continue to Payment')}</button>
+              )}
             </>
           )}
 
@@ -506,10 +555,15 @@ function CheckoutContent() {
                 </div>
               )}
               {paymentRequestError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:13, lineHeight:1.6, marginBottom:16 }}>{paymentRequestError}</p>}
-              {shippingSettings && currency !== 'GBP' && <p style={{ marginBottom: 12 }}>{t('Approx. {estimate} · You’ll pay {amount} GBP.',{ estimate:money(totals.total),amount:formatGBP(totals.total) })}</p>}
-              <button className="btn-primary" onClick={handleSubmit} disabled={couponLoading || loading || !shippingSettings} aria-busy={loading}>
-                {loading ? 'Processing…' : !shippingSettings ? 'Loading delivery charges…' : t('Place Order · {amount}',{ amount:formatGBP(totals.total) })}
-              </button>
+              {shippingSettings && currency !== 'GBP' && <p style={{ marginBottom: 12 }}>{t('Approx. {estimate} · You’ll pay {amount} GBP.',{ estimate:money(totals.total),amount:gbpMoney(totals.total) })}</p>}
+              {shippingFailed && !closed && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'12px 14px', color:'#B91C1C', fontSize:12, lineHeight:1.6, marginBottom:12 }}>{shippingError}</p>}
+              {shippingFailed && !closed ? (
+                <button className="btn-primary" onClick={retryShipping}><T>Retry delivery charges</T></button>
+              ) : (
+                <button className="btn-primary" onClick={handleSubmit} disabled={couponLoading || loading || !shippingSettings} aria-busy={loading}>
+                  {loading ? 'Processing…' : !shippingSettings ? 'Loading delivery charges…' : t('Place Order · {amount}',{ amount:gbpMoney(totals.total) })}
+                </button>
+              )}
               <p style={{ fontSize:11, color:'var(--taupe)', textAlign:'center', marginTop:16, lineHeight:1.8 }}>
                 <T>By placing your order you agree to our</T>{' '}
                 <Link href="/terms" className="checkout-text-link"><T>Terms of Service</T></Link>{' '}<T>and</T>{' '}
@@ -534,7 +588,7 @@ function CheckoutContent() {
                     <p style={{ fontSize:13, color:'var(--ink)', marginBottom:4, fontFamily:'var(--font-display)', fontWeight:400 }}><ProductName id={item.productId} name={storefrontCopy(item.name)} /></p>
                     <p style={{ fontSize:11, color:'var(--deep)' }}>{fabricCartItemDescription(item)}</p>
                   </div>
-                  <p style={{ fontFamily:'var(--font-display)', fontSize:16, color:'var(--deep)', flexShrink:0, whiteSpace:'nowrap' }}>{formatGBP(penceToGBP(lineSubtotalPence({
+                  <p style={{ fontFamily:'var(--font-display)', fontSize:16, color:'var(--deep)', flexShrink:0, whiteSpace:'nowrap' }}>{gbpMoney(penceToGBP(lineSubtotalPence({
                     price: quote?.lineItems.find(line => line.skuId === item.skuId)?.price ?? item.price, qty: item.qty,
                   })))}</p>
                 </div>
@@ -567,21 +621,21 @@ function CheckoutContent() {
             </div>
 
             <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
-              <SummaryRow label="Subtotal (tax included)" value={formatGBP(totals.subtotal)} />
-              {coupon && <SummaryRow label={<span translate="no" className="notranslate" style={{overflowWrap:"anywhere"}}>Promo: {coupon.code}</span>} value={`-${formatGBP(totals.discount)}`} highlight />}
+              <SummaryRow label="Subtotal (tax included)" value={gbpMoney(totals.subtotal)} />
+              {coupon && <SummaryRow label={<span translate="no" className="notranslate" style={{overflowWrap:"anywhere"}}>Promo: {coupon.code}</span>} value={`-${gbpMoney(totals.discount)}`} highlight />}
               <SummaryRow
                 label="Shipping"
-                value={!shippingSettings ? '—' : totals.freeShipping ? t('Free') : formatGBP(totals.shipping)}
+                value={!shippingSettings ? '—' : totals.freeShipping ? t('Free') : gbpMoney(totals.shipping)}
               />
               <div style={{ height:1, background:'var(--warm)', margin:'8px 0' }} />
-              <SummaryRow label="Total" value={!shippingSettings ? 'Calculating…' : formatGBP(totals.total)} bold />
+              <SummaryRow label="Total" value={!shippingSettings ? 'Calculating…' : gbpMoney(totals.total)} bold />
               {shippingSettings && currency !== 'GBP' && <p style={{ fontSize: 13, lineHeight: 1.6 }}>{t('Approximately {amount}. Payment will be taken in GBP. Your provider’s exchange rate may differ.',{ amount:money(totals.total) })}</p>}
               {shippingError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:12, lineHeight:1.6 }}>{shippingError}</p>}
             </div>
 
             {!totals.freeShipping && shippingSettings?.freeShippingEnabled && (
               <div style={{ marginTop:20, padding:'12px 16px', background:'var(--cream)', fontSize:11, color:'var(--deep)' }}>
-                {t('Add {amount} more for free shipping',{ amount:formatGBP(totals.amountToFreeShipping) })}
+                {t('Add {amount} more for free shipping',{ amount:gbpMoney(totals.amountToFreeShipping) })}
               </div>
             )}
           </div>

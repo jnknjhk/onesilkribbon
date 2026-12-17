@@ -6,7 +6,6 @@ import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import Link from 'next/link'
 import Image from 'next/image'
 import { displayImageUrl } from '@/lib/display-image'
-import { requestCspNonce } from '@/lib/csp-nonce'
 import { notFound } from 'next/navigation'
 import { COLLECTION_META } from '@/lib/collections'
 import HalloweenArticle from '@/components/journal/HalloweenArticle'
@@ -17,6 +16,9 @@ import { FABRIC_COLLECTION } from '@/lib/fabric'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 
 export const revalidate = 300
+export function generateStaticParams() {
+  return []
+}
 
 const fabricGuideTypes = ['chiffon', 'organza', 'habotai']
 
@@ -166,9 +168,8 @@ export default async function JournalPost({ params }) {
   }
 
   // The CMS owns the content, slug and publication state for this layout too.
-  const nonce = await requestCspNonce()
   if (usesAutumnLayout(post)) return <>
-    <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
     <HalloweenArticle post={displayPost} />
   </>
 
@@ -176,7 +177,6 @@ export default async function JournalPost({ params }) {
     <>
       <script
         type="application/ld+json"
-        nonce={nonce}
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <article style={{ paddingTop: 68, background: 'var(--cream)', minHeight: '100vh' }}>
@@ -290,25 +290,7 @@ export default async function JournalPost({ params }) {
         </div>
       </article>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        .back-link:hover { color: var(--osr-gold) !important; border-bottom-color: var(--osr-gold) !important; }
-        .post-shopping { border-top: 1px solid var(--sand); margin-top: 56px; padding-top: 40px; }
-        .post-shopping h2 { font-size: 28px; line-height: 1.2; margin-bottom: 20px; scroll-margin-top: 100px; }
-        .post-shopping p { font-size: 15px; line-height: 1.9; color: var(--deep); margin-bottom: 12px; }
-        .post-shopping a { display: inline-flex; align-items: center; min-height: 44px; color: var(--deep); text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
-        .post-shopping ul { list-style: none; padding: 0; margin: 24px 0; }
-        .post-shopping li { border-top: 1px solid var(--sand); }
-        .post-shopping li a { display: flex; gap: 20px; padding: 16px 0; line-height: 1.6; }
-        .post-shopping li span { min-width: 0; }
-        @media(max-width: 768px) {
-          .post-header-pad { padding: 48px 24px 40px !important; }
-          .post-cover-pad { padding: 0 24px !important; }
-          .post-pad { padding: 48px 24px 80px !important; }
-          .post-h1 { font-size: 32px !important; }
-          .post-figure { margin-left: -24px !important; margin-right: -24px !important; }
-          .post-figcaption { padding: 0 24px !important; }
-        }
-      ` }} />
+
     </>
   )
 }

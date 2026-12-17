@@ -2,7 +2,49 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { prepareOrder, orderRecord, recordPayment, completeOrder, deliverNotifications, recordExternalRefund } from '@/lib/payment-orders'
 import { PAYPAL_BASE, getPayPalToken } from '@/lib/paypal-api'
 
-const parse = value => typeof value === 'string' ? JSON.parse(value) : value
+const isPlainObject = value => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+function invalidSessionData(field) {
+  const error = new Error('PayPal recovery data is invalid; reconcile this order manually')
+  error.name = 'PayPalSessionDataError'
+  error.code = 'PAYPAL_SESSION_INVALID'
+  error.field = field
+  return error
+}
+
+// Parse a PayPal session snapshot without letting corrupt JSON crash recovery
+// with a raw SyntaxError. Logs only identifiers and error type, never the form.
+function parseSessionJson(value, { orderNumber = '', sessionId = '', field = 'session', expect = 'object' } = {}) {
+  let parsed = value
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value)
+    } catch (error) {
+      console.error('Invalid PayPal session JSON', {
+        orderNumber: String(orderNumber || '').slice(0, 80),
+        sessionId: String(sessionId || '').slice(0, 80),
+        field,
+        error: error?.name === 'SyntaxError' ? 'SyntaxError' : 'ParseError',
+      })
+      throw invalidSessionData(field)
+    }
+  }
+  const valid = expect === 'array' ? Array.isArray(parsed) : isPlainObject(parsed)
+  if (!valid) {
+    console.error('Invalid PayPal session data', {
+      orderNumber: String(orderNumber || '').slice(0, 80),
+      sessionId: String(sessionId || '').slice(0, 80),
+      field,
+      error: 'InvalidShape',
+    })
+    throw invalidSessionData(field)
+  }
+  return parsed
+}
 
 // 创建 PayPal 订单失败时，客户没有拿到 approval URL；释放本地库存预占，
 // 避免一件货被锁定 2 小时。失败时保留原订单，交给过期扫描/人工对账。
@@ -167,14 +209,21 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
   const { data: snapshot, error: snapshotError } = await supabaseAdmin.from('payment_checkouts')
     .select('order_number').eq('order_number', orderNumber).maybeSingle()
   if (snapshotError) throw snapshotError
+  const sessionContext = { orderNumber, sessionId: session.paypal_order_id || token }
+  const sessionSnapshot = {
+    form: session.form == null ? undefined : parseSessionJson(session.form, { ...sessionContext, field: 'form' }),
+    totals: session.totals == null ? undefined : parseSessionJson(session.totals, { ...sessionContext, field: 'totals' }),
+    items: session.items == null ? undefined : parseSessionJson(session.items, { ...sessionContext, field: 'items', expect: 'array' }),
+  }
+  const sessionTotals = () => sessionSnapshot.totals
   if (!snapshot) {
     if (saved && saved.status !== 'pending') {
       if (saved.payment_method !== 'paypal' || saved.payment_intent_id !== token) throw new Error('Legacy payment mismatch')
       return
     }
     // Preserve old in-flight PayPal checkouts before requesting capture.
-    await prepareOrder({ ...orderRecord({ orderNumber, form: parse(session.form), totals: parse(session.totals),
-      userId: session.user_id, provider: 'paypal' }), managedCapture: false }, parse(session.items))
+    await prepareOrder({ ...orderRecord({ orderNumber, form: sessionSnapshot.form, totals: sessionSnapshot.totals,
+      userId: session.user_id, provider: 'paypal' }), managedCapture: false }, sessionSnapshot.items)
   }
   const accessToken = await getPayPalToken()
   const headers = { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' }
@@ -189,7 +238,7 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
   if (data.status === 'APPROVED' && capture && !data.purchase_units?.some(unit => unit.payments?.captures?.length)) {
     const units = data.purchase_units
     const amount = units?.[0]?.amount
-    const expectedPence = Math.round(Number(saved?.total_gbp ?? parse(session.totals)?.total) * 100)
+    const expectedPence = Math.round(Number(saved?.total_gbp ?? sessionTotals()?.total) * 100)
     if (data.id !== token || units?.length !== 1 || units[0].reference_id !== orderNumber ||
         amount?.currency_code !== 'GBP' || !(expectedPence > 0) ||
         Math.round(Number(amount.value) * 100) !== expectedPence) {
@@ -259,7 +308,7 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
   // Bind the settlement to the original charge: same capture, order reference,
   // currency and amount. A provider lookup for another order must never settle this one.
   const amountPence = Math.round(Number(payment.amount?.value) * 100)
-  const expectedPence = Math.round(Number(saved?.total_gbp ?? parse(session.totals)?.total) * 100)
+  const expectedPence = Math.round(Number(saved?.total_gbp ?? sessionTotals()?.total) * 100)
   if (String(payment.amount?.currency_code || '').toUpperCase() !== 'GBP' ||
       !Number.isSafeInteger(amountPence) || amountPence <= 0 ||
       !Number.isSafeInteger(expectedPence) || expectedPence <= 0 || amountPence !== expectedPence) {

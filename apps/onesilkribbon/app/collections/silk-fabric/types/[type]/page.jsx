@@ -1,5 +1,6 @@
 import { storefrontProduct } from '@/lib/storefront-copy'
 import { cache } from 'react'
+import { unstable_cache } from 'next/cache'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -10,10 +11,14 @@ import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { pageMetadata } from '@/lib/page-metadata'
 import { displayImageUrl } from '@/lib/display-image'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
-import { requestCspNonce } from '@/lib/csp-nonce'
+import { STOREFRONT_CATALOG_CACHE_TAG } from '@/lib/cache-tags'
 import '../../../../fabric.css'
 
 export const revalidate = 60
+
+export function generateStaticParams() {
+  return []
+}
 
 const SITE_ORIGIN = 'https://onesilkribbon.com'
 const COLLECTIONS = { title: 'Collections', path: '/collections' }
@@ -48,7 +53,7 @@ async function readActiveSkuRows(productIds) {
   return byProduct
 }
 
-const getTypePage = cache(async (type) => {
+const getTypePage = cache(unstable_cache(async (type) => {
   const page = fabricTypePages.find(item => item.id === type)
   if (!page) return null
 
@@ -75,7 +80,7 @@ const getTypePage = cache(async (type) => {
   if (products.length === 0) return null
   const featured = products.find(product => product.first_image)
   return { ...page, products, featured, fabricTypes }
-})
+}, ['fabric-type-page'], { revalidate: 60, tags: [STOREFRONT_CATALOG_CACHE_TAG] }))
 
 export async function generateMetadata({ params }) {
   const { type } = await params
@@ -107,10 +112,9 @@ export default async function SilkFabricTypePage({ params }) {
     },
   }
 
-  const nonce = await requestCspNonce()
   return (
     <div className="fabric-page osr-container">
-      <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />
       <header className="osr-collections-head">
         <nav className="fabric-crumb" aria-label="Breadcrumb">
           <Link className="osr-textlink" href={COLLECTIONS.path}>{COLLECTIONS.title}</Link>

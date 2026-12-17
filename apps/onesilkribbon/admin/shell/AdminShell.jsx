@@ -108,7 +108,6 @@ function ShellBody({ config, children }) {
   return (
     <div className={cx(s.root, prefs.compact && s.compact)}>
       <ToastProvider>
-      <style dangerouslySetInnerHTML={{ __html: 'html:has(#admin-main){scroll-padding-bottom:120px}' }} />
       <a href="#admin-main" className={s.skipLink}>跳到主要内容</a>
       {navOpen && <div className={s.overlay} onClick={() => setNavOpen(false)} aria-hidden="true" />}
       <aside id="admin-nav" aria-label="后台导航" ref={navRef} tabIndex={-1} className={cx(s.sidebar, navOpen && s.sidebarOpen)}>

@@ -165,6 +165,23 @@ test('subscriber list paginates after merging both tables', async () => {
   assert.equal(new Set([...first.subscribers, ...second.subscribers].map(row => row.email)).size, 32)
 })
 
+test('all=1 subscriber export rejects results above the hard export limit', async () => {
+  const rows = Array.from({ length: 10001 }, (_, index) => ({
+    id: `s-${index}`, email: `subscriber-${index}@example.org`, source: 'welcome_popup',
+    status: 'active', verified: true, subscribed_at: '2026-12-01T00:00:00Z', created_at: '2026-12-01T00:00:00Z',
+  }))
+  const h = loadSubscribersApi({ subscribers: rows })
+  const response = await get(h.api, '?all=1')
+  assert.equal(response.status, 413)
+  const body = await response.json()
+  assert.match(body.error, /10000/)
+  assert.equal(body.subscribers, undefined)
+  // Normal paginated requests continue to work with the same merged totals.
+  const list = await (await get(h.api, '?page=2')).json()
+  assert.equal(list.total, 10001)
+  assert.equal(list.subscribers.length, 30)
+})
+
 test('admin unsubscribe creates a suppression record for legacy contacts and cleans the legacy row', async () => {
   const h = loadSubscribersApi({
     subscribers: [],

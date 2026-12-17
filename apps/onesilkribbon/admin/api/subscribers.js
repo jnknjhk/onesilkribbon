@@ -11,6 +11,14 @@ import { auditEmail, recordAdminAction } from '../lib/audit'
 import { normalizeEmail } from '@/lib/unsubscribe'
 
 const PAGE_SIZE = 30
+// Hard cap for the CSV export (all=1). Paginated admin views keep their
+// existing size; exports over this limit must narrow with search/source.
+const EXPORT_LIMIT = 10000
+const EXPORT_PAGE_SIZE = 1000
+const EXPORT_MAX_PAGES = Math.ceil(EXPORT_LIMIT / EXPORT_PAGE_SIZE) + 1
+const exportTooLarge = () => Response.json({
+  error: `导出行数超过 ${EXPORT_LIMIT} 条上限，请使用搜索或来源筛选后分批导出`,
+}, { status: 413 })
 
 export async function GET(req) {
   const admin = await verifyAdmin()
@@ -23,14 +31,19 @@ export async function GET(req) {
     const all = searchParams.get('all') === '1'
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1)
 
+    const exportOptions = all ? { pageSize: EXPORT_PAGE_SIZE, maxPages: EXPORT_MAX_PAGES } : undefined
     const { data: current, error } = await fetchAll(() => {
       let q = supabaseAdmin.from('subscribers')
         .select('id, email, source, status, verified, subscribed_at, created_at')
         .order('created_at', { ascending: false }).order('id')
       if (search) q = q.ilike('email', `%${search}%`)
       return q
-    })
-    if (error) return errorResponse(error, { tag: all ? 'admin-subscribers-all' : 'admin-subscribers-get' })
+    }, exportOptions)
+    if (error) {
+      if (all && /safety limit/i.test(error.message || '')) return exportTooLarge()
+      return errorResponse(error, { tag: all ? 'admin-subscribers-all' : 'admin-subscribers-get' })
+    }
+    if (all && (current || []).length > EXPORT_LIMIT) return exportTooLarge()
 
     let legacy = []
     if (!source || source === 'newsletter_subscribers') {
@@ -40,8 +53,11 @@ export async function GET(req) {
           .order('subscribed_at', { ascending: false }).order('email')
         if (search) q = q.ilike('email', `%${search}%`)
         return q
-      })
-      if (legacyError) return errorResponse(legacyError, { tag: 'admin-subscribers-legacy' })
+      }, exportOptions)
+      if (legacyError) {
+        if (all && /safety limit/i.test(legacyError.message || '')) return exportTooLarge()
+        return errorResponse(legacyError, { tag: 'admin-subscribers-legacy' })
+      }
       legacy = data || []
     }
 
@@ -68,6 +84,7 @@ export async function GET(req) {
     visible.sort((a, b) => stamp(b) - stamp(a) || (tie(a) < tie(b) ? -1 : tie(a) > tie(b) ? 1 : 0))
 
     if (all) {
+      if (visible.length > EXPORT_LIMIT) return exportTooLarge()
       return Response.json({ subscribers: visible, total: visible.length, totalPages: 1 })
     }
     const total = visible.length

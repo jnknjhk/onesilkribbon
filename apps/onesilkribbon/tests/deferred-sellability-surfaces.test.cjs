@@ -172,11 +172,13 @@ function collectionPage(db, meta) {
     'cache', 'unstable_cache', 'storefrontProduct', 'sellablePublicProducts', 'FABRIC_COLLECTION',
     'COLLECTION_META', 'displayImageUrl', 'supabaseServer', 'alternateLinks', 'localPath',
     'buildFabricFilters', 'fabricCollectionCard', 'parseFabricFilters', 'getPublicFabricTypes',
+    'STOREFRONT_CATALOG_CACHE_TAG', 'STOREFRONT_JOURNAL_CACHE_TAG', 'STOREFRONT_SITE_IMAGES_CACHE_TAG',
     strip(prefix) + '\nreturn { readCollectionCards, generateMetadata }',
   )(
     fn => fn, fn => fn, storefrontProduct, fabric.sellablePublicProducts, fabric.FABRIC_COLLECTION,
     meta, src => src, db, path => ({ canonical: path }), path => path,
     fabric.buildFabricFilters, fabric.fabricCollectionCard, fabric.parseFabricFilters, async () => [],
+    'storefront-catalog', 'storefront-journal', 'storefront-site-images',
   )
 }
 

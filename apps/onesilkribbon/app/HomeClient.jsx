@@ -203,24 +203,7 @@ export default function HomeClient({ lang, doors = [], ribbonHouses = [], ribbon
 
       <NewsletterSection />
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        .osr-welcome-invite { display: none; }
-        @media (max-width: 900px) {
-          .osr-welcome-invite {
-            display: flex; justify-content: space-between; align-items: center;
-            flex-wrap: wrap; gap: 4px 16px;
-            padding: 10px 20px;
-            background: var(--osr-paper-2);
-            border-bottom: 1px solid var(--osr-line);
-          }
-          .osr-welcome-invite p { font-size: 13px; color: var(--osr-ink); }
-          .osr-welcome-invite button {
-            min-height: 44px; border: 0; background: none;
-            color: var(--osr-berry); font-size: 12px;
-            text-decoration: underline; text-underline-offset: 4px;
-          }
-        }
-      ` }} />
+
     </div>
   )
 }

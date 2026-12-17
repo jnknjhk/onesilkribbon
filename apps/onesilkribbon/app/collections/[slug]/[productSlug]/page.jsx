@@ -8,7 +8,7 @@ import ProductClient, { FabricProductClient } from './ProductClient'
 import { findRenamedProduct } from '@osr/core/lib/product-redirects'
 import { safeProductHtml } from '@/lib/product-content'
 import { FABRIC_COLLECTION, fabricView, initialFabricSku, orderFabricSkus, sellablePublicProducts } from '@/lib/fabric'
-import { selectInitialSku, validSkus, productGroupSchema, variantImage, variantUrl } from '@/lib/product-variants'
+import { selectInitialSku, validSkus, productGroupSchema, variantUrl } from '@/lib/product-variants'
 import { displayImageUrl } from '@/lib/display-image'
 import { FINE_SILK_COLLECTION, FINE_SILK_SOURCE_SLUG, readFineSilkFamily, fineSilkLegacyTarget, fineSilkColourChoices } from '@/lib/fine-silk-ribbons'
 import { fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
@@ -16,7 +16,6 @@ import { handFrayedColourNote } from '@/lib/hand-frayed-colour-notes'
 import { WOOD_SPOOL_SPLIT, productRedirectPath, splitLegacyTarget } from '@/lib/product-splits'
 import { readWoodSpoolFamily, woodSpoolSizeChoices } from '@/lib/wooden-spools'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
-import { requestCspNonce } from '@/lib/csp-nonce'
 import { COLLECTION_META } from '@/lib/collections'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { buildMetaDescription, fabricProductMetaDescription } from '@/lib/seo-meta'
@@ -27,6 +26,11 @@ import { PRODUCT_DETAIL_CACHE_TAG } from '@/lib/product-detail-cache'
 import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 
 export const revalidate = 60
+
+// Enable on-demand ISR for product URLs without enumerating the catalogue at build time.
+export function generateStaticParams() {
+  return []
+}
 
 const SITE_ORIGIN = 'https://onesilkribbon.com'
 const productCacheOptions = { revalidate: 60, tags: [PRODUCT_DETAIL_CACHE_TAG] }
@@ -159,7 +163,7 @@ async function getRelatedProducts(product) {
 }
 
 // ── 动态 Metadata ─────────────────────────────────────────────────────────────
-export async function generateMetadata({ params, searchParams }) {
+export async function generateMetadata({ params }) {
   const { productSlug } = await params
   const product = await getProduct(productSlug)
 
@@ -193,12 +197,8 @@ export async function generateMetadata({ params, searchParams }) {
       description = buildMetaDescription(`${description} ${detail}`, { max: 160 })
     }
   }
-  const skuId = (await searchParams)?.sku
-  const selectedSku = typeof skuId === 'string' && skuId
-    ? (await getProductSkus(product)).find(sku => sku.id === skuId)
-    : null
   const cover = Array.isArray(product.images) ? product.images.find(src => typeof src === 'string' && src.trim()) : null
-  const image = (selectedSku && variantImage(product, selectedSku)) || cover
+  const image = cover
 
   return {
     title,
@@ -229,32 +229,31 @@ export async function generateMetadata({ params, searchParams }) {
 }
 
 // ── 服务端渲染：预取产品数据 ───────────────────────────────────────────────────
-export default async function ProductPage({ params, searchParams }) {
+export default async function ProductPage({ params }) {
   const { slug, productSlug } = await params
-  const query = await searchParams
   const product = await getProduct(productSlug)
 
   // 商品不存在——之前这里不管 product 是不是 null 都照样往下渲染，只是 ProductClient
   // 里显示一个"Product not found"的样子，HTTP 状态码还是 200，不是真的 404
   if (!product) {
     if (slug === FINE_SILK_COLLECTION && productSlug === FINE_SILK_SOURCE_SLUG) {
-      const target = await fineSilkLegacyTarget(supabaseServer, query?.sku)
+      const target = await fineSilkLegacyTarget(supabaseServer)
       if (target) permanentRedirect(target)
     }
     if (slug === WOOD_SPOOL_SPLIT.collection && productSlug === WOOD_SPOOL_SPLIT.sourceSlug) {
-      const target = await splitLegacyTarget(supabaseServer, WOOD_SPOOL_SPLIT, query?.sku)
+      const target = await splitLegacyTarget(supabaseServer, WOOD_SPOOL_SPLIT)
       if (target) permanentRedirect(target)
     }
     // 商品在后台改过网址：旧链接 301 到现在的网址，而不是 404
     const moved = await findRenamedProduct(supabaseServer, productSlug)
-    if (moved) permanentRedirect(await productRedirectPath(supabaseServer, moved, query?.sku))
+    if (moved) permanentRedirect(await productRedirectPath(supabaseServer, moved))
     notFound()
   }
 
   // URL 里的系列 slug 和商品实际所属系列对不上（后台改了商品分类、或者有人手改了 URL），
   // 301 到按商品真实 collection 算出来的正确 URL，而不是直接 404 或者忍受重复内容
   if (product.collection !== slug) {
-    permanentRedirect(await productRedirectPath(supabaseServer, product, query?.sku))
+    permanentRedirect(await productRedirectPath(supabaseServer, product))
   }
 
   // 同样要过滤 is_active，否则已停用的规格会出现在规格选择器和页面的结构化数据里，
@@ -273,12 +272,11 @@ export default async function ProductPage({ params, searchParams }) {
     spoolFamilyRequest.then(family => family?.sizes?.[product.id] ? getCachedWoodSpoolChoices(family).catch(() => []) : []),
     product.collection === FABRIC_COLLECTION ? getPublicFabricTypes() : [],
   ])
-  const requestedSkuId = typeof query?.sku === 'string' ? query.sku : ''
   const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus, fabricTypes) : null
   const fabricColours = fabricProduct?.fabric.colours || []
   const initialSku = fabricProduct
-    ? initialFabricSku(fabricProduct, orderedSkus, requestedSkuId)
-    : selectInitialSku(orderedSkus, requestedSkuId)
+    ? initialFabricSku(fabricProduct, orderedSkus, '')
+    : selectInitialSku(orderedSkus, '')
   const catalogueOnly = fabricProduct?.fabric.catalogueOnly
   const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug)
   const spoolSize = spoolFamily?.sizes?.[product.id]
@@ -415,7 +413,6 @@ export default async function ProductPage({ params, searchParams }) {
   const clientSpoolSizes = Array.isArray(spoolSizes) ? spoolSizes.map(mapChoiceMedia) : spoolSizes
   const clientFabricProduct = fabricProduct ? mapFabricProductMedia(fabricProduct) : null
 
-  const nonce = await requestCspNonce()
   return (
     <>
       {!catalogueOnly && (
@@ -433,7 +430,7 @@ export default async function ProductPage({ params, searchParams }) {
       )}
       {product && (
         <script
-          type="application/ld+json" nonce={nonce}
+          type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd([
             ...(!catalogueOnly && schemaSkus.length ? [productGroupSchema(product, schemaSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup, displayImageUrl)] : []),
             { '@context': 'https://schema.org', ...breadcrumb },
@@ -442,7 +439,7 @@ export default async function ProductPage({ params, searchParams }) {
       )}
       {fabricProduct ? (
         <FabricProductClient
-          key={`${product.id}:${initialSku?.id || ''}`}
+          key={product.id}
           product={{ ...clientFabricProduct, descriptionHtml: safeProductHtml(product.description) }}
           typePage={typePage ? { title: typePage.title, path: typePage.path } : undefined}
           initialSkuId={initialSku?.id || ''}
@@ -452,7 +449,7 @@ export default async function ProductPage({ params, searchParams }) {
           originalImages={originalImages}
         />
       ) : (
-        <ProductClient key={`${product.id}:${initialSku?.id || ''}`} initialProduct={{ ...clientProduct, descriptionHtml: safeProductHtml(product.description), careInstructionsHtml: safeProductHtml(product.care_instructions) }} initialSkus={clientSkus} initialSku={clientInitialSku} initialShippingSettings={settings} slug={productSlug} related={clientRelated} colours={clientColours} colourNote={colourNote} spoolSizes={clientSpoolSizes} originalImages={originalImages} />
+        <ProductClient key={product.id} initialProduct={{ ...clientProduct, descriptionHtml: safeProductHtml(product.description), careInstructionsHtml: safeProductHtml(product.care_instructions) }} initialSkus={clientSkus} initialSku={clientInitialSku} initialShippingSettings={settings} slug={productSlug} related={clientRelated} colours={clientColours} colourNote={colourNote} spoolSizes={clientSpoolSizes} originalImages={originalImages} />
       )}
     </>
   )

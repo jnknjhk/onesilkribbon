@@ -126,15 +126,7 @@ export default function Contact() {
         </div>
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        .contact-grid > * { min-width: 0; overflow-wrap: anywhere; }
-        @media(max-width: 768px) {
-          .contact-hero { padding: 44px 20px 0 !important; }
-          .contact-hero h1 { font-size: 36px !important; }
-          .contact-hero > p:last-child { margin-bottom: 32px !important; padding-bottom: 28px !important; }
-          .contact-grid { grid-template-columns: 1fr !important; padding: 0 20px 64px !important; gap: 32px !important; }
-        }
-      ` }} />
+
     </>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 // 后台通用组件。所有后台页面都从这里取按钮、标签、表单、表格、弹窗和提示，
 // 不再各页自己写一套——之前光按钮就有金/黑/深蓝/绿/红/描边六种样子。
-import { createContext, forwardRef, Fragment, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, forwardRef, Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useBodyScrollLock } from '../../lib/use-body-scroll-lock'
 import { loopTabFocus } from '../../lib/loop-tab-focus'
@@ -284,7 +284,7 @@ export function Modal({ open, title, onClose, children, footer, drawer = false, 
   const modalRef = useRef(null)
   const titleId = useId()
   const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
+  useEffect(() => { onCloseRef.current = onClose }, [onClose])
   useBodyScrollLock(open)
 
   useEffect(() => {
@@ -448,17 +448,29 @@ const ToastCtx = createContext(null)
 export function ToastProvider({ children }) {
   const [items, setItems] = useState([])
   const idRef = useRef(0)
+  const timersRef = useRef(new Set())
+  useEffect(() => {
+    const timers = timersRef.current
+    return () => {
+      for (const timer of timers) clearTimeout(timer)
+      timers.clear()
+    }
+  }, [])
   const push = useCallback((text, kind) => {
     const id = ++idRef.current
     setItems(list => [...list, { id, text, kind }])
-    setTimeout(() => setItems(list => list.filter(t => t.id !== id)), kind === 'error' ? 6000 : 3000)
+    const timer = setTimeout(() => {
+      timersRef.current?.delete(timer)
+      setItems(list => list.filter(t => t.id !== id))
+    }, kind === 'error' ? 6000 : 3000)
+    timersRef.current?.add(timer)
   }, [])
-  const api = useRef(null)
-  if (!api.current) api.current = {}
-  api.current.success = text => push(text, 'success')
-  api.current.error = text => push(text, 'error')
+  const api = useMemo(() => ({
+    success: text => push(text, 'success'),
+    error: text => push(text, 'error'),
+  }), [push])
   return (
-    <ToastCtx.Provider value={api.current}>
+    <ToastCtx.Provider value={api}>
       {children}
       <div className={s.toastHost}>
         {items.map(t => (

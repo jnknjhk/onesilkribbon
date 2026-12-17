@@ -7,6 +7,9 @@ import { hubDescription } from '@/lib/locale-paths'
 import { LocalizedContent } from '@/components/Language'
 
 export const revalidate = 60
+export function generateStaticParams() {
+  return []
+}
 export async function generateMetadata({ params }) {
   const { lang, slug } = await params
   const path = '/collections/' + slug

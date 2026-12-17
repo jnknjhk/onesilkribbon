@@ -2,7 +2,7 @@
 // 写文章 / 改文章。保存提交的数据和旧编辑页完全一样（包括 was_published，
 // 后端靠它判断"第一次发布"时记发布时间），只是换了布局，并且删除前会先确认。
 import { displayImageUrl } from '@/lib/display-image-admin'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
 import { slugify } from '../../lib/format'
@@ -80,8 +80,8 @@ function Form({ post, cfg, onBack, onSaved }) {
   const [deleting, setDeleting] = useState(false)
 
   const snapshot = useMemo(() => JSON.stringify(form), [form])
-  const baseline = useRef(snapshot)
-  const dirty = snapshot !== baseline.current
+  const [baseline, setBaseline] = useState(snapshot)
+  const dirty = snapshot !== baseline
   useUnsavedWarning(dirty && !saving)
 
   // 返回按钮不是链接，拦不到，单独问一句
@@ -119,7 +119,7 @@ function Form({ post, cfg, onBack, onSaved }) {
     let res
     try {
       res = await api('/api/admin/journal', { method: 'POST', body: payload })
-      baseline.current = snapshot
+      setBaseline(snapshot)
       toast.success(form.is_published ? '已保存并发布' : '已保存为草稿')
     } catch (e) { setErr('保存失败：' + e.message); setSaving(false); return }
     try { await onSaved(isNew ? res.id : post.id) } finally { setSaving(false) }
@@ -129,7 +129,7 @@ function Form({ post, cfg, onBack, onSaved }) {
     setDeleting(true)
     try {
       await api('/api/admin/journal', { method: 'POST', body: { action: 'delete', post: { id: post.id } } })
-      baseline.current = snapshot
+      setBaseline(snapshot)
       toast.success('文章已删除')
       onBack()
     } catch (e) { toast.error('删除失败：' + e.message); setDeleting(false); setConfirmDelete(false) }

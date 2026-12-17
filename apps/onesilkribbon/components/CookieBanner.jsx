@@ -87,51 +87,7 @@ export default function CookieBanner() {
         </div>
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        body { padding-bottom: var(--cookie-banner-height, 0px); }
-        html { scroll-padding-bottom: var(--cookie-banner-height, 0px); }
-        .cookie-banner {
-          position: fixed; bottom: 0; left: 0; right: 0; z-index: 150;
-          background: var(--ink);
-          border-top: 1px solid rgba(255,255,255,0.08);
-          padding: 16px var(--page-padding, 24px) max(16px, env(safe-area-inset-bottom));
-          display: flex; align-items: center; justify-content: space-between;
-          gap: 20px; flex-wrap: wrap;
-        }
-        .cookie-actions {
-          display: flex; gap: 10px; flex-shrink: 0;
-        }
-        .cookie-policy-link {
-          color: var(--gold); text-decoration: underline; text-underline-offset: 0.2em;
-        }
-        .cookie-actions button {
-          min-height: 44px; padding: 10px 24px; border: 1px solid transparent;
-          font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
-        }
-        .cookie-actions .cookie-accept { background: var(--gold); color: var(--ink); }
-        .cookie-actions .cookie-accept:hover { background: var(--warm); }
-        .cookie-actions .cookie-decline {
-          background: transparent; color: var(--cream); border-color: var(--taupe);
-        }
-        .cookie-actions .cookie-decline:hover { border-color: var(--cream); }
-        .cookie-banner :is(a, button):focus-visible {
-          outline: 2px solid var(--cream); outline-offset: 3px;
-        }
-        @media (max-width: 600px) {
-          .cookie-banner {
-            flex-direction: column;
-            align-items: stretch;
-            padding: 12px 20px max(12px, env(safe-area-inset-bottom));
-            gap: 12px;
-          }
-          .cookie-actions {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-          }
-          .cookie-actions button { width: 100%; }
-        }
-      ` }} />
+
     </>
   )
 }

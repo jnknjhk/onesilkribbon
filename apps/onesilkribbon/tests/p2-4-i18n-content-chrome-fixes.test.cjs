@@ -331,6 +331,9 @@ test('dynamic FAQ answers are exposed as templates with live values for translat
   const getFaqs = loadPaymentModule('app/faq/faq-data.js', { CHECKOUT_COUNTRIES }, 'getFaqs')
   const server = loadPaymentModule('lib/translations-server.js', {
     ...languages, catalog, storefrontCopy, COLLECTIONS, CHECKOUT_COUNTRIES, getFaqs,
+    unstable_cache: fn => fn,
+    safeParseJsonObject: require('../lib/json-safety.js').safeParseJsonObject,
+    STOREFRONT_TRANSLATIONS_CACHE_TAG: 'storefront-translations',
   }, '({ attachFaqTemplates, FAQ_ANSWER_TEMPLATES })')
   const rules = { US: { mode: 'closed', free: true, shipping: '1.00', threshold: '2.00' } }
   const raw = getFaqs('£3.95 per order', rules)

@@ -224,9 +224,5 @@ export default function PaymentRecovery() {
         : `将通过 Stripe 再次尝试自动退款订单 ${confirmRefund?.orders?.order_number || confirmRefund?.order_id || ''}${confirmRefund?.orders?.total_gbp != null ? `（${money(confirmRefund.orders.total_gbp)}）` : ''}${confirmRefund?.restock ? '，成功后回补库存' : ''}。如果上次退款其实已成功，只会核对记录，不会重复退款。`}
       onCancel={() => { if (!busy) setConfirmRefund(null) }}
       onConfirm={() => retryRefund(confirmRefund)} />
-
-    <style jsx global>{`
-      .payment-recovery h1, .payment-recovery h2 { font-family: inherit; }
-    `}</style>
   </div>
 }

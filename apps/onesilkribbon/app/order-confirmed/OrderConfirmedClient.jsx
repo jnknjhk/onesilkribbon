@@ -150,21 +150,7 @@ function OrderConfirmedContent() {
         </Link>
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        .order-confirmed-wrap { padding: 140px 40px 100px; }
-        .order-confirmed-card { padding: 28px; border-radius: 0; box-shadow: none; }
-        .checkout-text-link { color: var(--deep); text-decoration: underline; text-underline-offset: 3px; }
-        .order-confirmed-ribbon { animation: drawCheck 1s 0.3s ease forwards; stroke-dasharray: 60; stroke-dashoffset: 60; }
-        @keyframes drawCheck{to{stroke-dashoffset:0}}
-        @media (max-width: 600px) { .order-confirmed-card { padding: 20px; } }
-        @media (max-width: 400px) {
-          .order-confirmed-wrap { padding: 140px 20px 100px; }
-          .order-confirmed-card { padding: 24px 20px; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .order-confirmed-ribbon { animation: none; stroke-dashoffset: 0; }
-        }
-      ` }} />
+
     </div>
   )
 }

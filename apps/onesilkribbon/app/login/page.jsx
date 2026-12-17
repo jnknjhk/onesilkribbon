@@ -200,10 +200,7 @@ function LoginContent() {
             {mode === 'login' ? 'Create one' : 'Sign in'}
           </button>
         </p>
-        <style>{`
-          .forgot-dialog { max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; }
-          @media (max-width: 600px) { .forgot-overlay { padding: 16px !important; } .forgot-dialog { padding: 24px !important; max-height: calc(100dvh - 32px); } }
-        `}</style>
+
       </div>
     </div>
   )

@@ -123,6 +123,9 @@ test('temporary availability errors cannot mark a populated collection noindex',
   const prefix = read('app/collections/[slug]/page.jsx').split('export default async function CollectionPage')[0]
   const run = error => compile(prefix, {
     cache: fn => fn, unstable_cache: fn => fn, storefrontProduct, sellablePublicProducts, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Fine ribbon' } },
+    STOREFRONT_CATALOG_CACHE_TAG: 'storefront-catalog',
+    STOREFRONT_JOURNAL_CACHE_TAG: 'storefront-journal',
+    STOREFRONT_SITE_IMAGES_CACHE_TAG: 'storefront-site-images',
     supabaseServer: { from: table => ({ select: () => ({ eq() { return this },
       order() { return this }, single: async () => ({ data: null }),
       then(resolve) { return Promise.resolve({ data: error ? null : [], error }).then(resolve) },

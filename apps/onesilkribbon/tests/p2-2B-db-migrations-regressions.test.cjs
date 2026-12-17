@@ -38,7 +38,7 @@ test('post-44 migrations are listed in order, transactional and rerunnable', () 
   assert.equal(newMigrations.filter(file => file.startsWith('2026-12-16-')).length, 10)
   assert.ok(manifest.indexOf('2026-12-15-admin-fabric-types.sql') < manifest.indexOf(newMigrations[0]))
   for (const file of newMigrations) {
-    assert.match(file, /^2026-12-(16|17|18)-.*\.sql$/)
+    assert.match(file, /^2026-12-(16|17|18|19)-.*\.sql$/)
     const sql = read(path.join('migrations', file))
     assert.match(sql, /\bbegin;/i)
     assert.match(sql, /\bcommit;/i)

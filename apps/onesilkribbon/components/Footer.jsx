@@ -14,8 +14,9 @@ const SOCIAL_LINKS = [
   { label: 'Fb', href: 'https://www.facebook.com/profile.php?id=61586481380538' },
 ]
 
-export function Footer({ fabricAvailable = false }) {
+export function Footer({ fabricAvailable = false, year }) {
   const { lang } = useLanguage()
+  const copyrightYear = year ?? new Date().getFullYear()
   return (
     <footer className="site-footer osr-footer">
       <div className="osr-footer-inner">
@@ -63,7 +64,7 @@ export function Footer({ fabricAvailable = false }) {
 
         <div className="osr-footer-bottom">
           <p>
-            <T values={{ year: new Date().getFullYear() }}>{'© {year} One Silk Ribbon. All rights reserved. · VAT Registered'}</T>
+            <T values={{ year: copyrightYear }}>{'© {year} One Silk Ribbon. All rights reserved. · VAT Registered'}</T>
           </p>
           <div className="osr-footer-legal">
             <Link href={localPath('/privacy', lang)}><T>Privacy Policy</T></Link>

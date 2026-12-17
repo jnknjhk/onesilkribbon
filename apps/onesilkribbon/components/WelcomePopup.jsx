@@ -9,6 +9,23 @@ import { targets } from '@/lib/languages'
 
 const STORAGE_KEY = 'osr_popup'
 
+function cleanPopupUrl({ promo = false } = {}) {
+  const location = window.location || {}
+  const href = location.href ||
+    `${location.origin || 'https://onesilkribbon.com'}${location.pathname || '/'}${location.search || ''}${location.hash || ''}`
+  const url = new URL(href)
+  if (promo) {
+    const hashParams = new URLSearchParams(url.hash.slice(1))
+    hashParams.delete('osr-promo')
+    const hash = hashParams.toString()
+    url.hash = hash ? '#' + hash : ''
+  } else {
+    url.searchParams.delete('verified')
+    url.searchParams.delete('code')
+  }
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+}
+
 export default function WelcomePopup() {
   const [show, setShow]           = useState(false)
   const [step, setStep]           = useState('form')
@@ -36,7 +53,7 @@ export default function WelcomePopup() {
     const code = /^(OSR-[A-HJKMNP-Z2-9]{8}|WELCOME-[A-F0-9]{32})$/i.test(candidate) ? candidate.toUpperCase() : ''
     if (code) {
       try { sessionStorage.setItem('osr-welcome-code', code) } catch {}
-      if (promo && !verified) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+      if (promo && !verified) cleanPopupUrl({ promo: true })
     }
     // Older confirmation links may carry a custom code. Display it without auto-applying.
     const displayCode = code || (!promo && searchParams.get('code')?.slice(0,100))
@@ -44,19 +61,19 @@ export default function WelcomePopup() {
       setCouponCode(displayCode)
       setStep('success')
       setShow(true)
-      window.history.replaceState({}, '', '/')
+      cleanPopupUrl()
     } else if (verified === 'already') {
       setStep('already')
       setShow(true)
-      window.history.replaceState({}, '', '/')
+      cleanPopupUrl()
     } else if (verified === 'expired') {
       setStep('expired')
       setShow(true)
-      window.history.replaceState({}, '', '/')
+      cleanPopupUrl()
     } else if (verified === 'invalid' || verified === 'error') {
       setStep('invalid')
       setShow(true)
-      window.history.replaceState({}, '', '/')
+      cleanPopupUrl()
     }
   }, [searchParams])
 
@@ -155,7 +172,7 @@ export default function WelcomePopup() {
         zIndex:1000,backdropFilter:'blur(4px)',animation:'fadeIn 0.3s ease',
       }}/>
 
-      <div ref={dialogRef} className="welcome-popup" role="dialog" aria-modal="true" aria-label="One Silk Ribbon welcome offer" style={{
+      <div ref={dialogRef} className={`welcome-popup${step === 'form' ? ' is-form' : ''}`} role="dialog" aria-modal="true" aria-label="One Silk Ribbon welcome offer" style={{
         position:'fixed',
         zIndex:1001,
         background:'var(--cream)',
@@ -304,50 +321,6 @@ export default function WelcomePopup() {
         </div>
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-        @keyframes slideUp{from{opacity:0;transform:translate(-50%,-48%)}to{opacity:1;transform:translate(-50%,-50%)}}
-
-        .welcome-popup {
-          top: 50%; left: 50%;
-          transform: translate(-50%,-50%);
-          width: min(560px, 92vw);
-          display: grid;
-          grid-template-columns: ${step === 'form' ? '1fr 1fr' : '1fr'};
-          max-height: 90vh;
-          max-height: 90dvh;
-          overflow-y: auto;
-          border: 1px solid var(--osr-line);
-          box-shadow: var(--osr-shadow-float);
-        }
-        .welcome-popup input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-        .welcome-popup input[aria-invalid='true'] { box-shadow: 0 0 0 1px #C0392B; }
-        @media (hover: hover) {
-          .welcome-popup button:hover { filter: brightness(.92); }
-        }
-        .welcome-popup button:active { filter: brightness(.85); }
-        .welcome-popup button:disabled { cursor: not-allowed; }
-        .popup-mobile-badge { display: none; }
-
-        @media (max-width: 560px) {
-          .welcome-popup {
-            grid-template-columns: 1fr !important;
-            width: calc(100vw - 32px);
-            max-height: 85vh;
-            max-height: 85dvh;
-            overscroll-behavior: contain;
-          }
-          .popup-left { display: none !important; }
-          .popup-mobile-badge {
-            display: flex !important;
-            align-items: baseline;
-            gap: 4px;
-            margin-bottom: 20px;
-            padding-bottom: 16px;
-            border-bottom: 1px solid var(--sand);
-          }
-        }
-      ` }} />
     </>
   )
 }

@@ -23,11 +23,15 @@ test('product page degrades optional family navigation and keeps redirect target
   assert.match(source, /getCachedWoodSpoolFamily\(\)\.catch\(\(\) => null\)/)
   assert.match(source, /getCachedFineSilkChoices\(family\)\.catch\(\(\) => \[\]\)/)
   assert.match(source, /getCachedWoodSpoolChoices\(family\)\.catch\(\(\) => \[\]\)/)
-  // Redirect resolution still uses the throwing legacy helpers.
-  assert.match(source, /const target = await fineSilkLegacyTarget\(supabaseServer, query\?\.sku\)/)
-  assert.match(source, /const target = await splitLegacyTarget\(supabaseServer, WOOD_SPOOL_SPLIT, query\?\.sku\)/)
-  // Fabric and non-fabric clients reset state on product/SKU changes and pass analytics SKUs.
-  assert.match(source, /<FabricProductClient\s+key=\{`\$\{product\.id\}:\$\{initialSku\?\.id \|\| ''\}`\}/)
+  // Redirect resolution no longer reads ?sku= on the product route.
+  assert.match(source, /const target = await fineSilkLegacyTarget\(supabaseServer\)/)
+  assert.match(source, /const target = await splitLegacyTarget\(supabaseServer, WOOD_SPOOL_SPLIT\)/)
+  assert.doesNotMatch(source, /searchParams/)
+  assert.match(source, /selectInitialSku\(orderedSkus, ''\)/)
+  assert.match(source, /initialFabricSku\(fabricProduct, orderedSkus, ''\)/)
+  // Fabric and non-fabric clients use a stable product key and pass analytics SKUs.
+  assert.match(source, /<FabricProductClient\s+key=\{product\.id\}/)
+  assert.match(source, /<ProductClient key=\{product\.id\}/)
   assert.match(source, /skus=\{clientSkus\}/)
   assert.match(source, /careInstructionsHtml: safeProductHtml\(product\.care_instructions\)/)
 })
@@ -66,6 +70,9 @@ test('collection cards ignore zero-price active SKUs and related prices do the s
     FABRIC_COLLECTION: 'silk-fabric',
     COLLECTION_META: { fine: { name: 'Fine', desc: 'Ribbon' } },
     displayImageUrl: src => src,
+    STOREFRONT_CATALOG_CACHE_TAG: 'storefront-catalog',
+    STOREFRONT_JOURNAL_CACHE_TAG: 'storefront-journal',
+    STOREFRONT_SITE_IMAGES_CACHE_TAG: 'storefront-site-images',
     supabaseServer: db,
   }, 'readCollectionCards')
   const { products } = await readCollectionCards('fine')
@@ -205,6 +212,7 @@ test('fabric navigation availability recognises normalised catalogue-only specif
         return query
       } },
       FABRIC_COLLECTION: 'silk-fabric',
+      STOREFRONT_CATALOG_CACHE_TAG: 'storefront-catalog',
       isFabricCatalogueListing,
       productIsPubliclySellable,
     }, 'readAvailability')

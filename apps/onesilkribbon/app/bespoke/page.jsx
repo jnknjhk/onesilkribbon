@@ -156,12 +156,7 @@ export default function Bespoke() {
         </div>
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        @media(max-width: 900px) {
-          .bespoke-grid { grid-template-columns: 1fr !important; padding: 48px 24px 80px !important; gap: 48px !important; }
-          .bespoke-h1 { font-size: 36px !important; }
-        }
-      ` }} />
+
     </>
   )
 }

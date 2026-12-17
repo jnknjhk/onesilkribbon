@@ -67,13 +67,6 @@ export default async function UnsubscribePage({ searchParams }) {
           </>
         )}
       </div>
-      <style>{`
-        .policy-button {
-          margin-top: 12px; background: #1C1714; color: #F7F3EE; border: 0; cursor: pointer;
-          padding: 14px 32px; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase;
-        }
-        .policy-button:hover { background: #3a2f28; }
-      `}</style>
     </div>
   )
 }

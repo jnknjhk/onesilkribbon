@@ -203,28 +203,7 @@ function TrackOrderContent() {
           </p>
         </div>
       </div>
-      <style dangerouslySetInnerHTML={{ __html: `
-        .tracking-result { overflow-wrap: anywhere; scroll-margin-top: calc(var(--osr-nav-h) + 24px); }
-        .tracking-result > div { min-width: 0; }
-        .tracking-steps { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-        .tracking-steps li { display: flex; flex-direction: column; align-items: center; gap: 16px; font-size: 10px; text-align: center; }
-        .tracking-dot { flex-shrink: 0; }
-        .checkout-text-link { color: var(--deep); text-decoration: underline; text-underline-offset: 3px; }
-        @media (prefers-reduced-motion: reduce) {
-          .tracking-dot { transition: none !important; }
-        }
-        @media (max-width: 600px) {
-          .tracking-page { padding-top: calc(var(--osr-nav-h) + 8px) !important; }
-          .tracking-content { padding: 40px 20px 64px !important; }
-          .tracking-header { margin-bottom: 32px !important; }
-          .tracking-search { flex-direction: column; gap: 12px !important; }
-          .tracking-search input { flex: auto !important; border-right: 1px solid var(--warm) !important; }
-          .tracking-search button { width: 100% !important; min-height: 48px; }
-          .tracking-carrier { text-align: left !important; }
-          .tracking-steps { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-          .tracking-steps li { flex-direction: row; gap: 16px; text-align: left; font-size: 13px; }
-        }
-      ` }} />
+
     </div>
   )
 }

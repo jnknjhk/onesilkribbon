@@ -5,7 +5,6 @@ import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { storefrontProduct } from '@/lib/storefront-copy'
 import { safeJsonLd } from '@/lib/safe-json-ld'
-import { requestCspNonce } from '@/lib/csp-nonce'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { notFound } from 'next/navigation'
 import CollectionClient from './CollectionClient'
@@ -13,8 +12,14 @@ import { COLLECTION_META } from '@/lib/collections'
 import { FABRIC_COLLECTION, buildFabricFilters, fabricCollectionCard, parseFabricFilters, sellablePublicProducts } from '@/lib/fabric'
 import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 import { displayImageUrl } from '@/lib/display-image'
+import { STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_JOURNAL_CACHE_TAG, STOREFRONT_SITE_IMAGES_CACHE_TAG } from '@/lib/cache-tags'
 
 export const revalidate = 60
+
+// Enable on-demand ISR for collection URLs without enumerating them at build time.
+export function generateStaticParams() {
+  return []
+}
 
 const PUBLIC_ORIGIN = 'https://onesilkribbon.com'
 const normalizePublicImage = value => typeof value === 'string'
@@ -36,13 +41,16 @@ const absoluteImageUrl = value => {
 
 
 // generateMetadata 和页面组件都要用同一张 hero 图，用 cache() 包一层避免同一次请求打两次库
-const getHeroImage = cache(async (slug) => {
+const getHeroImage = cache(unstable_cache(async (slug) => {
   const { data } = await supabaseServer.from('site_images').select('url').eq('key', `hero_${slug}`).single()
   return normalizePublicImage(data?.url) || null
-})
+}, ['collection-hero-image'], {
+  revalidate: 60,
+  tags: [STOREFRONT_SITE_IMAGES_CACHE_TAG],
+}))
 
 // Metadata and the visible catalog must use the same successful snapshot.
-const getActiveProducts = cache(async (slug) => {
+const getActiveProducts = cache(unstable_cache(async (slug) => {
   const columns = slug === FABRIC_COLLECTION
     ? 'id, name, slug, first_image:images->>0, collection, specifications, attribute_config'
     : 'id, name, slug, first_image:images->>0, is_featured'
@@ -76,19 +84,14 @@ const getActiveProducts = cache(async (slug) => {
     }
   }
   return rows.map(storefrontProduct)
-})
+}, ['collection-active-products'], {
+  revalidate: 60,
+  tags: [STOREFRONT_CATALOG_CACHE_TAG],
+}))
 
 const firstProductImage = product => normalizePublicImage(product?.first_image) || null
 
-// Metadata and the visible catalog share one snapshot of active products and
-// their sellable SKU evidence, so unsellable active rows never reach either.
-const getCollectionSnapshot = cache(async (slug) => {
-  const rawProducts = await getActiveProducts(slug)
-  if (!rawProducts.length) {
-    return { rawProducts, sellableProducts: [], skusByProduct: new Map(), fallbackImage: null }
-  }
-  const fabric = slug === FABRIC_COLLECTION
-  const productIds = rawProducts.map(product => product.id).filter(Boolean)
+const getCollectionSkuRows = unstable_cache(async (fabric, productIds) => {
   const skusByProduct = new Map()
   const pageSize = 500
   const batchSize = 200
@@ -114,6 +117,22 @@ const getCollectionSnapshot = cache(async (slug) => {
       if ((data || []).length < pageSize) break
     }
   }
+  return [...skusByProduct.entries()]
+}, ['collection-sku-rows'], {
+  revalidate: 60,
+  tags: [STOREFRONT_CATALOG_CACHE_TAG],
+})
+
+// Metadata and the visible catalog share one snapshot of active products and
+// their sellable SKU evidence, so unsellable active rows never reach either.
+const getCollectionSnapshot = cache(async (slug) => {
+  const rawProducts = await getActiveProducts(slug)
+  if (!rawProducts.length) {
+    return { rawProducts, sellableProducts: [], skusByProduct: new Map(), fallbackImage: null }
+  }
+  const fabric = slug === FABRIC_COLLECTION
+  const productIds = rawProducts.map(product => product.id).filter(Boolean)
+  const skusByProduct = new Map(await getCollectionSkuRows(fabric, productIds))
   const sellableProducts = sellablePublicProducts(rawProducts, skusByProduct)
   return {
     rawProducts,
@@ -121,6 +140,16 @@ const getCollectionSnapshot = cache(async (slug) => {
     skusByProduct,
     fallbackImage: firstProductImage(sellableProducts[0]),
   }
+})
+
+const getRelatedJournalArticle = unstable_cache(async (journalSlug) => {
+  if (!journalSlug) return null
+  const { data } = await supabaseServer.from('journal_posts')
+    .select('slug, title').eq('slug', journalSlug).eq('is_published', true).maybeSingle()
+  return data || null
+}, ['collection-related-article'], {
+  revalidate: 60,
+  tags: [STOREFRONT_JOURNAL_CACHE_TAG],
 })
 
 export async function generateMetadata({ params }) {
@@ -201,11 +230,9 @@ async function readCollectionCards(slug, fabricTypes = []) {
 
 async function readCollection(slug, fabricTypes = []) {
   const journalSlug = COLLECTION_META[slug].journalSlug
-  const [heroImage, { data: relatedArticle }, { products, fallbackImage }] = await Promise.all([
+  const [heroImage, relatedArticle, { products, fallbackImage }] = await Promise.all([
     getHeroImage(slug),
-    journalSlug
-      ? supabaseServer.from('journal_posts').select('slug, title').eq('slug', journalSlug).eq('is_published', true).maybeSingle()
-      : { data: null },
+    getRelatedJournalArticle(journalSlug),
     readCollectionCards(slug, fabricTypes),
   ])
   return { hero: displayImageUrl(heroImage || fallbackImage), relatedArticle, products }
@@ -216,7 +243,10 @@ const getFabricCollection = cache(unstable_cache(async () => {
   const fabricTypes = await getPublicFabricTypes()
   const collection = await readCollection(FABRIC_COLLECTION, fabricTypes)
   return { ...collection, filterOptions: buildFabricFilters(collection.products, fabricTypes) }
-}, ['fabric-collection-cards'], { revalidate: 60 }))
+}, ['fabric-collection-cards'], {
+  revalidate: 60,
+  tags: [STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_JOURNAL_CACHE_TAG, STOREFRONT_SITE_IMAGES_CACHE_TAG],
+}))
 
 export default async function CollectionPage({ params, searchParams }) {
   const { slug } = await params
@@ -267,11 +297,10 @@ export default async function CollectionPage({ params, searchParams }) {
     } : {}),
   }
 
-  const nonce = await requestCspNonce()
   return (
     <>
       <script
-        type="application/ld+json" nonce={nonce}
+        type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <CollectionClient locale={lang} initialProducts={products || []} slug={slug} initialHeroImage={hero} relatedArticle={relatedArticle}

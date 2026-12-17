@@ -146,6 +146,9 @@ test('dynamic FAQ answer templates are catalog sources with placeholder tokens',
   const getFaqs = loadPaymentModule('app/faq/faq-data.js', { CHECKOUT_COUNTRIES }, 'getFaqs')
   const server = loadPaymentModule('lib/translations-server.js', {
     ...languages, catalog, storefrontCopy, COLLECTIONS, CHECKOUT_COUNTRIES, getFaqs,
+    unstable_cache: fn => fn,
+    safeParseJsonObject: require('../lib/json-safety.js').safeParseJsonObject,
+    STOREFRONT_TRANSLATIONS_CACHE_TAG: 'storefront-translations',
   }, '({ FAQ_ANSWER_TEMPLATES })')
   const templates = Object.values(server.FAQ_ANSWER_TEMPLATES)
   assert.equal(templates.length, 2)

@@ -8,7 +8,7 @@ import { GA_ID, flushProductEvents, isPrivateAnalyticsPath } from '@/lib/storefr
 // 同意门控的 GA4：只有访客在 Cookie 横幅上点过 "Accept" 之后才加载 gtag。
 // 站点面向英国/欧洲，PECR + UK GDPR 要求分析类 cookie 必须先取得同意，
 // 所以默认不加载——未选择、已拒绝、localStorage 不可用时一律不加载。
-export default function Analytics({ nonce }) {
+export default function Analytics() {
   const [consented, setConsented] = useState(false)
   const pathname = usePathname() || ''
   const privatePage = isPrivateAnalyticsPath(pathname)
@@ -45,5 +45,5 @@ export default function Analytics({ nonce }) {
 
   // 自己在后台的操作不算网站访问量
   if (!consented || privatePage) return null
-  return <GoogleAnalytics gaId={GA_ID} nonce={nonce} />
+  return <GoogleAnalytics gaId={GA_ID} />
 }

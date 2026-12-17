@@ -66,20 +66,7 @@ export default function RibbonGuide() {
         </nav>
       </section>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        .ribbon-guide-page { padding: 120px var(--page-padding) 80px; max-width: 1120px; margin: 0 auto; overflow-wrap: anywhere; }
-        .ribbon-guide-page header { max-width: 780px; margin-bottom: 48px; }
-        .ribbon-guide-page h1 { font-size: clamp(36px, 5vw, 56px); margin: 20px 0 28px; }
-        .ribbon-guide-page h2 { font-size: clamp(26px, 3vw, 34px); margin-bottom: 24px; }
-        .ribbon-guide-page h3 { font-size: 23px; line-height: 1.3; margin-bottom: 16px; }
-        .ribbon-guide-page p, .ribbon-guide-page li { font-size: 16px; line-height: 1.9; color: var(--deep); margin-bottom: 16px; }
-        .ribbon-guide-page > section { padding: 32px 0; border-top: 1px solid var(--sand); }
-        .ribbon-guide-page ul { padding-left: 22px; }
-        .ribbon-guide-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
-        .ribbon-guide-page a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
-        .ribbon-guide-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 24px; }
-        @media (max-width: 768px) { .ribbon-guide-page { padding-top: 100px; } .ribbon-guide-choices { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
-      ` }} />
+
     </article>
   )
 }

@@ -79,18 +79,7 @@ export default async function JournalPage() {
         </div>
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        .post-row:hover h2 { color: var(--osr-gold) !important; }
-        .post-row:focus-visible { outline-color: var(--osr-gold); outline-offset: 4px; }
-        @media(max-width: 768px) {
-          .journal-header-pad { padding: 60px 24px 48px !important; }
-          .journal-pad { padding-left: 24px !important; padding-right: 24px !important; }
-          .journal-h1 { font-size: 36px !important; }
-          .post-row-inner { grid-template-columns: 1fr 24px !important; gap: 16px !important; }
-          .post-row-inner > div:first-child { display: flex !important; grid-column: 1 / -1; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
-          .post-row-inner > div:first-child p { margin: 0 !important; }
-        }
-      ` }} />
+
     </>
   )
 }

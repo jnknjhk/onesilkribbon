@@ -257,6 +257,14 @@ function apiHarness(overrides = {}) {
     rpc: async (name, args) => {
       calls.push({ op: 'rpc', name, args })
       if (overrides.rpcError) return { data: null, error: overrides.rpcError }
+      if (name === 'admin_reorder_fabric_types') {
+        if (overrides.rpcReorderError) return { data: null, error: overrides.rpcReorderError }
+        for (const [index, id] of (args.p_ids || []).entries()) {
+          const row = rows.find(item => item.id === id)
+          if (row) row.position = (index + 1) * 10
+        }
+        return { data: { ok: true, count: (args.p_ids || []).length }, error: null }
+      }
       return { data: overrides.rpcResult || { deleted: args.p_id, replacement: args.p_replacement_id, migratedProducts: 2 }, error: null }
     },
   }
@@ -335,11 +343,34 @@ test('admin endpoint renames display labels without touching value or slug, togg
   const conflict = await h.api.POST(h.request({ action: 'update', id: '00000000-0000-4000-8000-000000000002', nameZh: '真丝素绉缎改名', nameEn: 'Crepe de Chine' }))
   assert.equal(conflict.status, 400)
 
-  const reordered = await h.api.POST(h.request({ action: 'reorder', ids: ['00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'] }))
+  const reorderIds = ['00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002']
+  const callsBeforeReorder = h.calls.length
+  const reordered = await h.api.POST(h.request({ action: 'reorder', ids: reorderIds }))
   assert.equal(reordered.status, 200)
+  const reorderCalls = h.calls.slice(callsBeforeReorder)
+  const reorderCall = reorderCalls.find(call => call.op === 'rpc' && call.name === 'admin_reorder_fabric_types')
+  assert.deepEqual(reorderCall.args, { p_ids: reorderIds })
+  assert.equal(reorderCalls.some(call => call.op === 'update'), false, 'reorder must not update rows one by one')
   assert.deepEqual(h.rows.map(row => `${row.id}:${row.position}`), ['00000000-0000-4000-8000-000000000001:20', '00000000-0000-4000-8000-000000000002:30', '00000000-0000-4000-8000-000000000003:10'])
   const badOrder = await h.api.POST(h.request({ action: 'reorder', ids: ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'] }))
   assert.equal(badOrder.status, 400)
+})
+
+test('admin reorder reports missing migration and conflict/validation RPC errors without audit or revalidation', async () => {
+  for (const [error, status] of [
+    [{ code: 'PGRST202', message: 'missing function' }, 503],
+    [{ code: 'P0002', message: 'fabric_types_changed' }, 409],
+    [{ code: '22023', message: 'invalid_fabric_type_order' }, 400],
+    [{ code: 'XX000', message: 'database failure' }, 500],
+  ]) {
+    const h = apiHarness({ rpcReorderError: error })
+    const args = { action: 'reorder', ids: ['00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'] }
+    const response = await h.api.POST(h.request(args))
+    assert.equal(response.status, status)
+    assert.equal(h.audits.length, 0)
+    assert.equal(h.revalidated, 0)
+    assert.deepEqual(h.rows.map(row => row.position), [10, 20, 30], 'failed reorder leaves positions unchanged')
+  }
 })
 
 test('admin endpoint requires a replacement to delete and passes legacy source spellings to the transaction', async () => {
@@ -364,6 +395,60 @@ test('admin endpoint requires a replacement to delete and passes legacy source s
   const unavailable = apiHarness({ rpcError: { code: 'PGRST202', message: 'missing' } })
   const response = await unavailable.api.POST(unavailable.request({ action: 'delete', id: '00000000-0000-4000-8000-000000000001', replacementId: '00000000-0000-4000-8000-000000000002' }))
   assert.equal(response.status, 503)
+})
+
+test('admin reorder migration updates every position atomically and rolls back invalid lists', async () => {
+  const reorderDb = new PGlite()
+  try {
+    await reorderDb.exec(`
+      create role anon;
+      create role authenticated;
+      create role service_role bypassrls;
+      create table public.products (
+        id uuid primary key default gen_random_uuid(),
+        collection text not null,
+        specifications jsonb
+      );
+      grant select, insert, update, delete on public.products to service_role;
+    `)
+    const adminCategories = readFileSync(join(__dirname, '../supabase/migrations/20261204033631_admin_fabric_categories.sql'), 'utf8')
+    const adminTypes = readFileSync(join(__dirname, '../supabase/migrations/2026-12-15-admin-fabric-types.sql'), 'utf8')
+    const reorder = readFileSync(join(__dirname, '../supabase/migrations/2026-12-19-admin-reorder-fabric-types.sql'), 'utf8')
+    await reorderDb.exec(adminCategories)
+    await reorderDb.exec(adminTypes)
+    await reorderDb.exec(reorder)
+    await reorderDb.exec(reorder) // forward migrations must be repeatable
+    await reorderDb.exec('set role service_role')
+
+    const initial = (await reorderDb.query('select id, position from public.fabric_types order by position')).rows
+    assert.equal(initial.length, 24)
+    const ids = initial.map(row => row.id).reverse()
+    const result = (await reorderDb.query('select public.admin_reorder_fabric_types($1) result', [ids])).rows[0].result
+    assert.equal(result.count, 24)
+    const ordered = (await reorderDb.query('select id, position from public.fabric_types order by position, id')).rows
+    assert.deepEqual(ordered.map(row => row.id), ids)
+    assert.deepEqual(ordered.map(row => row.position), ids.map((_, index) => (index + 1) * 10))
+
+    const before = ordered.map(row => `${row.id}:${row.position}`)
+    await assert.rejects(reorderDb.query('select public.admin_reorder_fabric_types($1)', [ids.slice(0, -1)]), { code: 'P0002' })
+    await assert.rejects(reorderDb.query('select public.admin_reorder_fabric_types($1)', [[...ids.slice(0, -1), ids[0]]]), { code: '22023' })
+    const unknown = ['00000000-0000-4000-8000-000000000000', ...ids.slice(1)]
+    await assert.rejects(reorderDb.query('select public.admin_reorder_fabric_types($1)', [unknown]), { code: 'P0002' })
+    await assert.rejects(reorderDb.query('select public.admin_reorder_fabric_types($1)', [null]), { code: '22023' })
+    const after = (await reorderDb.query('select id, position from public.fabric_types order by position, id')).rows
+      .map(row => `${row.id}:${row.position}`)
+    assert.deepEqual(after, before, 'failed reorder leaves every position unchanged')
+
+    const { rows: [privileges] } = await reorderDb.query(`
+      select
+        has_function_privilege('anon', 'public.admin_reorder_fabric_types(uuid[])', 'execute') as anon_exec,
+        has_function_privilege('authenticated', 'public.admin_reorder_fabric_types(uuid[])', 'execute') as user_exec,
+        has_function_privilege('service_role', 'public.admin_reorder_fabric_types(uuid[])', 'execute') as service_exec
+    `)
+    assert.deepEqual(privileges, { anon_exec: false, user_exec: false, service_exec: true })
+  } finally {
+    await reorderDb.close()
+  }
 })
 
 test('public fabric type rows omit the admin-only Chinese name', () => {

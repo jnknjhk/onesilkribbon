@@ -1,5 +1,6 @@
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { PRODUCT_DETAIL_CACHE_TAG } from '@/lib/product-detail-cache'
+import { STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_JOURNAL_CACHE_TAG, STOREFRONT_SITE_IMAGES_CACHE_TAG, STOREFRONT_TRANSLATIONS_CACHE_TAG } from '@/lib/cache-tags'
 
 export function revalidateProductDetails() {
   revalidateTag(PRODUCT_DETAIL_CACHE_TAG, { expire: 0 })
@@ -8,6 +9,7 @@ export function revalidateProductDetails() {
 // 后台写入后主动让前台 ISR 失效；否则首页/系列/商品页最多要等 60 秒才更新。
 export function revalidateCatalog() {
   revalidateProductDetails()
+  revalidateTag(STOREFRONT_CATALOG_CACHE_TAG, { expire: 0 })
   revalidatePath('/')
   revalidatePath('/collections')
   revalidatePath('/collections/silk-ribbons')
@@ -19,6 +21,7 @@ export function revalidateCatalog() {
 }
 
 export function revalidateSiteImages() {
+  revalidateTag(STOREFRONT_SITE_IMAGES_CACHE_TAG, { expire: 0 })
   revalidatePath('/')
   revalidatePath('/about')
   revalidatePath('/collections')
@@ -26,7 +29,20 @@ export function revalidateSiteImages() {
   revalidatePath('/collections/[slug]/[productSlug]', 'page')
 }
 
+export function revalidateJournal() {
+  revalidateTag(STOREFRONT_JOURNAL_CACHE_TAG, { expire: 0 })
+  revalidatePath('/')
+  revalidatePath('/journal')
+  revalidatePath('/journal/[slug]', 'page')
+  revalidatePath('/sitemap.xml')
+}
+
 export function revalidateSettings() {
+  revalidateProductDetails()
   revalidatePath('/')
   revalidatePath('/collections/[slug]/[productSlug]', 'page')
+}
+
+export function revalidateTranslations() {
+  revalidateTag(STOREFRONT_TRANSLATIONS_CACHE_TAG, { expire: 0 })
 }

@@ -1,4 +1,5 @@
 import { validSkus, variantUrl } from './product-variants'
+import { logInvalidConfiguration, safeParseJsonObject } from './json-safety'
 
 export const FINE_SILK_SPLIT = {
   collection: 'fine-silk-ribbons', sourceSlug: '2mm-mulberry-silk-ribbon', settingsKey: 'fine_silk_ribbon_colours', members: 'colours',
@@ -26,7 +27,15 @@ export async function productRedirectPath(db, product, skuId) {
 export async function readProductSplit(db, split) {
   const { data, error } = await db.from('settings').select('value').eq('key', split.settingsKey).maybeSingle()
   if (error) throw new Error('Unable to load the product family.')
-  return data ? JSON.parse(data.value) : null
+  if (!data) return null
+  const parsed = safeParseJsonObject(data.value, { key: split.settingsKey })
+  if (!parsed) return null
+  const members = parsed[split.members]
+  if (!members || typeof members !== 'object' || Array.isArray(members)) {
+    logInvalidConfiguration({ key: split.settingsKey }, 'invalid-members')
+    return null
+  }
+  return parsed
 }
 
 export async function splitProductChoices(db, split, family, { columns, failure, choice }) {

@@ -1,5 +1,8 @@
 import { supabaseAdmin as db } from '@osr/core/lib/supabase'
+import { unstable_cache } from 'next/cache'
 import { targets, validTranslation, productTitle } from './languages.js'
+import { safeParseJsonObject } from './json-safety.js'
+import { STOREFRONT_TRANSLATIONS_CACHE_TAG } from './cache-tags.js'
 import { getFaqs } from '../app/faq/faq-data.js'
 import { COLLECTIONS } from './collections.js'
 import { CHECKOUT_COUNTRIES } from './checkout-countries.js'
@@ -29,15 +32,29 @@ export function attachFaqTemplates(faqs, shippingDesc, rules = {}) {
 }
 
 export const languageKey = lang => 'store_translations_v1_' + lang
-export async function dictionary(lang) {
+async function readDictionary(lang) {
   const index = targets.indexOf(lang)
   if (index < 0) throw new Error('Unsupported locale')
   const { data, error } = await db.from('settings').select('value').eq('key', languageKey(lang)).maybeSingle()
   if (error) throw error
-  const doc = data ? JSON.parse(data.value) : { revision: null, overrides: {} }
+  let doc = { revision: null, overrides: {} }
+  if (data) {
+    const parsed = safeParseJsonObject(data.value, { key: languageKey(lang), lang })
+    if (parsed) {
+      const overrides = parsed.overrides && typeof parsed.overrides === 'object' && !Array.isArray(parsed.overrides)
+        ? parsed.overrides
+        : {}
+      const revision = typeof parsed.revision === 'string' || parsed.revision === null ? parsed.revision : null
+      doc = { revision, overrides }
+    }
+  }
   const defaults = Object.fromEntries(catalog.map(([,source,...values]) => [source, values[index]]))
   return { ...doc, defaults, entries: { ...defaults, ...doc.overrides } }
 }
+export const dictionary = unstable_cache(readDictionary, ['store-translations-dictionary'], {
+  revalidate: 60,
+  tags: [STOREFRONT_TRANSLATIONS_CACHE_TAG],
+})
 
 export async function translationEditor(lang) {
   const { defaults, entries, revision, overrides } = await dictionary(lang)
@@ -85,7 +102,7 @@ export function applyChanges(editor, changes) {
   return overrides
 }
 
-export async function publicEntries(entries) {
+export const publicEntries = unstable_cache(async entries => {
   const ids = [...new Set(Object.keys(entries).filter(k => /^(name|description):/.test(k)).map(k => k.split(':')[1]))]
   if (!ids.length) return entries
   const active = new Set()
@@ -96,4 +113,7 @@ export async function publicEntries(entries) {
   }
   return Object.fromEntries(Object.entries(entries).filter(([key]) =>
     !/^(name|description):/.test(key) || active.has(key.split(':')[1])))
-}
+}, ['store-translations-public-entries'], {
+  revalidate: 60,
+  tags: [STOREFRONT_TRANSLATIONS_CACHE_TAG],
+})

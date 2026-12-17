@@ -97,29 +97,7 @@ export default function OrdersPage() {
         )}
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        .orders-header, .order-row { grid-template-columns: 1fr 120px 100px 80px 28px; gap: 12px; }
-        @media (hover: hover) {
-          .order-row:hover { background: var(--mist); }
-        }
-        .order-row:active { background: var(--mist); }
-        @media (max-width: 960px) and (min-width: 601px) {
-          .orders-header, .order-row { grid-template-columns: minmax(0, 1fr) 92px 76px 68px 20px; gap: 8px; }
-        }
-        @media (max-width: 600px) {
-          .orders-header { display: none !important; }
-          .order-row {
-            grid-template-columns: minmax(0, 1fr) auto 28px !important;
-            grid-template-areas: "order total arrow" "date status status" !important;
-            row-gap: 6px !important;
-          }
-          .order-row > *:nth-child(1) { grid-area: order; }
-          .order-row > *:nth-child(2) { grid-area: date; display: block !important; }
-          .order-row > *:nth-child(3) { grid-area: status; display: block !important; justify-self: end; }
-          .order-row > *:nth-child(4) { grid-area: total; }
-          .order-row > *:nth-child(5) { grid-area: arrow; }
-        }
-      ` }} />
+
     </AccountLayout>
   )
 }

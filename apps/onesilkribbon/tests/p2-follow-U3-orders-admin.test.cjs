@@ -299,7 +299,8 @@ test('#100 journal and site-image writes record audit actions and #106 uses Chin
   const { POST: journalPost } = loadSource('admin/api/journal.js', {
     supabase: journalDb, verifyAdmin: async () => ({ email: 'owner@example.test' }),
     errorResponse: () => Response.json({ error: 'retry' }, { status: 500 }),
-    fetchAll: () => {}, pageRange: () => ({}), revalidatePath: () => {},
+    fetchAll: () => {}, pageRange: () => ({}), revalidatePath: () => {}, revalidateTag: () => {},
+    STOREFRONT_JOURNAL_CACHE_TAG: 'storefront-journal',
     recordAdminAction: async (admin, action, meta) => { audits.push({ action, ...meta }) },
   }, '{ POST }')
   for (const action of ['create', 'update', 'delete']) {
@@ -311,7 +312,7 @@ test('#100 journal and site-image writes record audit actions and #106 uses Chin
   assert.ok(audits.every(item => item.targetType === 'journal_post'))
   fail = true
   const beforeFailAudit = audits.length
-  assert.equal((await journalPost({ json: async () => ({ action: 'update', post: { id: 'post-1', slug: 'x' } }) })).status, 500)
+  assert.equal((await journalPost({ json: async () => ({ action: 'update', post: { id: 'post-1', slug: 'x', title: 'X', is_published: true } }) })).status, 500)
   assert.equal(audits.length, beforeFailAudit)
 
   const imageAudits = []

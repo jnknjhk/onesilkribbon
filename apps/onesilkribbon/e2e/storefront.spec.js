@@ -132,7 +132,9 @@ test('language switches persist without changing the chosen delivery region', as
   await page.route('**/*',r => ['GET','HEAD'].includes(r.request().method()) ? r.continue() : r.abort())
   await page.goto(collection,{ waitUntil:'domcontentloaded' })
   await page.getByRole('button',{ name:'Decline',exact:true }).click()
-  const trigger = page.getByRole('button',{ name:/Delivery country and currency/ })
+  // The trigger's aria-label is translated after switching to French; locate it
+  // by its stable navigation container and dialog-popup semantics instead.
+  const trigger = page.locator('nav.site-nav button[aria-haspopup="dialog"]')
   await trigger.click()
   const dialog = page.locator('dialog[open]')
   await dialog.getByRole('combobox',{ name:'Deliver to',exact:true }).selectOption('GB')

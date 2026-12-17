@@ -1,11 +1,21 @@
 'use client'
 import { usePathname } from 'next/navigation'
 
-export default function ShellWrapper({ children, navbar, cartDrawer, footer, cookieBanner }) {
-  const pathname = usePathname()
-  const isAdmin = pathname?.startsWith('/admin')
+export default function ShellWrapper({
+  children,
+  navbar,
+  cartDrawer,
+  footer,
+  cookieBanner,
+  welcomePopup,
+  localizedPrefixes = [],
+}) {
+  const pathname = usePathname() || ''
+  const isAdmin = pathname.startsWith('/admin')
+  const firstSegment = pathname.split('/')[1] || ''
+  const isLocalized = localizedPrefixes.includes(firstSegment)
 
-  if (isAdmin) return <>{children}</>
+  if (isAdmin || isLocalized) return <>{children}</>
 
   return (
     <>
@@ -14,6 +24,7 @@ export default function ShellWrapper({ children, navbar, cartDrawer, footer, coo
       <main>{children}</main>
       {footer}
       {cookieBanner}
+      {welcomePopup}
     </>
   )
 }

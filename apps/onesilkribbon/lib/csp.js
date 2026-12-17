@@ -2,7 +2,9 @@
 // The policy starts as Content-Security-Policy-Report-Only so the site can
 // collect real-world violation signals before enforcing. Next.js reads the
 // report-only request header (including its nonce) and applies matching nonces
-// to its own framework scripts; our JSON-LD scripts read x-nonce from headers.
+// to its own framework scripts/styles. Static page shell and JSON-LD scripts
+// do not read request headers; style elements are nonce-gated while inline
+// style attributes remain explicitly allowed via style-src-attr.
 const NONCE_PATTERN = /^[A-Za-z0-9+/_-]+={0,2}$/
 
 function originOf(value) {
@@ -45,9 +47,10 @@ export function buildContentSecurityPolicy({
     "frame-ancestors 'none'",
     "form-action 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
-    // Legacy pages/components still render inline <style> blocks; scripts stay
-    // nonce + strict-dynamic gated while styles are reported separately.
-    "style-src 'self' 'unsafe-inline'",
+    // Style elements must come from self or a nonce-tagged stylesheet; inline
+    // style attributes used by React components stay allowed in Report-Only.
+    `style-src-elem 'self' 'nonce-${nonce}'`,
+    "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "media-src 'self' blob:",

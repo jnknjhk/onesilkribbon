@@ -106,11 +106,7 @@ export default function AccountPage() {
         )}
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        @media (max-width: 600px) {
-          .account-quick-grid { grid-template-columns: 1fr 1fr !important; }
-        }
-      ` }} />
+
     </AccountLayout>
   )
 }

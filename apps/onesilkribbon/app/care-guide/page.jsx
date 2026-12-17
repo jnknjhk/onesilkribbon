@@ -106,20 +106,7 @@ export default function CareGuide() {
 
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        @media(max-width: 768px) {
-          .care-pad { padding-left: 24px !important; padding-right: 24px !important; }
-          .care-header-pad { padding: 56px 24px 48px !important; }
-          .care-h1 { font-size: 36px !important; }
-        }
-        @media(max-width: 600px) {
-          .care-quick { padding: 28px 20px !important; }
-          .care-quick-grid { grid-template-columns: 1fr !important; gap: 0 !important; }
-          .care-quick-row { flex-wrap: wrap; }
-          .care-quick-label { min-width: 0 !important; }
-          .care-quick-value { min-width: 0; overflow-wrap: anywhere; }
-        }
-      ` }} />
+
     </>
   )
 }

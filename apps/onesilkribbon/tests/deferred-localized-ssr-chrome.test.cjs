@@ -131,7 +131,7 @@ function providerHarness({
   assert.ok(start >= 0 && end > start, 'LanguageProvider source shape changed')
   const keyLine = source.match(/const key = '[^']+'/)?.[0] || "const key = 'osr-language-v1'"
   const slice = keyLine + '\n' + source.slice(start, end).replace('export function LanguageProvider', 'function LanguageProvider')
-  const body = slice + '\nreturn { lang, entries: loaded?.lang === lang ? loaded.entries : {}, choose, failed: loaded?.failed };\n}'
+  const body = slice + '\nreturn { lang, entries: loaded?.lang === lang ? loaded.entries : {}, choose, failed: loaded?.failed, retry: typeof retry === \'function\' ? retry : undefined };\n}'
   const localePaths = require('../lib/locale-paths.js')
   const languages = require('../lib/languages.js')
   const storage = new Map(saved ? [['osr-language-v1', saved]] : [])
@@ -239,6 +239,16 @@ function providerHarness({
     await flush()
     return view
   }
+  async function retry() {
+    view.retry()
+    view = render()
+    commit()
+    await flush()
+    view = render()
+    commit()
+    await flush()
+    return view
+  }
   return {
     get view() { return view },
     get firstView() { return firstView },
@@ -249,59 +259,36 @@ function providerHarness({
     mount,
     navigate,
     choose,
+    retry,
     setFailing(value) { failing = value },
   }
 }
 
-test('root layout reads the locale header and passes server chrome entries only for localized routes', async () => {
+test('root layout stays static and localized chrome is rendered by the [lang] layout', () => {
   const layout = read('app/layout.jsx')
-  assert.match(layout, /export default async function RootLayout/)
-  assert.match(layout, /const requestHeaders = await headers\(\)/)
-  assert.match(layout, /targets\.includes\(requested\)/)
-  assert.match(layout, /<LanguageProvider initialLang=\{lang\} initialEntries=\{entries\}>/)
+  assert.doesNotMatch(layout, /next\/headers|headers\(\)|x-osr-lang|x-nonce|requestCspNonce/)
+  assert.match(layout, /export default function RootLayout/)
   assert.match(layout, /<StoreDocument/)
+  assert.match(layout, /<LanguageProvider>/)
+  assert.match(layout, /localizedPrefixes=\{targets\}/)
+  assert.match(layout, /welcomePopup=/)
   assert.match(layout, /__html: safeJsonLd\(organizationSchema\)/)
-  assert.ok(layout.indexOf('<LanguageProvider') < layout.indexOf('<Analytics nonce={nonce} />'))
-  assert.ok(layout.indexOf('<WelcomePopup') < layout.indexOf('<Analytics nonce={nonce} />'))
-  assert.match(layout, /<script[\s\S]*type="application\/ld\+json"[\s\S]*nonce=\{nonce\}[\s\S]*safeJsonLd\(organizationSchema\)/)
+  assert.doesNotMatch(layout, /<script[\s\S]*nonce=/)
 
-  const fnStart = layout.indexOf('export default async function RootLayout')
-  const signatureEnd = layout.indexOf(') {', fnStart)
-  const brace = signatureEnd + 2
-  const returnAt = layout.indexOf('\n  return (', brace)
-  assert.ok(fnStart >= 0 && signatureEnd > fnStart && returnAt > brace, 'RootLayout shape changed')
-  const prelude = layout.slice(brace + 1, returnAt)
-  const makeRun = (headersImpl, chromeImpl) => new Function('headers', 'targets', 'localizedChromeEntries',
-    `return async function run() {${prelude}\nreturn { lang, entries };\n}`)(headersImpl, targets, chromeImpl)
-  const headerList = value => ({ get: name => name === 'x-osr-lang' ? value : null })
+  const localizedLayout = read('app/[lang]/layout.jsx')
+  assert.match(localizedLayout, /targets\.includes\(lang\)[\s\S]*notFound\(\)/)
+  assert.match(localizedLayout, /localizedChromeEntries\(lang\)/)
+  assert.match(localizedLayout, /<LanguageProvider initialLang=\{lang\} initialEntries=\{entries\}>/)
+  assert.match(localizedLayout, /<StorefrontNavbar \/>/)
+  assert.match(localizedLayout, /<StorefrontFooter \/>/)
+  assert.match(localizedLayout, /<main>\{children\}<\/main>/)
+  assert.match(localizedLayout, /export function generateStaticParams\(\)/)
 
-  let chromeCalls = []
-  const localized = await makeRun(async () => headerList('zh'), async lang => {
-    chromeCalls.push(lang)
-    return zhChrome
-  })()
-  assert.deepEqual(chromeCalls, ['zh'])
-  assert.equal(localized.lang, 'zh')
-  assert.equal(localized.entries.Shop, zhChrome.Shop)
-
-  const english = await makeRun(async () => new Headers(), async () => {
-    chromeCalls.push('en')
-    return zhChrome
-  })()
-  assert.deepEqual(chromeCalls, ['zh'])
-  assert.deepEqual(english, { lang: '', entries: {} })
-
-  const invalid = await makeRun(async () => headerList('xx'), async () => { throw new Error('must not load') })()
-  assert.deepEqual(invalid, { lang: '', entries: {} })
-
-  const missing = await makeRun(async () => ({}), async () => { throw new Error('must not load') })()
-  assert.deepEqual(missing, { lang: '', entries: {} })
-
-  const failed = await makeRun(async () => headerList('ja'), async () => { throw new Error('db down') })()
-  assert.deepEqual(failed, { lang: 'ja', entries: {} })
-
-  const nonObject = await makeRun(async () => headerList('de'), async () => null)()
-  assert.deepEqual(nonObject, { lang: 'de', entries: {} })
+  const shell = fs.readFileSync(path.resolve(root, '../../packages/core/components/ShellWrapper.jsx'), 'utf8')
+  assert.match(shell, /const firstSegment = pathname\.split\('\/'\)\[1\] \|\| ''/)
+  assert.match(shell, /localizedPrefixes\.includes\(firstSegment\)/)
+  assert.match(shell, /if \(isAdmin \|\| isLocalized\) return <>\{children\}<\/>/)
+  assert.match(shell, /\{welcomePopup\}/)
 })
 
 test('LanguageProvider uses server entries on the first localized render without flashing English', async () => {
@@ -317,7 +304,7 @@ test('LanguageProvider uses server entries on the first localized render without
   assert.equal(page.firstView.entries.Language, zhChrome.Language)
   assert.equal(page.firstView.entries['The Ribbon House'], zhChrome['The Ribbon House'])
   assert.equal(page.firstView.entries['Delivery & currency'], zhChrome['Delivery & currency'])
-  assert.ok(page.fetches.includes('/api/translations?lang=zh'), 'full entries are hydrated in the background after the translated SSR chrome')
+  assert.deepEqual(page.fetches, [], 'server chrome already provides translations; no duplicate API fetch')
   assert.equal(settled.lang, 'zh')
   assert.equal(settled.entries.Shop, zhChrome.Shop)
   assert.deepEqual(page.writes.at(-1), ['osr-language-v1', 'zh'])
@@ -334,9 +321,9 @@ test('server chrome hydrates immediately and refetches when navigating to anothe
     entriesByLang: { de: { About: 'Über uns', Language: 'Sprache', Shop: 'Shop' } },
   })
   await page.mount()
-  assert.deepEqual(page.fetches, ['/api/translations?lang=zh'])
+  assert.deepEqual(page.fetches, [])
   const settled = await page.navigate('/de', { lang: 'de' })
-  assert.ok(page.fetches.includes('/api/translations?lang=de'))
+  assert.deepEqual(page.fetches, ['/api/translations?lang=de'])
   assert.equal(settled.lang, 'de')
   assert.equal(settled.entries.About, 'Über uns')
   assert.equal(settled.entries.Language, 'Sprache')
@@ -379,6 +366,26 @@ test('failed translation refresh keeps usable server chrome but still falls back
   await emptyServer.mount()
   assert.deepEqual(emptyServer.fetches, ['/api/translations?lang=es'])
   assert.equal(emptyServer.view.entries.Language, 'Idioma')
+})
+
+test('translation retry reloads entries without a full page reload', async () => {
+  const page = providerHarness({
+    pathname: '/fr',
+    params: { lang: 'fr' },
+    fetchFails: true,
+    entriesByLang: { fr: { Language: 'Langue' } },
+  })
+  const failed = await page.mount()
+  assert.deepEqual(page.fetches, ['/api/translations?lang=fr'])
+  assert.equal(failed.failed, true)
+  page.setFailing(false)
+  const retried = await page.retry()
+  assert.deepEqual(page.fetches, ['/api/translations?lang=fr', '/api/translations?lang=fr'])
+  assert.equal(retried.lang, 'fr')
+  assert.equal(retried.entries.Language, 'Langue')
+  assert.equal(retried.failed, undefined)
+  assert.match(read('components/Language.jsx'), /onClick=\{retry\}/)
+  assert.doesNotMatch(read('components/Language.jsx'), /window\.location\.reload\(\)/)
 })
 
 test('English routes ignore localized entries and keep client-side switching behavior', async () => {

@@ -274,27 +274,27 @@ test('large variant groups keep all offers but avoid duplicating the full photo 
   assert.ok(Buffer.byteLength(JSON.stringify(group)) < Buffer.byteLength(JSON.stringify(repeated)) * 0.5)
 })
 
-test('a SKU share link uses its photo and keeps the base product canonical', async () => {
-  const { variantImage } = await helper
+test('product metadata stays canonical and uses the default gallery photo regardless of SKU query', async () => {
   const source = read('app/collections/[slug]/[productSlug]/page.jsx').replace(/\r\n/g, '\n')
   const metadata = source.slice(source.indexOf('export async function generateMetadata'), source.indexOf('// ── 服务端渲染'))
     .replace(/^export /, '')
+  assert.doesNotMatch(metadata, /searchParams/)
   let reads = 0
-  const generate = new Function('getProduct', 'getProductSkus', 'variantImage', 'fineSilkColourNote', 'handFrayedColourNote',
+  const generate = new Function('getProduct', 'getProductSkus', 'fineSilkColourNote', 'handFrayedColourNote',
     'buildMetaDescription', 'fabricProductMetaDescription', metadata + '\nreturn generateMetadata')(
     async () => product,
     async () => { reads++; return skus },
-    variantImage, () => '', () => '', () => 'Description', () => '',
+    () => '', () => '', () => 'Description', () => '',
   )
   const params = Promise.resolve({ productSlug: 'ribbon' })
   const canonical = '/collections/fine-silk-ribbons/ribbon'
-  const base = await generate({ params, searchParams: Promise.resolve({}) })
+  const base = await generate({ params })
   assert.equal(reads, 0)
   assert.equal(base.openGraph.images[0].url, product.images[0])
   const variant = await generate({ params, searchParams: Promise.resolve({ sku: skus[1].id }) })
   assert.equal(variant.alternates.canonical, canonical)
-  assert.equal(variant.openGraph.images[0].url, skus[1].images[0])
-  assert.equal(variant.twitter.images[0], skus[1].images[0])
+  assert.equal(variant.openGraph.images[0].url, product.images[0])
+  assert.equal(variant.twitter.images[0], product.images[0])
   const unknown = await generate({ params, searchParams: Promise.resolve({ sku: 'unknown' }) })
   assert.equal(unknown.openGraph.images[0].url, product.images[0])
 })

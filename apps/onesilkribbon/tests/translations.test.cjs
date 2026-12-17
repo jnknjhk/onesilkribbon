@@ -37,9 +37,15 @@ test('admin publish, concurrent edits, language isolation, hidden products and r
     update(row){this.row=row;return this},
     like(field,pattern){assert.ok(store.get(this.key).value.startsWith(pattern.slice(0,-1)));store.set(this.key,this.row);this.data=[{key:this.key}];return this},
   }) }
-  const server = loadPaymentModule('lib/translations-server.js',{ ...languages, catalog, storefrontCopy, db, COLLECTIONS, getFaqs },
-    '({ dictionary, translationEditor, languageKey, applyChanges, publicEntries })')
-  const bindings = { ...server, targets, db, randomUUID:require('node:crypto').randomUUID, recordAdminAction:async()=>{},verifyAdmin:async()=>null }
+  const server = loadPaymentModule('lib/translations-server.js',{
+    ...languages, catalog, storefrontCopy, db, COLLECTIONS, getFaqs,
+    unstable_cache: fn => fn,
+    safeParseJsonObject: require('../lib/json-safety.js').safeParseJsonObject,
+    STOREFRONT_TRANSLATIONS_CACHE_TAG: 'storefront-translations',
+  }, '({ dictionary, translationEditor, languageKey, applyChanges, publicEntries })')
+  const invalidated = []
+  const bindings = { ...server, targets, db, randomUUID:require('node:crypto').randomUUID, recordAdminAction:async()=>{},verifyAdmin:async()=>null,
+    revalidateTag: (...args) => invalidated.push(args), STOREFRONT_TRANSLATIONS_CACHE_TAG: 'storefront-translations' }
   const routes = () => loadPaymentModule('app/api/admin/translations/route.js',bindings,'({ GET, POST })')
   assert.equal((await routes().GET()).status,401)
   assert.equal((await routes().POST()).status,401)
@@ -50,6 +56,7 @@ test('admin publish, concurrent edits, language isolation, hidden products and r
   assert.equal((await post({Shop:'<img>'})).status,400)
   const result=await post({Shop:'Acheter','description:1':'Texte'})
   assert.equal(result.status,200)
+  assert.deepEqual(invalidated, [['storefront-translations', { expire: 0 }]])
   const { revision }=await result.json()
   assert.equal((await post({Shop:'Test'})).status,409)
   const {entries}=await server.dictionary('fr')

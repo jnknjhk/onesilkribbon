@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
+import { revalidateTag } from 'next/cache'
 import { supabaseAdmin as db } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '@/admin/auth'
 import { recordAdminAction } from '@/admin/lib/audit'
 import { targets } from '@/lib/languages'
+import { STOREFRONT_TRANSLATIONS_CACHE_TAG } from '@/lib/cache-tags'
 import { translationEditor, languageKey, applyChanges } from '@/lib/translations-server'
 
 export const dynamic = 'force-dynamic'
@@ -38,6 +40,7 @@ export async function POST(req) {
     if (result.error?.code === '23505' || (!result.error && revision && !result.data?.length)) return conflict()
     if (result.error) return fail('译文保存失败',500)
     await recordAdminAction(admin,'translations.update',{ targetType:'settings',detail:{ lang, count:Object.keys(changes).length } })
+    try { revalidateTag(STOREFRONT_TRANSLATIONS_CACHE_TAG, { expire: 0 }) } catch {}
     return Response.json({ revision:next, overrides })
   } catch { return fail('发布失败，请刷新后核对',503) }
 }

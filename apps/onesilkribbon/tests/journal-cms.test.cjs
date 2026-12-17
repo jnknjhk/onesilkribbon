@@ -71,10 +71,12 @@ function journalApi({ authorized = true, fail = false } = {}) {
     const q = { insert(row) { writes.push(row); return q }, update(row) { writes.push(row); return q }, delete() { writes.push('delete'); return q }, eq() { return q }, select() { return q }, single() { return q }, then(resolve, reject) { return Promise.resolve(fail ? { error: { code: 'TEST_ERROR' } } : { data: { id: 'cms-id' }, error: null }).then(resolve, reject) } }
     return q
   } }
+  const tags = []
   const POST = compile(fs.readFileSync(path.resolve(app, 'admin/api/journal.js'), 'utf8'), {
     supabase, verifyAdmin: async () => authorized, errorResponse: () => Response.json({ error: 'retry' }, { status: 500 }), fetchAll() {}, revalidatePath: (...args) => refreshes.push(args),
+    revalidateTag: (...args) => tags.push(args), STOREFRONT_JOURNAL_CACHE_TAG: 'storefront-journal',
   }, 'POST')
-  return { writes, refreshes, post: body => POST({ json: async () => body }) }
+  return { writes, refreshes, tags, post: body => POST({ json: async () => body }) }
 }
 
 test('saving content or publication state and deleting an article refresh the list, article routes and sitemap', async () => {
@@ -83,6 +85,7 @@ test('saving content or publication state and deleting an article refresh the li
     const post = { id: 'cms-id', slug: 'edited-slug', title: 'Edited', is_published: published, was_published: true, sections: [{ type: 'text', template: 'autumn', body: 'New CMS text' }] }
     assert.equal((await h.post({ action, post })).status, 200)
     assert.deepEqual(h.refreshes, [['/'], ['/journal'], ['/journal/[slug]', 'page'], ['/sitemap.xml']])
+    assert.deepEqual(h.tags, [['storefront-journal', { expire: 0 }]])
     if (action !== 'delete') { assert.deepEqual(h.writes[0].sections, post.sections); assert.equal(h.writes[0].is_published, published); assert.ok(Number.isFinite(Date.parse(h.writes[0].updated_at))) }
   }
 })
@@ -93,7 +96,10 @@ test('unauthorized or failed CMS writes do not invalidate public pages', async (
   assert.deepEqual(unauthorized.writes, []); assert.deepEqual(unauthorized.refreshes, [])
   for (const action of ['create', 'update', 'delete']) {
     const failed = journalApi({ fail: true })
-    assert.equal((await failed.post({ action, post: { id: 'cms-id' } })).status, 500)
+    const post = action === 'create' ? { slug: 'failed', title: 'Failed', is_published: true }
+      : { id: 'cms-id', slug: 'failed', title: 'Failed', is_published: true }
+    assert.equal((await failed.post({ action, post })).status, 500)
     assert.deepEqual(failed.refreshes, [])
+    assert.deepEqual(failed.tags, [])
   }
 })

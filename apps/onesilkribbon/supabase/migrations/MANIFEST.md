@@ -73,6 +73,7 @@
 | 64 | `2026-12-18-unsubscribe-tokens.sql` | 不透明随机退订 token 表（仅 service_role），并扩展客户数据擦除清理该表邮件映射 |
 | 65 | `2026-12-18-orders-shipping-state.sql` | 订单新增 shipping_state 列，保留美国/加拿大/澳大利亚州省；结账写入函数、客户擦除与脱敏同步覆盖 |
 | 66 | `2026-12-18-user-address-state.sql` | 常用地址新增 admin_area1 字段，保存函数透传州/省，结账自动保存与前后端校验共用该字段 |
+| 67 | `2026-12-19-admin-reorder-fabric-types.sql` | 后台布种排序事务函数：校验完整列表并原子更新位置，失败整体回滚 |
 
 ## 安全说明
 

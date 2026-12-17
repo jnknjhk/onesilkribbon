@@ -25,6 +25,10 @@ export const CHROME_EXTRA_SOURCES = [
   'Estimate only · Charged in GBP ({amount})',
   'All prices include tax',
   'Proceed to Checkout',
+  'Close basket',
+  'Decrease quantity of {name}',
+  'Increase quantity of {name}',
+  'Remove {name} from basket',
 ]
 
 export function chromeSourceStrings() {

@@ -141,21 +141,22 @@ export async function POST(req) {
         }
         const known = new Set(types.map(type => type.id))
         if (ids.some(id => !known.has(id))) return badRequest('布种排序列表无效，请刷新后重试')
-        const now = new Date().toISOString()
-        for (const [index, id] of ids.entries()) {
-          const { error } = await supabase
-            .from('fabric_types')
-            .update({ position: (index + 1) * 10, updated_at: now })
-            .eq('id', id)
-          if (error) return errorResponse(error, { tag: 'admin-fabric-type-reorder' })
+        const { data, error } = await supabase.rpc('admin_reorder_fabric_types', { p_ids: ids })
+        if (isMissingRpc(error)) {
+          return Response.json({ error: '布种排序功能尚未启用，请先执行数据库迁移' }, { status: 503 })
         }
+        if (error?.code === '22023') return badRequest('布种排序列表无效，请刷新后重试')
+        if (error?.code === 'P0002') {
+          return Response.json({ error: '布种列表已变化，请刷新后重试' }, { status: 409 })
+        }
+        if (error) return errorResponse(error, { tag: 'admin-fabric-type-reorder' })
         await recordAdminAction(admin, 'fabric-type.reorder', {
           targetType: 'fabric-type',
           targetId: null,
           detail: { ids },
         })
         revalidateCatalog()
-        return Response.json({ ok: true })
+        return Response.json({ ok: true, result: data })
       }
       case 'delete': {
         const { id, replacementId } = body

@@ -1,6 +1,7 @@
 import { unstable_cache } from 'next/cache'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { FABRIC_COLLECTION, productIsPubliclySellable } from './fabric'
+import { STOREFRONT_CATALOG_CACHE_TAG } from './cache-tags'
 
 async function readAvailability() {
   try {
@@ -42,5 +43,5 @@ async function readAvailability() {
 export const getStorefrontAvailability = unstable_cache(
   readAvailability,
   ['storefront-availability'],
-  { revalidate: 60 }
+  { revalidate: 60, tags: [STOREFRONT_CATALOG_CACHE_TAG] }
 )

@@ -14,5 +14,6 @@ export async function StorefrontNavbar() {
 
 export async function StorefrontFooter() {
   const { fabricAvailable } = await getStorefrontAvailability()
-  return <Footer fabricAvailable={fabricAvailable} />
+  // Compute the year on the server so ISR HTML and the hydrated client agree.
+  return <Footer fabricAvailable={fabricAvailable} year={new Date().getFullYear()} />
 }

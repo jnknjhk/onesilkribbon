@@ -67,7 +67,7 @@ export default function ProductEditor({ product, initialSkus, onSaved, onClose, 
   const router = useRouter()
   const toast = useToast()
   const { data: fabricTypeData, error: fabricTypeError } = useListRequest('/api/admin/fabric-types')
-  const fabricTypes = fabricTypeData?.types || []
+  const fabricTypes = useMemo(() => fabricTypeData?.types || [], [fabricTypeData])
   const isNew = product === 'new'
   const defaultCollection = cfg.collections[0]?.value || ''
   const fabricDefaultsApplied = useRef(false)

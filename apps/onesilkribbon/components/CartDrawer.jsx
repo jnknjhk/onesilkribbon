@@ -92,7 +92,7 @@ export function CartDrawer() {
               {items.length === 0 ? t('Empty') : t(basketItemCount(items) === 1 ? '{count} item' : '{count} items',{ count:basketItemCount(items) })}
             </p>
           </div>
-          <button aria-label="Close basket" onClick={closeCart} style={{
+          <button aria-label={t('Close basket')} onClick={closeCart} style={{
             background: 'none', border: 'none', color: 'var(--taupe)',
             fontSize: 22, lineHeight: 1, padding: 8,
             minWidth: 44, minHeight: 44,
@@ -152,32 +152,14 @@ export function CartDrawer() {
         )}
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        .cart-drawer {
-          width: min(480px, 100vw); height: 100%; height: 100dvh;
-          border-left: 1px solid var(--osr-line);
-          box-shadow: -12px 0 32px rgba(28,23,20,.10);
-        }
-        .cart-items { overscroll-behavior: contain; }
-        .cart-item-controls { gap: 8px; flex-wrap: wrap; }
-        .cart-quantity button:disabled { opacity: .35; cursor: not-allowed; }
-        .cart-quantity button:not(:disabled):active { opacity: .6; }
-        @media (hover: hover) {
-          .cart-quantity button:not(:disabled):hover { opacity: .7; }
-        }
-        @media (max-width: 520px) {
-          .cart-drawer { width: 100%; }
-          .cart-actions { padding: 16px 20px max(20px, env(safe-area-inset-bottom)) !important; }
-          .cart-quantity button { width: 44px !important; height: 44px !important; }
-        }
-        @media (max-height: 600px) { .cart-drawer { overflow-y: auto; } .cart-items { flex: 1 0 auto !important; } }
-      ` }} />
+
     </>
   )
 }
 
 function CartItem({ item, onRemove, onQtyChange, showImage }) {
   const { money: formatGBP } = useMarket()
+  const { t } = useLanguage()
   const metres = item.unit === 'm'
   const decRef = React.useRef(null)
   const incRef = React.useRef(null)
@@ -209,13 +191,13 @@ function CartItem({ item, onRemove, onQtyChange, showImage }) {
         <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 10, letterSpacing: '0.04em' }}>{fabricCartItemDescription(item)}</p>
         <div className="cart-item-controls" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div className="cart-quantity" style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--warm)' }}>
-            <button ref={decRef} aria-label={`Decrease quantity of ${storefrontCopy(item.name)}`} disabled={metres && item.qty <= 1} onClick={() => change(-1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>
+            <button ref={decRef} aria-label={t('Decrease quantity of {name}', { name: storefrontCopy(item.name) })} disabled={metres && item.qty <= 1} onClick={() => change(-1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>
             <span style={{ minWidth: 32, textAlign: 'center', fontSize: 13, whiteSpace: 'nowrap' }}>{item.qty}{item.unit ? ` ${item.unit}` : ''}</span>
-            <button ref={incRef} aria-label={`Increase quantity of ${storefrontCopy(item.name)}`} disabled={item.qty >= basketQuantityLimit(item.stockQty, item.unit)} onClick={() => change(1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+</button>
+            <button ref={incRef} aria-label={t('Increase quantity of {name}', { name: storefrontCopy(item.name) })} disabled={item.qty >= basketQuantityLimit(item.stockQty, item.unit)} onClick={() => change(1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <p style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--ink)' }}>{formatGBP(penceToGBP(lineSubtotalPence(item)))}</p>
-            <button ref={removeRef} aria-label={`Remove ${storefrontCopy(item.name)} from basket`} onClick={onRemove} style={{ background: 'none', border: 'none', color: 'var(--taupe)', fontSize: 14, padding: 4, minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
+            <button ref={removeRef} aria-label={t('Remove {name} from basket', { name: storefrontCopy(item.name) })} onClick={onRemove} style={{ background: 'none', border: 'none', color: 'var(--taupe)', fontSize: 14, padding: 4, minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
           </div>
         </div>
       </div>

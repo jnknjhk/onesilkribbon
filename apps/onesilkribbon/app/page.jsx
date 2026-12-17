@@ -8,6 +8,8 @@ import { FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
 import { RIBBON_HOUSES, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import { displayImageUrl } from '@/lib/display-image'
+import { unstable_cache } from 'next/cache'
+import { STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_JOURNAL_CACHE_TAG, STOREFRONT_SITE_IMAGES_CACHE_TAG } from '@/lib/cache-tags'
 import HomeClient from './HomeClient'
 
 export const revalidate = 60
@@ -56,27 +58,50 @@ async function readActivePriceSkus(productIds) {
   }
 }
 
+const getCachedHomepageProducts = unstable_cache(readActiveHomepageProducts, ['homepage-active-products'], {
+  revalidate: 60,
+  tags: [STOREFRONT_CATALOG_CACHE_TAG],
+})
+const getCachedHomepagePriceSkus = unstable_cache(readActivePriceSkus, ['homepage-price-skus'], {
+  revalidate: 60,
+  tags: [STOREFRONT_CATALOG_CACHE_TAG],
+})
+const getCachedHomepageSiteImages = unstable_cache(async () => {
+  const { data } = await supabaseServer.from('site_images').select('key, url')
+  return data || []
+}, ['homepage-site-images'], {
+  revalidate: 60,
+  tags: [STOREFRONT_SITE_IMAGES_CACHE_TAG],
+})
+const getCachedHomepageJournal = unstable_cache(async () => {
+  const { data } = await supabaseServer
+    .from('journal_posts')
+    .select('slug, title, category, excerpt, cover_image, published_at')
+    .eq('is_published', true)
+    .order('published_at', { ascending: false })
+    .limit(3)
+  return data || []
+}, ['homepage-journal'], {
+  revalidate: 60,
+  tags: [STOREFRONT_JOURNAL_CACHE_TAG],
+})
+
 export default async function HomePage({ params }) {
   const { lang } = await params
-  const [siteImageResult, products, journalResult, { settings: settingsMap }] = await Promise.all([
-    supabaseServer.from('site_images').select('key, url'),
-    readActiveHomepageProducts(),
-    supabaseServer
-      .from('journal_posts')
-      .select('slug, title, category, excerpt, cover_image, published_at')
-      .eq('is_published', true)
-      .order('published_at', { ascending: false })
-      .limit(3),
+  const [siteImages, products, journalPosts, { settings: settingsMap }] = await Promise.all([
+    getCachedHomepageSiteImages(),
+    getCachedHomepageProducts(),
+    getCachedHomepageJournal(),
     readShippingSettings(supabaseServer, ['free_shipping_threshold', 'free_shipping_enabled']),
   ])
 
   const imgMap = {}
-  for (const row of siteImageResult.data || []) imgMap[row.key] = displayImageUrl(normalizeMediaUrl(row.url))
+  for (const row of siteImages) imgMap[row.key] = displayImageUrl(normalizeMediaUrl(row.url))
 
   const productIds = products.map(product => product.id)
   const skuRows = []
   for (let start = 0; start < productIds.length; start += 80) {
-    skuRows.push(...await readActivePriceSkus(productIds.slice(start, start + 80)))
+    skuRows.push(...await getCachedHomepagePriceSkus(productIds.slice(start, start + 80)))
   }
 
   const skusByProduct = new Map()
@@ -217,7 +242,7 @@ export default async function HomePage({ params }) {
       ribbonCabinet={ribbonCabinet}
       studioTools={studioTools}
       storyImage={storyImage}
-      journalPosts={(journalResult.data || []).map(post => ({
+      journalPosts={journalPosts.map(post => ({
         ...post,
         cover_image: post.cover_image ? displayImageUrl(normalizeMediaUrl(post.cover_image)) : normalizeMediaUrl(post.cover_image),
       }))}

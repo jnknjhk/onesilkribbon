@@ -147,6 +147,17 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
     clearTimeout(preloadIntentTimer.current)
   }, [])
 
+  // Apply a shared ?sku= link after mount without making the page dynamic.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const requested = new URLSearchParams(window.location.search).get('sku')
+    if (!requested) return
+    const match = colours.find(item => item.skuId === requested)
+    if (!match) return
+    const timer = window.setTimeout(() => setColourId(match.skuId), 0)
+    return () => window.clearTimeout(timer)
+  }, [colours])
+
   const cancelColourPreload = () => clearTimeout(preloadIntentTimer.current)
   const queueColourPreload = src => {
     cancelColourPreload()

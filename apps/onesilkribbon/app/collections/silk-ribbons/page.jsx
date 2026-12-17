@@ -2,6 +2,7 @@ import { alternateLinks, localPath, hubDescription as description } from '@/lib/
 import { localizedPage } from '@/lib/localized-seo'
 import { T } from '@/components/Language'
 import { cache } from 'react'
+import { unstable_cache } from 'next/cache'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
@@ -9,10 +10,10 @@ import RibbonHouseCards from '@/components/RibbonHouseCards'
 import { COLLECTION_META } from '@/lib/collections'
 import { pageMetadata } from '@/lib/page-metadata'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
-import { requestCspNonce } from '@/lib/csp-nonce'
 import { RIBBON_HOUSES, RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import { sellablePublicProducts } from '@/lib/fabric'
 import { displayImageUrl } from '@/lib/display-image'
+import { STOREFRONT_CATALOG_CACHE_TAG } from '@/lib/cache-tags'
 
 export const revalidate = 60
 
@@ -47,7 +48,7 @@ async function readActiveSkuRows(productIds) {
   return byProduct
 }
 
-const getHouses = cache(async () => {
+const getHouses = cache(unstable_cache(async () => {
   const rows = []
   const pageSize = 500
   for (let offset = 0; ; offset += pageSize) {
@@ -75,7 +76,7 @@ const getHouses = cache(async () => {
       bg: COLLECTION_META[house.slug].bg,
     }]
   })
-})
+}, ['silk-ribbon-houses'], { revalidate: 60, tags: [STOREFRONT_CATALOG_CACHE_TAG] }))
 
 export async function generateMetadata() {
   const houses = await getHouses()
@@ -115,10 +116,9 @@ export default async function SilkRibbonHub({ params }) {
     },
   }
 
-  const nonce = await requestCspNonce()
   return (
     <div className="collections-page">
-      <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />
       <header className="osr-collections-head osr-container">
         <nav aria-label="Breadcrumb"><Link className="osr-textlink" href={lang ? localPath("/",lang) : "/collections"}>{lang ? "One Silk Ribbon" : <T>All collections</T>}</Link></nav>
         <h1 className="osr-title"><T>{title}</T></h1>

@@ -11,25 +11,42 @@ test('catalog, site-image and settings writes invalidate the ISR paths they affe
   const source = read('admin/lib/revalidate.js').replace(/^import .*$/gm, '').replace(/^export /gm, '')
   const tag = 'storefront-product-detail'
   const tags = []
-  const f = new Function('revalidatePath', 'revalidateTag', 'PRODUCT_DETAIL_CACHE_TAG', source + ';return {revalidateCatalog,revalidateSiteImages,revalidateSettings}')(
-    (...args) => calls.push(args), (...args) => tags.push(args), tag
+  const f = new Function(
+    'revalidatePath', 'revalidateTag', 'PRODUCT_DETAIL_CACHE_TAG',
+    'STOREFRONT_CATALOG_CACHE_TAG', 'STOREFRONT_JOURNAL_CACHE_TAG', 'STOREFRONT_SITE_IMAGES_CACHE_TAG', 'STOREFRONT_TRANSLATIONS_CACHE_TAG',
+    source + ';return {revalidateCatalog,revalidateSiteImages,revalidateSettings,revalidateJournal,revalidateTranslations}',
+  )(
+    (...args) => calls.push(args), (...args) => tags.push(args), tag,
+    'storefront-catalog', 'storefront-journal', 'storefront-site-images', 'storefront-translations',
   )
   f.revalidateCatalog()
-  assert.deepEqual(tags, [[tag, { expire: 0 }]])
+  assert.deepEqual(tags, [[tag, { expire: 0 }], ['storefront-catalog', { expire: 0 }]])
   assert.deepEqual(calls, [
     ['/'], ['/collections'], ['/collections/silk-ribbons'], ['/collections/[slug]', 'page'],
     ['/collections/[slug]/[productSlug]', 'page'], ['/collections/silk-fabric/types/[type]', 'page'],
     ['/sitemap.xml'], ['/api/google-feed'],
   ])
   calls.length = 0
+  tags.length = 0
   f.revalidateSiteImages()
+  assert.deepEqual(tags, [['storefront-site-images', { expire: 0 }]])
   assert.deepEqual(calls, [
     ['/'], ['/about'], ['/collections'],
     ['/collections/[slug]', 'page'], ['/collections/[slug]/[productSlug]', 'page'],
   ])
   calls.length = 0
+  tags.length = 0
   f.revalidateSettings()
+  assert.deepEqual(tags, [[tag, { expire: 0 }]])
   assert.deepEqual(calls, [['/'], ['/collections/[slug]/[productSlug]', 'page']])
+  calls.length = 0
+  tags.length = 0
+  f.revalidateJournal()
+  assert.deepEqual(tags, [['storefront-journal', { expire: 0 }]])
+  assert.deepEqual(calls, [['/'], ['/journal'], ['/journal/[slug]', 'page'], ['/sitemap.xml']])
+  tags.length = 0
+  f.revalidateTranslations()
+  assert.deepEqual(tags, [['storefront-translations', { expire: 0 }]])
 })
 
 function loadRoute(file, bindings, names) {
@@ -114,6 +131,7 @@ test('journal writes revalidate the journal routes only after a successful write
   for (const action of ['create', 'update', 'delete']) {
     for (const fail of [false, true]) {
       const calls = []
+      const tags = []
       const result = { data: { id: 'post-1' }, error: fail ? new Error('db down') : null }
       const from = () => ({
         insert: () => ({ select: () => ({ single: async () => result }) }),
@@ -123,6 +141,7 @@ test('journal writes revalidate the journal routes only after a successful write
       const { POST } = loadRoute('admin/api/journal.js', {
         supabase: { from }, verifyAdmin: async () => ({ email: 'admin@example.test' }), errorResponse,
         pageRange: () => ({}), revalidatePath: (...args) => calls.push(args),
+        revalidateTag: (...args) => tags.push(args), STOREFRONT_JOURNAL_CACHE_TAG: 'storefront-journal',
       }, 'POST')
       const body = { action }
       if (action !== 'create') body.post = { id: 'post-1', slug: 'slug', title: 'Title', is_published: true }
@@ -132,6 +151,7 @@ test('journal writes revalidate the journal routes only after a successful write
       assert.deepEqual(calls, fail ? [] : [
         ['/'], ['/journal'], ['/journal/[slug]', 'page'], ['/sitemap.xml'],
       ])
+      assert.deepEqual(tags, fail ? [] : [['storefront-journal', { expire: 0 }]])
     }
   }
   const unauthorizedCalls = []

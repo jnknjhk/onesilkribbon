@@ -197,23 +197,7 @@ export default async function About() {
         </div>
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        .about-cta { background: var(--osr-gold); }
-        @media(hover: hover) {
-          .about-cta:hover { background: var(--deep) !important; }
-        }
-        .about-cta:focus-visible { outline-color: var(--deep); }
-        @media(max-width: 900px) {
-          .about-grid { grid-template-columns: 1fr !important; padding: 0 24px !important; }
-          .about-grid > div { padding: 48px 0 !important; border-right: none !important; border-bottom: 1px solid var(--sand); }
-          .about-section { padding-left: 24px !important; padding-right: 24px !important; }
-          .values-grid { grid-template-columns: 1fr !important; gap: 32px !important; }
-          .colour-grid { grid-template-columns: 1fr !important; padding: 56px 24px !important; gap: 32px !important; }
-          .colour-grid > div:first-child { order: 1 !important; }
-          .made-for-grid { grid-template-columns: 1fr !important; }
-          .about-h1 { font-size: 34px !important; }
-        }
-      ` }} />
+
     </>
   )
 }

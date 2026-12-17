@@ -41,9 +41,16 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
     /^\/collections\/[^/]+$/.test(contentPath) ||
     /^\/collections\/[^/]+\/[^/]+$/.test(contentPath)
   const [choice, setChoice] = useState(null)
-  const hasServerEntries = targets.includes(initialLang) && Boolean(initialEntries) &&
+  const [retryCount, setRetryCount] = useState(0)
+  // Freeze the server-provided entries into state so prop identity changes
+  // across parent re-renders cannot retrigger the loading effect.
+  const initialServerEntries = targets.includes(initialLang) && initialEntries &&
     typeof initialEntries === 'object' && Object.keys(initialEntries).length > 0
-  const [loaded, setLoaded] = useState(hasServerEntries ? { lang: initialLang, entries: initialEntries } : null)
+    ? initialEntries
+    : null
+  const [serverEntries] = useState(initialServerEntries)
+  const hasServerEntries = Boolean(serverEntries)
+  const [loaded, setLoaded] = useState(hasServerEntries ? { lang: initialLang, entries: serverEntries } : null)
   useEffect(() => {
     if (route) {
       try { localStorage.setItem(key,route) } catch {}
@@ -53,6 +60,13 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
     if (admin) return
     if (!translatesContent) {
       setLoaded({ lang:'en', entries:{} })
+      return
+    }
+    const canReuseServer = Boolean(route && hasServerEntries && route === initialLang && !choice && retryCount === 0)
+    if (canReuseServer) {
+      setLoaded(previous => previous && previous.lang === initialLang && previous.entries === serverEntries
+        ? previous
+        : { lang: initialLang, entries: serverEntries })
       return
     }
     let saved
@@ -72,7 +86,7 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
         if (active) setLoaded({
           lang: code,
           entries: hasServerEntries && code === initialLang
-            ? { ...initialEntries, ...(entries && typeof entries === 'object' ? entries : {}) }
+            ? { ...serverEntries, ...(entries && typeof entries === 'object' ? entries : {}) }
             : entries,
         })
       } catch {
@@ -80,7 +94,7 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
           setLoaded(previous => {
             if (previous && previous.lang === code && previous.entries &&
               Object.keys(previous.entries).length) return previous
-            if (hasServerEntries && code === initialLang) return { lang: code, entries: initialEntries }
+            if (hasServerEntries && code === initialLang) return { lang: code, entries: serverEntries }
             return { lang:'en', entries:{}, failed:true }
           })
         }
@@ -88,7 +102,7 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
     }
     load().finally(() => clearTimeout(timeout))
     return () => { active = false; clearTimeout(timeout); controller.abort() }
-  }, [admin, choice, route, translatesContent, hasServerEntries, initialLang, initialEntries])
+  }, [admin, choice, retryCount, route, translatesContent, hasServerEntries, initialLang, serverEntries])
   const lang = admin ? 'zh' : !translatesContent ? 'en' : route || loaded?.lang || 'en'
   useEffect(() => {
     if (admin) {
@@ -121,7 +135,10 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
       router.replace(destination + window.location.search + window.location.hash, { scroll:false })
     }
   }
-  return <Context.Provider value={{ lang, entries:loaded?.lang === lang ? loaded.entries : {}, choose, failed:loaded?.failed }}>
+  function retry() {
+    setRetryCount(count => count + 1)
+  }
+  return <Context.Provider value={{ lang, entries:loaded?.lang === lang ? loaded.entries : {}, choose, failed:loaded?.failed, retry }}>
     {children}
   </Context.Provider>
 }
@@ -151,14 +168,14 @@ export function ProductDescription({ id, children }) {
 }
 
 export function LanguageSelect() {
-  const { t, lang, choose, failed } = useLanguage()
+  const { t, lang, choose, failed, retry } = useLanguage()
   return <label style={{ display:'grid',gap:5,fontSize:13 }}>
     {t('Language')}
     <select aria-label={t('Language')} value={lang} onChange={e => choose(e.target.value)}
       style={{ background:'white',color:'#382f28',border:'1px solid #d9cdbd',padding:10,maxWidth:'100%' }}>
       {Object.entries(languages).map(([code,name]) => <option key={code} value={code} lang={code}>{name}</option>)}
     </select>
-    {failed && <span role="status"><T>Translations unavailable. Showing English.</T> <button type="button" onClick={() => window.location.reload()}><T>Retry</T></button></span>}
+    {failed && <span role="status"><T>Translations unavailable. Showing English.</T> <button type="button" onClick={retry}><T>Retry</T></button></span>}
   </label>
 }
 

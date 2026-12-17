@@ -39,6 +39,7 @@ export function Navbar({
   const shopWasOpen = useRef(false)
   const shopRestoreFocus = useRef(true)
   const shopOpenRef = useRef(false)
+  const megaBlurTimer = useRef(null)
   const { t, lang } = useLanguage()
   const pathname = usePathname()
 
@@ -58,6 +59,13 @@ export function Navbar({
   }, [])
 
   useBodyScrollLock(menuOpen || searchOpen)
+
+  useEffect(() => () => {
+    if (megaBlurTimer.current != null) {
+      window.clearTimeout(megaBlurTimer.current)
+      megaBlurTimer.current = null
+    }
+  }, [])
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 50)
@@ -209,7 +217,9 @@ export function Navbar({
   const handleMegaBlur = event => {
     const next = event.relatedTarget
     if (next && (megaRef.current?.contains(next) || navRef.current?.contains(next))) return
-    window.setTimeout(() => {
+    if (megaBlurTimer.current != null) window.clearTimeout(megaBlurTimer.current)
+    megaBlurTimer.current = window.setTimeout(() => {
+      megaBlurTimer.current = null
       if (!megaRef.current?.classList.contains('is-open')) return
       if (!shopOpenRef.current) return
       const active = document.activeElement

@@ -166,6 +166,38 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }, [slug, product, initialSku])
 
+  // Apply a shared ?sku= link after mount so the page stays statically
+  // renderable; the server always renders the default SKU first.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const requested = new URLSearchParams(window.location.search).get('sku')
+    if (!requested) return
+    const match = skus.find(sku => sku.id === requested)
+    if (!match) return
+    const timer = window.setTimeout(() => {
+      setSelectedAttrs(skuAttributes(product, match))
+      setGalleryTouched(true)
+      setImgIdx(0)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [product, skus])
+
+  // Buy Now recovery: if navigation is cancelled, fails or is interrupted,
+  // re-enable the button instead of leaving it stuck on "Redirecting…".
+  useEffect(() => {
+    if (!buyingNow) return
+    const resetIfStillHere = () => {
+      const path = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') : ''
+      if (path !== '/checkout') setBuyingNow(false)
+    }
+    const timer = setTimeout(resetIfStillHere, 8000)
+    window.addEventListener('pageshow', resetIfStillHere)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pageshow', resetIfStillHere)
+    }
+  }, [buyingNow])
+
   // 无 attribute_config 时，按颜色/宽度自动预选默认项（放在 effect 里，避免渲染期间 setState）
   useEffect(() => {
     if (!product) return
@@ -246,7 +278,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
     addedTimer.current = setTimeout(() => setAdded(false), 2000)
   }
 
-  // Buy Now — 加入购物车后直接跳转结账
+  // Buy Now — 加入购物车后直接跳转结账。
   const handleBuyNow = () => {
     if (buyingNow) return
     const item = buildCartItem()
@@ -254,7 +286,11 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
     if (addItem(item) === false) return
     setBuyingNow(true)
     trackProductEvent('add_to_cart', product, selectedSku, item.qty)
-    router.push('/checkout')
+    try {
+      router.push('/checkout')
+    } catch {
+      setBuyingNow(false)
+    }
   }
 
   const navImg = (d) => {
@@ -584,86 +620,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
         )}
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        .spool-sizes { margin-bottom: 24px; }
-        .spool-sizes p { font-size: 11px; letter-spacing: .1em; margin-bottom: 10px; }
-        .spool-sizes ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
-        .spool-sizes li > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border: 1px solid var(--warm); color: var(--ink); font-size: 12px; }
-        .spool-sizes a:hover, .spool-sizes [aria-current] { border-color: var(--ink); }
-        .product-colours { margin-bottom: 24px; }
-        .product-colours p { font-size: 11px; letter-spacing: .1em; margin-bottom: 10px; }
-        .product-colours ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
-        .product-colours li > * { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid var(--sand); background: var(--cream); color: var(--ink); }
-        .product-colours img { width: 42px; height: 42px; object-fit: cover; }
-        .product-colours a:hover, .product-colours .current-colour { border-color: var(--ink); }
-        .product-colours a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-        .selection-summary { padding: 20px; margin: 0 0 24px; border: 1px solid var(--sand); background: rgba(255,255,255,.35); overflow-wrap: anywhere; }
-        .selection-summary-title { font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 14px; color: var(--ink); }
-        .selection-summary dl { margin: 0; }
-        .selection-summary dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 16px; margin-top: 8px; font-size: 14px; line-height: 1.6; }
-        .selection-summary dt { color: var(--deep); }
-        .selection-summary dd { margin: 0; text-align: right; color: var(--ink); font-weight: 400; }
-        .selection-summary-note { font-size: 12px; font-weight: 400; line-height: 1.8; color: var(--deep); margin-top: 14px; }
-        .buying-help-links { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 8px; }
-        .buying-help-links a, .purchase-delivery a { display: inline-flex; align-items: center; min-height: 44px; font-size: 12px; line-height: 1.6; color: var(--deep); text-decoration: underline; text-underline-offset: 3px; }
-        .purchase-delivery { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--sand); overflow-wrap: anywhere; }
-        .purchase-delivery h2 { font-family: var(--font-body); font-size: 12px; font-weight: 500; letter-spacing: .08em; margin-bottom: 12px; }
-        .purchase-delivery p { font-size: 13px; font-weight: 400; line-height: 1.8; color: var(--deep); margin-top: 8px; }
-        .purchase-delivery button { min-height: 44px; padding: 8px 12px; margin-top: 8px; cursor: pointer; }
-        .zone1 select { border: 1px solid var(--warm); }
-        .zone1 select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-        .qty-step { background: none; cursor: pointer; transition: background .2s, opacity .2s; }
-        .qty-step:active:not(:disabled) { background: var(--sand); }
-        .qty-step:disabled { opacity: .4; cursor: not-allowed; }
-        .product-add, .product-buy { transition: background .28s, filter .2s, transform .1s; }
-        .product-add:focus-visible, .product-buy:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-        .product-add:active:not(:disabled), .product-buy:active:not(:disabled) { transform: translateY(1px); }
-        .product-thumbnail { opacity: .38; transition: opacity .3s, box-shadow .3s; }
-        .product-thumbnail[aria-pressed="true"] { opacity: 1; }
-        .product-thumbnail[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--gold); pointer-events: none; }
-        .product-thumbnail:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; opacity: 1; }
-        @media (hover: hover) {
-          .zone1 select:hover { border-color: var(--ink); }
-          .qty-step:hover:not(:disabled) { background: var(--sand); }
-          .product-add:hover:not(:disabled), .product-buy:hover:not(:disabled) { filter: brightness(.92); }
-          .product-thumbnail:hover { opacity: 1; filter: brightness(.96); }
-        }
-        .main-wrap:hover .main-img-hover { transform: scale(1.04); }
-        .product-guide-links { max-width: 980px; margin: 0 auto; padding: 32px var(--page-padding); display: flex; flex-wrap: wrap; gap: 8px 28px; }
-        .product-guide-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--deep); font-size: 14px; line-height: 1.6; text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
-        @media(max-width: 960px) {
-          .zone1 { grid-template-columns: 1fr !important; gap: 40px !important; padding: 32px 24px !important; }
-          .desc-grid { grid-template-columns: 1fr !important; }
-          .story-grid { grid-template-columns: 1fr !important; gap: 48px !important; padding: 60px 24px !important; }
-          .bc-pad { padding-left: 24px !important; padding-right: 24px !important; }
-          .zone2-pad { padding-left: 24px !important; padding-right: 24px !important; }
-          .related-pad { padding-left: 24px !important; padding-right: 24px !important; }
-          .related-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 220px)) !important; gap: 20px !important; }
-        }
-        .first-section-title { margin-top: 0 !important; }
-        .zone1 > * { min-width: 0; }
-        .product-title { overflow-wrap: anywhere; }
-        .product-thumbnails { position: relative; overscroll-behavior-x: contain; }
-        @media (hover: none) { .main-wrap:hover .main-img-hover { transform: none; } }
-        @media (prefers-reduced-motion: reduce) {
-          .main-wrap .main-img-hover { transition: none !important; }
-          .main-wrap:hover .main-img-hover { transform: none; }
-          .product-thumbnail, .qty-step, .product-add, .product-buy { transition: none; }
-        }
-        @media (max-width: 600px) {
-          .zone1 { padding: 24px 20px 40px !important; gap: 28px !important; }
-          .product-title { font-size: 28px !important; line-height: 1.2 !important; margin-bottom: 20px !important; }
-          .zone1 select { min-height: 48px; }
-          .product-buy-controls { flex-wrap: wrap; height: auto !important; gap: 12px; }
-          .product-buy-controls > div { height: 48px; border-right: 1px solid var(--warm) !important; }
-          .product-buy-controls > button { flex-basis: 100% !important; min-height: 50px; font-size: 11px !important; letter-spacing: .18em !important; }
-          .product-detail-tabs { gap: 0; margin-bottom: 32px !important; }
-          .product-detail-tabs button { flex: 1; margin-left: 0 !important; margin-right: 0 !important; min-height: 48px; letter-spacing: .12em !important; }
-          .zone2-pad, .related-pad { padding: 48px 20px !important; }
-          .desc-grid { gap: 28px !important; overflow-wrap: anywhere; }
-          .related-grid { grid-template-columns: repeat(2, minmax(0,1fr)) !important; gap: 24px 12px !important; }
-        }
-      ` }} />
+
     </>
   )
 }

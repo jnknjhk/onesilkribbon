@@ -40,7 +40,6 @@ export async function DELETE(req) {
     if (notErasable(email)) return Response.json({ error: '这位客户不能删除' }, { status: 400 })
     const result = await eraseCustomer(email)
     if (!result.ok) return Response.json({ error: result.blockers.join(' '), blockers: result.blockers }, { status: 409 })
-    console.log('[admin-customers] 已删除客户', { by: admin.email, ...result.done })
     await recordAdminAction(admin, 'customer.erase', {
       targetType: 'customer', targetId: auditEmail(email), detail: result.done,
     })

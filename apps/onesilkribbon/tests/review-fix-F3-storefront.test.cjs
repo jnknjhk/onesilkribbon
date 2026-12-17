@@ -378,7 +378,7 @@ test('product page tolerates missing or malformed option-family settings', async
   assert.match(page, /family\?\.sizes\?\.\[product\.id\]/)
   assert.match(page, /spoolFamily\?\.sizes\?\.\[product\.id\]/)
   const start = page.indexOf('  const familyRequest =')
-  const end = page.indexOf('  const requestedSkuId', start)
+  const end = page.indexOf('  const fabricProduct =', start)
   assert.ok(start >= 0 && end > start, 'product page family block shape changed')
   const block = page.slice(start, end)
   const run = env => new Function(...Object.keys(env),

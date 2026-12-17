@@ -86,7 +86,9 @@ export default function ProductSkuTable({ product, skus, attrNames, fabricMode, 
   const [pendingReveal, setPendingReveal] = useState(null)
   const containerRef = useRef(null)
   const latest = useRef({})
-  latest.current = { skus, onUpdate, onUpdateAttr, onCommitAttr, onRemove }
+  useEffect(() => {
+    latest.current = { skus, onUpdate, onUpdateAttr, onCommitAttr, onRemove }
+  }, [skus, onUpdate, onUpdateAttr, onCommitAttr, onRemove])
   const updateSku = useCallback((i, patch) => latest.current.onUpdate(i, patch), [])
   const updateAttr = useCallback((i, n, value) => latest.current.onUpdateAttr(i, n, value), [])
   const commitAttr = useCallback((i, n, value, original) => latest.current.onCommitAttr?.(i, n, value, original), [])

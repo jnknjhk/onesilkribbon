@@ -1,7 +1,7 @@
 'use client'
 import { redirect } from 'next/navigation'
 import { SHIPPING_RATE, FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { api } from '../../lib/api'
 import { money, date, daysSince } from '../../lib/format'
@@ -53,7 +53,7 @@ function StoreSettings({ onDirty }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
-  const baseline = useRef('')
+  const [baseline, setBaseline] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -66,13 +66,13 @@ function StoreSettings({ onDirty }) {
         ...Object.fromEntries(Object.entries(SHIPPING_DEFAULTS).map(([key, fallback]) => [key, settings[key] ?? fallback])),
         low_stock_threshold: settings.low_stock_threshold ?? '3',
       }
-      baseline.current = JSON.stringify(next)
+      setBaseline(JSON.stringify(next))
       setForm(next)
     }).catch(e => { if (!controller.signal.aborted) setError('设置加载失败：' + e.message) })
     return () => controller.abort()
   }, [retry])
 
-  const dirty = form && JSON.stringify(form) !== baseline.current
+  const dirty = form && JSON.stringify(form) !== baseline
   useUnsavedWarning(dirty)
   useEffect(() => { onDirty(Boolean(dirty)) }, [dirty, onDirty])
   if (error) return <Card><Notice tone="danger">{error}</Notice><Button onClick={() => setRetry(value => value + 1)}>重新加载设置</Button></Card>
@@ -91,7 +91,7 @@ function StoreSettings({ onDirty }) {
     setSaving(true)
     try {
       await api('/api/admin/settings', { method: 'POST', body: form })
-      baseline.current = JSON.stringify(form)
+      setBaseline(JSON.stringify(form))
       toast.success('设置已保存，网站上立即生效')
     } catch (e) { toast.error(e.message) }
     setSaving(false)

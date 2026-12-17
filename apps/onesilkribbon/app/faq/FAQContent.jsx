@@ -52,14 +52,7 @@ export default function FAQContent({ faqs }) {
         </div>
       </div>
 
-      <style dangerouslySetInnerHTML={{ __html: `
-        .faq-toggle:focus-visible { outline-color: var(--osr-gold); }
-        @media(max-width: 768px) {
-          .faq-pad { padding: 48px 24px 80px !important; }
-          .faq-header-pad { padding: 56px 24px 48px !important; }
-          .faq-h1 { font-size: 36px !important; }
-        }
-      ` }} />
+
     </>
   )
 }

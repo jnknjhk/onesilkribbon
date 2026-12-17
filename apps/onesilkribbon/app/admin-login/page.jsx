@@ -192,16 +192,6 @@ function AdminLoginContent() {
           )}
         </form>
       </div>
-      <style jsx global>{`
-        .admin-login input:focus-visible {
-          border-color: ${C.gold} !important;
-          box-shadow: 0 0 0 3px rgba(184, 155, 106, .2);
-        }
-        .admin-login button:focus-visible {
-          outline: 2px solid ${C.gold};
-          outline-offset: 2px;
-        }
-      `}</style>
     </div>
   )
 }

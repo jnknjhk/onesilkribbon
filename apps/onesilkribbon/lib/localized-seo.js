@@ -5,6 +5,13 @@ import { dictionary, publicEntries } from './translations-server.js'
 import { chromeEntries } from './chrome-translations.js'
 import { alternateLinks, languageTag, localPath, indexedPaths } from './locale-paths.js'
 import { pageMetadata } from './page-metadata.js'
+import { catalog } from './translation-catalog.js'
+
+function fallbackWords(lang) {
+  const index = targets.indexOf(lang)
+  if (index < 0) return {}
+  return Object.fromEntries(catalog.map(([, source, ...values]) => [source, values[index]]))
+}
 
 // One cached dictionary + publicEntries computation per request so the root
 // layout chrome and localizedPage share the same database work.
@@ -17,7 +24,13 @@ const localizedDictionary = cache(async lang => {
 
 export const localizedPage = cache(async (lang, path) => {
   if (!targets.includes(lang) || !indexedPaths.includes(path)) notFound()
-  const { words } = await localizedDictionary(lang)
+  let words
+  try {
+    ({ words } = await localizedDictionary(lang))
+  } catch (error) {
+    console.error('Unable to load localized page translations', { lang, error: error?.name || 'Error' })
+    words = fallbackWords(lang)
+  }
   return { words, t:source => translate(words,source), path:localPath(path,lang), tag:languageTag(lang) }
 })
 

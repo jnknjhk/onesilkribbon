@@ -2,8 +2,8 @@ import { LanguageProvider, StoreDocument } from '@/components/Language'
 import { MarketProvider } from '@/components/Market'
 import './globals.css'
 import './gallery.css'
+import './components.css'
 import { Suspense } from 'react'
-import { headers } from 'next/headers'
 import { Playfair_Display, Lora, Jost } from 'next/font/google'
 import Analytics from '@/components/Analytics'
 import { CartProvider } from '@/components/CartProvider'
@@ -15,7 +15,6 @@ import { AuthProvider } from '@osr/core/lib/auth'
 import { StorefrontNavbar, StorefrontFooter } from '@/components/StorefrontChrome'
 import { safeJsonLd } from '@/lib/safe-json-ld'
 import { targets } from '@/lib/languages'
-import { localizedChromeEntries } from '@/lib/localized-seo'
 
 const playfairDisplay = Playfair_Display({
   subsets: ['latin'],
@@ -103,45 +102,36 @@ export const metadata = {
   metadataBase: new URL('https://onesilkribbon.com'),
 }
 
-export default async function RootLayout({ children }) {
-  const requestHeaders = await headers()
-  const requested = requestHeaders?.get?.('x-osr-lang') || ''
-  const lang = targets.includes(requested) ? requested : ''
-  const nonce = typeof requestHeaders?.get === 'function'
-    ? requestHeaders.get('x-nonce') || undefined
-    : undefined
-  let entries = {}
-  if (lang) {
-    try {
-      entries = await localizedChromeEntries(lang)
-    } catch {
-      entries = {}
-    }
-    if (!entries || typeof entries !== 'object') entries = {}
-  }
+// The root layout must stay free of request-time APIs (headers/cookies) so
+// public routes can be statically generated or revalidated as ISR. Localized
+// chrome is rendered by app/[lang]/layout.jsx instead.
+export default function RootLayout({ children }) {
   return (
     <StoreDocument className={`${playfairDisplay.variable} ${lora.variable} ${jost.variable}`}>
       <body>
         <script
           type="application/ld+json"
-          nonce={nonce}
           dangerouslySetInnerHTML={{ __html: safeJsonLd(organizationSchema) }}
         />
-        <LanguageProvider initialLang={lang} initialEntries={entries}>
+        <LanguageProvider>
         <MarketProvider>
         <CartProvider>
           <AuthProvider>
-            <ShellWrapper navbar={<StorefrontNavbar />} cartDrawer={<CartDrawer />} footer={<StorefrontFooter />} cookieBanner={<CookieBanner />}>
+            <ShellWrapper
+              navbar={<StorefrontNavbar />}
+              cartDrawer={<CartDrawer />}
+              footer={<StorefrontFooter />}
+              cookieBanner={<CookieBanner />}
+              welcomePopup={<Suspense fallback={null}><WelcomePopup /></Suspense>}
+              localizedPrefixes={targets}
+            >
               {children}
             </ShellWrapper>
-            <Suspense fallback={null}>
-              <WelcomePopup />
-            </Suspense>
           </AuthProvider>
         </CartProvider>
         </MarketProvider>
         </LanguageProvider>
-        <Analytics nonce={nonce} />
+        <Analytics />
       </body>
     </StoreDocument>
   )

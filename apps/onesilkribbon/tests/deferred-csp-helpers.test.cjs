@@ -17,31 +17,52 @@ function walk(dir, out = []) {
   return out
 }
 
-test('every inline JSON-LD script and the consent-gated GA loader receive the request nonce', () => {
+test('root layout stays static and JSON-LD/static pages do not depend on request nonces', () => {
   const layout = read('app/layout.jsx')
-  assert.match(layout, /import \{ headers \} from 'next\/headers'/)
-  assert.match(layout, /requestHeaders\.get\('x-nonce'\)/)
-  assert.match(layout, /<script[\s\S]*?type="application\/ld\+json"[\s\S]*?nonce=\{nonce\}[\s\S]*?organizationSchema/)
-  assert.match(layout, /<Analytics nonce=\{nonce\} \/>/)
-  assert.match(read('components/Analytics.jsx'), /<GoogleAnalytics gaId=\{GA_ID\} nonce=\{nonce\} \/>/)
+  assert.doesNotMatch(layout, /from 'next\/headers'|await headers\(\)|requestHeaders|x-osr-lang|x-nonce/)
+  assert.match(layout, /export default function RootLayout/)
+  assert.match(layout, /<StoreDocument/)
+  assert.match(layout, /__html: safeJsonLd\(organizationSchema\)/)
+  assert.match(layout, /<LanguageProvider>/)
+  assert.match(layout, /localizedPrefixes=\{targets\}/)
+  assert.match(layout, /welcomePopup=/)
+  assert.doesNotMatch(layout, /nonce=\{/)
+  const analytics = read('components/Analytics.jsx')
+  assert.match(analytics, /<GoogleAnalytics gaId=\{GA_ID\} \/>/)
+  assert.doesNotMatch(analytics, /nonce/)
+
+  const localizedLayout = read('app/[lang]/layout.jsx')
+  assert.match(localizedLayout, /targets\.includes\(lang\)[\s\S]*notFound\(\)/)
+  assert.match(localizedLayout, /localizedChromeEntries\(lang\)/)
+  assert.match(localizedLayout, /<LanguageProvider initialLang=\{lang\} initialEntries=\{entries\}>/)
+  assert.match(localizedLayout, /<main>\{children\}<\/main>/)
+  assert.match(localizedLayout, /export function generateStaticParams\(\)/)
+  const shell = fs.readFileSync(path.resolve(root, '../../packages/core/components/ShellWrapper.jsx'), 'utf8')
+  assert.match(shell, /localizedPrefixes\.includes\(firstSegment\)/)
+  assert.match(shell, /\{welcomePopup\}/)
 
   const scriptFiles = []
   for (const file of walk('app')) {
+    if (file.startsWith('app/api/')) continue
     const source = read(file)
     const tags = [...source.matchAll(/<script\b[^>]*>/g)].map(match => match[0])
     for (const tag of tags) {
       assert.match(tag, /type="application\/ld\+json"/, `${file} has an unexpected non-JSON-LD script tag`)
-      assert.match(tag, /nonce=\{nonce\}/, `${file} JSON-LD script is missing nonce`)
+      assert.doesNotMatch(tag, /nonce=/, `${file} JSON-LD script must not depend on a request nonce`)
     }
     if (tags.length) scriptFiles.push(file)
+    assert.doesNotMatch(source, /requestCspNonce|csp-nonce/, `${file} still reads a request CSP nonce`)
   }
   assert.ok(scriptFiles.includes('app/collections/[slug]/page.jsx'))
   assert.ok(scriptFiles.includes('app/collections/[slug]/[productSlug]/page.jsx'))
-  for (const file of scriptFiles) {
-    if (file === 'app/layout.jsx') continue
-    assert.match(read(file), /requestCspNonce\(\)/, `${file} must read the request nonce`)
-    assert.match(read(file), /await requestCspNonce\(\)/, `${file} must await the request nonce`)
+
+  for (const file of [...walk('app'), ...walk('components'), ...walk('admin')]) {
+    if (file.startsWith('app/api/')) continue
+    assert.doesNotMatch(read(file), /<style[\s>]/, `${file} still renders an inline <style> element`)
   }
+  const css = read('app/components.css')
+  assert.match(css, /\.welcome-popup/)
+  assert.match(css, /\.cart-drawer/)
 })
 
 test('CSP policy is report-only, nonce + strict-dynamic for scripts, and adds optional origins', async () => {
@@ -57,7 +78,9 @@ test('CSP policy is report-only, nonce + strict-dynamic for scripts, and adds op
   })
   assert.match(policy, new RegExp(`script-src 'self' 'nonce-${nonce.replace(/[+/=]/g, '\\$&')}' 'strict-dynamic'`))
   assert.doesNotMatch(policy, /script-src[^;]*unsafe-inline/)
-  assert.match(policy, /style-src 'self' 'unsafe-inline'/)
+  assert.match(policy, new RegExp(`style-src-elem 'self' 'nonce-${nonce.replace(/[+/=]/g, '\\$&')}'`))
+  assert.match(policy, /style-src-attr 'unsafe-inline'/)
+  assert.doesNotMatch(policy, /(?:^|; )style-src /)
   assert.match(policy, /object-src 'none'/)
   assert.match(policy, /frame-ancestors 'none'/)
   assert.match(policy, /upgrade-insecure-requests/)

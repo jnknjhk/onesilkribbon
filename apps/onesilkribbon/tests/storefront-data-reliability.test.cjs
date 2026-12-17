@@ -64,6 +64,9 @@ function collection({ productError = null, skuError = null } = {}) {
   return compile(prefix + `\nasync function render(params, searchParams) {${body}\nreturn products;}`, {
     localPath:path=>path, cache: fn => fn, unstable_cache: fn => fn, storefrontProduct, sellablePublicProducts, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Real ribbon' } },
     displayImageUrl: src => src,
+    STOREFRONT_CATALOG_CACHE_TAG: 'storefront-catalog',
+    STOREFRONT_JOURNAL_CACHE_TAG: 'storefront-journal',
+    STOREFRONT_SITE_IMAGES_CACHE_TAG: 'storefront-site-images',
     notFound: () => { throw Error('Not found') },
     supabaseServer: database((table, filters) => {
       if (table === 'site_images') return { data: null }

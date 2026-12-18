@@ -26,7 +26,7 @@ function ProductImage({ src, alt, sizes, className = '' }) {
   return <Image src={src} alt={alt} fill sizes={sizes} className={className} style={{ objectFit: 'cover' }} />
 }
 
-export default function HomeClient({ lang, doors = [], ribbonHouses = [], ribbonCabinet = [], studioTools = [], storyImage, journalPosts = [], freeThreshold = FREE_SHIPPING_THRESHOLD, freeEnabled = true }) {
+export default function HomeClient({ lang, heroImages, doors = [], ribbonHouses = [], ribbonCabinet = [], studioTools = [], storyImage, journalPosts = [], freeThreshold = FREE_SHIPPING_THRESHOLD, freeEnabled = true }) {
   const fourDoors = doors.length > 3
   const doorImageSizes = fourDoors
     ? '(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 25vw'
@@ -34,7 +34,7 @@ export default function HomeClient({ lang, doors = [], ribbonHouses = [], ribbon
 
   return (
     <div className="osr-home">
-      <GalleryHero freeThreshold={freeThreshold} freeEnabled={freeEnabled} />
+      <GalleryHero heroImages={heroImages} freeThreshold={freeThreshold} freeEnabled={freeEnabled} />
 
       <WelcomeInvite />
 

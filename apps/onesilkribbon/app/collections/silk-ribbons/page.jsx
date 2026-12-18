@@ -13,7 +13,7 @@ import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import { RIBBON_HOUSES, RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import { sellablePublicProducts } from '@/lib/fabric'
 import { displayImageUrl } from '@/lib/display-image'
-import { STOREFRONT_CATALOG_CACHE_TAG } from '@/lib/cache-tags'
+import { STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_SITE_IMAGES_CACHE_TAG } from '@/lib/cache-tags'
 
 export const revalidate = 60
 
@@ -51,6 +51,10 @@ async function readActiveSkuRows(productIds) {
 const getHouses = cache(unstable_cache(async () => {
   const rows = []
   const pageSize = 500
+  const siteImagesPromise = supabaseAdmin
+    .from('site_images')
+    .select('key, url')
+    .in('key', RIBBON_HOUSE_SLUGS.map(slug => `home_col_${slug}`))
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabaseAdmin.from('products')
       .select('id, collection, first_image:images->>0, specifications, attribute_config')
@@ -63,8 +67,12 @@ const getHouses = cache(unstable_cache(async () => {
     rows.push(...(data || []))
     if ((data || []).length < pageSize) break
   }
-  const skusByProduct = await readActiveSkuRows(rows.map(product => product.id).filter(Boolean))
+  const [skusByProduct, pictures] = await Promise.all([
+    readActiveSkuRows(rows.map(product => product.id).filter(Boolean)),
+    siteImagesPromise,
+  ])
   const products = sellablePublicProducts(rows, skusByProduct)
+  const imageMap = Object.fromEntries((pictures?.data || []).map(row => [row.key, displayImageUrl(row.url)]))
 
   return RIBBON_HOUSES.flatMap(house => {
     const items = products.filter(product => product.collection === house.slug)
@@ -72,11 +80,11 @@ const getHouses = cache(unstable_cache(async () => {
     return [{
       ...house,
       count: items.length,
-      image: displayImageUrl(items.find(product => product.first_image)?.first_image),
+      image: imageMap[`home_col_${house.slug}`] || displayImageUrl(items.find(product => product.first_image)?.first_image),
       bg: COLLECTION_META[house.slug].bg,
     }]
   })
-}, ['silk-ribbon-houses'], { revalidate: 60, tags: [STOREFRONT_CATALOG_CACHE_TAG] }))
+}, ['silk-ribbon-houses'], { revalidate: 60, tags: [STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_SITE_IMAGES_CACHE_TAG] }))
 
 export async function generateMetadata() {
   const houses = await getHouses()

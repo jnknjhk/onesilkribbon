@@ -23,9 +23,12 @@ export function revalidateCatalog() {
 export function revalidateSiteImages() {
   revalidateTag(STOREFRONT_SITE_IMAGES_CACHE_TAG, { expire: 0 })
   revalidatePath('/')
+  revalidatePath('/[lang]', 'page')
   revalidatePath('/about')
   revalidatePath('/collections')
+  revalidatePath('/collections/silk-ribbons')
   revalidatePath('/collections/[slug]', 'page')
+  revalidatePath('/[lang]/collections/[slug]', 'page')
   revalidatePath('/collections/[slug]/[productSlug]', 'page')
 }
 

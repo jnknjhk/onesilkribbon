@@ -7,8 +7,27 @@ import { useEffect, useRef } from 'react'
 import { useMarket } from '@/components/Market'
 import { RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import { formatGBP } from '@/lib/pricing'
+import { clientDisplayImageUrl } from '@/lib/display-image-client.mjs'
 
-export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) {
+const DEFAULT_HERO = {
+  desktop: '/images/silk-gallery/hero-silk-collection-desktop.webp',
+  tablet: '/images/silk-gallery/hero-silk-collection-tablet.webp',
+  mobile: '/images/silk-gallery/hero-silk-collection-mobile.webp',
+}
+
+export default function GalleryHero({ heroImages = null, freeThreshold = 45, freeEnabled = true }) {
+  const customDesktop = heroImages?.desktop || null
+  const desktopSrc = customDesktop ? clientDisplayImageUrl(customDesktop, 1600) : DEFAULT_HERO.desktop
+  const tabletSrc = heroImages?.tablet
+    ? clientDisplayImageUrl(heroImages.tablet, 1600)
+    : customDesktop
+      ? clientDisplayImageUrl(customDesktop, 1600)
+      : DEFAULT_HERO.tablet
+  const mobileSrc = heroImages?.mobile
+    ? clientDisplayImageUrl(heroImages.mobile, 960)
+    : customDesktop
+      ? clientDisplayImageUrl(customDesktop, 960)
+      : DEFAULT_HERO.mobile
   const { lang } = useLanguage()
   const { shipping, money: marketMoney, available, currency, ready } = useMarket()
   const money = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
@@ -78,19 +97,19 @@ export default function GalleryHero({ freeThreshold = 45, freeEnabled = true }) 
           <picture>
             <source
               media="(width > 700px) and (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2)"
-              srcSet="/images/silk-gallery/hero-silk-collection-tablet.webp"
+              srcSet={tabletSrc}
               width={1440}
               height={1080}
             />
             <source
               media="(max-width: 700px), (max-aspect-ratio: 5/4)"
-              srcSet="/images/silk-gallery/hero-silk-collection-mobile.webp"
+              srcSet={mobileSrc}
               width={900}
               height={1600}
             />
             <img
               className="osr-hero-media"
-              src="/images/silk-gallery/hero-silk-collection-desktop.webp"
+              src={desktopSrc}
               width={1920}
               height={820}
               alt="Pearl White and Lotus Pink hand-frayed silk ribbons and a sage crinkle ribbon on wooden spools, arranged on red silk satin"

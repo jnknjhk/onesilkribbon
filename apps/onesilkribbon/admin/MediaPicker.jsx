@@ -5,7 +5,7 @@
 // props: open, onClose, multiple, namespace（'product'|'journal'|'site'|'general'），onSelect(urls[])
 import { displayImageUrl } from '@/lib/display-image-admin'
 import { useEffect, useRef, useState } from 'react'
-import { uploadImages, useMedia } from './lib/use-media'
+import { MEDIA_NAMESPACES, MEDIA_NAMESPACE_LABELS, uploadImages, useMedia } from './lib/use-media'
 import { useDebouncedValue } from './lib/use-debounced-value'
 import { Modal, Button, SearchInput, Tabs, TabPanel, Notice, EmptyState, Icon, styles as s, cx } from './ui'
 
@@ -14,19 +14,22 @@ const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif,image/gif'
 export default function MediaPicker({ open, onClose, multiple = false, namespace = 'general', onSelect }) {
   const [tab, setTab] = useState('library')
   const [search, setSearch] = useState('')
+  const [filterNs, setFilterNs] = useState('')
   const debouncedSearch = useDebouncedValue(search, 300)
   const [page, setPage] = useState(1)
   const [picked, setPicked] = useState([]) // [{ id, url }]
   const [uploading, setUploading] = useState(false)
+  const [progress, setProgress] = useState(null)
   const [uploadError, setUploadError] = useState('')
+  const [dragOver, setDragOver] = useState(false)
   const fileRef = useRef(null)
 
-  useEffect(() => { setPage(1) }, [debouncedSearch])
+  useEffect(() => { setPage(1) }, [debouncedSearch, filterNs])
   useEffect(() => {
-    if (open) { setPicked([]); setUploadError('') }
+    if (open) { setPicked([]); setUploadError(''); setDragOver(false) }
   }, [open])
 
-  const { data, loading, error: loadError, reload } = useMedia(page, debouncedSearch, open)
+  const { data, loading, error: loadError, reload } = useMedia(page, debouncedSearch, open, { namespace: filterNs })
   const items = data?.media || []
   const totalPages = data?.totalPages || 1
 
@@ -37,18 +40,26 @@ export default function MediaPicker({ open, onClose, multiple = false, namespace
     setPicked(p => p.some(x => x.id === item.id) ? p.filter(x => x.id !== item.id) : [...p, { id: item.id, url: item.url }])
   }
 
-  async function upload(e) {
-    const files = Array.from(e.target.files || [])
+  async function handleFiles(fileList) {
+    const files = Array.from(fileList || []).filter(file => !file.type || file.type.startsWith('image/'))
     if (!files.length) return
+    const batch = multiple ? files : files.slice(0, 1)
     setUploading(true); setUploadError('')
-    const done = await uploadImages(files, namespace, setUploadError)
+    const done = await uploadImages(batch, namespace, setUploadError, setProgress)
     setUploading(false)
     if (fileRef.current) fileRef.current.value = ''
     if (!done.length) return
     if (!multiple) { onSelect([done[0].url]); onClose(); return }
     // 多选：刚传的直接算选中，回到素材库继续挑
     setPicked(p => [...p, ...done.map(m => ({ id: m.id, url: m.url }))])
-    setTab('library'); setSearch(''); setPage(1); reload()
+    setTab('library'); setSearch(''); setFilterNs(''); setPage(1); reload()
+  }
+
+  function onDrop(e) {
+    e.preventDefault()
+    setDragOver(false)
+    if (uploading) return
+    handleFiles(e.dataTransfer?.files)
   }
 
   return (
@@ -71,17 +82,40 @@ export default function MediaPicker({ open, onClose, multiple = false, namespace
       <TabPanel idPrefix="media-picker" tabKey={tab}>
       {tab === 'library' ? (
         <>
-          <SearchInput value={search} onChange={setSearch} placeholder="按文件名搜索" style={{ marginBottom: 14 }} />
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 14 }}>
+            <SearchInput value={search} onChange={setSearch} placeholder="按文件名搜索" style={{ flex: '1 1 200px' }} />
+            <div className={s.filterPills} role="group" aria-label="按图片分类筛选">
+              {MEDIA_NAMESPACES.map(opt => (
+                <button
+                  key={opt.value || 'all'}
+                  type="button"
+                  className={cx(s.filterPill, filterNs === opt.value && s.filterPillOn)}
+                  onClick={() => setFilterNs(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
           {loading ? <div className={s.muted} style={{ padding: 40, textAlign: 'center' }}>加载中…</div>
-            : items.length === 0 ? <EmptyState icon="image" title="媒体库还是空的" action={<Button variant="primary" icon="upload" onClick={() => setTab('upload')}>上传第一张图</Button>} />
-            : (
+            : items.length === 0 ? (
+              <EmptyState
+                icon="image"
+                title={filterNs || search ? '当前筛选下没有图片' : '媒体库还是空的'}
+                action={filterNs || search
+                  ? <Button onClick={() => { setFilterNs(''); setSearch('') }}>查看全部图片</Button>
+                  : <Button variant="primary" icon="upload" onClick={() => setTab('upload')}>上传第一张图</Button>}
+              />
+            ) : (
               <div className={s.imgGrid}>
                 {items.map(item => {
                   const on = picked.some(p => p.id === item.id)
+                  const nsLabel = MEDIA_NAMESPACE_LABELS[item.namespace]
                   return (
                     <button key={item.id} type="button" className={cx(s.pickTile, on && s.pickTileOn)} onClick={() => toggle(item)} title={item.filename || ''}
                       aria-pressed={multiple ? on : undefined}>
                       <img src={displayImageUrl(item.url, 480)} alt={item.filename || ''} loading="lazy" />
+                      {nsLabel && !filterNs && <span className={s.imgBadgeRow}><span className={s.imgPill}>{nsLabel}</span></span>}
                       {on && <span className={s.pickCheck}><Icon name="check" size={14} strokeWidth={3} /></span>}
                     </button>
                   )
@@ -91,13 +125,27 @@ export default function MediaPicker({ open, onClose, multiple = false, namespace
         </>
       ) : (
         <div style={{ padding: '24px 0', display: 'flex', justifyContent: 'center' }}>
-          <button type="button" className={s.imgAdd} style={{ width: '100%', maxWidth: 380, aspectRatio: 'auto', padding: '48px 20px' }}
-            onClick={() => fileRef.current?.click()} disabled={uploading}>
+          <button
+            type="button"
+            className={cx(s.imgAdd, dragOver && s.imgDropActive)}
+            style={{ width: '100%', maxWidth: 420, aspectRatio: 'auto', padding: '48px 20px' }}
+            onClick={() => fileRef.current?.click()}
+            onDragOver={e => { e.preventDefault(); setDragOver(true) }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={onDrop}
+            disabled={uploading}
+          >
             <Icon name={uploading ? 'clock' : 'upload'} size={28} />
-            <span style={{ color: 'var(--text-2)', fontSize: 14 }}>{uploading ? '上传中…' : multiple ? '点击选择图片（可多选）' : '点击选择图片'}</span>
-            <span>{namespace === 'product' ? '保留原图，单张最大 4 MiB' : '会自动压缩，手机原图也可以直接传'}</span>
+            <span style={{ color: 'var(--text-2)', fontSize: 14 }}>
+              {uploading
+                ? (progress ? `正在上传 ${progress.current} / ${progress.total}…` : '上传中…')
+                : multiple ? '点击或拖拽图片到这里（可多选）' : '点击或拖拽图片到这里'}
+            </span>
+            <span>
+              归类至「{MEDIA_NAMESPACE_LABELS[namespace] || '通用'}」· {namespace === 'product' ? '保留原图，单张最大 4 MiB' : '会自动压缩，手机原图也可以直接传'}
+            </span>
           </button>
-          <input ref={fileRef} type="file" accept={ACCEPT} multiple={multiple} onChange={upload} style={{ display: 'none' }} />
+          <input ref={fileRef} type="file" accept={ACCEPT} multiple={multiple} onChange={e => handleFiles(e.target.files)} style={{ display: 'none' }} />
         </div>
       )}
       </TabPanel>

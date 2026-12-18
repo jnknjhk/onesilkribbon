@@ -336,6 +336,31 @@
 .pickTile { position: relative; aspect-ratio: 1 / 1; border-radius: var(--radius); overflow: hidden; border: 2px solid transparent; padding: 0; background: #EFEDEA; cursor: pointer; }
 .pickTileOn { border-color: var(--brand); }
 .pickCheck { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: center; }
+.imgDropActive { border-color: var(--brand) !important; outline: 2px solid var(--brand); outline-offset: -2px; background: rgba(113, 85, 47, 0.06); }
+.imgFallback { opacity: 0.72; }
+.imgBadgeRow { position: absolute; top: 6px; left: 6px; right: 6px; display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; pointer-events: none; }
+.imgBadgeRow > * { pointer-events: auto; }
+.imgPill { font-size: 11px; font-weight: 500; line-height: 1.2; padding: 3px 7px; border-radius: 999px; background: rgba(27, 23, 20, 0.76); color: #fff; backdrop-filter: blur(4px); border: 0; cursor: default; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imgPillBtn { cursor: pointer; }
+.imgPillBtn:hover { background: rgba(27, 23, 20, 0.92); }
+.imgPillBrand { background: var(--brand); color: #fff; }
+.imgPillMuted { background: rgba(255, 255, 255, 0.9); color: var(--text-2); border: 1px solid rgba(27, 23, 20, 0.12); }
+.imgPillDanger { background: var(--danger); color: #fff; }
+.filterPills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.filterPill { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: 13px; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.filterPill:hover { border-color: var(--border-strong); color: var(--text); }
+.filterPillOn { background: var(--brand); border-color: var(--brand); color: #fff; }
+.filterPillOn:hover { color: #fff; border-color: var(--brand); }
+.siteSlotGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; align-items: start; }
+.siteSlotCard { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.siteSlotMedia { position: relative; width: 100%; max-height: 220px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: #EFEDEA; }
+.siteSlotMedia img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.siteSlotMeta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.siteSlotTitle { font-size: 13px; font-weight: 500; color: var(--text); line-height: 1.4; }
+.siteSlotHint { font-size: 12px; color: var(--text-3); line-height: 1.4; }
+.mediaCardMeta { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px; color: var(--text-3); margin-top: 2px; }
+.imgSelectCheck { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid rgba(255,255,255,0.9); background: rgba(27,23,20,0.45); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.imgSelectCheckOn { background: var(--brand); border-color: var(--brand); }
 
 /* ── 打印（装箱单） ──────────────────────────────────── */
 .slip { background: #fff; color: #000; max-width: 720px; margin: 0 auto 24px; padding: 32px; border: 1px solid var(--border); border-radius: var(--radius); page-break-after: always; break-after: page; overflow-wrap: anywhere; }

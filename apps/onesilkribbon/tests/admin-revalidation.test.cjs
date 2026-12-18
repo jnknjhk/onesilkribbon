@@ -31,8 +31,8 @@ test('catalog, site-image and settings writes invalidate the ISR paths they affe
   f.revalidateSiteImages()
   assert.deepEqual(tags, [['storefront-site-images', { expire: 0 }]])
   assert.deepEqual(calls, [
-    ['/'], ['/about'], ['/collections'],
-    ['/collections/[slug]', 'page'], ['/collections/[slug]/[productSlug]', 'page'],
+    ['/'], ['/[lang]', 'page'], ['/about'], ['/collections'], ['/collections/silk-ribbons'],
+    ['/collections/[slug]', 'page'], ['/[lang]/collections/[slug]', 'page'], ['/collections/[slug]/[productSlug]', 'page'],
   ])
   calls.length = 0
   tags.length = 0

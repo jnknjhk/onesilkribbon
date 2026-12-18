@@ -233,10 +233,16 @@ export default async function HomePage({ params }) {
   const freeEnabled = settingsMap.free_shipping_enabled !== 'false'
 
   const storyImage = imgMap.home_story || collectionStats['hand-frayed-silk-ribbons']?.image || displayImageUrl('/images/silk-gallery/hero-desktop.jpg')
+  const heroImages = {
+    desktop: imgMap.home_hero_desktop || null,
+    tablet: imgMap.home_hero_tablet || null,
+    mobile: imgMap.home_hero_mobile || null,
+  }
 
   return (
     <HomeClient
       lang={lang}
+      heroImages={heroImages}
       doors={doors}
       ribbonHouses={ribbonHouses}
       ribbonCabinet={ribbonCabinet}

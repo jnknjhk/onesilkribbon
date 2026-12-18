@@ -53,22 +53,104 @@ function safeFilename(name) {
     .slice(0, 200) || 'upload'
 }
 
+const MEDIA_OBJECT_PATH_RE = /\/storage\/v1\/object\/public\/media\/([^?#"'\\\s]+)/g
+
+function extractMediaObjectPath(row) {
+  if (typeof row?.url === 'string') {
+    const match = row.url.match(/\/storage\/v1\/object\/public\/media\/([^?#"'\\\s]+)/)
+    if (match?.[1]) return match[1]
+  }
+  return typeof row?.path === 'string' && row.path ? row.path : ''
+}
+
+// 批量构建一次「媒体对象路径 -> 引用位置列表」索引，供列表页展示使用状态和筛选未使用图片，
+// 避免对单页 60 张图发 60 次数据库查询。
+async function buildUsageIndex() {
+  const index = new Map()
+  const add = (objectPath, label) => {
+    if (!objectPath) return
+    if (!index.has(objectPath)) index.set(objectPath, new Set())
+    index.get(objectPath).add(label)
+  }
+  const tables = [
+    { table: 'products',      cols: 'id, name, images, attribute_config, specifications', label: r => `商品「${r.name}」` },
+    { table: 'product_skus',  cols: 'id, product_id, images',                             label: () => '商品 SKU' },
+    { table: 'site_images',   cols: 'key, url',                                           label: r => `网站图片 ${r.key}` },
+    { table: 'journal_posts', cols: 'id, title, cover_image, sections',                   label: r => `文章「${r.title}」` },
+  ]
+  const results = await Promise.all(tables.map(async u => {
+    const { data, error } = await fetchAll(() => supabaseAdmin.from(u.table).select(u.cols).order(u.cols.split(',')[0].trim()))
+    if (error) throw error
+    return { u, rows: data || [] }
+  }))
+  for (const { u, rows } of results) {
+    for (const row of rows) {
+      const text = JSON.stringify(row)
+      MEDIA_OBJECT_PATH_RE.lastIndex = 0
+      let match
+      while ((match = MEDIA_OBJECT_PATH_RE.exec(text)) !== null) {
+        add(match[1], u.label(row))
+      }
+    }
+  }
+  return index
+}
+
 export async function GET(req) {
   const admin = await verifyAdmin()
   if (!admin) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { searchParams } = new URL(req.url)
-  const search = (searchParams.get('search') || '').trim()
-  const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1)
-  const from = (page - 1) * PAGE_SIZE
+  try {
+    const { searchParams } = new URL(req.url)
+    const search = (searchParams.get('search') || '').trim()
+    const namespace = (searchParams.get('namespace') || '').trim()
+    const usageFilter = (searchParams.get('usage') || '').trim()
+    const includeUsage = searchParams.get('includeUsage') === '1' || usageFilter === 'used' || usageFilter === 'unused'
+    const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1)
+    const from = (page - 1) * PAGE_SIZE
 
-  let query = supabaseAdmin.from('media').select('*', { count: 'exact' })
-    .order('created_at', { ascending: false }).order('id')
-  if (search) query = query.ilike('filename', `%${escapeLike(search)}%`)
+    const applyFilters = query => {
+      let next = query.order('created_at', { ascending: false }).order('id')
+      if (search) next = next.ilike('filename', `%${escapeLike(search)}%`)
+      if (namespace && NAMESPACES.has(namespace)) next = next.eq('namespace', namespace)
+      return next
+    }
 
-  const { data, error, count } = await query.range(from, from + PAGE_SIZE - 1)
-  if (error) return errorResponse(error, { tag: 'admin-media-get' })
-  return Response.json({ media: (data || []).map(row => ({ ...row, url: normalizeMediaUrl(row.url) })), total: count || 0, page, totalPages: Math.max(1, Math.ceil((count || 0) / PAGE_SIZE)) })
+    if (usageFilter === 'used' || usageFilter === 'unused') {
+      const [{ data, error }, usageIndex] = await Promise.all([
+        fetchAll(() => applyFilters(supabaseAdmin.from('media').select('*'))),
+        buildUsageIndex(),
+      ])
+      if (error) return errorResponse(error, { tag: 'admin-media-get' })
+      const enriched = (data || []).map(row => {
+        const objectPath = extractMediaObjectPath(row)
+        const usedBy = objectPath && usageIndex.has(objectPath) ? [...usageIndex.get(objectPath)].sort() : []
+        return { ...row, url: normalizeMediaUrl(row.url), usedBy }
+      })
+      const filtered = enriched.filter(row => (usageFilter === 'used' ? row.usedBy.length > 0 : row.usedBy.length === 0))
+      const total = filtered.length
+      const media = filtered.slice(from, from + PAGE_SIZE)
+      return Response.json({ media, total, page, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) })
+    }
+
+    const query = applyFilters(supabaseAdmin.from('media').select('*', { count: 'exact' }))
+    const [{ data, error, count }, usageIndex] = await Promise.all([
+      query.range(from, from + PAGE_SIZE - 1),
+      includeUsage ? buildUsageIndex() : Promise.resolve(null),
+    ])
+    if (error) return errorResponse(error, { tag: 'admin-media-get' })
+    const media = (data || []).map(row => {
+      const normalized = { ...row, url: normalizeMediaUrl(row.url) }
+      if (usageIndex) {
+        const objectPath = extractMediaObjectPath(row)
+        normalized.usedBy = objectPath && usageIndex.has(objectPath) ? [...usageIndex.get(objectPath)].sort() : []
+      }
+      return normalized
+    })
+    return Response.json({ media, total: count || 0, page, totalPages: Math.max(1, Math.ceil((count || 0) / PAGE_SIZE)) })
+  } catch (err) {
+    return errorResponse(err, { tag: 'admin-media-get' })
+  }
 }
 
 export async function POST(req) {

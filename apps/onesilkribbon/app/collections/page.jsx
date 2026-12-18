@@ -14,7 +14,7 @@ import RibbonHouseCards from '@/components/RibbonHouseCards'
 export const revalidate = 60
 
 export const metadata = pageMetadata({
-  title: 'All Collections',
+  title: 'Silk Ribbons, Silk Fabric & Studio Tools',
   description: 'Shop mulberry silk ribbons, silk fabric by the metre, handmade bows, brooches and studio tools. Compare fabrics, ribbon finishes and sizes.',
   path: '/collections',
 })

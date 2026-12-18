@@ -60,8 +60,8 @@ test('only a successfully empty journal is noindex; published CMS articles remai
 function collection({ productError = null, skuError = null } = {}) {
   const source = read('app/collections/[slug]/page.jsx')
   const prefix = source.split('export default async function CollectionPage')[0]
-  const body = source.split('export default async function CollectionPage({ params, searchParams }) {')[1].split('\n  const jsonLd')[0]
-  return compile(prefix + `\nasync function render(params, searchParams) {${body}\nreturn products;}`, {
+  const body = source.split('export default async function CollectionPage({ params }) {')[1].split('\n  const jsonLd')[0]
+  return compile(prefix + `\nasync function render(params) {${body}\nreturn products;}`, {
     localPath:path=>path, cache: fn => fn, unstable_cache: fn => fn, storefrontProduct, sellablePublicProducts, FABRIC_COLLECTION: 'silk-fabric', COLLECTION_META: { fine: { name: 'Fine', desc: 'Real ribbon' } },
     displayImageUrl: src => src,
     STOREFRONT_CATALOG_CACHE_TAG: 'storefront-catalog',

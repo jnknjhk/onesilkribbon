@@ -174,8 +174,15 @@ export async function generateMetadata({ params }) {
   // 根布局的 title.template 会自动在 <title> 后面拼上 "| One Silk Ribbon"，
   // 这里给 <title> 用的是不带品牌后缀的短标题；openGraph/twitter 不走 template，
   // 单独给一个带完整品牌的版本，社交平台分享卡片上才不会显得没头没尾。
-  const title = product.name
-  const socialTitle = `${product.name} — One Silk Ribbon`
+  // 真丝面料商品名如 "Crepe Satin · 15 Momme · 114 cm" 不含 "Silk"/"Fabric"，
+  // 在 <title> 里补上品类词以匹配高意图搜索，同时保留 H1 与数据库原名不变。
+  const title = product.collection === 'silk-fabric' && !/\bfabric\b/i.test(product.name || '')
+    ? (product.name.includes('·')
+      ? product.name.replace(/^([^·]+?)\s*·/, (_, weave) =>
+        (/\bsilk\b/i.test(weave) ? `${weave} Fabric ·` : `Silk ${weave} Fabric ·`))
+      : (/\bsilk\b/i.test(product.name) ? `${product.name} Fabric` : `Silk ${product.name} Fabric`))
+    : product.name
+  const socialTitle = `${title} — One Silk Ribbon`
   // 不要再用 slice(0, 160) 直接切正文：线上实测会断在半个单词上（"Crafted fr"），
   // 而且商品描述第一行往往是「色号 | 品类名」，跟 <title> 完全重复，
   // 白白吃掉 40 多个字符的摘要空间。buildMetaDescription 会跳过标题回声、
@@ -195,6 +202,17 @@ export async function generateMetadata({ params }) {
         ? `Cut to order in 0.1 m increments, from ${price} per metre.`
         : `Prices for this spool size start at ${price}.`
       description = buildMetaDescription(`${description} ${detail}`, { max: 160 })
+    }
+  } else if (description.length < 115) {
+    const collectionFact = {
+      'fine-silk-ribbons': '100% mulberry silk on 10m spools, 2mm–13mm widths. Tracked delivery.',
+      'hand-frayed-silk-ribbons': 'Hand-torn mulberry silk on wooden spools, 5 widths & 3 lengths. Tracked delivery.',
+      'vintage-inspired-ribbons': '10mm crinkle mulberry silk on wooden spools. Tracked delivery & 14-day returns.',
+      'handcrafted-adornments': 'Handmade with mulberry silk. Tracked delivery & 14-day returns.',
+      'studio-tools': 'Tracked UK & international delivery with 14-day returns.',
+    }[product.collection]
+    if (collectionFact) {
+      description = buildMetaDescription(`${description} ${collectionFact}`, { max: 160 })
     }
   }
   const cover = Array.isArray(product.images) ? product.images.find(src => typeof src === 'string' && src.trim()) : null

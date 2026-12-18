@@ -13,7 +13,7 @@ export const fetchCache = 'force-no-store'
 
 export const metadata = pageMetadata({
   title: 'Shipping & Returns',
-  description: 'Delivery options, timescales and returns policy for One Silk Ribbon.',
+  description: 'Tracked air delivery dispatched within 2 business days (5–14 days transit), UK & international shipping rates, and 14-day returns on standard items.',
   path: '/shipping-returns',
 })
 

@@ -38,7 +38,9 @@ function isTitleEcho(line, productName) {
   return overlap >= 0.6
 }
 
-// 在句子边界收尾；句子本身超长就退回词边界。任何情况下都不把单词切成两半。
+const DANGLING_END_WORD = /\s+(?:the|a|an|to|of|for|with|and|or|in|on|at|by|from|that|this|its|our|your|as|into|onto|over|under|than|but)$/i
+
+// 在句子边界收尾；句子本身超长就退回词边界并清理悬空介词/冠词，绝不出现 "against the" 或半个单词。
 function truncateAtBoundary(text, max) {
   if (text.length <= max) return text
   const window = text.slice(0, max)
@@ -47,10 +49,16 @@ function truncateAtBoundary(text, max) {
     window.lastIndexOf('! '),
     window.lastIndexOf('? ')
   )
-  if (lastStop >= max * 0.55) return window.slice(0, lastStop + 1).trim()
-  const lastSpace = window.lastIndexOf(' ')
-  if (lastSpace <= 0) return window.trim()
-  return window.slice(0, lastSpace).replace(/[\s,;:.–—-]+$/, '').trim()
+  if (lastStop >= Math.min(50, max * 0.35)) return window.slice(0, lastStop + 1).trim()
+  const budget = Math.max(20, max - 1)
+  const cutWindow = text.slice(0, budget)
+  const lastSpace = cutWindow.lastIndexOf(' ')
+  if (lastSpace <= 0) return cutWindow.trim() + '…'
+  let trimmed = cutWindow.slice(0, lastSpace).replace(/[\s,;:.–—-]+$/, '').trim()
+  while (DANGLING_END_WORD.test(trimmed) && trimmed.length > 35) {
+    trimmed = trimmed.replace(DANGLING_END_WORD, '').replace(/[\s,;:.–—-]+$/, '').trim()
+  }
+  return trimmed ? trimmed + '…' : cutWindow.trim()
 }
 
 export function buildMetaDescription(raw, { fallback = '', max = 155, productName = '' } = {}) {

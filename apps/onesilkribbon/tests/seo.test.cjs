@@ -424,3 +424,33 @@ test('storefront pages expose structured data, internal links, and rich social t
   assert.match(journalPost, /absoluteJournalImage/)
   assert.match(journalPost, /<time dateTime=/)
 })
+
+test('collection page stays free of request-time searchParams and CTR snippets end cleanly', async () => {
+  assert.doesNotMatch(read('app/collections/[slug]/page.jsx'), /searchParams/)
+  const { buildMetaDescription } = await seoMeta
+  const burgundy = 'Pair Burgundy hand-frayed silk ribbon with cream roses and muted greenery. For a bouquet, tie a loose knot and leave the tails long enough for the frayed edge to move softly.'
+  assert.equal(
+    buildMetaDescription(burgundy),
+    'Pair Burgundy hand-frayed silk ribbon with cream roses and muted greenery.',
+  )
+  const longSingle = 'Fresh and fluid, this delicate aqua silk ribbon resembles a veil of mist drifting gently across still water while resting softly between pale blue and green in natural light for weddings.'
+  const truncated = buildMetaDescription(longSingle, { max: 155 })
+  assert.ok(truncated.length <= 155)
+  assert.ok(truncated.endsWith('…'))
+  assert.doesNotMatch(truncated, /\s(?:the|a|an|for|with|in|of)…$/i)
+
+  const source = read('app/collections/[slug]/[productSlug]/page.jsx').replace(/\r\n/g, '\n')
+  const metadata = source.slice(source.indexOf('export async function generateMetadata'), source.indexOf('// ── 服务端渲染'))
+    .replace(/^export /, '')
+  const generate = new Function('getProduct', 'getProductSkus', 'getPublicFabricTypes', 'formatGBP',
+    'fineSilkColourNote', 'handFrayedColourNote', 'buildMetaDescription', 'fabricProductMetaDescription',
+    metadata + '\nreturn generateMetadata')(
+    async () => ({ id: 'f1', name: 'Crepe Satin · 15 Momme · 114 cm', slug: 'crepe-satin-15-momme-114-cm', collection: 'silk-fabric', images: ['https://example.org/f.jpg'] }),
+    async () => [{ id: 's1', price_gbp: 17.99 }],
+    async () => [],
+    v => `£${Number(v).toFixed(2)}`,
+    () => '', () => '', buildMetaDescription, () => 'Crepe Satin fabric (15 momme, 114 cm).',
+  )
+  const fabricMeta = await generate({ params: Promise.resolve({ productSlug: 'crepe-satin-15-momme-114-cm' }) })
+  assert.equal(fabricMeta.title, 'Silk Crepe Satin Fabric · 15 Momme · 114 cm')
+})

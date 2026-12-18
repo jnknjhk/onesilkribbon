@@ -9,7 +9,7 @@ import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { notFound } from 'next/navigation'
 import CollectionClient from './CollectionClient'
 import { COLLECTION_META } from '@/lib/collections'
-import { FABRIC_COLLECTION, buildFabricFilters, fabricCollectionCard, parseFabricFilters, sellablePublicProducts } from '@/lib/fabric'
+import { FABRIC_COLLECTION, buildFabricFilters, fabricCollectionCard, sellablePublicProducts } from '@/lib/fabric'
 import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 import { displayImageUrl } from '@/lib/display-image'
 import { STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_JOURNAL_CACHE_TAG, STOREFRONT_SITE_IMAGES_CACHE_TAG } from '@/lib/cache-tags'
@@ -254,7 +254,7 @@ const getFabricCollection = cache(unstable_cache(async () => {
   tags: [STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_JOURNAL_CACHE_TAG, STOREFRONT_SITE_IMAGES_CACHE_TAG],
 }))
 
-export default async function CollectionPage({ params, searchParams }) {
+export default async function CollectionPage({ params }) {
   const { slug } = await params
   const meta = COLLECTION_META[slug]
   // 系列 slug 不在这 6 个已知系列里——之前这里不管 meta 存不存在都照样往下渲染，
@@ -262,11 +262,12 @@ export default async function CollectionPage({ params, searchParams }) {
   if (!meta) notFound()
 
   const isFabric = slug === FABRIC_COLLECTION
-  const [{ hero, relatedArticle, products, filterOptions }, query] = await Promise.all([
-    isFabric ? getFabricCollection() : readCollection(slug),
-    isFabric ? searchParams : undefined,
-  ])
-  const initialFilters = isFabric ? parseFabricFilters(query, filterOptions) : undefined
+  // Keep CollectionPage free of request-time query parameters so ISR prerendering
+  // succeeds for /collections/silk-fabric; FabricCollectionClient reads URL
+  // filters from window.location.search on mount.
+  const { hero, relatedArticle, products, filterOptions } = isFabric
+    ? await getFabricCollection()
+    : await readCollection(slug)
 
   const { lang } = await params
   const path = '/collections/' + slug
@@ -310,7 +311,7 @@ export default async function CollectionPage({ params, searchParams }) {
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <CollectionClient locale={lang} initialProducts={products || []} slug={slug} initialHeroImage={hero} relatedArticle={relatedArticle}
-        fabricFilterOptions={filterOptions} initialFabricFilters={initialFilters} />
+        fabricFilterOptions={filterOptions} />
     </>
   )
 }

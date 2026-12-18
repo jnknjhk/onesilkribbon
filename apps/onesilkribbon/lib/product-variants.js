@@ -112,6 +112,11 @@ export function variantImage(product, sku) {
   if (hasFabricColourPhotos) return null
   return firstImage(product.images) || null
 }
+export function structuredMpn(sku) {
+  return typeof sku?.sku_code === 'string' && sku.sku_code.length <= 70 && /^[\x21-\x7e]+$/.test(sku.sku_code)
+    ? sku.sku_code
+    : undefined
+}
 export function structuredSku(sku) {
   // Legacy display codes can be long product slugs or contain spaces. Do not
   // truncate them: two different variants could then get the same identifier.
@@ -177,10 +182,11 @@ export function productGroupSchema(product, skus, url, shippingDetails, returnPo
         ? (family.size ? variantAttributes.color : variantAttributes.size)
         : Object.values(variantAttributes).join(', ')
       const name = [product.name, label].filter(Boolean).join(' — ')
+      const mpn = structuredMpn(s)
       return {
         '@type': 'Product', '@id': variantUrl(url, s) + '#product',
         name, description: [name, excerpt].filter(Boolean).join('. '),
-        sku: structuredSku(s), ...(s.sku_code ? { mpn: s.sku_code } : {}),
+        sku: structuredSku(s), ...(mpn ? { mpn } : {}),
         ...variantAttributes,
         // A representative variant image is sufficient here. Repeating a
         // 31-photo gallery for every size/colour makes the HTML much larger;

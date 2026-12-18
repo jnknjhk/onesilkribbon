@@ -453,4 +453,12 @@ test('collection page stays free of request-time searchParams and CTR snippets e
   )
   const fabricMeta = await generate({ params: Promise.resolve({ productSlug: 'crepe-satin-15-momme-114-cm' }) })
   assert.equal(fabricMeta.title, 'Silk Crepe Satin Fabric · 15 Momme · 114 cm')
+
+  const { productGroupSchema, structuredMpn } = await helper
+  const oversized = 'handcrafted-gold-silk-pumpkin-brooch-with-ribbon-embroidery-coquette-cottagecore-floral-pin-mrur9nv0-xjdh'
+  assert.equal(structuredMpn({ sku_code: oversized }), undefined)
+  assert.equal(structuredMpn({ sku_code: 'bad space' }), undefined)
+  assert.equal(structuredMpn({ sku_code: 'R1' }), 'R1')
+  const mpnGroup = productGroupSchema(product, [{ ...skus[0], sku_code: oversized }], 'https://onesilkribbon.com/collections/handcrafted-adornments/brooch')
+  assert.equal(mpnGroup.hasVariant[0].mpn, undefined)
 })

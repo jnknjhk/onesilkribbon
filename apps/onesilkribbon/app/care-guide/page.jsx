@@ -3,8 +3,8 @@ import { pageMetadata } from '@/lib/page-metadata'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 
 export const metadata = pageMetadata({
-  title: 'Silk Ribbon Care: Wash, Iron & Store',
-  description: 'Learn how to wash, dry, iron and store handmade mulberry silk ribbons, with practical care instructions from One Silk Ribbon for each step.',
+  title: 'How to Wash, Iron & Store Silk Ribbon',
+  description: 'Step-by-step care guide for 100% mulberry silk ribbon: cool hand washing under 30°C, flat drying, low-heat ironing with a pressing cloth & safe spool storage.',
   path: '/care-guide',
 })
 

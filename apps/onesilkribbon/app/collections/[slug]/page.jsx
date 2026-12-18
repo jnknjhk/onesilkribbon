@@ -175,8 +175,24 @@ export async function generateMetadata({ params }) {
     typeof displayImageUrl === 'function' ? displayImageUrl(normalizePublicImage(socialImage)) : socialImage,
   )
   // 根布局的 title.template 会自动拼上 "| One Silk Ribbon"，<title> 用短标题；
-  // openGraph/twitter 不走 template，单独给带完整品牌的版本
-  const title = meta.seoTitle || meta.name
+  // openGraph/twitter 不走 template，单独给带完整品牌的版本。
+  // 英文站集合页根据 GSC 真实查询词优化 SERP 标题与摘要（不改动 COLLECTION_META 以保持多语言翻译键稳定）。
+  const enSeo = {
+    'fine-silk-ribbons': {
+      title: 'Thin Silk Embroidery Ribbon, 2mm–13mm UK',
+      desc: 'Shop ultra-fine 100% mulberry silk embroidery ribbon on 10m spools in 2mm–13mm widths for silk embroidery, doll clothes & mini bows. Tracked UK delivery.',
+    },
+    'hand-frayed-silk-ribbons': {
+      title: 'Hand-Frayed Silk Ribbon — Bridal Bouquets',
+      desc: 'Buy hand-frayed 100% mulberry silk ribbon on wooden spools for wedding bouquets, invitations & gifts. 5 widths, 3 lengths, tracked UK & worldwide delivery.',
+    },
+    'vintage-inspired-ribbons': {
+      title: 'Vintage Silk Ribbon — 10mm Crinkle Spools',
+      desc: 'Shop vintage silk ribbon: 10mm hand-crinkled 100% mulberry silk on wooden spools for weddings, bouquets & luxury gift wrapping. Tracked UK & global delivery.',
+    },
+  }[slug]
+  const title = enSeo?.title || meta.seoTitle || meta.name
+  const description = enSeo?.desc || meta.desc
   const socialTitle = `${meta.name} | One Silk Ribbon`
 
   const alternates = products.length ? alternateLinks('/collections/' + slug) : { canonical: '/collections/' + slug }
@@ -186,12 +202,12 @@ export async function generateMetadata({ params }) {
 
   return {
     title,
-    description: meta.desc,
+    description,
     alternates,
     ...(products.length === 0 ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: socialTitle,
-      description: meta.desc,
+      description,
       url: `https://onesilkribbon.com/collections/${slug}`,
       siteName: 'One Silk Ribbon',
       locale: 'en_GB',
@@ -202,7 +218,7 @@ export async function generateMetadata({ params }) {
     twitter: {
       card: 'summary_large_image',
       title: socialTitle,
-      description: meta.desc,
+      description,
       images: socialImageUrl ? [socialImageUrl] : [],
     },
   }

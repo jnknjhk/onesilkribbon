@@ -27,36 +27,64 @@ export default async function ShippingReturns() {
     .filter(Boolean).join(', ')
 
   return (
-    <PolicyPage>
+    <PolicyPage title="Shipping & Returns" path="/shipping-returns">
       <h1>Shipping &amp; Returns</h1>
-      <p className="updated">Last updated: 1 December 2026</p>
+      <p className="updated">Last updated: December 2026</p>
 
-      <p>Every order from One Silk Ribbon is carefully prepared by hand — wrapped in tissue, rolled onto a vintage wooden spool, and sealed with our wax stamp. Here is everything you need to know about how it reaches you.</p>
+      <p>Every order from One Silk Ribbon is carefully prepared by hand in our studio — wrapped in protective tissue paper, presented on wooden spools or neatly folded according to the product type, and sealed with our studio stamp. Here is everything you need to know about delivery and returns.</p>
 
       <h2>Shipping</h2>
       <p><MarketDelivery fallback={shippingDesc} destinations={destinations} /></p>
 
+      <div className="policy-table-wrap">
+        <table className="policy-table">
+          <thead>
+            <tr>
+              <th>Region</th>
+              <th>Dispatch Time</th>
+              <th>Estimated Transit</th>
+              <th>Delivery Rates</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>United Kingdom</td>
+              <td>Within 2 business days</td>
+              <td>5–14 days (tracked air)</td>
+              <td>{shippingDesc}</td>
+            </tr>
+            <tr>
+              <td>Europe, US, Canada, Australia &amp; Rest of World</td>
+              <td>Within 2 business days</td>
+              <td>5–14 days (tracked air)</td>
+              <td>Calculated by destination country at checkout</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       <h2>Order Processing</h2>
-      <p>Orders are usually dispatched within 2 business days after payment has been successfully received.</p>
+      <p>Orders are usually dispatched from our studio in China within 2 business days after payment has been successfully received.</p>
       <p>Once your order has been dispatched, you will receive a shipping confirmation email containing your tracking information.</p>
 
       <h2>Delivery Times</h2>
-      <p>Orders are shipped by air and typically arrive within <strong>5–14 days</strong> after dispatch.</p>
+      <p>Orders are shipped by tracked air delivery and typically arrive within <strong>5–14 days</strong> after dispatch.</p>
       <p>Please note that delivery times are estimates and may vary depending on the destination country, customs clearance, local postal services, weather conditions, and other circumstances beyond our control.</p>
 
       <h2>Tracking</h2>
       <p>All orders are shipped with tracking information. You can use the tracking number provided in your shipping confirmation email to follow the progress of your shipment.</p>
       <p>Please note that tracking information may take some time to become active after your order has been dispatched.</p>
 
-      <h2>Customs, Duties and Taxes</h2>
-      <p>International orders may be subject to customs duties, import taxes, VAT, or other charges imposed by the destination country.</p>
-      <p>Any customs duties, import taxes, VAT, or other fees charged by the destination country are the responsibility of the customer unless otherwise stated at checkout. We are not responsible for delays caused by customs clearance.</p>
+      <h2>Customs, Duties and UK VAT</h2>
+      <p>We are registered for UK VAT (<strong>VAT No. GB511227635</strong>). For UK consumer orders with a goods value up to £135, UK VAT at 20% is included in the price shown at checkout.</p>
+      <p>UK orders with a goods value over £135 and international orders shipped outside the UK may be subject to customs duties, import taxes, local VAT, or courier handling charges imposed by the destination country. Any such import charges are the responsibility of the customer unless otherwise stated at checkout. We are not responsible for delays caused by customs clearance.</p>
 
       <h2>Returns</h2>
-      <p>We accept returns of standard products, including ribbons sold in our fixed catalogue colours, widths and lengths. Please contact us before sending an item back so that we can provide the correct return instructions. This process does not restrict your statutory cancellation rights.</p>
+      <p>We accept returns of standard products, including ribbons sold in our fixed catalogue colours, widths and lengths. Please contact us before sending an item back so that we can provide the correct return address and customs-marking instructions. This process does not restrict your statutory cancellation rights.</p>
 
-      <h2>Standard Returns</h2>
-      <p>You may notify us that you wish to cancel or return a standard product within {STANDARD_RETURN_DAYS} calendar days after delivery, without giving a reason. You then have a further {STANDARD_RETURN_DAYS} days after notifying us to send the goods back. The customer arranges and pays the return postage for change-of-mind returns.</p>
+      <h2>Standard Returns ({STANDARD_RETURN_DAYS} Days) &amp; Return Destination</h2>
+      <p>You may notify us that you wish to cancel or return a standard product within {STANDARD_RETURN_DAYS} calendar days after delivery, without giving a reason. You then have a further {STANDARD_RETURN_DAYS} days after notifying us to send the goods back.</p>
+      <p><strong>Return Destination:</strong> Approved change-of-mind returns are posted back to our fulfilment studio in <strong>Jinan, Shandong, China</strong> (we will email you the full return address and customs instructions when you contact us). Because return parcels are sent internationally to China, please note that change-of-mind returns require tracked international return postage paid by the customer. We recommend keeping proof of postage until your refund is processed.</p>
       <p>Please keep items:</p>
       <ul>
         <li>Unused beyond the handling necessary to inspect them</li>
@@ -73,7 +101,7 @@ export default async function ShippingReturns() {
         <li>A description of the issue</li>
         <li>Clear photographs or videos showing the problem</li>
       </ul>
-      <p>If the issue is confirmed to be a product quality problem or damage that occurred before delivery, we will provide an appropriate solution. Where a return is required due to a confirmed product quality issue, we will cover the return shipping cost.</p>
+      <p>If the issue is confirmed to be a product quality problem, transit damage, or an error on our part, we will arrange a replacement or full refund — and where a return is required, we will cover the return shipping cost so you are never out of pocket for international postage.</p>
 
       <h2>Custom and Personalised Orders</h2>
       <p>The change-of-mind cancellation right may not apply to goods made to your individual specifications or clearly personalised for you, including:</p>

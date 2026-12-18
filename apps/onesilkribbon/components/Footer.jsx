@@ -65,6 +65,7 @@ export function Footer({ fabricAvailable = false, year }) {
         <div className="osr-footer-bottom">
           <p>
             <T values={{ year: copyrightYear }}>{'© {year} One Silk Ribbon. All rights reserved. · VAT Registered'}</T>
+            {' · UK VAT No. GB511227635'}
           </p>
           <div className="osr-footer-legal">
             <Link href={localPath('/privacy', lang)}><T>Privacy Policy</T></Link>

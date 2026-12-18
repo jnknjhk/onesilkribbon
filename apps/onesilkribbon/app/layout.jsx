@@ -51,6 +51,8 @@ const organizationSchema = {
       '@type': 'Organization',
       '@id': 'https://onesilkribbon.com/#organization',
       name: 'One Silk Ribbon',
+      legalName: 'Jinan Yuanmi Trading Co., Ltd.',
+      vatID: 'GB511227635',
       url: 'https://onesilkribbon.com',
       logo: 'https://onesilkribbon.com/images/logo.png',
       description: 'Handmade mulberry silk ribbons for embroidery, bridal bouquets and gifts, plus silk fabric by the metre.',

@@ -4,20 +4,27 @@ import { pageMetadata } from '@/lib/page-metadata'
 
 export const metadata = pageMetadata({
   title: 'Privacy Policy',
-  description: 'How One Silk Ribbon collects, uses and protects your personal data.',
+  description: 'How One Silk Ribbon (Jinan Yuanmi Trading Co., Ltd.) collects, uses and protects your personal data under UK GDPR.',
   path: '/privacy',
 })
 
 export default function PrivacyPolicy() {
   return (
-    <PolicyPage>
+    <PolicyPage title="Privacy Policy" path="/privacy">
       <h1>Privacy Policy</h1>
       <p className="updated">Last updated: December 2026</p>
 
       <p>One Silk Ribbon (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;) is committed to protecting your personal data. This policy explains what information we collect, how we use it, and your rights under UK GDPR and the Data Protection Act 2018.</p>
 
-      <h2>1. Who We Are</h2>
-      <p>One Silk Ribbon is an online retailer of handcrafted mulberry silk ribbons, operating at <a href="https://onesilkribbon.com">onesilkribbon.com</a>. For data protection or privacy enquiries, contact us at <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a>.</p>
+      <h2>1. Who We Are (Data Controller)</h2>
+      <p>
+        The data controller responsible for your personal data is <strong>Jinan Yuanmi Trading Co., Ltd.</strong> (济南圆咪商贸有限公司, Unified Social Credit Code: <code>91370112MAK5FTY3X3</code>), trading as <strong>One Silk Ribbon</strong> at <a href="https://onesilkribbon.com">onesilkribbon.com</a>.
+      </p>
+      <p>
+        <strong>Registered Address:</strong> No. 145A5, Weidong Village, Dongjia Subdistrict, Licheng District, Jinan, Shandong, China<br />
+        <strong>UK VAT Registration No.:</strong> GB511227635<br />
+        <strong>Privacy Contact:</strong> <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a>
+      </p>
 
       <h2>2. Data We Collect</h2>
       <p>When you place an order or create an account, we may collect:</p>
@@ -49,16 +56,20 @@ export default function PrivacyPolicy() {
       <p>We share your data only where necessary, with the following service providers and authorities:</p>
       <ul>
         <li><strong>Payment processors</strong> — PayPal, Stripe (PCI-DSS compliant)</li>
-        <li><strong>Delivery couriers</strong> — Royal Mail and other carriers, for delivery purposes only</li>
-        <li><strong>Hosting, database and authentication</strong> — Supabase, which hosts our database and provides account authentication services</li>
+        <li><strong>Delivery couriers</strong> — Royal Mail and international carriers, for delivery purposes only</li>
+        <li><strong>Website hosting and CDN</strong> — Vercel Inc., which hosts our storefront and delivers web requests securely</li>
+        <li><strong>Database and authentication</strong> — Supabase, which hosts our database and provides account authentication services</li>
         <li><strong>Email service provider</strong> — Resend, which delivers transactional and marketing emails on our behalf</li>
         <li><strong>Google</strong> — Google Sign-In when you choose to sign in with Google to access your account; and Google Analytics 4 to understand site usage, which is loaded only after you accept analytics cookies</li>
         <li><strong>Error and performance monitoring</strong> — Sentry, which helps us detect, diagnose and fix errors and performance problems on the site</li>
-        <li><strong>Legal authorities</strong> — if required by law</li>
+        <li><strong>Legal and tax authorities</strong> — if required by law (including HMRC VAT compliance)</li>
       </ul>
       <p>We never sell your personal data to third parties.</p>
 
-      <h2>6. Data Retention</h2>
+      <h2>6. International Data Transfers</h2>
+      <p>Our fulfilment studio is located in China, and several of our service providers (including Vercel, Supabase, Stripe, PayPal, Resend, Google and Sentry) process data in jurisdictions outside the United Kingdom and European Economic Area. Where personal data is transferred outside the UK, we rely on UK adequacy regulations, the UK International Data Transfer Agreement (IDTA), Standard Contractual Clauses (SCCs), or contract necessity to fulfil your order, together with technical and organisational safeguards such as TLS encryption and strict access controls.</p>
+
+      <h2>7. Data Retention</h2>
       <p>We retain order and payment records for 7 years for tax, accounting and legal compliance. Newsletter subscriptions are held until you unsubscribe. Unsubscribe links carry only a random token; the server-side token-to-email mapping is kept so the link can be honoured and is deleted if you request erasure of your data. You may request deletion of your account at any time.</p>
       <p>Operational logs have shorter, automatic retention limits:</p>
       <ul>
@@ -68,7 +79,7 @@ export default function PrivacyPolicy() {
       </ul>
       <p>These operational log cleanups run automatically once a day as a scheduled privacy task and can also be triggered manually by the site administrator. They do not delete orders, payment evidence or administrative audit logs. Other records are not automatically deleted.</p>
 
-      <h2>7. Your Rights</h2>
+      <h2>8. Your Rights</h2>
       <p>Under UK GDPR, you have the right to:</p>
       <ul>
         <li>Access the personal data we hold about you</li>
@@ -78,12 +89,12 @@ export default function PrivacyPolicy() {
         <li>Data portability</li>
         <li>Withdraw consent at any time</li>
       </ul>
-      <p>To exercise any of these rights, email <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a>. You also have the right to lodge a complaint with the <a href="https://ico.org.uk" target="_blank" rel="noopener">ICO (Information Commissioner&rsquo;s Office)</a>.</p>
+      <p>To exercise any of these rights, email <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a>. You also have the right to lodge a complaint with the <a href="https://ico.org.uk" target="_blank" rel="noopener noreferrer">ICO (Information Commissioner&rsquo;s Office)</a>.</p>
 
-      <h2>8. Cookies and Local Storage</h2>
-      <p>We store your basket and your cookie consent choice in your browser&apos;s local storage rather than in cookies. With your consent, we load Google Analytics 4, which sets cookies such as <code>_ga</code> and <code>_ga_&lt;container-id&gt;</code> to help us understand how visitors use the site; if you decline or withdraw consent, Google Analytics 4 is not loaded. We use Sentry for error and performance monitoring, which does not use advertising cookies. See our <Link href="/cookies">Cookie Policy</Link> for full details, including how to change or withdraw your consent using the Cookie settings button in the footer.</p>
+      <h2>9. Cookies and Local Storage</h2>
+      <p>We store your basket, language/market preferences, welcome-offer state and your cookie consent choice in your browser&apos;s local storage rather than in cookies. With your consent, we load Google Analytics 4, which sets cookies such as <code>_ga</code> and <code>_ga_&lt;container-id&gt;</code> to help us understand how visitors use the site; if you decline or withdraw consent, Google Analytics 4 is not loaded. We use Sentry for error and performance monitoring, which does not use advertising cookies. See our <Link href="/cookies">Cookie Policy</Link> for full details, including how to change or withdraw your consent using the Cookie settings button in the footer.</p>
 
-      <h2>9. Changes to This Policy</h2>
+      <h2>10. Changes to This Policy</h2>
       <p>We may update this policy from time to time. The &ldquo;last updated&rdquo; date at the top of this page will reflect any changes. Continued use of our site after changes constitutes acceptance.</p>
     </PolicyPage>
   )

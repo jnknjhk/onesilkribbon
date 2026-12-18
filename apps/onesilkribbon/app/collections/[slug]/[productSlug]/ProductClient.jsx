@@ -556,7 +556,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             <section className="purchase-delivery" aria-labelledby="purchase-delivery-title">
               <h2 id="purchase-delivery-title"><T>Delivery before you order</T></h2>
               <p><T>Ships from our workshop in China. Usually dispatched within 2 business days after payment.</T></p>
-              <p><T>Estimated transit: 5–14 days after dispatch. Delivery times are estimates.</T></p>
+              <p><T>Estimated transit: 7–15 days after dispatch. Delivery times are estimates.</T></p>
               <p>{shippingSettings && lang !== "en" ? translatedDelivery(t,shippingSettings,fmt) : shippingSettings ? t('Shipping is {description}.', { description: shippingDescription(shippingSettings, fmt) }) : shippingError ? <T>Delivery charges are currently unavailable.</T> : <T>Loading delivery charges…</T>}</p>
               {shippingError && <button type="button" onClick={retryShipping}><T>Retry delivery charges</T></button>}
               <p>{t('Standard products, including fixed ribbon options: request a return within {days} days of delivery. Faulty-item rights are unaffected.',{ days:STANDARD_RETURN_DAYS })}</p>
@@ -635,7 +635,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                   <button type="button" onClick={retryShipping} style={{ minHeight: 44, padding: '10px 16px', marginTop: 8, cursor: 'pointer' }}><T>Retry delivery charges</T></button>
                 </div>}
                 {[
-                  { title: 'Delivery', items: [shippingSettings ? (lang !== 'en' ? translatedDelivery(t, shippingSettings, fmt) : `Shipping is ${shippingDescription(shippingSettings, fmt)}.`) : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…', 'Shipped by air, typically arriving within 5–14 days of dispatch'] },
+                  { title: 'Delivery', items: [shippingSettings ? (lang !== 'en' ? translatedDelivery(t, shippingSettings, fmt) : `Shipping is ${shippingDescription(shippingSettings, fmt)}.`) : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…', 'Shipped by air, typically arriving within 7–15 days of dispatch'] },
                   { title: 'Packaging & Dispatch', items: ['All orders are carefully wrapped in tissue paper and sealed with our wax stamp. Dispatched within 2 business days of payment being received.'] },
                 ].map(({ title, items }) => (
                   <div key={title}>

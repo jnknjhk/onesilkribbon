@@ -285,7 +285,7 @@ export async function sendShippingNotification({ order, trackingNumber, carrier,
 
     <hr class="divider">
     <p class="text" style="font-size:13px;">
-      Orders are shipped by air and typically arrive within 5–14 days of dispatch.
+      Orders are shipped by air and typically arrive within 7–15 days of dispatch.
       If you have any questions, contact us at 
       <a href="mailto:song@onesilkribbon.com" class="gold">song@onesilkribbon.com</a>
     </p>

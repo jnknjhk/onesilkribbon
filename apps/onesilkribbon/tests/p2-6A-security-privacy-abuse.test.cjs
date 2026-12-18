@@ -341,7 +341,7 @@ test('tracking eta matches policy wording and oversized bodies are rejected', as
     const response = await POST({ json: async () => ({ order: 'OSR-1', email: 'buyer@example.org' }) })
     assert.equal(response.status, 200)
     const body = await response.json()
-    assert.equal(body.estimatedDelivery, '5–14 days')
+    assert.equal(body.estimatedDelivery, '7–15 days')
     assert.equal(body.status, 'InTransit')
 
     let parsed = false

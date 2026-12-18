@@ -13,7 +13,7 @@ export const fetchCache = 'force-no-store'
 
 export const metadata = pageMetadata({
   title: 'Shipping & Returns',
-  description: 'Tracked air delivery dispatched within 2 business days (5–14 days transit), UK & international shipping rates, and 14-day returns on standard items.',
+  description: 'Tracked air delivery dispatched within 2 business days (7–15 days transit), UK & international shipping rates, and 14-day returns on standard items.',
   path: '/shipping-returns',
 })
 
@@ -50,13 +50,13 @@ export default async function ShippingReturns() {
             <tr>
               <td>United Kingdom</td>
               <td>Within 2 business days</td>
-              <td>5–14 days (tracked air)</td>
+              <td>7–15 days (tracked air)</td>
               <td>{shippingDesc}</td>
             </tr>
             <tr>
               <td>Europe, US, Canada, Australia &amp; Rest of World</td>
               <td>Within 2 business days</td>
-              <td>5–14 days (tracked air)</td>
+              <td>7–15 days (tracked air)</td>
               <td>Calculated by destination country at checkout</td>
             </tr>
           </tbody>
@@ -68,7 +68,7 @@ export default async function ShippingReturns() {
       <p>Once your order has been dispatched, you will receive a shipping confirmation email containing your tracking information.</p>
 
       <h2>Delivery Times</h2>
-      <p>Orders are shipped by tracked air delivery and typically arrive within <strong>5–14 days</strong> after dispatch.</p>
+      <p>Orders are shipped by tracked air delivery and typically arrive within <strong>7–15 days</strong> after dispatch.</p>
       <p>Please note that delivery times are estimates and may vary depending on the destination country, customs clearance, local postal services, weather conditions, and other circumstances beyond our control.</p>
 
       <h2>Tracking</h2>

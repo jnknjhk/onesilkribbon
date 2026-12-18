@@ -348,8 +348,8 @@ export default async function ProductPage({ params, searchParams }) {
       '@type': 'ShippingDeliveryTime',
       // /shipping-returns：付款后 2 个工作日内发出
       handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 2, unitCode: 'DAY' },
-      // /shipping-returns：空运，发出后通常 5–14 天送达
-      transitTime: { '@type': 'QuantitativeValue', minValue: 5, maxValue: 14, unitCode: 'DAY' },
+      // /shipping-returns：空运，发出后通常 7–15 天送达
+      transitTime: { '@type': 'QuantitativeValue', minValue: 7, maxValue: 15, unitCode: 'DAY' },
     },
     ...(settings.freeShippingEnabled && Number(settings.freeShippingThreshold) > 0 ? {
       // 满 £49 免邮，写成"订单满额免运费"这条单独的规则

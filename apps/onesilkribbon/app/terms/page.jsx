@@ -33,7 +33,7 @@ export default function Terms() {
       <p>We accept payment via PayPal and major credit/debit cards via Stripe. All transactions are processed securely. We do not store any card details.</p>
 
       <h2>4. Delivery</h2>
-      <p>Orders are shipped from our studio in China and are usually dispatched within 2 business days of payment being received. Orders are shipped by tracked air delivery and typically arrive within 5–14 days of dispatch. Delivery timescales are estimates and not guaranteed — we are not liable for delays caused by customs clearance, local postal services, or circumstances beyond our control.</p>
+      <p>Orders are shipped from our studio in China and are usually dispatched within 2 business days of payment being received. Orders are shipped by tracked air delivery and typically arrive within 7–15 days of dispatch. Delivery timescales are estimates and not guaranteed — we are not liable for delays caused by customs clearance, local postal services, or circumstances beyond our control.</p>
       <p>Risk of loss and responsibility for items pass to you upon physical delivery to you or a person nominated by you to receive them.</p>
 
       <h2>5. Returns &amp; Refunds</h2>

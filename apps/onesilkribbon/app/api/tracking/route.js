@@ -12,8 +12,8 @@ const reply = (body, options = {}) => Response.json(body, {
 })
 
 const MAX_BODY_BYTES = 64 * 1024
-// Keep in sync with the policy/FAQ/email wording (5–14 days after dispatch).
-const DELIVERY_ESTIMATE = '5–14 days'
+// Keep in sync with the policy/FAQ/email wording (7–15 days after dispatch).
+const DELIVERY_ESTIMATE = '7–15 days'
 const TRACKING_IP_LIMIT_PER_MINUTE = 5
 const TRACKING_ORDER_LIMIT_PER_MINUTE = 6
 const CARRIER_CACHE_TTL_MS = 5 * 60 * 1000

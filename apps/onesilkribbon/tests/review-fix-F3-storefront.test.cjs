@@ -362,9 +362,9 @@ test('track order distinguishes not found, rate limited, unavailable and invalid
 test('track order hides delivery estimates for closed orders and keeps them for active orders', () => {
   const source = read('app/track-order/page.jsx')
   const trackEstimate = extractFunction(source, 'trackEstimate')
-  assert.equal(trackEstimate({ status: 'refunded', estimatedDelivery: '5–14 days' }), null)
+  assert.equal(trackEstimate({ status: 'refunded', estimatedDelivery: '7–15 days' }), null)
   assert.equal(trackEstimate({ status: 'cancelled', estimatedDelivery: 'Delivered' }), null)
-  assert.equal(trackEstimate({ status: 'paid', estimatedDelivery: '5–14 days' }), '5–14 days')
+  assert.equal(trackEstimate({ status: 'paid', estimatedDelivery: '7–15 days' }), '7–15 days')
   assert.equal(trackEstimate({ status: 'Delivered', estimatedDelivery: 'Delivered' }), 'Delivered')
   assert.equal(trackEstimate({ status: 'pending', estimatedDelivery: 'To be confirmed' }), 'Estimated delivery to be confirmed')
   assert.match(source, /const estimate = trackEstimate\(d\)/)

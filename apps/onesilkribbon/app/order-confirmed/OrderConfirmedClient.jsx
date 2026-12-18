@@ -186,7 +186,7 @@ function OrderConfirmedContent() {
             )}
           />
           <Row label="Estimated dispatch" value="Within 2 business days" />
-          <Row label="Delivery" value="5–14 days after dispatch" />
+          <Row label="Delivery" value="7–15 days after dispatch" />
           <div style={{ height: 1, background: 'var(--warm)' }} />
           <p style={{ fontSize: 12, color: 'var(--deep)', lineHeight: 1.8 }}>
             Please check your inbox for your confirmation email. You&apos;ll receive a shipping notification with your tracking number once your order is dispatched.

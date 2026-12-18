@@ -125,7 +125,7 @@ test('translation catalog covers the storefront strings wrapped by the P2 follow
     'Avoid contact with perfume, hairspray, or harsh chemicals',
     'Handle with clean, dry hands to preserve the natural sheen',
     'Keep away from sharp objects that may snag the delicate fibres',
-    'Shipped by air, typically arriving within 5–14 days of dispatch',
+    'Shipped by air, typically arriving within 7–15 days of dispatch',
     'Packaging & Dispatch',
     'All orders are carefully wrapped in tissue paper and sealed with our wax stamp. Dispatched within 2 business days of payment being received.',
     // Fabric product client

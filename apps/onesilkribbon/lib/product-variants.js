@@ -143,6 +143,17 @@ export function merchantSkuInStock(product, sku) {
     : Number(sku.stock_qty) > 0
 }
 
+function absoluteSchemaUrl(src, baseUrl) {
+  if (typeof src !== 'string') return null
+  const trimmed = src.trim()
+  if (!trimmed) return null
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    try { return new URL(trimmed, baseUrl).href } catch { return null }
+  }
+  return null
+}
+
 export function productGroupSchema(product, skus, url, shippingDetails, returnPolicy, family, imageUrl = src => src) {
   const variants = validSkus(skus)
   const fixedAttributes = { ...(family?.colour ? { color: family.colour } : {}), ...(family?.size ? { size: family.size } : {}) }
@@ -157,10 +168,10 @@ export function productGroupSchema(product, skus, url, shippingDetails, returnPo
     ...(family ? {} : { '@id': url + '#product-group', url }),
     name: family?.name || product.name, description,
     productGroupID: family?.id || product.id, brand: { '@type': 'Brand', name: 'One Silk Ribbon' },
-    image: Array.isArray(product.images) ? product.images.map(src => imageUrl(src)) : [],
+    image: Array.isArray(product.images) ? product.images.map(src => absoluteSchemaUrl(imageUrl(src), url)).filter(Boolean) : [],
     ...(variesBy.length ? { variesBy } : {}),
     hasVariant: [...variants.map((s, index) => {
-      const image = imageUrl(variantImage(product, s))
+      const image = absoluteSchemaUrl(imageUrl(variantImage(product, s)), url)
       const variantAttributes = attributes[index]
       const label = family
         ? (family.size ? variantAttributes.color : variantAttributes.size)

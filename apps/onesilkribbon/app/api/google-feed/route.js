@@ -30,10 +30,19 @@ function xmlEscape(value) {
     .replace(/'/g, '&apos;')
 }
 
+function absoluteFeedUrl(value) {
+  if (typeof value !== 'string') return ''
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return `${SITE_URL}${trimmed}`
+  return ''
+}
+
 function buildItemXml({ product, sku, family, feedId, colourLabel }) {
   if (!feedId) return ''
   if (!Number.isFinite(Number(sku.price_gbp)) || Number(sku.price_gbp) <= 0) return ''
-  const image = displayImageUrl(variantImage(product, sku))
+  const image = absoluteFeedUrl(displayImageUrl(variantImage(product, sku)))
   if (!image) return '' // 没有图片的变体，Google 一定会拒收，不如干脆不提交这一条
 
   const link = variantUrl(`${SITE_URL}/collections/${product.collection}/${product.slug}`, sku)

@@ -1,4 +1,5 @@
 import { pageMetadata } from '@/lib/page-metadata'
+import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import Link from 'next/link'
 
 export const metadata = pageMetadata({
@@ -16,9 +17,36 @@ const choices = [
     text: 'If you want a crinkled finish, compare the 10mm crinkle silk ribbon with the flatter styles in the other collections. Look at the product photographs and selected colour together. Texture changes the appearance of a bow, so test the shape before cutting several lengths.' },
 ]
 
+const ribbonGuideJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: 'How to choose silk ribbon',
+  description: metadata.description,
+  url: 'https://onesilkribbon.com/ribbon-guide',
+  image: ['https://onesilkribbon.com/og-image.jpg'],
+  inLanguage: 'en-GB',
+  author: { '@id': 'https://onesilkribbon.com/#organization', '@type': 'Organization', name: 'One Silk Ribbon', url: 'https://onesilkribbon.com' },
+  publisher: {
+    '@id': 'https://onesilkribbon.com/#organization',
+    '@type': 'Organization',
+    name: 'One Silk Ribbon',
+    url: 'https://onesilkribbon.com',
+    logo: { '@type': 'ImageObject', url: 'https://onesilkribbon.com/images/logo.png' },
+  },
+  mainEntityOfPage: {
+    '@type': 'WebPage',
+    '@id': 'https://onesilkribbon.com/ribbon-guide',
+    breadcrumb: breadcrumbList([
+      { title: 'One Silk Ribbon', path: '/' },
+      { title: 'Ribbon Guide', path: '/ribbon-guide' },
+    ], 'https://onesilkribbon.com'),
+  },
+}
+
 export default function RibbonGuide() {
   return (
     <article className="ribbon-guide-page">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(ribbonGuideJsonLd) }} />
       <header>
         <p className="eyebrow">A practical starting point</p>
         <h1>How to choose <em>silk ribbon</em></h1>
@@ -59,6 +87,7 @@ export default function RibbonGuide() {
           <li>Check delivery information against the date you need the materials.</li>
         </ul>
         <nav className="ribbon-guide-links" aria-label="More ribbon help">
+          <Link href="/collections/silk-ribbons">Shop all silk ribbons</Link>
           <Link href="/collections">Browse collections</Link>
           <Link href="/care-guide">Caring for silk ribbon</Link>
           <Link href="/shipping-returns">Delivery information</Link>

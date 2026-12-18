@@ -1,4 +1,4 @@
-import { alternateLinks, localPath, hubDescription as description } from '@/lib/locale-paths'
+import { alternateLinks, localPath, ogAlternateLocales, hubDescription as description } from '@/lib/locale-paths'
 import { localizedPage } from '@/lib/localized-seo'
 import { T } from '@/components/Language'
 import { cache } from 'react'
@@ -96,7 +96,14 @@ export async function generateMetadata() {
     path: RIBBON_HUB_PATH,
     image: featured ? { url: featured.image, alt: featured.label } : undefined,
   })
-  return { ...meta, alternates:alternateLinks(RIBBON_HUB_PATH) }
+  return {
+    ...meta,
+    alternates: alternateLinks(RIBBON_HUB_PATH),
+    openGraph: {
+      ...meta.openGraph,
+      alternateLocale: ogAlternateLocales(RIBBON_HUB_PATH, 'en'),
+    },
+  }
 }
 
 export default async function SilkRibbonHub({ params }) {

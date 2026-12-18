@@ -303,13 +303,13 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
       <div style={{ paddingTop: 'calc(68px + env(safe-area-inset-top, 0px))', background: 'var(--cream)', minHeight: '100vh' }}>
 
         {/* Breadcrumb */}
-        <div style={{ padding: '16px 60px', borderBottom: '1px solid var(--sand)', fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--taupe)' }} className="bc-pad">
+        <nav aria-label={t('Breadcrumb')} style={{ padding: '16px 60px', borderBottom: '1px solid var(--sand)', fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--taupe)' }} className="bc-pad">
           <Link href="/collections" style={{ color: 'inherit', textDecoration: 'none' }}><T>Collections</T></Link>
-          <span style={{ margin: '0 10px', opacity: 0.3 }}>·</span>
+          <span aria-hidden="true" style={{ margin: '0 10px', opacity: 0.3 }}>·</span>
           <Link href={`/collections/${collectionSlug}`} style={{ color: 'inherit', textDecoration: 'none' }}><T>{collectionName}</T></Link>
-          <span style={{ margin: '0 10px', opacity: 0.3 }}>·</span>
-          <span style={{ color: 'var(--ink)' }}><ProductName id={product.id} name={safe(product.name)} /></span>
-        </div>
+          <span aria-hidden="true" style={{ margin: '0 10px', opacity: 0.3 }}>·</span>
+          <span aria-current="page" style={{ color: 'var(--ink)' }}><ProductName id={product.id} name={safe(product.name)} /></span>
+        </nav>
 
         {/* ═══ ZONE 1: IMAGE + ATTRIBUTES ═══ */}
         <div style={{

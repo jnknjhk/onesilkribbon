@@ -154,12 +154,19 @@ export default async function sitemap() {
   const ribbonHub = ribbonProducts.length > 0 ? [{
     url: baseUrl + RIBBON_HUB_PATH,
     ...modified(RIBBON_HUB_CONTENT_UPDATED_AT, ...ribbonProducts.map(product => product.updated_at)),
+    changeFrequency: 'weekly',
+    priority: 0.8,
   }] : []
 
   const fabricPages = fabricTypePages.flatMap(page => {
     const matching = products.filter(product => matchesFabricType(product, page.id))
     if (matching.length === 0) return []
-    return [{ url: baseUrl + page.path, ...modified(...matching.map(product => product.updated_at)) }]
+    return [{
+      url: baseUrl + page.path,
+      ...modified(...matching.map(product => product.updated_at)),
+      changeFrequency: 'weekly',
+      priority: 0.8,
+    }]
   })
 
   const journalPages = (posts || []).map(p => ({
@@ -176,7 +183,12 @@ export default async function sitemap() {
   // /journal 列表页同理：一篇文章都没有的时候它只是一句 "No articles yet."，
   // 提交上去就是白送一个软 404。发了第一篇文章后会自动出现在这里。
   const journalIndex = journalPages.length > 0
-    ? [{ url: `${baseUrl}/journal`, changeFrequency: 'weekly', priority: 0.7 }]
+    ? [{
+      url: `${baseUrl}/journal`,
+      ...modified(...(posts || []).map(post => post.updated_at)),
+      changeFrequency: 'weekly',
+      priority: 0.7,
+    }]
     : []
 
   const pages = [...staticPages, ...journalIndex, ...collectionPages, ...ribbonHub, ...fabricPages, ...productPages, ...journalPages]
@@ -184,8 +196,8 @@ export default async function sitemap() {
     const path = new URL(page.url).pathname
     if (!indexedPaths.includes(path)) return [page]
     const { languages } = alternateLinks(path)
-    return Object.entries(languages).filter(([tag]) => tag !== 'x-default').map(([tag,url]) => ({
-      ...(tag === 'en' ? page : {}), url, alternates:{ languages },
+    return Object.entries(languages).filter(([tag]) => tag !== 'x-default').map(([, url]) => ({
+      ...page, url, alternates: { languages },
     }))
   })
 }

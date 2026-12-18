@@ -45,11 +45,17 @@ export const localizedChromeEntries = cache(async lang => {
   }
 })
 
+const OG_LOCALE_BY_LANG = { en: 'en_GB', zh: 'zh_CN', de: 'de_DE', fr: 'fr_FR', es: 'es_ES', it: 'it_IT', ja: 'ja_JP' }
+
 export async function localizedMetadata(lang,path,title,description,image) {
   const page = await localizedPage(lang,path)
   const meta = pageMetadata({ title:page.t(title),description:page.t(description),path:page.path,
     image:image ? {url:image,alt:page.t(title)} : undefined })
   meta.alternates = alternateLinks(path,lang)
-  meta.openGraph.locale = { zh:'zh_CN',de:'de_DE',fr:'fr_FR',es:'es_ES',it:'it_IT',ja:'ja_JP' }[lang]
+  const locale = OG_LOCALE_BY_LANG[lang]
+  meta.openGraph.locale = locale
+  if (locale && indexedPaths.includes(path)) {
+    meta.openGraph.alternateLocale = Object.values(OG_LOCALE_BY_LANG).filter(code => code !== locale)
+  }
   return meta
 }

@@ -8,7 +8,7 @@ import ProductClient, { FabricProductClient } from './ProductClient'
 import { findRenamedProduct } from '@osr/core/lib/product-redirects'
 import { safeProductHtml } from '@/lib/product-content'
 import { FABRIC_COLLECTION, fabricView, initialFabricSku, orderFabricSkus, sellablePublicProducts } from '@/lib/fabric'
-import { selectInitialSku, validSkus, productGroupSchema, variantUrl } from '@/lib/product-variants'
+import { selectInitialSku, validSkus, productGroupSchema, variantUrl, merchantSkuInStock } from '@/lib/product-variants'
 import { displayImageUrl } from '@/lib/display-image'
 import { FINE_SILK_COLLECTION, FINE_SILK_SOURCE_SLUG, readFineSilkFamily, fineSilkLegacyTarget, fineSilkColourChoices } from '@/lib/fine-silk-ribbons'
 import { fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
@@ -167,7 +167,7 @@ export async function generateMetadata({ params }) {
   const { productSlug } = await params
   const product = await getProduct(productSlug)
 
-  if (!product) return { title: 'Product Not Found' }
+  if (!product) return { title: 'Product Not Found', robots: { index: false, follow: false } }
 
   const canonicalPath = `/collections/${product.collection}/${productSlug}`
 
@@ -198,7 +198,7 @@ export async function generateMetadata({ params }) {
     }
   }
   const cover = Array.isArray(product.images) ? product.images.find(src => typeof src === 'string' && src.trim()) : null
-  const image = cover
+  const image = cover || '/og-image.jpg'
 
   return {
     title,
@@ -213,7 +213,7 @@ export async function generateMetadata({ params }) {
       url: `https://onesilkribbon.com${canonicalPath}`,
       siteName: 'One Silk Ribbon',
       locale: 'en_GB',
-      images: image ? [{ url: image, alt: product.name }] : [],
+      images: [{ url: image, alt: product.name }],
       // 注意：Next.js 的 openGraph.type 只接受一个固定枚举（website/article/book/profile/...），
       // 'product' 不在其中，写进这里会在请求时直接抛异常（Invalid OpenGraph type）。
       // og:type=product 和 product:price:* 这几个标签改在下面页面组件里用 <meta property=.../> 手写，
@@ -223,7 +223,7 @@ export async function generateMetadata({ params }) {
       card: 'summary_large_image',
       title: socialTitle,
       description,
-      images: image ? [image] : [],
+      images: [image],
     },
   }
 }
@@ -296,6 +296,10 @@ export default async function ProductPage({ params }) {
   // Product Structured Data (JSON-LD)
   const selectedPrice = initialSku ? Number(initialSku.price_gbp) : 0
   const hasPrice = selectedPrice > 0
+  const initialInStock = initialSku
+    ? merchantSkuInStock(product, initialSku)
+    : orderedSkus.some(sku => merchantSkuInStock(product, sku))
+  const ogAvailability = initialInStock ? 'instock' : 'oos'
 
   const productUrl = `https://onesilkribbon.com/collections/${slug}/${productSlug}`
   const fabricColourNameById = new Map(fabricColours.filter(colour => colour.skuId).map(colour => [colour.skuId, colour.name]))
@@ -420,11 +424,14 @@ export default async function ProductPage({ params }) {
           {/* generateMetadata 里的 openGraph.type 不能设成 'product'（Next.js 会校验报错），
               这几个标签只能在这里手写 property=，Facebook/Pinterest 的商品富预览靠它们触发 */}
           <meta property="og:type" content="product" />
+          <meta property="product:brand" content="One Silk Ribbon" />
           {hasPrice && <>
             <meta property="product:price:amount" content={selectedPrice.toFixed(2)} />
             <meta property="product:price:currency" content="GBP" />
             <meta property="og:price:amount" content={selectedPrice.toFixed(2)} />
             <meta property="og:price:currency" content="GBP" />
+            <meta property="product:availability" content={ogAvailability} />
+            <meta property="og:availability" content={ogAvailability} />
           </>}
         </>
       )}

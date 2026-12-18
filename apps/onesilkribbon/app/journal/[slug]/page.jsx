@@ -24,6 +24,30 @@ const fabricGuideTypes = ['chiffon', 'organza', 'habotai']
 
 const SITE_ORIGIN = 'https://onesilkribbon.com'
 
+function absoluteJournalImage(src) {
+  const normalized = normalizeMediaUrl(src)
+  if (typeof normalized !== 'string' || !normalized.trim()) return null
+  const trimmed = normalized.trim()
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return SITE_ORIGIN + trimmed
+  return null
+}
+
+function journalWordCount(post, sections) {
+  const parts = [
+    post.intro,
+    ...sections.filter(section => section?.type !== 'image').flatMap(section => [section?.heading, section?.body]),
+    post.closing,
+  ].filter(Boolean)
+  const text = parts
+    .map(part => journalInlineParts(String(part)).map(item => item.text).join(''))
+    .join(' ')
+    .trim()
+  if (!text) return undefined
+  const words = text.split(/\s+/).filter(Boolean).length
+  return words > 0 ? words : undefined
+}
+
 // 站点默认分享图（相对路径，Next.js 会用 layout.jsx 里的 metadataBase 自动拼成绝对地址）
 const DEFAULT_OG_IMAGE = '/og-image.jpg'
 
@@ -71,10 +95,11 @@ function journalDescription(post) {
 export async function generateMetadata({ params }) {
   const { slug } = await params
   const post = await getPost(slug)
-  if (!post) return { title: 'Journal' }
+  if (!post) return { title: 'Journal', robots: { index: false, follow: false } }
 
   const image = normalizeMediaUrl(post.cover_image) || DEFAULT_OG_IMAGE
   const description = journalDescription(post)
+  const socialTitle = `${post.title} | One Silk Ribbon`
 
   return {
     // 根布局的 title.template 会自动拼上 "| One Silk Ribbon"，这里不用再带一遍
@@ -82,17 +107,20 @@ export async function generateMetadata({ params }) {
     description,
     alternates: { canonical: `/journal/${slug}` },
     openGraph: {
-      title: post.title,
+      title: socialTitle,
       description,
       url: `https://onesilkribbon.com/journal/${slug}`,
       siteName: 'One Silk Ribbon',
       locale: 'en_GB',
       type: 'article',
-      images: [image],
+      ...(post.published_at ? { publishedTime: post.published_at } : {}),
+      ...(post.updated_at || post.published_at ? { modifiedTime: post.updated_at || post.published_at } : {}),
+      ...(post.category ? { section: post.category } : {}),
+      images: [{ url: image, alt: post.title }],
     },
     twitter: {
       card: 'summary_large_image',
-      title: post.title,
+      title: socialTitle,
       description,
       images: [image],
     },
@@ -126,13 +154,15 @@ export default async function JournalPost({ params }) {
   // 日期、作者、缩略图这些富摘要，也更难被判定为有价值的内容页。
   const postUrl = `${SITE_ORIGIN}/journal/${slug}`
   const sectionImages = sections.filter(x => x.type === 'image' && x.url).map(x => x.url)
+  const schemaImages = [...new Set([post.cover_image, ...sectionImages].filter(Boolean).map(absoluteJournalImage).filter(Boolean))]
+  const wordCount = journalWordCount(post, sections)
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     headline: post.title,
     description: journalDescription(post),
     // 正文里的配图也一并给出，Google 挑缩略图时有更多选择
-    image: [post.cover_image, ...sectionImages].filter(Boolean).map(normalizeMediaUrl),
+    image: schemaImages.length ? schemaImages : [`${SITE_ORIGIN}${DEFAULT_OG_IMAGE}`],
     url: postUrl,
     mainEntityOfPage: {
       '@type': 'WebPage',
@@ -149,6 +179,7 @@ export default async function JournalPost({ params }) {
     // 没有改过就用发布时间，省得 Google 以为内容从未维护过
     dateModified: post.updated_at || post.published_at || undefined,
     articleSection: post.category || undefined,
+    ...(wordCount ? { wordCount } : {}),
     inLanguage: 'en-GB',
     author:    { '@id': SITE_ORIGIN + '/#organization', '@type': 'Organization', name: 'One Silk Ribbon', url: SITE_ORIGIN },
     publisher: {
@@ -189,7 +220,7 @@ export default async function JournalPost({ params }) {
           <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 20, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 9, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)' }}>{post.category}</span>
             <span style={{ width: 3, height: 3, borderRadius: '50%', background: 'var(--warm)', display: 'inline-block' }} />
-            <span style={{ fontSize: 9, letterSpacing: '.14em', color: 'var(--osr-muted)' }}>{formatJournalDate(post.published_at)}</span>
+            <time dateTime={post.published_at || undefined} style={{ fontSize: 9, letterSpacing: '.14em', color: 'var(--osr-muted)' }}>{formatJournalDate(post.published_at)}</time>
             {post.read_time && <>
               <span style={{ width: 3, height: 3, borderRadius: '50%', background: 'var(--warm)', display: 'inline-block' }} />
               <span style={{ fontSize: 9, letterSpacing: '.14em', color: 'var(--osr-muted)' }}>{post.read_time}</span>

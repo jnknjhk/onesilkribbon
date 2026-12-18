@@ -155,7 +155,7 @@ const getRelatedJournalArticle = unstable_cache(async (journalSlug) => {
 export async function generateMetadata({ params }) {
   const { slug } = await params
   const meta = COLLECTION_META[slug]
-  if (!meta) return { title: 'Collection' }
+  if (!meta) return { title: 'Collection', robots: { index: false, follow: false } }
 
   // 系列还没上架商品时先别让它进索引（比如 patterned-ribbons 是特意留空等新品的）。
   // follow 保持开启，页面上的导航链接权重照常传递；上架第一个商品后会自动恢复收录，
@@ -179,10 +179,15 @@ export async function generateMetadata({ params }) {
   const title = meta.seoTitle || meta.name
   const socialTitle = `${meta.name} | One Silk Ribbon`
 
+  const alternates = products.length ? alternateLinks('/collections/' + slug) : { canonical: '/collections/' + slug }
+  const alternateLocale = alternates.languages
+    ? ['zh_CN', 'de_DE', 'fr_FR', 'es_ES', 'it_IT', 'ja_JP']
+    : undefined
+
   return {
     title,
     description: meta.desc,
-    alternates: products.length ? alternateLinks('/collections/' + slug) : { canonical:'/collections/' + slug },
+    alternates,
     ...(products.length === 0 ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: socialTitle,
@@ -190,6 +195,7 @@ export async function generateMetadata({ params }) {
       url: `https://onesilkribbon.com/collections/${slug}`,
       siteName: 'One Silk Ribbon',
       locale: 'en_GB',
+      ...(alternateLocale ? { alternateLocale } : {}),
       type: 'website',
       images: socialImageUrl ? [{ url: socialImageUrl, alt: meta.name }] : [],
     },

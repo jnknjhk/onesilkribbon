@@ -43,6 +43,17 @@ export default async function FAQPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd({
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'One Silk Ribbon', item: 'https://onesilkribbon.com/' },
+            { '@type': 'ListItem', position: 2, name: 'FAQ', item: 'https://onesilkribbon.com/faq' },
+          ],
+        }) }}
+      />
       <FAQContent faqs={attachFaqTemplates(faqs, shippingDesc, marketRules)} />
     </>
   )

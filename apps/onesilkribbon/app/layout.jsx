@@ -53,6 +53,8 @@ const organizationSchema = {
       name: 'One Silk Ribbon',
       url: 'https://onesilkribbon.com',
       logo: 'https://onesilkribbon.com/images/logo.png',
+      description: 'Handmade mulberry silk ribbons for embroidery, bridal bouquets and gifts, plus silk fabric by the metre.',
+      email: 'song@onesilkribbon.com',
       // Google's organization-level Option B links the published policy
       // without inventing a universal return window or overriding exclusions.
       hasMerchantReturnPolicy: {
@@ -60,7 +62,12 @@ const organizationSchema = {
         merchantReturnLink: 'https://onesilkribbon.com/shipping-returns',
       },
       contactPoint: { '@type': 'ContactPoint', email: 'song@onesilkribbon.com', contactType: 'customer service' },
-      sameAs: ['https://www.instagram.com/onesilkribbon', 'https://www.pinterest.com/onesilkribbon'],
+      sameAs: [
+        'https://www.instagram.com/onesilkribbon',
+        'https://www.pinterest.com/onesilkribbon',
+        'https://www.tiktok.com/@miaowsilkribbons',
+        'https://www.facebook.com/profile.php?id=61586481380538',
+      ],
     },
     {
       '@type': 'WebSite',
@@ -98,7 +105,25 @@ export const metadata = {
     description: 'Handmade mulberry silk ribbons for embroidery and bouquets, plus silk fabric by the metre.',
     images: ['/og-image.jpg'],
   },
-  robots: { index: true, follow: true },
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
+  },
   metadataBase: new URL('https://onesilkribbon.com'),
 }
 

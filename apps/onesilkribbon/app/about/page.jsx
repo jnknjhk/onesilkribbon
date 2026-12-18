@@ -1,4 +1,5 @@
 import { pageMetadata } from '@/lib/page-metadata'
+import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import Link from 'next/link'
 import Image from 'next/image'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
@@ -7,10 +8,24 @@ import { displayImageUrl } from '@/lib/display-image'
 export const revalidate = 3600
 
 export const metadata = pageMetadata({
-  title: 'Our Story',
+  title: 'Our Story — Mulberry Silk Ribbon Studio',
   description: 'One Silk Ribbon began with a simple frustration: finding a silk ribbon that felt truly beautiful. Made with carefully chosen materials, with intention.',
   path: '/about',
 })
+
+const aboutJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: 'Our Story — One Silk Ribbon',
+  description: metadata.description,
+  url: 'https://onesilkribbon.com/about',
+  inLanguage: 'en-GB',
+  mainEntity: { '@id': 'https://onesilkribbon.com/#organization' },
+  breadcrumb: breadcrumbList([
+    { title: 'One Silk Ribbon', path: '/' },
+    { title: 'Our Story', path: '/about' },
+  ], 'https://onesilkribbon.com'),
+}
 
 const IMAGE_KEYS = ['about_hero', 'about_main', 'about_craft', 'about_colour', 'about_wedding', 'about_gifting', 'about_making']
 
@@ -44,6 +59,7 @@ export default async function About() {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(aboutJsonLd) }} />
       <div style={{ background: 'var(--cream)' }}>
 
         {/* HERO */}
@@ -131,7 +147,7 @@ export default async function About() {
             <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 28 }}>
               From quiet neutrals and soft, faded tones to deeper, more expressive shades, our collections offer colour for many kinds of making. Explore the available shades on each product page and choose the combination that suits your project.
             </p>
-            <Link href="/collections" style={{ fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--osr-gold)', textDecoration: 'none' }}>
+            <Link href="/collections/silk-ribbons" style={{ fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--osr-gold)', textDecoration: 'none' }}>
               Explore All Ribbons →
             </Link>
           </div>

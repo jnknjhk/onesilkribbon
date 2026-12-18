@@ -1,5 +1,6 @@
 import { T } from '@/components/Language'
 import { pageMetadata } from '@/lib/page-metadata'
+import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import Link from 'next/link'
 import Image from 'next/image'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
@@ -94,6 +95,7 @@ export default async function CollectionsPage() {
 
   return (
     <div className="collections-page">
+      <CollectionsIndexSchema available={available} hasRibbons={ribbonHouseItems().length > 0} />
       <header className="osr-collections-head osr-container">
         <span className="osr-eyebrow">One Silk Ribbon</span>
         <h1 className="osr-title"><T fallback={<>All <em>Collections</em></>}>All collections</T></h1>
@@ -177,4 +179,37 @@ export default async function CollectionsPage() {
       )}
     </div>
   )
+}
+
+function CollectionsIndexSchema({ available, hasRibbons }) {
+  const origin = 'https://onesilkribbon.com'
+  const listEntries = [
+    ...(hasRibbons ? [{ name: 'Mulberry Silk Ribbons', path: RIBBON_HUB_PATH }] : []),
+    ...available.map(collection => ({ name: collection.name, path: `/collections/${collection.slug}` })),
+  ]
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'All Collections',
+    description: metadata.description,
+    url: `${origin}/collections`,
+    inLanguage: 'en-GB',
+    breadcrumb: breadcrumbList([
+      { title: 'One Silk Ribbon', path: '/' },
+      { title: 'Collections', path: '/collections' },
+    ], origin),
+    ...(listEntries.length > 0 ? {
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: listEntries.length,
+        itemListElement: listEntries.map((entry, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name: entry.name,
+          url: `${origin}${entry.path}`,
+        })),
+      },
+    } : {}),
+  }
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />
 }

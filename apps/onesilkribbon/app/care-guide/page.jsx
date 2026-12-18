@@ -1,4 +1,6 @@
+import Link from 'next/link'
 import { pageMetadata } from '@/lib/page-metadata'
+import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 
 export const metadata = pageMetadata({
   title: 'Silk Ribbon Care: Wash, Iron & Store',
@@ -41,9 +43,36 @@ const sections = [
   },
 ]
 
+const careGuideJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'HowTo',
+  name: 'How to care for silk ribbon',
+  description: metadata.description,
+  url: 'https://onesilkribbon.com/care-guide',
+  inLanguage: 'en-GB',
+  step: sections.map(({ title, steps }) => ({
+    '@type': 'HowToSection',
+    name: title,
+    itemListElement: steps.map(({ heading, body }) => ({
+      '@type': 'HowToStep',
+      name: heading,
+      text: body,
+    })),
+  })),
+}
+
+const careGuideBreadcrumb = {
+  '@context': 'https://schema.org',
+  ...breadcrumbList([
+    { title: 'One Silk Ribbon', path: '/' },
+    { title: 'Silk Care Guide', path: '/care-guide' },
+  ], 'https://onesilkribbon.com'),
+}
+
 export default function CareGuide() {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd([careGuideJsonLd, careGuideBreadcrumb]) }} />
       <div style={{ paddingTop: 68, background: 'var(--cream)', minHeight: '100vh' }}>
 
         {/* Header */}
@@ -102,6 +131,14 @@ export default function CareGuide() {
               ))}
             </div>
           </div>
+
+          <nav className="ribbon-guide-links" aria-label="Related guides and collections" style={{ marginTop: 48 }}>
+            <Link href="/collections/silk-ribbons">Shop mulberry silk ribbons</Link>
+            <Link href="/ribbon-guide">Ribbon width &amp; length guide</Link>
+            <Link href="/collections/studio-tools">Wooden spools for storage</Link>
+            <Link href="/faq">Ordering &amp; care FAQ</Link>
+            <Link href="/shipping-returns">Delivery &amp; returns</Link>
+          </nav>
         </div>
 
       </div>

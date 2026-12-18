@@ -4,6 +4,12 @@ import { RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from './storefront-nav.js'
 export const origin = 'https://onesilkribbon.com'
 export const indexedPaths = ['/', RIBBON_HUB_PATH, ...RIBBON_HOUSE_SLUGS.map(slug => '/collections/' + slug)]
 export const languageTag = code => code === 'zh' ? 'zh-Hans' : code
+export const ogLocaleByLang = { en: 'en_GB', zh: 'zh_CN', de: 'de_DE', fr: 'fr_FR', es: 'es_ES', it: 'it_IT', ja: 'ja_JP' }
+export function ogAlternateLocales(path, lang = 'en') {
+  if (!indexedPaths.includes(path)) return undefined
+  const current = ogLocaleByLang[lang] || ogLocaleByLang.en
+  return Object.values(ogLocaleByLang).filter(locale => locale !== current)
+}
 export function localPath(path, lang) {
   return targets.includes(lang) && indexedPaths.includes(path) ? '/' + lang + (path === '/' ? '' : path) : path
 }

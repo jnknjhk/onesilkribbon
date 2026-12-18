@@ -353,3 +353,74 @@ test('fabric stock below one metre is unavailable in both merchant outputs', asy
     assert.ok(xml.includes('<g:availability>' + (expected ? 'in_stock' : 'out_of_stock') + '</g:availability>'))
   }
 })
+
+test('ProductGroup schema and Google feed resolve relative image paths to absolute URLs', async () => {
+  const { productGroupSchema } = await helper
+  const localProduct = { ...product, images: ['/display-webp-v1/ribbon-1600.webp', ''] }
+  const localSkus = [{ ...skus[0], images: ['/display-webp-v1/sku-1600.webp'] }]
+  const group = productGroupSchema(localProduct, localSkus, 'https://onesilkribbon.com/collections/fine-silk-ribbons/ribbon')
+  assert.deepEqual(group.image, ['https://onesilkribbon.com/display-webp-v1/ribbon-1600.webp'])
+  assert.deepEqual(group.hasVariant[0].image, ['https://onesilkribbon.com/display-webp-v1/sku-1600.webp'])
+  const xml = await feedXml(localProduct, localSkus)
+  assert.match(xml, /<g:image_link>https:\/\/onesilkribbon\.com\/display-webp-v1\/sku-1600\.webp<\/g:image_link>/)
+})
+
+test('root layout, manifest, not-found and locale helpers expose full crawl, icon and OG signals', async () => {
+  const layout = read('app/layout.jsx')
+  assert.match(layout, /'max-image-preview': 'large'/)
+  assert.match(layout, /apple-touch-icon\.png/)
+  assert.match(layout, /tiktok\.com\/@miaowsilkribbons/)
+  assert.match(layout, /facebook\.com\/profile\.php\?id=61586481380538/)
+
+  const { default: manifest } = await load(read('app/manifest.js'))
+  const webManifest = manifest()
+  assert.equal(webManifest.start_url, '/')
+  assert.ok(webManifest.icons.some(icon => icon.src === '/icon-192x192.png'))
+  assert.ok(webManifest.icons.some(icon => icon.src === '/icon-512x512.png'))
+
+  const { metadata: notFoundMeta } = await load(read('app/not-found.jsx').replace(/^import .*$/gm, '').replace(/export default[\s\S]*/, ''))
+  assert.deepEqual(notFoundMeta.robots, { index: false, follow: false })
+
+  const { ogAlternateLocales } = await import('../lib/locale-paths.js')
+  assert.equal(ogAlternateLocales('/', 'en').length, 6)
+  assert.ok(!ogAlternateLocales('/', 'en').includes('en_GB'))
+  assert.equal(ogAlternateLocales('/about', 'en'), undefined)
+})
+
+test('storefront pages expose structured data, internal links, and rich social tags', () => {
+  for (const file of [
+    'app/collections/page.jsx',
+    'app/journal/page.jsx',
+    'app/about/page.jsx',
+    'app/care-guide/page.jsx',
+    'app/ribbon-guide/page.jsx',
+    'app/bespoke/layout.jsx',
+    'app/contact/layout.jsx',
+    'app/faq/page.jsx',
+  ]) {
+    const source = read(file)
+    assert.match(source, /application\/ld\+json/, file)
+    assert.match(source, /safeJsonLd/, file)
+  }
+
+  const careGuide = read('app/care-guide/page.jsx')
+  assert.match(careGuide, /href="\/collections\/silk-ribbons"/)
+  assert.match(careGuide, /href="\/ribbon-guide"/)
+  assert.match(careGuide, /href="\/collections\/studio-tools"/)
+
+  const about = read('app/about/page.jsx')
+  assert.match(about, /href="\/collections\/silk-ribbons"/)
+
+  const productPage = read('app/collections/[slug]/[productSlug]/page.jsx')
+  assert.match(productPage, /property="product:availability"/)
+  assert.match(productPage, /property="og:availability"/)
+  assert.match(productPage, /property="product:brand"/)
+  assert.match(productPage, /const image = cover \|\| '\/og-image\.jpg'/)
+
+  const journalPost = read('app/journal/[slug]/page.jsx')
+  assert.match(journalPost, /publishedTime/)
+  assert.match(journalPost, /modifiedTime/)
+  assert.match(journalPost, /wordCount/)
+  assert.match(journalPost, /absoluteJournalImage/)
+  assert.match(journalPost, /<time dateTime=/)
+})

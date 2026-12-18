@@ -1,5 +1,5 @@
 import { normalizeMediaUrl } from '@/lib/media-url.mjs'
-import { alternateLinks } from '@/lib/locale-paths'
+import { alternateLinks, ogAlternateLocales } from '@/lib/locale-paths'
 import { storefrontCopy } from '@/lib/storefront-copy'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { COLLECTION_SLUGS } from '@/lib/collections'
@@ -13,7 +13,19 @@ import { STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_JOURNAL_CACHE_TAG, STOREFRONT_
 import HomeClient from './HomeClient'
 
 export const revalidate = 60
-export const metadata = { alternates: alternateLinks('/') }
+export const metadata = {
+  alternates: alternateLinks('/'),
+  openGraph: {
+    title: 'Handmade Silk Ribbons & Mulberry Silk Fabric | One Silk Ribbon',
+    description: 'Handmade mulberry silk ribbons for embroidery and bouquets, plus silk fabric by the metre.',
+    url: 'https://onesilkribbon.com',
+    siteName: 'One Silk Ribbon',
+    locale: 'en_GB',
+    alternateLocale: ogAlternateLocales('/', 'en'),
+    type: 'website',
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'Handmade Silk Ribbons & Mulberry Silk Fabric | One Silk Ribbon' }],
+  },
+}
 
 const firstImage = product => {
   const images = Array.isArray(product?.images) ? product.images : []

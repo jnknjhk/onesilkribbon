@@ -1,4 +1,5 @@
 import { pageMetadata } from '@/lib/page-metadata'
+import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import { formatJournalDate } from '@/lib/journal-text'
 import { cache } from 'react'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
@@ -36,6 +37,7 @@ export default async function JournalPage() {
 
   return (
     <>
+      {posts.length > 0 && <JournalIndexSchema posts={posts} />}
       <div style={{ paddingTop: 68, background: 'var(--cream)', minHeight: '100vh' }}>
         <div style={{ borderBottom: '1px solid var(--sand)', padding: '80px 60px 72px', maxWidth: 1360, margin: '0 auto' }} className="journal-header-pad">
           <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>Journal</p>
@@ -52,7 +54,7 @@ export default async function JournalPage() {
               <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr 40px', padding: '40px 0', borderBottom: '1px solid var(--sand)', alignItems: 'start', gap: 40 }} className="post-row-inner">
                 <div>
                   <p style={{ fontSize: 9, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 6 }}>{post.category}</p>
-                  <p style={{ fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.06em' }}>{formatJournalDate(post.published_at)}</p>
+                  <time dateTime={post.published_at || undefined} style={{ display: 'block', fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.06em' }}>{formatJournalDate(post.published_at)}</time>
                   {post.read_time && <p style={{ fontSize: 10, color: 'var(--osr-muted)', marginTop: 4 }}>{post.read_time}</p>}
                 </div>
                 <div style={{ display: 'flex', gap: 24, alignItems: 'start' }}>
@@ -82,4 +84,28 @@ export default async function JournalPage() {
 
     </>
   )
+}
+
+function JournalIndexSchema({ posts }) {
+  const origin = 'https://onesilkribbon.com'
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    name: 'One Silk Ribbon Journal',
+    description: 'Wedding styling ideas, silk ribbon craft guides and behind-the-scenes stories from One Silk Ribbon.',
+    url: `${origin}/journal`,
+    inLanguage: 'en-GB',
+    publisher: { '@id': `${origin}/#organization` },
+    breadcrumb: breadcrumbList([
+      { title: 'One Silk Ribbon', path: '/' },
+      { title: 'Journal', path: '/journal' },
+    ], origin),
+    blogPost: posts.map(post => ({
+      '@type': 'BlogPosting',
+      headline: post.title,
+      url: `${origin}/journal/${encodeURIComponent(post.slug)}`,
+      ...(post.published_at ? { datePublished: post.published_at } : {}),
+    })),
+  }
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />
 }

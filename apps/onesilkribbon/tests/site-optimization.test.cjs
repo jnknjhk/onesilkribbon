@@ -119,13 +119,15 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
     for (const row of versions) {
       assert.deepEqual(row.alternates.languages,ribbonHub(result)[0].alternates.languages)
       assert.ok(Object.values(row.alternates.languages).includes(row.url))
+      assert.equal(row.lastModified.toISOString(), '2026-12-03T03:06:24.000Z')
     }
     assert.match(resolveSitemap(result),/hreflang="zh-Hans"/)
     assert.equal(ribbonHub(result).length, 1)
     assert.equal(ribbonHub(result)[0].lastModified.toISOString(), '2026-12-03T03:06:24.000Z')
+    assert.equal(result.find(row => row.url === 'https://onesilkribbon.com/journal').lastModified.toISOString(), '2026-10-28T04:05:00.000Z')
     ribbonProductUpdatedAt = '2026-12-04T10:00:00.000Z'
     assert.equal(ribbonHub(await sitemap())[0].lastModified.toISOString(), ribbonProductUpdatedAt)
-    assert.equal(result.filter(row => row.lastModified).length, 13)
+    assert.equal(result.filter(row => row.lastModified).length, 32)
     failed = true
     await assert.rejects(sitemap, /Unable to generate sitemap/)
   } finally { delete globalThis.__sitemapDb }

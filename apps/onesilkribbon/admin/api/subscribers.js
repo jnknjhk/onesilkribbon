@@ -28,6 +28,7 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url)
     const search = (searchParams.get('search') || '').trim().toLowerCase()
     const source = searchParams.get('source') || ''
+    const status = searchParams.get('status') || ''
     const all = searchParams.get('all') === '1'
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1)
 
@@ -78,7 +79,10 @@ export async function GET(req) {
         legacy: true,
       })
     }
-    const visible = source ? merged.filter(row => row.source === source) : merged
+    let visible = source ? merged.filter(row => row.source === source) : merged
+    if (status === 'verified') visible = visible.filter(row => row.status !== 'unsubscribed' && Boolean(row.verified))
+    else if (status === 'pending') visible = visible.filter(row => row.status !== 'unsubscribed' && !row.verified)
+    else if (status === 'unsubscribed') visible = visible.filter(row => row.status === 'unsubscribed')
     const stamp = row => Date.parse(row.created_at || row.subscribed_at || '') || 0
     const tie = row => String(row.id ?? row.email ?? '')
     visible.sort((a, b) => stamp(b) - stamp(a) || (tie(a) < tie(b) ? -1 : tie(a) > tie(b) ? 1 : 0))

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { api } from '../../lib/api'
 import { money, date } from '../../lib/format'
-import { Card, Button, ConfirmDialog, EmptyState, Notice, SkeletonRows, styles as s } from '../../ui'
+import { Card, Button, ButtonLink, Checkbox, ConfirmDialog, EmptyState, Notice, SkeletonRows, styles as s } from '../../ui'
 
 const ROW = {
   display: 'flex', flexWrap: 'wrap', alignItems: 'center',
@@ -18,6 +18,7 @@ export default function PaymentRecovery() {
   const [refreshing, setRefreshing] = useState(false)
   const [failed, setFailed] = useState(false)
   const [confirmRefund, setConfirmRefund] = useState(null)
+  const [onlyPending, setOnlyPending] = useState(false)
 
   async function load() {
     setData(await api('/api/admin/payment-recovery', { cache: 'no-store' }))
@@ -100,16 +101,29 @@ export default function PaymentRecovery() {
   const refundedWithoutRecord = data?.refundedWithoutRecord || []
   const refundStateMismatches = data?.refundStateMismatches || []
   const disputes = data?.disputes || []
+  const totalIssues = [
+    ...(data?.receipts || []), ...(data?.notifications || []), ...(data?.pendingPayPal || []), ...(data?.pendingStripe || []),
+    ...pendingRefunds, ...unprocessedRefunds, ...refundedWithoutRecord, ...refundStateMismatches, ...disputes,
+  ].length
+  const showCard = rows => !onlyPending || !data || (rows && rows.length > 0)
 
   return <div className="payment-recovery">
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
-      <p>核对已有付款并补齐订单、库存和通知；不会发起新的扣款。</p>
-      <Button icon="refresh" loading={refreshing} disabled={busy} onClick={refresh}>刷新记录</Button>
+      <p style={{ margin: 0 }}>核对已有付款并补齐订单、库存和通知；不会发起新的扣款。</p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        {data && <Checkbox checked={onlyPending} onChange={setOnlyPending}>只看有待处理项（共 {totalIssues} 条）</Checkbox>}
+        <Button icon="refresh" loading={refreshing} disabled={busy} onClick={refresh}>刷新记录</Button>
+      </div>
     </div>
     <Notice>待处理类每组最多显示最早的 100 条。暂无记录表示当前列表没有待处理项，不代表已经核对所有历史付款。</Notice>
     {message && <div role="status" style={{ marginTop: 16 }}><Notice tone={failed ? 'danger' : 'info'}>{message}</Notice></div>}
+    {data && onlyPending && totalIssues === 0 && (
+      <Card style={{ marginTop: 20 }}>
+        <EmptyState icon="check" title="当前所有分组均无待处理记录" text="取消勾选「只看有待处理项」可查看全部分组。" />
+      </Card>
+    )}
 
-    {groups.map(([title, rows]) => <Card key={title} title={title}
+    {groups.map(([title, rows]) => showCard(rows) && <Card key={title} title={title}
       subtitle={rows ? `${rows.length} 条记录` : '正在读取…'} style={{ marginTop: 20 }}>
       {!data && !message && <SkeletonRows rows={2} />}
       {rows?.length === 0 && <EmptyState icon="check" title="暂无待处理记录" text="无需操作，有新记录时可在这里核对。" />}
@@ -119,7 +133,7 @@ export default function PaymentRecovery() {
       </div>)}
     </Card>)}
 
-    <Card title="待处理退款" subtitle="后台发起但还没完成的退款；自动退款可以重试，手动退款可以补记" style={{ marginTop: 20 }}>
+    {showCard(pendingRefunds) && <Card title="待处理退款" subtitle="后台发起但还没完成的退款；自动退款可以重试，手动退款可以补记" style={{ marginTop: 20 }}>
       {!data && !message && <SkeletonRows rows={2} />}
       {data && pendingRefunds.length === 0 && <EmptyState icon="check" title="没有待处理退款" />}
       {pendingRefunds.map(row => <div key={row.order_id} style={ROW}>
@@ -138,9 +152,9 @@ export default function PaymentRecovery() {
           {row.manual ? '补记退款' : '重试退款'}
         </Button>
       </div>)}
-    </Card>
+    </Card>}
 
-    <Card title="支付平台退款待入账" subtitle="支付平台已经退款，本地还没确认处理；请先到支付平台核对" style={{ marginTop: 20 }}>
+    {showCard(unprocessedRefunds) && <Card title="支付平台退款待入账" subtitle="支付平台已经退款，本地还没确认处理；请先到支付平台核对" style={{ marginTop: 20 }}>
       {!data && !message && <SkeletonRows rows={2} />}
       {data && unprocessedRefunds.length === 0 && <EmptyState icon="check" title="没有待入账的退款" />}
       {unprocessedRefunds.map(row => <div key={`${row.provider}:${row.refund_id}`} style={ROW}>
@@ -151,10 +165,14 @@ export default function PaymentRecovery() {
             {row.full_refund ? ' · 全额' : ' · 部分'} · {date(row.created_at)}
           </div>
         </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Button size="sm" disabled={busy || refreshing} onClick={() => recover(row.order_number)}>核对付款记录</Button>
+          <ButtonLink size="sm" href={`/admin/orders/${encodeURIComponent(row.order_number)}`}>前往订单核对</ButtonLink>
+        </div>
       </div>)}
-    </Card>
+    </Card>}
 
-    <Card title="已退款但无退款记录" subtitle="订单状态是已退款，但没有对应的退款记录；建议到支付平台核对" style={{ marginTop: 20 }}>
+    {showCard(refundedWithoutRecord) && <Card title="已退款但无退款记录" subtitle="订单状态是已退款，但没有对应的退款记录；建议到支付平台核对" style={{ marginTop: 20 }}>
       {!data && !message && <SkeletonRows rows={2} />}
       {data && refundedWithoutRecord.length === 0 && <EmptyState icon="check" title="退款记录完整" />}
       {refundedWithoutRecord.map(row => <div key={row.id} style={ROW}>
@@ -165,10 +183,11 @@ export default function PaymentRecovery() {
             {row.refund_reason ? ` · ${row.refund_reason}` : ''} · {date(row.created_at)}
           </div>
         </div>
+        <ButtonLink size="sm" href={`/admin/orders/${encodeURIComponent(row.order_number)}`}>前往订单核对</ButtonLink>
       </div>)}
-    </Card>
+    </Card>}
 
-    <Card title="退款金额与订单状态不一致" subtitle="订单已标记退款，但本地退款证据未达到订单金额；请到支付平台核对，不要直接改回已付款" style={{ marginTop: 20 }}>
+    {showCard(refundStateMismatches) && <Card title="退款金额与订单状态不一致" subtitle="订单已标记退款，但本地退款证据未达到订单金额；请到支付平台核对，不要直接改回已付款" style={{ marginTop: 20 }}>
       {!data && !message && <SkeletonRows rows={2} />}
       {data && refundStateMismatches.length === 0 && <EmptyState icon="check" title="退款记录与订单状态一致" />}
       {refundStateMismatches.map(row => <div key={row.order_number} style={ROW}>
@@ -180,10 +199,11 @@ export default function PaymentRecovery() {
             {row.refund_reason ? ` · ${row.refund_reason}` : ''} · {date(row.created_at)}
           </div>
         </div>
+        <ButtonLink size="sm" href={`/admin/orders/${encodeURIComponent(row.order_number)}`}>前往订单核对</ButtonLink>
       </div>)}
-    </Card>
+    </Card>}
 
-    <Card title="支付争议 / 拒付" subtitle="支付平台已发起争议；资金可能已被划走，请到支付平台提交证据" style={{ marginTop: 20 }}>
+    {showCard(disputes) && <Card title="支付争议 / 拒付" subtitle="支付平台已发起争议；资金可能已被划走，请到支付平台提交证据" style={{ marginTop: 20 }}>
       {!data && !message && <SkeletonRows rows={2} />}
       {data && disputes.length === 0 && <EmptyState icon="check" title="没有支付争议" />}
       {disputes.map(row => <div key={`${row.provider}:${row.dispute_id}`} style={ROW}>
@@ -210,11 +230,14 @@ export default function PaymentRecovery() {
                     : '店主通知待发送'}
           </div>
         </div>
-        {row.alert_retryable && (
-          <Button disabled={busy || refreshing} onClick={() => retryAlert(row)}>重试通知</Button>
-        )}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {row.order_number && <ButtonLink size="sm" href={`/admin/orders/${encodeURIComponent(row.order_number)}`}>查看订单</ButtonLink>}
+          {row.alert_retryable && (
+            <Button disabled={busy || refreshing} onClick={() => retryAlert(row)}>重试通知</Button>
+          )}
+        </div>
       </div>)}
-    </Card>
+    </Card>}
 
     <ConfirmDialog open={!!confirmRefund}
       title={confirmRefund?.manual ? '确认补记退款' : '确认重试退款'}

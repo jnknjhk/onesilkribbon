@@ -146,6 +146,37 @@ export default async function SilkRibbonHub({ params }) {
           <p><T>Use fine ribbon for small stitches, a hand-frayed edge for bouquet tails, or crinkle ribbon when you want texture in a bow.</T></p>
         </div>
         <RibbonHouseCards lang={lang} houses={houses} />
+        <div style={{ marginTop: 48, marginBottom: 28, overflowX: 'auto' }}>
+          <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 300, color: 'var(--ink)', marginBottom: 16 }}>
+            <T>Compare our three silk ribbon finishes</T>
+          </h3>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 540 }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--warm)', textAlign: 'left' }}>
+                <th style={{ padding: '12px 12px 12px 0', fontSize: 10, letterSpacing: '.16em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}><T>Finish</T></th>
+                <th style={{ padding: '12px', fontSize: 10, letterSpacing: '.16em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}><T>Widths &amp; Supply</T></th>
+                <th style={{ padding: '12px', fontSize: 10, letterSpacing: '.16em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}><T>Edge &amp; Texture</T></th>
+                <th style={{ padding: '12px 0 12px 12px', fontSize: 10, letterSpacing: '.16em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}><T>Best For</T></th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                { name: 'Fine Silk Ribbon', href: '/collections/fine-silk-ribbons', spec: '2mm–13mm · 10m spools', edge: 'Woven selvedge · smooth & flat', best: 'Silk ribbon embroidery, miniature trim & delicate bows' },
+                { name: 'Hand-Frayed Silk Ribbon', href: '/collections/hand-frayed-silk-ribbons', spec: '3.5cm–5cm · 1, 3 or 5 yd', edge: 'Hand-torn · soft feathered edge', best: 'Bridal bouquets, wedding invitations & gift wrap' },
+                { name: 'Vintage Crinkle Ribbon', href: '/collections/vintage-inspired-ribbons', spec: '10mm · wooden spools', edge: 'Heat-set crinkle · organic drape (do not iron)', best: 'Textured bows, stationery suites & heirloom keepsakes' },
+              ].map(row => (
+                <tr key={row.href} style={{ borderBottom: '1px solid var(--sand)' }}>
+                  <td style={{ padding: '14px 12px 14px 0', fontWeight: 500 }}>
+                    <Link href={localPath(row.href, lang)} style={{ color: 'var(--ink)', textDecoration: 'underline', textUnderlineOffset: 3 }}><T>{row.name}</T></Link>
+                  </td>
+                  <td style={{ padding: '14px 12px', color: 'var(--osr-muted)' }}><T>{row.spec}</T></td>
+                  <td style={{ padding: '14px 12px', color: 'var(--osr-muted)' }}><T>{row.edge}</T></td>
+                  <td style={{ padding: '14px 0 14px 12px', color: 'var(--osr-muted)' }}><T>{row.best}</T></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <Link href="/ribbon-guide" className="osr-textlink"><T>Read the ribbon width and length guide</T></Link>
       </section>
     </div>

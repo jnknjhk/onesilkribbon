@@ -5,8 +5,9 @@ import { Fragment } from 'react'
 import { journalInlineParts, journalSections, journalTextBlocks } from '@/lib/journal-text'
 import styles from './HalloweenArticle.module.css'
 
-const collection = 'https://onesilkribbon.com/collections/hand-frayed-silk-ribbons'
-const brooch = 'https://onesilkribbon.com/collections/handcrafted-adornments/handcrafted-gold-silk-pumpkin-brooch-with-ribbon-embroidery-coquette-cottagecore-floral-pin'
+const collectionPath = '/collections/hand-frayed-silk-ribbons'
+const broochSlug = 'handcrafted-gold-silk-pumpkin-brooch-with-ribbon-embroidery-coquette-cottagecore-floral-pin'
+const broochFallbackCollection = '/collections/handcrafted-adornments'
 const palette = [
   { name: 'Burgundy', note: 'A rich, autumn accent', slug: 'burgundy', image: 'burgundy', colour: '#7a2335' },
   { name: 'Espresso Brown', note: 'Warm, earthy depth', slug: 'espresso', image: 'espresso', colour: '#49372d' },
@@ -14,8 +15,11 @@ const palette = [
 ]
 
 function InlineText({ text }) {
-  return journalInlineParts(text).map((part, i) => part.href
-    ? <a key={i} href={part.href}>{part.text}</a> : <Fragment key={i}>{part.text}</Fragment>)
+  return journalInlineParts(text).map((part, i) => {
+    if (!part.href) return <Fragment key={i}>{part.text}</Fragment>
+    if (part.href.startsWith('/')) return <Link key={i} href={part.href}>{part.text}</Link>
+    return <a key={i} href={part.href} target="_blank" rel="noopener noreferrer">{part.text}</a>
+  })
 }
 
 function TextBlocks({ text, tip = false }) {
@@ -28,8 +32,14 @@ function TextBlocks({ text, tip = false }) {
     : <p key={i} className={tip && i === blocks.length - 1 ? styles.tip : undefined}><InlineText text={block.text} /></p>)
 }
 
-export default function HalloweenArticle({ post, preview = false }) {
+export default function HalloweenArticle({ post, preview = false, activeProducts = null }) {
   const sections = journalSections(post)
+  const productHref = (slug, fallbackPath) => {
+    if (!activeProducts) return `${fallbackPath}/${slug}`
+    const col = activeProducts[slug]
+    return col ? `/collections/${col}/${slug}` : fallbackPath
+  }
+  const broochHref = productHref(broochSlug, broochFallbackCollection)
   const contents = sections.filter(section => section.type !== 'image' && section.heading)
   const colon = post.title.indexOf(':')
   const heading = colon < 0 ? post.title : post.title.slice(0, colon + 1)
@@ -68,8 +78,8 @@ export default function HalloweenArticle({ post, preview = false }) {
               {section.kicker && <div className={styles.sectionKicker}>{section.kicker}</div>}
               {section.heading && <h2>{section.heading}</h2>}
               <TextBlocks text={section.body || ''} tip={section.id === 'palette'} />
-              {section.id === 'palette' && <div className={styles.swatches}>{palette.map(item => <a key={item.slug} href={`${collection}/${item.slug}`}><span style={{ background: item.colour }} /><span>{item.name}</span><span aria-hidden="true">↗</span></a>)}</div>}
-              {section.id === 'wear' && <a className={styles.broochCard} href={brooch}><div><Image src={displayImageUrl('/images/journal/halloween/pumpkin-brooch.jpg')} alt="Gold silk pumpkin brooch with ribbon embroidery" fill sizes="(max-width: 760px) 120px, 180px" /></div><span><small>HANDCRAFTED ADORNMENTS</small><strong>A little pumpkin, to keep.</strong><span>Discover the brooch <span aria-hidden="true">↗</span></span></span></a>}
+              {section.id === 'palette' && <div className={styles.swatches}>{palette.map(item => <Link key={item.slug} href={productHref(item.slug, collectionPath)}><span style={{ background: item.colour }} /><span>{item.name}</span><span aria-hidden="true">↗</span></Link>)}</div>}
+              {section.id === 'wear' && <Link className={styles.broochCard} href={broochHref}><div><Image src={displayImageUrl('/images/journal/halloween/pumpkin-brooch.jpg')} alt="Gold silk pumpkin brooch with ribbon embroidery" fill sizes="(max-width: 760px) 120px, 180px" /></div><span><small>HANDCRAFTED ADORNMENTS</small><strong>A little pumpkin, to keep.</strong><span>Discover the brooch <span aria-hidden="true">↗</span></span></span></Link>}
             </section>)}
           {post.closing && <div className={styles.closing}><TextBlocks text={post.closing} /></div>}
           <div className={styles.articleEnd}><span>ONE SILK RIBBON</span><a href="#article-top">Back to top ↑</a></div>
@@ -77,8 +87,8 @@ export default function HalloweenArticle({ post, preview = false }) {
       </div>
 
       <section className={styles.shop} aria-labelledby="palette-heading">
-        <div className={styles.shopHeading}><div><p className={styles.eyebrow}>BRING THE PALETTE HOME</p><h2 id="palette-heading">Three shades of <em>autumn.</em></h2></div><a href={collection}>Explore all silk ribbons <span aria-hidden="true">↗</span></a></div>
-        <div className={styles.productGrid}>{palette.map(item => <a className={styles.product} key={item.slug} href={`${collection}/${item.slug}`}><div className={styles.productImage}><Image src={displayImageUrl(`/images/journal/halloween/${item.image}.jpg`)} alt={`${item.name} hand-frayed silk ribbon on a wooden spool`} fill sizes="(max-width: 760px) 100vw, (max-width: 1360px) 29vw, 396px" /></div><div className={styles.productTitle}><h3>{item.name}</h3><span aria-hidden="true">↗</span></div><p>{item.note}</p></a>)}</div>
+        <div className={styles.shopHeading}><div><p className={styles.eyebrow}>BRING THE PALETTE HOME</p><h2 id="palette-heading">Three shades of <em>autumn.</em></h2></div><Link href={collectionPath}>Explore all silk ribbons <span aria-hidden="true">↗</span></Link></div>
+        <div className={styles.productGrid}>{palette.map(item => <Link className={styles.product} key={item.slug} href={productHref(item.slug, collectionPath)}><div className={styles.productImage}><Image src={displayImageUrl(`/images/journal/halloween/${item.image}.jpg`)} alt={`${item.name} hand-frayed silk ribbon on a wooden spool`} fill sizes="(max-width: 760px) 100vw, (max-width: 1360px) 29vw, 396px" /></div><div className={styles.productTitle}><h3>{item.name}</h3><span aria-hidden="true">↗</span></div><p>{item.note}</p></Link>)}</div>
       </section>
     </div>
   )

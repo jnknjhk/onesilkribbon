@@ -143,24 +143,39 @@ export async function GET(req) {
     // 列表：服务端分页 + 筛选 + 搜索（以前是一次拉 2000 条在浏览器里筛，超出的订单直接看不到）
     const tab = ORDER_TABS.some(t => t.key === searchParams.get('tab')) ? searchParams.get('tab') : DEFAULT_ORDER_TAB
     const q = cleanSearch(searchParams.get('q'))
+    const fromDate = (searchParams.get('from') || '').trim()
+    const toDate = (searchParams.get('to') || '').trim()
+    const isExport = searchParams.get('export') === '1'
     const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1)
     const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, parseInt(searchParams.get('pageSize'), 10) || 30))
     const from = (page - 1) * pageSize
+    const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
-    let query = supabaseAdmin.from('orders').select('*', { count: 'exact' })
-    const statuses = tabStatuses(tab)
-    const country = searchParams.get('country')
-    const payment = searchParams.get('payment')
-    if (country && /^[A-Z]{2}$/.test(country)) query = query.eq('shipping_country', country)
-    if (payment === 'stripe' || payment === 'paypal') query = query.eq('payment_method', payment)
-    if (statuses) query = query.in('status', statuses)
-    if (q) query = query.or(`order_number.ilike.%${q}%,customer_email.ilike.%${q}%,shipping_name.ilike.%${q}%,tracking_number.ilike.%${q}%`)
-    // 待发货按"等得最久的在前"，其它按最新在前
-    query = tab === 'to_ship'
-      ? query.order('created_at', { ascending: true }).order('id', { ascending: true })
-      : query.order('created_at', { ascending: false }).order('id', { ascending: false })
+    const buildFilteredQuery = () => {
+      let query = supabaseAdmin.from('orders').select('*', { count: 'exact' })
+      const statuses = tabStatuses(tab)
+      const country = searchParams.get('country')
+      const payment = searchParams.get('payment')
+      if (country && /^[A-Z]{2}$/.test(country)) query = query.eq('shipping_country', country)
+      if (payment === 'stripe' || payment === 'paypal') query = query.eq('payment_method', payment)
+      if (statuses) query = query.in('status', statuses)
+      if (DATE_RE.test(fromDate)) query = query.gte('created_at', `${fromDate}T00:00:00.000Z`)
+      if (DATE_RE.test(toDate)) query = query.lte('created_at', `${toDate}T23:59:59.999Z`)
+      if (q) query = query.or(`order_number.ilike.%${q}%,customer_email.ilike.%${q}%,shipping_name.ilike.%${q}%,tracking_number.ilike.%${q}%`)
+      // 待发货按"等得最久的在前"，其它按最新在前
+      return tab === 'to_ship'
+        ? query.order('created_at', { ascending: true }).order('id', { ascending: true })
+        : query.order('created_at', { ascending: false }).order('id', { ascending: false })
+    }
 
-    const { data, error, count } = await query.range(from, from + pageSize - 1)
+    if (isExport) {
+      const { data, error } = await buildFilteredQuery().range(0, 999)
+      if (error) return errorResponse(error, { tag: 'admin-orders-export' })
+      const enriched = await attachItemSummary(data || [])
+      return Response.json({ orders: enriched, total: enriched.length, truncated: enriched.length >= 1000 })
+    }
+
+    const { data, error, count } = await buildFilteredQuery().range(from, from + pageSize - 1)
     if (error) return errorResponse(error, { tag: 'admin-orders-list' })
 
     const total = count || 0

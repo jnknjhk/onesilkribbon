@@ -8,6 +8,7 @@ import { Icon, Modal, Button, Notice, styles as s } from '../ui'
 export const groups = [
   ['日常运营', [
     ['工作台', '/admin', 'home'], ['订单', '/admin/orders', 'package'],
+    ['异常核对', '/admin/orders/review', 'alert'],
     ['商品', '/admin/products', 'tag'],
     ['客户', '/admin/customers', 'users'],
   ]],
@@ -27,13 +28,22 @@ const actions = [
 ]
 const queues = [
   ['待发货', '/admin/orders?tab=to_ship', 'truck', 'toShip'],
+  ['支付争议与待处理退款', '/admin/orders/review?tab=payment', 'alert', 'paymentAlerts'],
   ['库存预警', '/admin/products?status=warning', 'layers', 'lowStock'],
   ['邮件发送失败', '/admin/marketing?tab=log&status=failed&days=7', 'mail', 'failedEmails'],
   ['订单核对', '/admin/orders/review', 'alert', 'needsReview'],
 ]
 export function Tasks({ todo }) {
-  const hints = [todo?.toShipOverdue ? todo.toShipOverdue + ' 单已超过两天' : '按等待时间排序',
-    todo ? '在售规格库存 ≤ ' + todo.lowStockThreshold : '', '近 7 天', '已付款但没有商品明细']
+  const paymentHint = todo?.paymentAlerts
+    ? [todo.openDisputes ? `未结案争议 ${todo.openDisputes}` : '', todo.pendingRefunds ? `待处理退款 ${todo.pendingRefunds}` : ''].filter(Boolean).join(' · ')
+    : '争议与退款均已结清'
+  const hints = [
+    todo?.toShipOverdue ? todo.toShipOverdue + ' 单已超过两天' : '按等待时间排序',
+    paymentHint,
+    todo ? '在售规格库存 ≤ ' + todo.lowStockThreshold : '',
+    '近 7 天',
+    '已付款但没有商品明细',
+  ]
   return queues.map(([label, href, icon, key], i) => (
     <Link key={href} href={href} className={s.task}>
       <span className={s.taskIcon} data-alert={!!todo?.[key]}><Icon name={todo?.[key] === 0 ? 'check' : icon} /></span>

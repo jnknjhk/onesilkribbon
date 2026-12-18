@@ -16,6 +16,7 @@ const title = code => names.of(code) + ' · ' + code
 const tabs = [{ key: 'shipping', label: '国家与配送' }, { key: 'rates', label: '汇率管理' }]
 const modeLabel = { inherit: '沿用店铺', custom: '自定义', closed: '暂停配送' }
 const validAmount = value => /^\d{1,5}(?:\.\d{1,2})?$/.test(value)
+const validRateValue = value => /^\d{1,6}(?:\.\d{1,6})?$/.test(value) && Number(value) > 0
 
 export default function MarketsPage() {
   const [data, setData] = useState(null)
@@ -50,13 +51,29 @@ function Editor({ data, onSaved }) {
   const active = countries.filter(c => rules[c]?.mode !== 'closed').length
   const custom = countries.filter(c => rules[c]?.mode === 'custom').length
   const valid = validMarkets(model)
+  const invalidCountries = countries.filter(code => {
+    const r = rules[code]
+    if (!r || r.mode !== 'custom') return false
+    if (!validAmount(String(r.shipping ?? ''))) return true
+    if (r.free && !validAmount(String(r.threshold ?? ''))) return true
+    return false
+  })
+  const invalidRates = foreignCurrencies.filter(unit => manual[unit] && !validRateValue(String(manual[unit])))
   const current = rules[selected] || { mode: 'inherit', shipping: String(base.shippingRate),
     threshold: String(base.freeShippingThreshold), free: base.freeShippingEnabled }
   const currency = currencies[selected]
   const rate = rateFor(model, fx, currency)
   const delivery = deliveryFor(base, rules, selected)
   const totals = delivery && valid && validAmount(subtotal) ? calculateTotals(subtotal, delivery) : null
-  const invalid = !valid ? '运费和门槛需为非负数，最多两位小数。手动汇率必须大于零，最多六位小数。' : ''
+  const invalidParts = [
+    invalidCountries.length ? `配送参数异常：${invalidCountries.map(c => title(c)).join('、')}` : '',
+    invalidRates.length ? `手动汇率异常：${invalidRates.join('、')}` : '',
+  ].filter(Boolean)
+  const invalid = !valid
+    ? (invalidParts.length
+      ? `${invalidParts.join('；')}（运费/门槛须为非负数且最多两位小数；手动汇率须大于 0 且最多六位小数）`
+      : '运费和门槛需为非负数，最多两位小数。手动汇率必须大于零，最多六位小数。')
+    : ''
   const changed = countries.filter(code => JSON.stringify(rules[code]) !== JSON.stringify(data.model.rules[code]))
   const changedRates = foreignCurrencies.filter(unit => manual[unit] !== data.model.manual[unit])
 
@@ -74,6 +91,16 @@ function Editor({ data, onSaved }) {
     const summary = changed.map(c => title(c) + ' · ' + modeLabel[rules[c].mode] +
       (rules[c].mode === 'custom' ? ' £' + rules[c].shipping + (rules[c].free ? ' · 满 £' + rules[c].threshold + ' 免邮' : ' · 不免邮') : ''))
     if (changedRates.length) summary.push('更新参考汇率 ' + changedRates.join('、'))
+    const rateWarnings = foreignCurrencies
+      .filter(unit => manual[unit] && fx?.rates?.[unit])
+      .map(unit => {
+        const manualVal = Number(manual[unit])
+        const autoVal = Number(fx.rates[unit])
+        const diffPct = autoVal > 0 ? Math.abs(manualVal - autoVal) / autoVal * 100 : 0
+        return diffPct > 15 ? `⚠ ${unit} 手动汇率 ${manualVal} 与自动参考汇率 ${autoVal} 偏差 ${diffPct.toFixed(1)}%` : null
+      })
+      .filter(Boolean)
+    if (rateWarnings.length) summary.push('', ...rateWarnings)
     if (!window.confirm(summary.join('\n') + '\n保存后将影响新订单及顾客看到的报价。确认发布？')) return
     setSaving(true)
     try {
@@ -134,10 +161,12 @@ function Editor({ data, onSaved }) {
           {countries.map(code => {
             const shipping = deliveryFor(base, rules, code)
             const mode = rules[code]?.mode || 'inherit'
+            const hasError = invalidCountries.includes(code)
             return <button className={s.market} key={code} aria-pressed={selected === code}
+              style={hasError ? { borderColor: '#b42318', boxShadow: '0 0 0 1px #b42318' } : undefined}
               onClick={() => { setSelected(code); window.scrollTo(0, 0) }}>
               <strong>{title(code)} · {currencies[code]}</strong>
-              <Badge tone={!shipping ? 'danger' : mode === 'custom' ? 'success' : 'neutral'}>{modeLabel[mode]}</Badge>
+              <Badge tone={hasError ? 'danger' : !shipping ? 'danger' : mode === 'custom' ? 'success' : 'neutral'}>{hasError ? '参数错误' : modeLabel[mode]}</Badge>
               <span>{shipping ? '运费 £' + shipping.shippingRate + (shipping.freeShippingEnabled ? ' · 满 £' + shipping.freeShippingThreshold + ' 免邮' : ' · 无免邮') : '暂停配送'}</span>
             </button>
           })}
@@ -149,8 +178,12 @@ function Editor({ data, onSaved }) {
           { key: 'unit', header: '货币', primary: true, render: r => r.unit },
           { key: 'auto', header: '参考汇率', render: r => fx?.rates[r.unit] ?? '—' },
           { key: 'date', header: '数据日期', render: r => fx?.dates[r.unit] || '—' },
-          { key: 'manual', header: '手动汇率', render: r => <Input aria-label={r.unit + ' 手动汇率'} style={{ maxWidth: 145 }}
-            disabled={saving} value={manual[r.unit] || ''} placeholder="自动" inputMode="decimal" onChange={e => setRate(r.unit, e.target.value.trim())} /> },
+          { key: 'manual', header: '手动汇率', render: r => {
+            const bad = invalidRates.includes(r.unit)
+            return <Input aria-label={r.unit + ' 手动汇率'} aria-invalid={bad || undefined}
+              style={{ maxWidth: 145, ...(bad ? { borderColor: '#b42318' } : {}) }}
+              disabled={saving} value={manual[r.unit] || ''} placeholder="自动" inputMode="decimal" onChange={e => setRate(r.unit, e.target.value.trim())} />
+          } },
           { key: 'actual', header: '当前值', render: r => rateFor(model, fx, r.unit) ?? '—' },
         ]} />
       </Card>}

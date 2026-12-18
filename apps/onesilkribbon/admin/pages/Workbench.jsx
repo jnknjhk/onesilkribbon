@@ -1,6 +1,6 @@
 'use client'
 // 工作台：打开后台第一眼就知道今天要做什么，而不是一排"全部时间"的统计数字。
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useListRequest } from '../lib/use-list-request'
@@ -32,16 +32,24 @@ function Trend({ result, period }) {
   </div>
 }
 
+const subscribeNoop = () => () => {}
+const getLondonTodayLabel = () => new Date().toLocaleDateString('zh-CN', { timeZone: 'Europe/London', month: 'long', day: 'numeric', weekday: 'long' }) + ' · 伦敦时间'
+
 export default function Workbench() {
   const router = useRouter()
   const [period, choose] = useState('today')
+  const todayLabel = useSyncExternalStore(subscribeNoop, getLondonTodayLabel, () => '')
   const { data, loading, error, reload } = useListRequest('/api/admin/dashboard')
   const trend = useListRequest(data ? '/api/admin/dashboard/trend?basis=' + (data.salesBasis === 'paid' ? 'paid' : 'created') : null)
   const summary = data?.sales?.[period]
+  function refreshAll() {
+    reload()
+    if (data) trend.reload()
+  }
   return (
     <div className={s.stack}>
-      <PageHeader title="工作台" subtitle={new Date().toLocaleDateString('zh-CN', { timeZone: 'Europe/London', month: 'long', day: 'numeric', weekday: 'long' }) + ' · 伦敦时间'}
-        actions={<Button icon="refresh" loading={loading} onClick={reload}>刷新</Button>} />
+      <PageHeader title="工作台" subtitle={todayLabel || '伦敦时间'}
+        actions={<Button icon="refresh" loading={loading || trend.loading} onClick={refreshAll}>刷新</Button>} />
       {error && <Notice tone="danger">工作台数据加载失败：{error}</Notice>}
       <div className={s.overview}>
         <Card padded={false}>

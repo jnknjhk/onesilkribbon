@@ -48,7 +48,10 @@ export function Navbar({
   const itemCount = useCart(state => state.getItemCount())
   const { user, loading, signOut } = useAuth()
 
-  const isShopActive = pathname.startsWith('/collections')
+  const basePath = lang && lang !== 'en' && (pathname === `/${lang}` || pathname.startsWith(`/${lang}/`))
+    ? (pathname.slice(lang.length + 1) || '/')
+    : pathname
+  const isShopActive = basePath.startsWith('/collections')
   const groups = shopGroupsFor(fabricAvailable)
 
   const closeAll = useCallback(() => {
@@ -275,7 +278,7 @@ export function Navbar({
             <T>Shop</T> <span className="osr-chevron" aria-hidden="true">⌄</span>
           </button>
           {directLinks.map(link => {
-            const active = pathname.startsWith(link.href)
+            const active = basePath.startsWith(link.href)
             return (
               <Link key={link.href} href={localPath(link.href,lang)} className={`osr-nav-link ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined}>
                 <T>{link.label}</T>
@@ -448,7 +451,7 @@ export function Navbar({
           </Link>
         </div>
         <div className="osr-mega-foot">
-          <Link className="osr-textlink" href="/collections" onClick={() => setShopOpen(false)}><T>Browse all collections</T></Link>
+          <Link className="osr-textlink" href={localPath('/collections', lang)} onClick={() => setShopOpen(false)}><T>Browse all collections</T></Link>
         </div>
       </div>
 
@@ -464,7 +467,7 @@ export function Navbar({
       >
         <div className="osr-mobile-top">
           <Link href={localPath("/",lang)} onClick={() => setMenuOpen(false)}><T>Home</T></Link>
-          <Link href="/collections" onClick={() => setMenuOpen(false)}><T>Shop all collections</T></Link>
+          <Link href={localPath("/collections",lang)} onClick={() => setMenuOpen(false)}><T>Shop all collections</T></Link>
         </div>
 
         {groups.map((group, index) => (
@@ -472,12 +475,12 @@ export function Navbar({
         ))}
 
         <div className="osr-mobile-footer">
-          <Link href="/about" onClick={() => setMenuOpen(false)}><T>Our Story</T></Link>
-          <Link href="/bespoke" onClick={() => setMenuOpen(false)}><T>Bespoke &amp; Trade</T></Link>
-          <Link href="/journal" onClick={() => setMenuOpen(false)}><T>Journal</T></Link>
-          <Link href="/contact" onClick={() => setMenuOpen(false)}><T>Contact</T></Link>
-          <Link href="/track-order" onClick={() => setMenuOpen(false)}><T>Track Order</T></Link>
-          <Link href="/faq" onClick={() => setMenuOpen(false)}><T>FAQ &amp; Help</T></Link>
+          <Link href={localPath("/about", lang)} onClick={() => setMenuOpen(false)}><T>Our Story</T></Link>
+          <Link href={localPath("/bespoke", lang)} onClick={() => setMenuOpen(false)}><T>Bespoke &amp; Trade</T></Link>
+          <Link href={localPath("/journal", lang)} onClick={() => setMenuOpen(false)}><T>Journal</T></Link>
+          <Link href={localPath("/contact", lang)} onClick={() => setMenuOpen(false)}><T>Contact</T></Link>
+          <Link href={localPath("/track-order", lang)} onClick={() => setMenuOpen(false)}><T>Track Order</T></Link>
+          <Link href={localPath("/faq", lang)} onClick={() => setMenuOpen(false)}><T>FAQ &amp; Help</T></Link>
           {user ? (
             <>
               <Link href="/account" onClick={() => setMenuOpen(false)}><T>My Account</T></Link>

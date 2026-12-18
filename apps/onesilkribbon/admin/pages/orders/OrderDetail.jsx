@@ -29,6 +29,16 @@ export default function OrderDetail({ number }) {
   const [error, setError] = useState('')
   const [modal, setModal] = useState(null) // 'ship' | 'refund' | 'cancel' | 'resend' | 'deliver'
   const [resending, setResending] = useState(false)
+  const [delivering, setDelivering] = useState(false)
+
+  async function copyText(value, label) {
+    try {
+      await navigator.clipboard.writeText(value)
+      toast.success(`${label}已复制`)
+    } catch {
+      toast.error('复制失败，请手动选择')
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -145,7 +155,9 @@ export default function OrderDetail({ number }) {
           )}
 
           {(order.tracking_number || order.tracking_carrier) && (
-            <Card title="快递">
+            <Card title="快递" actions={order.tracking_number && (
+              <Button size="sm" variant="ghost" icon="copy" onClick={() => copyText(order.tracking_number, '快递单号')}>复制单号</Button>
+            )}>
               <dl className={s.kv}>
                 <dt>快递公司</dt><dd>{order.tracking_carrier || '—'}</dd>
                 <dt>单号</dt><dd className={s.mono}>{order.tracking_number || '—'}</dd>
@@ -154,10 +166,12 @@ export default function OrderDetail({ number }) {
             </Card>
           )}
 
-          <Card title="付款">
+          <Card title="付款" actions={order.payment_intent_id && (
+            <Button size="sm" variant="ghost" icon="copy" onClick={() => copyText(order.payment_intent_id, '付款编号')}>复制编号</Button>
+          )}>
             <dl className={s.kv}>
               <dt>方式</dt><dd>{order.payment_method || '—'}</dd>
-              <dt>付款编号</dt><dd className={s.mono} style={{ fontSize: 12 }}>{order.payment_intent_id || '—'}</dd>
+              <dt>付款编号</dt><dd className={s.mono} style={{ fontSize: 12, overflowWrap: 'anywhere' }}>{order.payment_intent_id || '—'}</dd>
               {order.cancel_reason && <><dt>取消原因</dt><dd>{order.cancel_reason}</dd></>}
               {order.refund_reason && <><dt>退款原因</dt><dd>{order.refund_reason}</dd></>}
             </dl>
@@ -193,10 +207,12 @@ export default function OrderDetail({ number }) {
           } catch (e) { toast.error('发送失败：' + e.message) }
           finally { setResending(false) }
         }} />
-      <ConfirmDialog open={modal === 'deliver'} title="确认已送达" confirmLabel="确认送达"
+      <ConfirmDialog open={modal === 'deliver'} title="确认已送达" confirmLabel="确认送达" loading={delivering}
         message="物流没有自动回传签收时，用这个手动把订单标记为已送达。"
-        onCancel={() => setModal(null)}
+        onCancel={() => { if (!delivering) setModal(null) }}
         onConfirm={async () => {
+          if (delivering) return
+          setDelivering(true)
           try {
             const res = await api('/api/admin/orders', { method: 'PATCH', body: { id: order.id, action: 'deliver' } })
             toast.success('已标记为送达')
@@ -204,6 +220,7 @@ export default function OrderDetail({ number }) {
             done()
           }
           catch (e) { toast.error(e.message) }
+          finally { setDelivering(false) }
         }} />
     </div>
   )
@@ -322,12 +339,13 @@ function RefundModal({ order, items = [], onClose, onDone }) {
   const [reason, setReason] = useState('')
   // 还没发货的，货还在手上，默认把库存加回去；已发出的默认不加
   const [restock, setRestock] = useState(order.status === 'paid')
+  const [confirmedAuto, setConfirmedAuto] = useState(false)
   const [saving, setSaving] = useState(false)
   return (
     <Modal open title="退款" onClose={saving ? undefined : onClose}
       footer={<>
         <Button onClick={onClose} disabled={saving}>取消</Button>
-        <Button variant="danger" loading={saving} onClick={async () => {
+        <Button variant="danger" loading={saving} disabled={mode === 'auto' && !confirmedAuto} onClick={async () => {
           setSaving(true)
           try {
             const res = await api('/api/admin/refund', { method: 'POST', body: { orderId: order.id, reason, manual: mode === 'manual', restock } })
@@ -346,7 +364,7 @@ function RefundModal({ order, items = [], onClose, onDone }) {
       </>}>
       <div className={s.stack}>
         <Field label="退款方式" group>
-          <Segmented value={mode} onChange={setMode} options={[
+          <Segmented value={mode} onChange={next => { setMode(next); setConfirmedAuto(false) }} options={[
             ...(canAuto ? [{ value: 'auto', label: '通过 Stripe 自动退款' }] : []),
             { value: 'manual', label: '我已在支付后台手动退款' },
           ]} />
@@ -361,6 +379,11 @@ function RefundModal({ order, items = [], onClose, onDone }) {
           <Textarea value={reason} onChange={e => setReason(e.target.value)} placeholder="比如：顾客取消、商品缺货…" style={{ minHeight: 70 }} />
         </Field>
         <Checkbox checked={restock} onChange={setRestock}>把这单的商品数量加回库存（货没寄出或已退回时勾选）</Checkbox>
+        {mode === 'auto' && (
+          <Checkbox checked={confirmedAuto} onChange={setConfirmedAuto}>
+            我已核对订单 {order.order_number} 与金额 {money(order.total_gbp)}，确认立即通过 Stripe 全额退款
+          </Checkbox>
+        )}
       </div>
     </Modal>
   )

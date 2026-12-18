@@ -21,25 +21,29 @@ export function LocalizedContent({ children, lang, words }) {
   </Context.Provider>
 }
 
-export function LanguageProvider({ children, initialLang = '', initialEntries = null }) {
+export function LanguageProvider({ children, initialLang = '', initialEntries = null, skipOnLocalizedRoute = false }) {
   const pathname = usePathname()
   const router = useRouter()
   const admin = pathname.startsWith('/admin')
   const param = useParams().lang
   const route = targets.includes(param) ? param : ''
+  const delegatedToLocalizedLayout = Boolean(skipOnLocalizedRoute && route && !initialLang)
   const path = route ? pathname.slice(route.length+1) || '/' : pathname
   // Only these routes have localized URLs (and hreflang alternates), so only
   // they advertise a non-English document language. Static English-only pages
-  // (About, FAQ, policies, etc.) must keep html lang en-GB.
+  // (About, policies, etc.) must keep html lang en-GB.
   const hasLocalizedUrl = indexedPaths.includes(path)
   // Some single-URL storefront routes still translate client-side (product
-  // detail, checkout); they load translations and change language in place
-  // without a localized URL redirect.
+  // detail, checkout, FAQ, login, fabric types); they load translations and
+  // change language in place without a localized URL redirect.
   const contentPath = path.length > 1 ? path.replace(/\/+$/, '') || '/' : path
   const translatesContent = hasLocalizedUrl || contentPath === '/checkout' ||
+    contentPath === '/faq' ||
+    contentPath === '/login' ||
     contentPath === '/collections' ||
     /^\/collections\/[^/]+$/.test(contentPath) ||
-    /^\/collections\/[^/]+\/[^/]+$/.test(contentPath)
+    /^\/collections\/[^/]+\/[^/]+$/.test(contentPath) ||
+    /^\/collections\/silk-fabric\/types\/[^/]+$/.test(contentPath)
   const [choice, setChoice] = useState(null)
   const [retryCount, setRetryCount] = useState(0)
   // Freeze the server-provided entries into state so prop identity changes
@@ -52,12 +56,12 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
   const hasServerEntries = Boolean(serverEntries)
   const [loaded, setLoaded] = useState(hasServerEntries ? { lang: initialLang, entries: serverEntries } : null)
   useEffect(() => {
-    if (route) {
+    if (route && !delegatedToLocalizedLayout) {
       try { localStorage.setItem(key,route) } catch {}
     }
-  }, [route])
+  }, [route, delegatedToLocalizedLayout])
   useEffect(() => {
-    if (admin) return
+    if (admin || delegatedToLocalizedLayout) return
     if (!translatesContent) {
       setLoaded({ lang:'en', entries:{} })
       return
@@ -102,9 +106,10 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
     }
     load().finally(() => clearTimeout(timeout))
     return () => { active = false; clearTimeout(timeout); controller.abort() }
-  }, [admin, choice, retryCount, route, translatesContent, hasServerEntries, initialLang, serverEntries])
+  }, [admin, choice, delegatedToLocalizedLayout, retryCount, route, translatesContent, hasServerEntries, initialLang, serverEntries])
   const lang = admin ? 'zh' : !translatesContent ? 'en' : route || loaded?.lang || 'en'
   useEffect(() => {
+    if (delegatedToLocalizedLayout) return
     if (admin) {
       document.documentElement.lang = 'zh-Hans'
       return
@@ -117,13 +122,13 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
     if (document.body) {
       document.body.lang = translatesContent && lang !== 'en' ? languageTag(lang) : 'en-GB'
     }
-  }, [admin, lang, route, translatesContent])
+  }, [admin, delegatedToLocalizedLayout, lang, route, translatesContent])
   function choose(code) {
     if (!Object.hasOwn(languages,code)) return
     if (!translatesContent) {
       if (targets.includes(code)) {
         const destination = localPath('/', code)
-        if (destination !== pathname) router.replace(destination + window.location.search + window.location.hash, { scroll:false })
+        if (destination !== pathname) router.replace(destination, { scroll:false })
       }
       return
     }

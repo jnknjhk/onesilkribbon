@@ -3,14 +3,26 @@ import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 
 const GENERIC_LOGIN_ERROR = '邮箱或密码错误'
+const NETWORK_LOGIN_ERROR = '网络连接失败，请检查网络后重试'
+
+function safeAdminNext(raw) {
+  if (typeof raw !== 'string') return ''
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('/admin')) return ''
+  if (trimmed.startsWith('//') || trimmed.startsWith('/admin-login')) return ''
+  if (trimmed === '/admin' || trimmed.startsWith('/admin/') || trimmed.startsWith('/admin?')) return trimmed
+  return ''
+}
 
 function AdminLoginContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const errorParam = searchParams.get('error')
+  const nextPath = safeAdminNext(searchParams.get('next'))
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [code, setCode] = useState('')
   const [factorId, setFactorId] = useState('')
   const [mfaRequired, setMfaRequired] = useState(false)
@@ -20,13 +32,14 @@ function AdminLoginContent() {
   )
 
   const finishLogin = () => {
-    router.push('/admin')
+    if (nextPath && nextPath !== '/admin') router.push(nextPath)
+    else router.push('/admin')
     router.refresh()
   }
 
   const handleLogin = async () => {
     if (loading) return
-    if (!email || !password) { setError('请填写邮箱和密码'); return }
+    if (!email.trim() || !password) { setError('请填写邮箱和密码'); return }
     setLoading(true)
     setError('')
 
@@ -50,15 +63,15 @@ function AdminLoginContent() {
       }
       finishLogin()
     } catch {
-      setError(GENERIC_LOGIN_ERROR)
+      setError(NETWORK_LOGIN_ERROR)
     } finally {
       setLoading(false)
     }
   }
 
-  const handleVerifyMfa = async () => {
+  const handleVerifyMfa = async (submittedCode) => {
     if (loading) return
-    const trimmed = code.trim()
+    const trimmed = String(submittedCode ?? code).trim()
     if (!/^\d{6}$/.test(trimmed)) { setError('请输入 6 位验证码'); return }
     setLoading(true)
     setError('')
@@ -76,7 +89,7 @@ function AdminLoginContent() {
       }
       finishLogin()
     } catch {
-      setError('验证码错误或已过期')
+      setError(NETWORK_LOGIN_ERROR)
     } finally {
       setLoading(false)
     }
@@ -90,10 +103,10 @@ function AdminLoginContent() {
     setError('')
   }
 
-  const C = { bg: '#F5F3F0', border: '#E8E4DF', gold: '#B89B6A', ink: '#1C1714', muted: '#A8A4A0' }
+  const C = { bg: '#F5F3F0', border: '#E8E4DF', gold: '#B89B6A', ink: '#1C1714', muted: '#7A746E' }
   const inputStyle = {
     width: '100%', padding: '11px 14px', border: `1px solid ${C.border}`,
-    fontFamily: "'Jost', sans-serif", fontSize: 13, color: C.ink,
+    fontFamily: "'Jost', sans-serif", fontSize: 16, color: C.ink,
     outline: 'none', boxSizing: 'border-box', background: '#fff',
   }
 
@@ -123,11 +136,16 @@ function AdminLoginContent() {
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
+                  autoFocus
                   maxLength={6}
                   placeholder="验证码"
                   aria-label="验证码"
                   value={code}
-                  onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  onChange={e => {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 6)
+                    setCode(digits)
+                    if (digits.length === 6) handleVerifyMfa(digits)
+                  }}
                   aria-invalid={!!error || undefined}
                   aria-describedby={error ? 'admin-login-error' : undefined}
                   style={inputStyle}
@@ -162,18 +180,44 @@ function AdminLoginContent() {
             </>
           ) : (
             <>
-              {[
-                { type: 'email', label: '邮箱', autoComplete: 'email', value: email, setValue: setEmail, marginBottom: 16 },
-                { type: 'password', label: '密码', autoComplete: 'current-password', value: password, setValue: setPassword, marginBottom: 24 },
-              ].map(({ type, label, autoComplete, value, setValue, marginBottom }) => (
-                <div key={type} style={{ marginBottom }}>
-                  <input type={type} placeholder={label} aria-label={label} autoComplete={autoComplete}
-                    value={value} onChange={e => setValue(e.target.value)}
-                    aria-invalid={!!error || undefined} aria-describedby={error ? 'admin-login-error' : undefined}
-                    style={inputStyle}
-                  />
-                </div>
-              ))}
+              <div style={{ marginBottom: 16 }}>
+                <input
+                  type="email"
+                  placeholder="邮箱"
+                  aria-label="邮箱"
+                  autoComplete="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  aria-invalid={!!error || undefined}
+                  aria-describedby={error ? 'admin-login-error' : undefined}
+                  style={inputStyle}
+                />
+              </div>
+              <div style={{ marginBottom: 24, position: 'relative' }}>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="密码"
+                  aria-label="密码"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  aria-invalid={!!error || undefined}
+                  aria-describedby={error ? 'admin-login-error' : undefined}
+                  style={{ ...inputStyle, paddingRight: 52 }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(v => !v)}
+                  aria-label={showPassword ? '隐藏密码' : '显示密码'}
+                  style={{
+                    position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
+                    background: 'none', border: 'none', cursor: 'pointer', padding: '6px 8px',
+                    fontSize: 12, color: C.muted,
+                  }}
+                >
+                  {showPassword ? '隐藏' : '显示'}
+                </button>
+              </div>
 
               <button
                 type="submit"

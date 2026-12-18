@@ -1,4 +1,5 @@
 'use client'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import AccountLayout from '@osr/core/components/AccountLayout'
 import { useAuth } from '@osr/core/lib/auth'
@@ -6,10 +7,27 @@ import AccountOrdersError from '@/components/AccountOrdersError'
 import OrderStatusBadge from '@/components/OrderStatusBadge'
 import { ACTIVE_ORDER_STATUSES } from '@/lib/order-status'
 import { useAccountOrders } from '@/lib/use-account-orders'
+import { accountRequest } from '@/lib/account-request'
 
 export default function AccountPage() {
   const { user } = useAuth()
   const { orders, loading, error, retry } = useAccountOrders(user)
+  const [addressCount, setAddressCount] = useState(null)
+  const userId = user?.id ?? null
+
+  useEffect(() => {
+    if (!user || !userId) return
+    const controller = new AbortController()
+    accountRequest('/api/user/addresses', user, { signal: controller.signal })
+      .then(data => {
+        if (!controller.signal.aborted && Array.isArray(data.addresses)) {
+          setAddressCount(data.addresses.length)
+        }
+      })
+      .catch(() => {})
+    return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId])
 
   const showOrderCounts = !loading && !error
   const recentOrders = orders.slice(0, 3)
@@ -20,7 +38,7 @@ export default function AccountPage() {
     <AccountLayout>
       {/* 欢迎语 */}
       <div style={{ marginBottom: 32 }}>
-        <p style={{ fontSize: 10, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--gold)', marginBottom: 8 }}>
+        <p style={{ fontSize: 10, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 8 }}>
           My Account
         </p>
         <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 300, color: 'var(--ink)' }}>
@@ -33,16 +51,16 @@ export default function AccountPage() {
         {[
           { href: '/account/orders',    label: 'Total Orders',   value: showOrderCounts ? orders.length : '—', sub: 'all time' },
           { href: '/account/orders',    label: 'Active Orders',  value: showOrderCounts ? orders.filter(o => ACTIVE_ORDER_STATUSES.includes(o.status)).length : '—', sub: 'in progress' },
-          { href: '/account/addresses', label: 'Saved Addresses', value: '—', sub: 'manage' },
+          { href: '/account/addresses', label: 'Saved Addresses', value: addressCount ?? '—', sub: addressCount === 1 ? '1 saved' : 'manage' },
         ].map(card => (
           <Link key={card.label} href={card.href} className="account-card-link" style={{
             display: 'block', padding: '20px 20px 18px',
             textDecoration: 'none',
           }}
           >
-            <p style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--taupe)', marginBottom: 10 }}>{card.label}</p>
+            <p style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--osr-muted)', marginBottom: 10 }}>{card.label}</p>
             <p style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 300, color: 'var(--ink)', lineHeight: 1, marginBottom: 6 }}>{card.value}</p>
-            <p style={{ fontSize: 10, color: 'var(--taupe)', letterSpacing: '.06em' }}>{card.sub}</p>
+            <p style={{ fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.06em' }}>{card.sub}</p>
           </Link>
         ))}
       </div>

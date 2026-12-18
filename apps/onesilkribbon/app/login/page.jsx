@@ -14,6 +14,11 @@ import { loopTabFocus } from '@/lib/loop-tab-focus'
 // loader can serve width variants without bundling the image manifest.
 const LOGO_IMAGE = '/display-webp-v1/c3f4077ffa0cfc7d09cd4936f579e170'
 
+const AUTH_ERROR_MESSAGES = {
+  auth_failed: 'Sign-in failed. Please try again.',
+  no_code: 'Sign-in could not be completed. Please try again.',
+}
+
 function LoginContent() {
   const { user, loading, signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth()
   const router = useRouter()
@@ -27,14 +32,25 @@ function LoginContent() {
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState(errorParam === 'auth_failed' ? 'Sign-in failed. Please try again.' : '')
+  const [error, setError] = useState(
+    errorParam ? (AUTH_ERROR_MESSAGES[errorParam] || 'Sign-in failed. Please try again.') : ''
+  )
   const [success, setSuccess] = useState('')
   const [showForgot, setShowForgot] = useState(false)
   const [forgotEmail, setForgotEmail] = useState('')
   const [forgotLoading, setForgotLoading] = useState(false)
-  const [forgotMsg, setForgotMsg] = useState('')
+  const [forgotError, setForgotError] = useState('')
+  const [forgotSent, setForgotSent] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
   const forgotRef = useRef(null)
   useBodyScrollLock(showForgot)
+
+  const closeForgot = () => {
+    setShowForgot(false)
+    setForgotError('')
+    setForgotSent(false)
+  }
 
   useEffect(() => {
     if (!showForgot) return
@@ -45,7 +61,7 @@ function LoginContent() {
     ;(firstInput || controls()[0])?.focus({ preventScroll: true })
     const onKeyDown = event => {
       if (event.key === 'Escape') {
-        event.stopImmediatePropagation(); setShowForgot(false); setForgotMsg('')
+        event.stopImmediatePropagation(); closeForgot()
       }
       if (event.key !== 'Tab') return
       event.stopImmediatePropagation()
@@ -56,44 +72,72 @@ function LoginContent() {
       document.removeEventListener('keydown', onKeyDown, true)
       if (previous?.isConnected && (dialog?.contains(document.activeElement) || document.activeElement === document.body)) previous.focus({ preventScroll: true })
     }
-  }, [showForgot, forgotMsg])
+  }, [showForgot, forgotSent])
 
   useEffect(() => {
     if (!loading && user) router.replace(next)
   }, [user, loading, next, router])
 
-  const handleForgotPassword = async () => {
+  const handleForgotPassword = async (e) => {
+    e?.preventDefault()
     if (forgotLoading) return
-    if (!forgotEmail.trim()) { setForgotMsg('Please enter your email'); return }
+    const trimmedEmail = forgotEmail.trim()
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+      setForgotError('Please enter a valid email address.')
+      return
+    }
     setForgotLoading(true)
+    setForgotError('')
     try {
       const supabase = createSupabaseBrowserClient()
-      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail, {
+      const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
         redirectTo: `${window.location.origin}/account/reset-password`,
       })
       if (error) throw error
-      setForgotMsg('Password reset email sent. Please check your inbox.')
-    } catch { setForgotMsg('Something went wrong. Please try again.') }
-    finally { setForgotLoading(false) }
+      setForgotSent(true)
+    } catch {
+      setForgotError('Something went wrong. Please try again.')
+    } finally {
+      setForgotLoading(false)
+    }
   }
 
-  const handleEmailSubmit = async () => {
-    if (submitting) return
-    if (!email || !password) { setError('Please fill in all fields'); return }
+  const handleEmailSubmit = async (e) => {
+    e?.preventDefault()
+    if (submitting || googleLoading) return
+    const trimmedEmail = email.trim()
+    const trimmedName = name.trim()
+    if (!trimmedEmail || !password) { setError('Please fill in all fields'); return }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) { setError('Please enter a valid email address'); return }
+    if (mode === 'signup') {
+      if (!trimmedName) { setError('Please enter your name'); return }
+      if (password.length < 8) { setError('Password must be at least 8 characters'); return }
+    }
     setSubmitting(true); setError('')
     try {
       if (mode === 'login') {
-        await signInWithEmail(email, password)
+        await signInWithEmail(trimmedEmail, password)
         router.replace(next)
       } else {
-        if (!name) { setError('Please enter your name'); setSubmitting(false); return }
-        await signUpWithEmail(email, password, name)
+        await signUpWithEmail(trimmedEmail, password, trimmedName, next)
         setSuccess('Account created! Please check your email to verify your account.')
       }
     } catch (err) {
       setError(err.message || 'Something went wrong')
     }
     setSubmitting(false)
+  }
+
+  const handleGoogleSignIn = async () => {
+    if (googleLoading || submitting) return
+    setGoogleLoading(true)
+    setError('')
+    try {
+      await signInWithGoogle(next)
+    } catch {
+      setError('Could not start Google sign-in. Please try again.')
+      setGoogleLoading(false)
+    }
   }
 
   if (loading || user) return null
@@ -117,34 +161,55 @@ function LoginContent() {
 
         {!success && (
           <div style={{ background: '#fff', border: '1px solid var(--warm)', padding: '32px 28px', marginBottom: 16 }}>
-            {mode === 'signup' && (
+            <form onSubmit={handleEmailSubmit} noValidate>
+              {mode === 'signup' && (
+                <div style={{ marginBottom: 14 }}>
+                  <label htmlFor="login-name" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}><T>Full Name</T></label>
+                  <input id="login-name" name="name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="Jane Smith" className="input" style={{ width: '100%', boxSizing: 'border-box' }} />
+                </div>
+              )}
               <div style={{ marginBottom: 14 }}>
-                <label htmlFor="login-name" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}><T>Full Name</T></label>
-                <input id="login-name" name="name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="Jane Smith" className="input" style={{ width: '100%', boxSizing: 'border-box' }} />
+                <label htmlFor="login-email" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}><T>Email Address</T></label>
+                <input id="login-email" name="email" autoComplete="email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className="input" style={{ width: '100%', boxSizing: 'border-box' }} />
               </div>
-            )}
-            <div style={{ marginBottom: 14 }}>
-              <label htmlFor="login-email" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}><T>Email Address</T></label>
-              <input id="login-email" name="email" autoComplete="email" type="email" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleEmailSubmit()} placeholder="you@example.com" className="input" style={{ width: '100%', boxSizing: 'border-box' }} />
-            </div>
-            <div style={{ marginBottom: 24 }}>
-              <label htmlFor="login-password" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe, display: 'block', marginBottom: 6 }}><T>Password</T></label>
-              <input id="login-password" name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} type="password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleEmailSubmit()} placeholder="••••••••" className="input" style={{ width: '100%', boxSizing: 'border-box' }} />
-            </div>
-
-            {mode === 'login' && (
-              <div style={{ textAlign: 'right', marginBottom: 16, marginTop: -8 }}>
-                <button onClick={() => { setShowForgot(true); setForgotMsg(''); setForgotEmail(email) }}
-                  className="account-text-link"
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, letterSpacing: '.04em', minHeight:44, padding:'0 8px' }}>
-                  <T>Forgot password?</T>
-                </button>
+              <div style={{ marginBottom: 24 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <label htmlFor="login-password" style={{ fontSize: 10, letterSpacing: '.1em', textTransform: 'uppercase', color: C.taupe }}><T>Password</T></label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(v => !v)}
+                    aria-pressed={showPassword}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: C.taupe, padding: '2px 4px' }}
+                  >
+                    <T>{showPassword ? 'Hide' : 'Show'}</T>
+                  </button>
+                </div>
+                <input
+                  id="login-password" name="password"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder={mode === 'signup' ? 'Minimum 8 characters' : '••••••••'}
+                  className="input"
+                  style={{ width: '100%', boxSizing: 'border-box' }}
+                />
               </div>
-            )}
 
-            <button onClick={handleEmailSubmit} disabled={submitting} aria-busy={submitting} className="btn-primary" style={{ width: '100%' }}>
-              <T>{submitting ? 'Please wait…' : mode === 'login' ? 'Sign In' : 'Create Account'}</T>
-            </button>
+              {mode === 'login' && (
+                <div style={{ textAlign: 'right', marginBottom: 16, marginTop: -8 }}>
+                  <button type="button" onClick={() => { setShowForgot(true); setForgotError(''); setForgotSent(false); setForgotEmail(email) }}
+                    className="account-text-link"
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, letterSpacing: '.04em', minHeight: 44, padding: '0 8px' }}>
+                    <T>Forgot password?</T>
+                  </button>
+                </div>
+              )}
+
+              <button type="submit" disabled={submitting || googleLoading} aria-busy={submitting} className="btn-primary" style={{ width: '100%' }}>
+                <T>{submitting ? 'Please wait…' : mode === 'login' ? 'Sign In' : 'Create Account'}</T>
+              </button>
+            </form>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0' }}>
               <div style={{ flex: 1, height: 1, background: 'var(--warm)' }} />
@@ -152,41 +217,48 @@ function LoginContent() {
               <div style={{ flex: 1, height: 1, background: 'var(--warm)' }} />
             </div>
 
-            <button onClick={() => signInWithGoogle(next)} className="account-oauth-btn" style={{
+            <button type="button" onClick={handleGoogleSignIn} disabled={googleLoading || submitting} aria-busy={googleLoading} className="account-oauth-btn" style={{
               width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-              padding: '12px', cursor: 'pointer',
+              padding: '12px', cursor: googleLoading ? 'not-allowed' : 'pointer', opacity: googleLoading ? 0.7 : 1,
               fontFamily: 'var(--font-body)', fontSize: 13, color: C.ink, letterSpacing: '.04em',
             }}>
-              <svg width="18" height="18" viewBox="0 0 18 18">
+              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
                 <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z" fill="#4285F4"/>
                 <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z" fill="#34A853"/>
                 <path d="M3.964 10.71c-.18-.54-.282-1.117-.282-1.71s.102-1.17.282-1.71V4.958H.957C.347 6.173 0 7.548 0 9s.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
                 <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.958L3.964 6.29C4.672 4.162 6.656 3.58 9 3.58z" fill="#EA4335"/>
               </svg>
-              <T>Continue with Google</T>
+              <T>{googleLoading ? 'Redirecting…' : 'Continue with Google'}</T>
             </button>
           </div>
         )}
 
         {showForgot && (
-          <div className="forgot-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <div
+            className="forgot-overlay"
+            onClick={e => { if (e.target === e.currentTarget) closeForgot() }}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
+          >
             <div ref={forgotRef} className="forgot-dialog" role="dialog" aria-modal="true" aria-labelledby="forgot-title" style={{ background: '#fff', padding: 32, width: '100%', maxWidth: 380, borderRadius: 4 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
                 <p id="forgot-title" style={{ fontSize: 15, color: C.ink }}><T>Reset Password</T></p>
-                <button aria-label="Close password reset" className="account-icon-btn" onClick={() => { setShowForgot(false); setForgotMsg('') }} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', minWidth:44, minHeight:44 }}>×</button>
+                <button type="button" aria-label="Close password reset" className="account-icon-btn" onClick={closeForgot} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', minWidth: 44, minHeight: 44 }}>×</button>
               </div>
               <p style={{ fontSize: 13, color: C.muted, marginBottom: 20, lineHeight: 1.7 }}>Enter your email address and we&apos;ll send you a link to reset your password.</p>
-              {forgotMsg ? (
-                <p role={forgotMsg.includes('sent') ? 'status' : 'alert'} style={{ fontSize: 13, color: forgotMsg.includes('sent') ? '#166534' : '#991b1b', lineHeight: 1.7 }}>{forgotMsg}</p>
+              {forgotSent ? (
+                <p role="status" style={{ fontSize: 13, color: '#166534', lineHeight: 1.7 }}>
+                  Password reset email sent. Please check your inbox.
+                </p>
               ) : (
-                <>
-                  <input aria-label="Email for password reset" autoComplete="email" type="email" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && handleForgotPassword()}
+                <form onSubmit={handleForgotPassword} noValidate>
+                  {forgotError && <p role="alert" style={{ fontSize: 12, color: '#991b1b', marginBottom: 12, lineHeight: 1.5 }}>{forgotError}</p>}
+                  <input aria-label="Email for password reset" autoComplete="email" type="email" value={forgotEmail}
+                    onChange={e => { setForgotEmail(e.target.value); setForgotError('') }}
                     placeholder="your@email.com" className="input" style={{ width: '100%', boxSizing: 'border-box', marginBottom: 16 }} />
-                  <button onClick={handleForgotPassword} disabled={forgotLoading} aria-busy={forgotLoading} className="btn-primary" style={{ width: '100%' }}>
+                  <button type="submit" disabled={forgotLoading} aria-busy={forgotLoading} className="btn-primary" style={{ width: '100%' }}>
                     <T>{forgotLoading ? 'Sending…' : 'Send Reset Link'}</T>
                   </button>
-                </>
+                </form>
               )}
             </div>
           </div>
@@ -194,9 +266,9 @@ function LoginContent() {
 
         <p style={{ textAlign: 'center', fontSize: 13, color: C.taupe }}>
           {mode === 'login' ? "Don't have an account? " : "Already have an account? "}
-          <button onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setSuccess('') }}
+          <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setSuccess('') }}
             className="account-link-btn"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, textDecoration: 'underline' }}>
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, textDecoration: 'underline', minHeight: 44, padding: '0 4px' }}>
             {mode === 'login' ? 'Create one' : 'Sign in'}
           </button>
         </p>

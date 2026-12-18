@@ -6,6 +6,7 @@ import { languageTag } from '@/lib/locale-paths'
 import '../../app/fabric.css'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import Image, { getImageProps } from 'next/image'
 import { useCart } from '@/lib/cart'
 import { formatGBP, lineSubtotalPence, penceToGBP, shippingDescription } from '@/lib/pricing'
@@ -102,6 +103,15 @@ function FabricCatalogueDetail({ product, typePage, originalImages = {} }) {
             ))}
           </div>
         </div>
+        <div style={{ marginTop: 24, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Link
+            href={`/bespoke?subject=${encodeURIComponent(`Silk fabric enquiry: ${product.name}${colour ? ` (${colour.name})` : ''}`)}`}
+            className="osr-btn osr-btn--ink"
+          >
+            <T>Enquire / Request Swatch</T>
+          </Link>
+          <Link href="/collections/silk-fabric" className="osr-textlink"><T>Browse all silk fabrics</T></Link>
+        </div>
       </div>
     </div>
   )
@@ -113,6 +123,7 @@ export default function FabricProductClient(props) {
 }
 
 function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialShippingSettings, related = [], skus = EMPTY_SKUS, originalImages = {} }) {
+  const router = useRouter()
   const { money: marketMoney, shipping: marketShipping, currency, ready } = useMarket()
   const { lang } = useLanguage()
   const formatMoney = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
@@ -125,6 +136,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
   const [imageResult, setImageResult] = useState(null)
   const [metres, setMetres] = useState('1')
   const [added, setAdded] = useState(false)
+  const [buyingNow, setBuyingNow] = useState(false)
   const [error, setError] = useState('')
   const addedTimer = useRef(null)
   const preloadIntentTimer = useRef(null)
@@ -177,6 +189,11 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
     setColourId(item.skuId)
     setMetres('1')
     setError('')
+    if (typeof window !== 'undefined' && item.skuId) {
+      const url = new URL(window.location.href)
+      url.searchParams.set('sku', item.skuId)
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    }
   }
 
   if (!colour) {
@@ -210,23 +227,25 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
     setMetres(String(next))
   }
 
+  const buildFabricItem = () => ({
+    skuId: colour.skuId,
+    productId: product.id,
+    name: product.name,
+    skuDesc: fabricSkuDescription(product, { colour: colour.rawName || colour.name }),
+    colour: colour.rawName || colour.name,
+    colourLabel: colour.name,
+    colourHex: colour.hex,
+    price: colour.price,
+    qty: parsed,
+    stockQty: fabricQuantityLimit(colour.stock, maxCut),
+    image,
+    unit: 'm',
+    href: `/collections/silk-fabric/${product.slug}`,
+  })
+
   const addCut = () => {
     if (!canBuy) return
-    const item = {
-      skuId: colour.skuId,
-      productId: product.id,
-      name: product.name,
-      skuDesc: fabricSkuDescription(product, { colour: colour.rawName || colour.name }),
-      colour: colour.rawName || colour.name,
-      colourLabel: colour.name,
-      colourHex: colour.hex,
-      price: colour.price,
-      qty: parsed,
-      stockQty: fabricQuantityLimit(colour.stock, maxCut),
-      image,
-      unit: 'm',
-    }
-    if (addItem(item) === false) {
+    if (addItem(buildFabricItem()) === false) {
       setError('The available stock changed. Please reduce the metres or refresh the page.')
       return
     }
@@ -235,6 +254,22 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
     setAdded(true)
     clearTimeout(addedTimer.current)
     addedTimer.current = setTimeout(() => setAdded(false), 2000)
+  }
+
+  const buyNowCut = () => {
+    if (!canBuy || buyingNow) return
+    if (addItem(buildFabricItem(), { openDrawer: false }) === false) {
+      setError('The available stock changed. Please reduce the metres or refresh the page.')
+      return
+    }
+    setError('')
+    setBuyingNow(true)
+    trackProductEvent('add_to_cart', product, analyticsSku, parsed)
+    try {
+      router.push('/checkout')
+    } catch {
+      setBuyingNow(false)
+    }
   }
 
   return (
@@ -361,7 +396,26 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
         <button type="button" className="fabric-add" onClick={addCut} disabled={!canBuy}>
           <T>{added ? '✓ Added to Basket' : !maxCut ? 'Cut length not configured' : limit === 0 ? 'Sold Out' : 'Add to Basket'}</T>
         </button>
+        <button
+          type="button"
+          className="fabric-add"
+          style={{ marginTop: 10, background: 'var(--osr-gold)' }}
+          onClick={buyNowCut}
+          disabled={!canBuy || buyingNow}
+        >
+          <T>{buyingNow ? 'Redirecting…' : 'Buy Now'}</T>
+        </button>
         {error && <p className="fabric-error" role="alert">{error}</p>}
+
+        <details style={{ marginTop: 20, borderTop: '1px solid var(--sand)', borderBottom: '1px solid var(--sand)', padding: '14px 0' }}>
+          <summary style={{ cursor: 'pointer', fontSize: 11, letterSpacing: '.18em', textTransform: 'uppercase', color: 'var(--ink)' }}>
+            <T>Silk Care &amp; Yardage Reference</T>
+          </summary>
+          <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.9, color: 'var(--osr-muted)' }}>
+            <p style={{ margin: '0 0 8px' }}>1 metre ≈ 1.09 yards (39.37 inches). Typical estimates: scarf or pillowcase 1–1.5 m; camisole or blouse 1.5–2 m; bias dress 2.5–3.5 m.</p>
+            <p style={{ margin: 0 }}>Hand wash gently in cool water with pH-neutral silk detergent or dry clean. Press on reverse at low silk temperature using a pressing cloth. <Link href="/care-guide" style={{ color: 'var(--osr-gold)', textDecoration: 'underline' }}>Read full care guide →</Link></p>
+          </div>
+        </details>
 
         <section className="fabric-delivery" aria-label="Delivery and cutting">
           <h2><T>Delivery before you order</T></h2>

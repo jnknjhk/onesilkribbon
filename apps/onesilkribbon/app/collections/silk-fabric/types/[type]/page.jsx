@@ -9,6 +9,7 @@ import { FABRIC_COLLECTION, fabricType, fabricWeight, fabricWidth, sellablePubli
 import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { pageMetadata } from '@/lib/page-metadata'
+import { formatGBP } from '@/lib/pricing'
 import { displayImageUrl } from '@/lib/display-image'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import { STOREFRONT_CATALOG_CACHE_TAG } from '@/lib/cache-tags'
@@ -73,13 +74,23 @@ const getTypePage = cache(unstable_cache(async (type) => {
   }
   const skusByProduct = await readActiveSkuRows(rows.map(product => product.id).filter(Boolean))
   const fabricTypes = await getPublicFabricTypes()
-  const products = sellablePublicProducts(rows, skusByProduct)
-    .map(storefrontProduct)
+  const allSellable = sellablePublicProducts(rows, skusByProduct).map(storefrontProduct)
+  const siblingTypes = fabricTypePages.filter(item => allSellable.some(product => matchesFabricType(product, item.id)))
+  const products = allSellable
     .filter(product => matchesFabricType(product, type))
-    .map(product => ({ ...product, first_image: displayImageUrl(product.first_image) }))
+    .map(product => {
+      const prices = (skusByProduct.get(product.id) || [])
+        .map(s => Number(s.price_gbp))
+        .filter(p => Number.isFinite(p) && p > 0)
+      return {
+        ...product,
+        first_image: displayImageUrl(product.first_image),
+        minPrice: prices.length ? Math.min(...prices) : 0,
+      }
+    })
   if (products.length === 0) return null
   const featured = products.find(product => product.first_image)
-  return { ...page, products, featured, fabricTypes }
+  return { ...page, products, featured, fabricTypes, siblingTypes }
 }, ['fabric-type-page'], { revalidate: 60, tags: [STOREFRONT_CATALOG_CACHE_TAG] }))
 
 export async function generateMetadata({ params }) {
@@ -123,6 +134,21 @@ export default async function SilkFabricTypePage({ params }) {
         </nav>
         <h1 className="osr-title" style={{ marginTop: 20 }}>{page.title}</h1>
         <p>{page.description}</p>
+        {page.siblingTypes?.length > 1 && (
+          <nav className="fabric-type-links" aria-label="Browse other silk fabric types" style={{ marginTop: 20 }}>
+            {page.siblingTypes.map(item => (
+              <Link
+                key={item.id}
+                href={item.path}
+                className="osr-textlink"
+                aria-current={item.id === type ? 'page' : undefined}
+                style={item.id === type ? { color: 'var(--ink)', fontWeight: 500 } : undefined}
+              >
+                {item.title}
+              </Link>
+            ))}
+          </nav>
+        )}
       </header>
       <section aria-label={page.title}>
         <div className="fabric-grid">
@@ -140,6 +166,11 @@ export default async function SilkFabricTypePage({ params }) {
                 <div className="fabric-card-specs">
                   {[fabricType(product, page.fabricTypes), fabricWeight(product), fabricWidth(product)].filter(Boolean).join(' · ')}
                 </div>
+                {product.minPrice > 0 && (
+                  <div className="fabric-card-price">
+                    <strong>From {formatGBP(product.minPrice)}</strong><span>per metre</span>
+                  </div>
+                )}
               </div>
             </Link>
           ))}

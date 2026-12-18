@@ -9,9 +9,17 @@ export async function accountRequest(path, user, { method = 'GET', body, signal 
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   })
   if (!response.ok) {
-    const message = response.status === 401
+    let message = response.status === 401
       ? 'Your session has expired. Please sign in again.'
       : 'We could not complete this request. Please try again.'
+    if (response.status === 400 || response.status === 422) {
+      try {
+        const data = await response.json()
+        if (typeof data?.error === 'string' && data.error.trim() && data.error.trim().length <= 160) {
+          message = data.error.trim()
+        }
+      } catch {}
+    }
     throw Object.assign(new Error(message), { status: response.status })
   }
   const data = await response.json()

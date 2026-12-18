@@ -9,7 +9,7 @@ test('order confirmation actions are one semantic interactive element each', () 
   const actions = source.split('{/* Actions */}')[1].split('<style')[0]
   assert.equal((actions.match(/<Link/g) || []).length, 2)
   assert.equal((actions.match(/<button/g) || []).length, 0, 'no button nested inside a link')
-  assert.match(actions, /<Link href=\{`\/track-order\?order=\$\{orderNumber\}`\} className="btn-primary"/)
+  assert.match(actions, /<Link href=\{`\/track-order\?order=\$\{encodeURIComponent\(orderNumber\)\}`\} className="btn-primary"/)
   assert.match(actions, /<Link href="\/collections" className="btn-secondary"/)
   assert.match(actions, /Track My Order/)
   assert.match(actions, /Continue Shopping/)
@@ -17,6 +17,6 @@ test('order confirmation actions are one semantic interactive element each', () 
 
 test('the same two destinations are preserved', () => {
   const source = read('app/order-confirmed/OrderConfirmedClient.jsx')
-  assert.match(source, /\/track-order\?order=\$\{orderNumber\}/)
+  assert.match(source, /\/track-order\?order=\$\{encodeURIComponent\(orderNumber\)\}/)
   assert.match(source, /href="\/collections"/)
 })

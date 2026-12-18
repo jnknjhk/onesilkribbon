@@ -23,7 +23,7 @@ test('root layout stays static and JSON-LD/static pages do not depend on request
   assert.match(layout, /export default function RootLayout/)
   assert.match(layout, /<StoreDocument/)
   assert.match(layout, /__html: safeJsonLd\(organizationSchema\)/)
-  assert.match(layout, /<LanguageProvider>/)
+  assert.match(layout, /<LanguageProvider(?:\s+skipOnLocalizedRoute)?>/)
   assert.match(layout, /localizedPrefixes=\{targets\}/)
   assert.match(layout, /welcomePopup=/)
   assert.doesNotMatch(layout, /nonce=\{/)

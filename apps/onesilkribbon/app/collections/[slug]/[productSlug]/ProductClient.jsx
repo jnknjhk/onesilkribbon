@@ -98,8 +98,30 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
   useProductAnalytics(product, selectionComplete ? selectedSku : null)
   const addedTimer = useRef(null)
   const thumbnailStrip = useRef(null)
+  const buyControlsRef = useRef(null)
+  const userInteractedRef = useRef(false)
+  const touchStartX = useRef(null)
   const [galleryTouched, setGalleryTouched] = useState(false)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [showStickyBar, setShowStickyBar] = useState(false)
   useEffect(() => () => clearTimeout(addedTimer.current), [])
+  useEffect(() => {
+    if (!userInteractedRef.current || !selectedSku?.id || typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('sku') === selectedSku.id) return
+    url.searchParams.set('sku', selectedSku.id)
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  }, [selectedSku?.id])
+  useEffect(() => {
+    const el = buyControlsRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      ([entry]) => setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+      { threshold: 0 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [product?.id])
   const addItem = useCart(state => state.addItem)
   const basketItems = useCart(state => state.items)
 
@@ -213,6 +235,17 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
     if (Object.keys(init).length > 0) setSelectedAttrs(init)
   }, [product, skus, selectedAttrs])
 
+  useEffect(() => {
+    if (!lightboxOpen) return
+    const onKey = e => {
+      if (e.key === 'Escape') setLightboxOpen(false)
+      else if (e.key === 'ArrowLeft' && images.length > 1) setImgIdx(i => (i - 1 + images.length) % images.length)
+      else if (e.key === 'ArrowRight' && images.length > 1) setImgIdx(i => (i + 1) % images.length)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lightboxOpen, images.length])
+
   if (!product) return (
     <div style={{ minHeight: '100vh', background: 'var(--cream)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 32 }}>
       <p style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontStyle: 'italic', color: 'var(--taupe)' }}><T>Product not found</T></p>
@@ -246,9 +279,20 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
   const selectedFinish = activeSpoolSize && selectionComplete && selectedSku ? merchantVariantAttributes(product, selectedSku).color : undefined
 
   const handleAttrChange = (attrName, value) => {
+    userInteractedRef.current = true
     setGalleryTouched(true)
     setSelectedAttrs(prev => ({ ...prev, [attrName]: value }))
     setImgIdx(0)  // 切换颜色时重置到第一张图
+  }
+
+  const isOptionInStock = (attrName, val) => {
+    const candidate = { ...selectedAttrs, [attrName]: val }
+    const matching = skus.filter(sku => {
+      const attrs = skuAttributes(product, sku)
+      return Object.entries(candidate).every(([k, v]) => !v || attrs[k] === v)
+    })
+    if (matching.length === 0) return true
+    return matching.some(sku => safeNum(sku.stock_qty) > 0)
   }
 
   const buildCartItem = () => {
@@ -265,6 +309,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
       qty: orderQty,
       stockQty,
       image: images[0] || null,
+      href: product.collection && product.slug ? `/collections/${safe(product.collection)}/${safe(product.slug)}` : undefined,
     }
   }
 
@@ -283,7 +328,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
     if (buyingNow) return
     const item = buildCartItem()
     if (!item) return
-    if (addItem(item) === false) return
+    if (addItem(item, { openDrawer: false }) === false) return
     setBuyingNow(true)
     trackProductEvent('add_to_cart', product, selectedSku, item.qty)
     try {
@@ -320,7 +365,18 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
           {/* LEFT: gallery */}
           <div>
-            <div style={{ position: 'relative', width: '100%', aspectRatio: '1/1', overflow: 'hidden', background: 'var(--sand)', cursor: 'default' }} className="main-wrap">
+            <div
+              style={{ position: 'relative', width: '100%', aspectRatio: '1/1', overflow: 'hidden', background: 'var(--sand)', cursor: images.length > 0 ? 'zoom-in' : 'default' }}
+              className="main-wrap"
+              onClick={e => { if (images.length > 0 && !e.target.closest('button')) setLightboxOpen(true) }}
+              onTouchStart={e => { touchStartX.current = e.touches?.[0]?.clientX ?? null }}
+              onTouchEnd={e => {
+                if (touchStartX.current == null || images.length < 2) return
+                const dx = (e.changedTouches?.[0]?.clientX ?? touchStartX.current) - touchStartX.current
+                touchStartX.current = null
+                if (Math.abs(dx) > 40) navImg(dx < 0 ? 1 : -1)
+              }}
+            >
               {(images.length > 0) ? (
                 <NextImage
                   src={images[imgIdx]} alt={imageAlt(product, imgIdx, images.length)} fill
@@ -380,32 +436,59 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
               label="Choose a wooden spool size" heading="Size" attribute={selectedFinish} optionsKey="finishes"
               navigate={href => router.push(href)} />
 
-            {/* 属性下拉框 */}
+            {/* 属性选择：≤12 项用可视胶囊按钮并标明售罄，超过 12 项保留下拉选择 */}
             {attributeOptions.map((attr, attrIndex) => (
               <div key={attr.name} style={{ marginBottom: 24 }}>
-                <label htmlFor={`product-option-${attrIndex}`} style={{ display: 'block', fontSize: 9, letterSpacing: '.3em', textTransform: 'uppercase', color: 'var(--taupe)', marginBottom: 10 }}>
-                  <T>{attr.name}</T>
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <select id={`product-option-${attrIndex}`}
-                    value={selectedAttrs[attr.name] || '__placeholder__'}
-                    onChange={e => handleAttrChange(attr.name, e.target.value === '__placeholder__' ? '' : e.target.value)}
-                    style={{
-                      width: '100%', padding: '14px 40px 14px 16px',
-                      background: 'var(--cream)',
-                      fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--ink)',
-                      cursor: 'pointer', appearance: 'none',
-                      WebkitAppearance: 'none', borderRadius: 0,
-                    }}
-                  >
-                    <option value="__placeholder__">{t("Please select")}</option>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+                  <label htmlFor={attr.options.length > 12 ? `product-option-${attrIndex}` : undefined} style={{ display: 'block', fontSize: 9, letterSpacing: '.3em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}>
+                    <T>{attr.name}</T>
+                  </label>
+                  {selectedAttrs[attr.name] && (
+                    <span style={{ fontSize: 12, color: 'var(--ink)' }}>{selectedAttrs[attr.name]}</span>
+                  )}
+                </div>
+                {attr.options.length <= 12 ? (
+                  <div className="product-option-pills" role="group" aria-label={t(attr.name)}>
                     {attr.options.map(opt => {
                       const val = typeof opt === 'object' ? opt.value : opt
-                      return <option key={val} value={val}>{val}</option>
+                      const active = selectedAttrs[attr.name] === val
+                      const available = isOptionInStock(attr.name, val)
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          className={`product-option-pill${active ? ' is-active' : ''}${!available ? ' is-sold-out' : ''}`}
+                          aria-pressed={active}
+                          onClick={() => handleAttrChange(attr.name, val)}
+                        >
+                          <span>{val}</span>
+                          {!available && <small className="product-pill-oos"><T>Sold out</T></small>}
+                        </button>
+                      )
                     })}
-                  </select>
-                  <div style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--taupe)', fontSize: 10 }}>▼</div>
-                </div>
+                  </div>
+                ) : (
+                  <div style={{ position: 'relative' }}>
+                    <select id={`product-option-${attrIndex}`}
+                      value={selectedAttrs[attr.name] || '__placeholder__'}
+                      onChange={e => handleAttrChange(attr.name, e.target.value === '__placeholder__' ? '' : e.target.value)}
+                      style={{
+                        width: '100%', padding: '14px 40px 14px 16px',
+                        background: 'var(--cream)',
+                        fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--ink)',
+                        cursor: 'pointer', appearance: 'none',
+                        WebkitAppearance: 'none', borderRadius: 0,
+                      }}
+                    >
+                      <option value="__placeholder__">{t("Please select")}</option>
+                      {attr.options.map(opt => {
+                        const val = typeof opt === 'object' ? opt.value : opt
+                        return <option key={val} value={val}>{val}</option>
+                      })}
+                    </select>
+                    <div style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--taupe)', fontSize: 10 }}>▼</div>
+                  </div>
+                )}
               </div>
             ))}
 
@@ -433,9 +516,17 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 {t('Only {count} left in stock', { count: selectedSku.stock_qty })}
               </p>
             )}
+            {hasSelected && selectionComplete && !inStock && (
+              <p style={{ fontSize: 12, color: 'var(--osr-muted)', marginBottom: 16, lineHeight: 1.7 }}>
+                <T>This option is currently sold out.</T>{' '}
+                <Link href={`/contact?subject=${encodeURIComponent(`Restock enquiry: ${safe(product.name)}`)}`} style={{ color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                  <T>Enquire about restock →</T>
+                </Link>
+              </p>
+            )}
 
             {/* Qty + Add to Basket */}
-            <div className="product-buy-controls" style={{ display: 'flex', height: 50 }}>
+            <div ref={buyControlsRef} className="product-buy-controls" style={{ display: 'flex', height: 50 }}>
               <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--warm)', borderRight: 'none' }}>
                 <button aria-label={t('Decrease quantity')} disabled={orderQty <= 1} onClick={() => setQty(orderQty - 1)} className="qty-step" style={{ width: 44, height: '100%', border: 'none', fontSize: 18, color: 'var(--ink)' }}>−</button>
                 <span style={{ width: 32, textAlign: 'center', fontSize: 13 }}>{orderQty}</span>
@@ -484,20 +575,20 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
         {/* ═══ ZONE 2: PRODUCT DETAIL ═══ */}
         <div style={{ borderTop: '1px solid var(--sand)', padding: '80px 60px 100px' }} className="zone2-pad">
           <div style={{ maxWidth: 860, margin: '0 auto' }}>
-            <div className="product-detail-tabs" style={{ display: 'flex', justifyContent: 'center', borderBottom: '1px solid var(--sand)', marginBottom: 56 }}>
+            <div className="product-detail-tabs" role="tablist" aria-label={t('Product information')} style={{ display: 'flex', justifyContent: 'center', borderBottom: '1px solid var(--sand)', marginBottom: 56 }}>
               {detailTabs.map(([id, label]) => (
-                <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id} style={{
+                <button key={id} id={`product-tab-${id}`} role="tab" aria-selected={tab === id} aria-controls={`product-panel-${id}`} onClick={() => setTab(id)} style={{
                   background: 'none', border: 'none', padding: '18px 0', margin: '0 24px',
                   fontFamily: 'var(--font-body)', fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase',
-                  color: tab === id ? 'var(--ink)' : 'var(--taupe)', cursor: 'pointer',
-                  borderBottom: tab === id ? '1px solid var(--gold)' : '1px solid transparent',
+                  color: tab === id ? 'var(--ink)' : 'var(--osr-muted)', cursor: 'pointer',
+                  borderBottom: tab === id ? '1px solid var(--osr-gold)' : '1px solid transparent',
                   marginBottom: -1, transition: 'color .2s',
                 }}><T>{label}</T></button>
               ))}
             </div>
 
             {tab === 'description' && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 60, alignItems: 'start' }} className="desc-grid">
+              <div id="product-panel-description" role="tabpanel" aria-labelledby="product-tab-description" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 60, alignItems: 'start' }} className="desc-grid">
                 <div style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--taupe)' }}>
                   {colourNote && <p style={{ marginBottom: 16 }}>{colourNote}</p>}
                   {safe(product.description) ? (
@@ -521,7 +612,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             )}
 
             {tab === 'care' && (
-              <div style={{ maxWidth: 560, margin: '0 auto' }}>
+              <div id="product-panel-care" role="tabpanel" aria-labelledby="product-tab-care" style={{ maxWidth: 560, margin: '0 auto' }}>
                 {careHtml ? (
                   <div style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2 }} dangerouslySetInnerHTML={{ __html: careHtml }} />
                 ) : careText ? (
@@ -538,7 +629,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             )}
 
             {tab === 'shipping' && (
-              <div style={{ maxWidth: 560, margin: '0 auto' }}>
+              <div id="product-panel-shipping" role="tabpanel" aria-labelledby="product-tab-shipping" style={{ maxWidth: 560, margin: '0 auto' }}>
                 {shippingError && <div role="alert" style={{ marginTop: 24 }}>
                   <p style={{ fontSize: 14, lineHeight: 1.8 }}><T>We could not load delivery charges. Please try again.</T></p>
                   <button type="button" onClick={retryShipping} style={{ minHeight: 44, padding: '10px 16px', marginTop: 8, cursor: 'pointer' }}><T>Retry delivery charges</T></button>
@@ -620,7 +711,70 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
         )}
       </div>
 
+      {/* 移动端吸底加购条 */}
+      {showStickyBar && (
+        <div className="product-sticky-bar" aria-label={t('Quick add to basket')}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <ProductName id={product.id} name={safe(product.name)} />
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--osr-muted)' }}>
+              {hasSelected && price > 0 ? fmt(price) : minPrice > 0 ? <><T>From</T> {fmt(minPrice)}</> : ''}
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={!canPurchase}
+            onClick={handleAdd}
+            style={{
+              height: 44, padding: '0 22px', flexShrink: 0,
+              background: added ? 'var(--osr-gold)' : 'var(--ink)', color: '#fff', border: 'none',
+              fontFamily: 'var(--font-body)', fontSize: 9, letterSpacing: '.24em', textTransform: 'uppercase',
+              cursor: canPurchase ? 'pointer' : 'not-allowed', opacity: !canPurchase ? 0.5 : 1,
+            }}
+          >
+            <T>{added ? '✓ Added' : !hasSelected || !selectionComplete ? 'Select Options' : !inStock ? 'Sold Out' : 'Add to Basket'}</T>
+          </button>
+        </div>
+      )}
 
+      {/* 图片灯箱 */}
+      {lightboxOpen && images.length > 0 && (
+        <div
+          className="product-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('Product photo viewer')}
+          onClick={e => { if (e.target === e.currentTarget) setLightboxOpen(false) }}
+          onTouchStart={e => { touchStartX.current = e.touches?.[0]?.clientX ?? null }}
+          onTouchEnd={e => {
+            if (touchStartX.current == null || images.length < 2) return
+            const dx = (e.changedTouches?.[0]?.clientX ?? touchStartX.current) - touchStartX.current
+            touchStartX.current = null
+            if (Math.abs(dx) > 40) navImg(dx < 0 ? 1 : -1)
+          }}
+        >
+          <button type="button" className="product-lightbox-close" aria-label={t('Close')} onClick={() => setLightboxOpen(false)}>×</button>
+          {images.length > 1 && (
+            <>
+              <button type="button" className="product-lightbox-nav is-prev" aria-label={t('Previous product photo')} onClick={() => navImg(-1)}>‹</button>
+              <button type="button" className="product-lightbox-nav is-next" aria-label={t('Next product photo')} onClick={() => navImg(1)}>›</button>
+            </>
+          )}
+          <div className="product-lightbox-stage">
+            <NextImage
+              src={originalImages[images[imgIdx]] || images[imgIdx]}
+              alt={imageAlt(product, imgIdx, images.length)}
+              fill
+              sizes="95vw"
+              style={{ objectFit: 'contain' }}
+            />
+          </div>
+          {images.length > 1 && (
+            <div className="product-lightbox-count">{imgIdx + 1} / {images.length}</div>
+          )}
+        </div>
+      )}
     </>
   )
 }

@@ -2,6 +2,7 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import { useAuth } from '@osr/core/lib/auth'
 import { useCart } from '@/lib/cart'
 import { CHECKOUT_DRAFT_KEY } from '@/lib/checkout-browser'
 
@@ -36,6 +37,10 @@ function OrderConfirmedContent() {
   const orderNumber = params.get('order') || ''
   const [status, setStatus] = useState('checking')
   const [checkoutRef, setCheckoutRef] = useState('')
+  const [pollExhausted, setPollExhausted] = useState(false)
+  const [retryCount, setRetryCount] = useState(0)
+  const [copied, setCopied] = useState(false)
+  const { user } = useAuth()
   const query = new URLSearchParams({order:orderNumber}).toString()
 
   useEffect(() => {
@@ -51,17 +56,23 @@ function OrderConfirmedContent() {
         if (!response.ok) { setStatus(response.status === 503 ? 'unavailable' : 'invalid'); return }
         setStatus(data.status)
         setCheckoutRef(data.checkoutReference || '')
-        if (data.status === 'pending' && ++attempts < 15) timer = setTimeout(check, 2000)
+        if (data.status === 'pending') {
+          if (++attempts < 15) timer = setTimeout(check, 2000)
+          else setPollExhausted(true)
+        }
       } catch { if (active) setStatus('unavailable') }
     }
     check()
     return () => { active = false; clearTimeout(timer); controller.abort() }
-  }, [query])
+  }, [query, retryCount])
 
   // Clean up only the unchanged basket associated with this checkout, and only
   // after server confirmation. Never clear items added while payment was processing.
   useEffect(() => {
     if (status !== 'confirmed') return
+    try {
+      localStorage.setItem('osr_popup', JSON.stringify({ purchased: true }))
+    } catch {}
     let active = true
     const cleanBasket = async () => { try {
       const snapshot = sessionStorage.getItem('osr-checkout-basket')
@@ -83,22 +94,55 @@ function OrderConfirmedContent() {
     return () => { active = false }
   }, [status, checkoutRef])
 
+  const copyOrderNumber = async () => {
+    if (!orderNumber) return
+    try {
+      await navigator.clipboard.writeText(orderNumber)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {}
+  }
+
   const terminal = status === 'refunded'
     ? TERMINAL_STATUS_COPY.refunded
     : status === 'cancelled' ? TERMINAL_STATUS_COPY.cancelled : null
+  const isWaiting = status === 'checking' || (status === 'pending' && !pollExhausted)
+  const canRetryStatus = status === 'unavailable' || (status === 'pending' && pollExhausted)
+
   if (status !== 'confirmed') return (
-    <div style={{ padding: '160px 24px 100px', textAlign: 'center', minHeight: '70vh' }}>
+    <div style={{ padding: '140px 24px 100px', textAlign: 'center', minHeight: '70vh', background: 'var(--cream)' }}>
       <StatusLive status={status} />
-      <h1>{terminal ? terminal.title : status === 'checking' ? 'Checking your payment…' : status === 'pending' || status === 'unavailable' ? 'Payment confirmation pending' : 'Order not confirmed'}</h1>
-      <p style={{ margin: '24px auto', maxWidth: 520 }}>
-        {terminal
-          ? terminal.message
-          : status === 'invalid' || status === 'not-confirmed'
-            ? 'Please use the confirmation link from checkout or check your order in your account.'
-            : 'Please do not pay again. Your basket has been kept. Refresh this page shortly or contact us if you need help.'}
-      </p>
-      <Link href="/account">View my account</Link>
-      <p><a href="mailto:song@onesilkribbon.com">Contact support</a></p>
+      <div style={{ maxWidth: 500, margin: '0 auto', background: 'var(--sand)', padding: '40px 28px', textAlign: 'center' }}>
+        {isWaiting && <div className="account-spinner" style={{ width: 24, height: 24, margin: '0 auto 20px' }} aria-hidden="true" />}
+        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(26px,3.2vw,34px)', fontWeight: 300, color: 'var(--ink)', marginBottom: 16 }}>
+          {terminal ? terminal.title : status === 'checking' ? 'Checking your payment…' : status === 'pending' || status === 'unavailable' ? 'Payment confirmation pending' : 'Order not confirmed'}
+        </h1>
+        {orderNumber && (
+          <p style={{ fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--deep)', marginBottom: 16 }}>
+            Order reference: <strong>{orderNumber}</strong>
+          </p>
+        )}
+        <p style={{ margin: '0 auto 28px', maxWidth: 420, fontSize: 13, color: 'var(--deep)', lineHeight: 1.8 }}>
+          {terminal
+            ? terminal.message
+            : status === 'invalid' || status === 'not-confirmed'
+              ? 'Please use the confirmation link from checkout or check your order in your account.'
+              : 'Please do not pay again. Your basket has been kept. Refresh this page shortly or contact us if you need help.'}
+        </p>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 20 }}>
+          {canRetryStatus && (
+            <button type="button" className="btn-primary" style={{ width: 'auto', padding: '14px 28px' }} onClick={() => { setPollExhausted(false); setStatus('checking'); setRetryCount(c => c + 1) }}>
+              Check status again
+            </button>
+          )}
+          <Link href="/account" className={canRetryStatus ? 'btn-secondary' : 'btn-primary'} style={{ width: 'auto', padding: '14px 28px' }}>
+            View my account
+          </Link>
+        </div>
+        <p style={{ fontSize: 12, color: 'var(--osr-muted)' }}>
+          Need help? <a href={`mailto:song@onesilkribbon.com${orderNumber ? `?subject=${encodeURIComponent(`Order ${orderNumber}`)}` : ''}`} className="checkout-text-link">Contact support</a>
+        </p>
+      </div>
     </div>
   )
 
@@ -107,9 +151,9 @@ function OrderConfirmedContent() {
       <StatusLive status={status} />
       {/* Animated ribbon SVG */}
       <div style={{ width: 80, height: 80, margin: '0 auto 36px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <svg width="60" height="60" viewBox="0 0 60 60" fill="none">
-          <circle cx="30" cy="30" r="28" stroke="var(--gold)" strokeWidth="1"/>
-          <path d="M 10 30 Q 20 15 30 30 Q 40 45 50 30" stroke="var(--gold)" strokeWidth="1.5" fill="none" className="order-confirmed-ribbon"/>
+        <svg width="60" height="60" viewBox="0 0 60 60" fill="none" aria-hidden="true">
+          <circle cx="30" cy="30" r="28" stroke="var(--osr-gold)" strokeWidth="1"/>
+          <path d="M 10 30 Q 20 15 30 30 Q 40 45 50 30" stroke="var(--osr-gold)" strokeWidth="1.5" fill="none" className="order-confirmed-ribbon"/>
         </svg>
       </div>
 
@@ -117,30 +161,58 @@ function OrderConfirmedContent() {
       <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(36px,4vw,56px)', fontWeight: 300, color: 'var(--ink)', marginBottom: 16 }}>
         Thank you for your order
       </h1>
-      <p style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontStyle: 'italic', color: 'var(--taupe)', marginBottom: 48 }}>
+      <p style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontStyle: 'italic', color: 'var(--osr-muted)', marginBottom: 48 }}>
         Your payment has been confirmed
       </p>
 
       {/* Order details card */}
       <div className="order-confirmed-card" style={{ maxWidth: 480, margin: '0 auto 48px', background: 'var(--sand)', textAlign: 'left' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <Row label="Order number" value={orderNumber} />
+          <Row
+            label="Order number"
+            value={(
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                <span>{orderNumber}</span>
+                {orderNumber && (
+                  <button
+                    type="button"
+                    onClick={copyOrderNumber}
+                    style={{ background: 'none', border: '1px solid var(--warm)', padding: '2px 8px', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--deep)', cursor: 'pointer' }}
+                  >
+                    {copied ? 'Copied' : 'Copy'}
+                  </button>
+                )}
+              </span>
+            )}
+          />
           <Row label="Estimated dispatch" value="Within 2 business days" />
           <Row label="Delivery" value="5–14 days after dispatch" />
           <div style={{ height: 1, background: 'var(--warm)' }} />
-          <p style={{ fontSize: 12, color: 'var(--taupe)', lineHeight: 1.8 }}>
+          <p style={{ fontSize: 12, color: 'var(--deep)', lineHeight: 1.8 }}>
             Please check your inbox for your confirmation email. You&apos;ll receive a shipping notification with your tracking number once your order is dispatched.
           </p>
-          <p style={{ fontSize: 11, color: 'var(--taupe)', marginTop: 8 }}>
+          <p style={{ fontSize: 11, color: 'var(--deep)', marginTop: 8 }}>
             Need help? <a href="mailto:song@onesilkribbon.com" className="checkout-text-link">song@onesilkribbon.com</a>
           </p>
         </div>
       </div>
 
+      {!user && (
+        <div style={{ maxWidth: 480, margin: '0 auto 36px', padding: '20px 24px', border: '1px solid var(--sand)', background: '#fff', textAlign: 'left' }}>
+          <p style={{ fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 8 }}>Save for next time</p>
+          <p style={{ fontSize: 13, color: 'var(--osr-muted)', lineHeight: 1.75, marginBottom: 14 }}>
+            Create an account with the email you used at checkout to view all orders, track deliveries in one place, and speed up future orders.
+          </p>
+          <Link href="/login?next=/account/orders" className="checkout-text-link" style={{ fontSize: 12 }}>
+            Create an account or sign in →
+          </Link>
+        </div>
+      )}
+
       {/* Actions */}
       <div style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
         {/* Each action is one link styled as a button: one element, one tab stop. */}
-        <Link href={`/track-order?order=${orderNumber}`} className="btn-primary"
+        <Link href={`/track-order?order=${encodeURIComponent(orderNumber)}`} className="btn-primary"
           style={{ width: 'auto', padding: '16px 40px' }}>
           Track My Order
         </Link>
@@ -157,8 +229,8 @@ function OrderConfirmedContent() {
 
 function Row({ label, value }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
-      <span style={{ fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--taupe)' }}>{label}</span>
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap', alignItems: 'center' }}>
+      <span style={{ fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}>{label}</span>
       <span style={{ fontSize: 13, color: 'var(--ink)', textAlign: 'right', overflowWrap: 'anywhere' }}>{value}</span>
     </div>
   )

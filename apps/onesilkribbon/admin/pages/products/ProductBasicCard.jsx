@@ -30,15 +30,26 @@ function InternalNameField({ productId, initialName, onDirty, onSaved }) {
     }
   }
 
+  const isDirty = value.trim() !== saved
+
   return (
-    <Field label="内部中文名" hint="仅你的后台账号可见，用于搜索和打包核对。">
+    <Field label="内部中文名" hint={isDirty ? '有未保存的内部中文名：按回车或点右侧「保存中文名」，或点「恢复原值」。' : '仅你的后台账号可见，用于搜索和打包核对。'}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <Input value={value} aria-label="内部中文名" maxLength={100} disabled={saving}
+          onKeyDown={event => {
+            if (event.key === 'Enter' && isDirty && !saving) {
+              event.preventDefault()
+              save()
+            }
+          }}
           onChange={event => {
             setValue(event.target.value)
             onDirty(event.target.value.trim() !== saved)
           }} style={{ flex: '1 1 180px' }} />
-        <Button size="sm" loading={saving} disabled={value.trim() === saved} onClick={save}>保存中文名</Button>
+        <Button size="sm" variant={isDirty ? 'primary' : 'secondary'} loading={saving} disabled={!isDirty} onClick={save}>保存中文名</Button>
+        {isDirty && (
+          <Button size="sm" variant="ghost" disabled={saving} onClick={() => { setValue(saved); setError(''); onDirty(false) }}>恢复原值</Button>
+        )}
       </div>
       {error && <Notice tone="danger">{error}</Notice>}
     </Field>

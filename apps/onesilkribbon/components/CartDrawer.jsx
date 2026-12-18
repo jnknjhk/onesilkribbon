@@ -114,6 +114,7 @@ export function CartDrawer() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
               {items.map(item => (
                 <CartItem key={item.skuId} item={item} showImage={imagesReady}
+                  onNavigate={closeCart}
                   onRemove={() => removeItem(item.skuId)}
                   onQtyChange={(q) => updateQty(item.skuId, q)} />
               ))}
@@ -123,27 +124,36 @@ export function CartDrawer() {
 
         {items.length > 0 && (
           <div className="cart-actions" style={{ padding: '20px 24px 32px', borderTop: '1px solid var(--sand)', flexShrink: 0 }}>
-            {!totals.freeShipping && shippingSettings?.freeShippingEnabled && (
-              <div style={{ marginBottom: 16 }}>
-                <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 8, letterSpacing: '0.05em' }}>
-                  {t('Add {amount} more for free shipping',{ amount:formatGBP(totals.amountToFreeShipping) })}
-                </p>
-                <div style={{ height: 2, background: 'var(--sand)', borderRadius: 1 }}>
-                  <div style={{
-                    height: '100%', background: 'var(--gold)', borderRadius: 1,
-                    width: `${Math.min(100, (parseFloat(totals.subtotal) / (shippingSettings?.freeShippingThreshold || 45)) * 100)}%`,
-                    transition: 'width 0.5s ease',
-                  }} />
+            {shippingSettings?.freeShippingEnabled && (
+              totals.freeShipping ? (
+                <div style={{ marginBottom: 16 }}>
+                  <p style={{ fontSize: 11, color: '#1B5E20', marginBottom: 8, letterSpacing: '0.05em' }}>
+                    ✓ <T>Free shipping unlocked</T>
+                  </p>
+                  <div style={{ height: 2, background: 'var(--osr-gold)', borderRadius: 1 }} />
                 </div>
-              </div>
+              ) : (
+                <div style={{ marginBottom: 16 }}>
+                  <p style={{ fontSize: 11, color: 'var(--osr-muted)', marginBottom: 8, letterSpacing: '0.05em' }}>
+                    {t('Add {amount} more for free shipping',{ amount:formatGBP(totals.amountToFreeShipping) })}
+                  </p>
+                  <div style={{ height: 2, background: 'var(--sand)', borderRadius: 1 }}>
+                    <div style={{
+                      height: '100%', background: 'var(--osr-gold)', borderRadius: 1,
+                      width: `${Math.min(100, (parseFloat(totals.subtotal) / (shippingSettings?.freeShippingThreshold || 45)) * 100)}%`,
+                      transition: 'width 0.5s ease',
+                    }} />
+                  </div>
+                </div>
+              )
             )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
               <Row label="Subtotal" value={formatGBP(totals.subtotal)} />
-              <Row label={t('Shipping') + ' · ' + country} value={!shippingSettings ? 'Calculated at checkout' : totals.freeShipping ? t('Free') : formatGBP(totals.shipping)} />
+              <Row label={t('Shipping') + ' · ' + country} value={!shippingSettings ? t('Calculated at checkout') : totals.freeShipping ? t('Free') : formatGBP(totals.shipping)} />
               <div style={{ height: 1, background: 'var(--sand)', margin: '4px 0' }} />
-              <Row label="Total" value={!shippingSettings ? 'Calculating…' : formatGBP(totals.total)} bold />
-              <p style={{ fontSize: 10, color: 'var(--taupe)', letterSpacing: '.04em' }}>{currency !== 'GBP' && shippingSettings ? t('Estimate only · Charged in GBP ({amount})',{ amount:pounds(totals.total) }) : t('All prices include tax')}</p>
+              <Row label="Total" value={!shippingSettings ? t('Calculating…') : formatGBP(totals.total)} bold />
+              <p style={{ fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.04em' }}>{currency !== 'GBP' && shippingSettings ? t('Estimate only · Charged in GBP ({amount})',{ amount:pounds(totals.total) }) : t('All prices include tax')}</p>
             </div>
 
             <Link href="/checkout" onClick={closeCart} className="btn-primary" style={{ marginBottom: 10 }}><T>Proceed to Checkout</T></Link>
@@ -157,13 +167,14 @@ export function CartDrawer() {
   )
 }
 
-function CartItem({ item, onRemove, onQtyChange, showImage }) {
+function CartItem({ item, onRemove, onQtyChange, onNavigate, showImage }) {
   const { money: formatGBP } = useMarket()
   const { t } = useLanguage()
   const metres = item.unit === 'm'
   const decRef = React.useRef(null)
   const incRef = React.useRef(null)
   const removeRef = React.useRef(null)
+  const itemHref = typeof item.href === 'string' && item.href.startsWith('/') ? item.href : ''
   const change = delta => {
     const next = metres ? addFabricLengths(item.qty, delta * FABRIC_METRE_STEP) : item.qty + delta
     if (delta > 0 && next >= basketQuantityLimit(item.stockQty, item.unit)) {
@@ -181,14 +192,21 @@ function CartItem({ item, onRemove, onQtyChange, showImage }) {
     }
     onQtyChange(next)
   }
+  const thumb = (
+    <div style={{ width: 64, height: 64, flexShrink: 0, background: item.colourHex || 'var(--sand)', position: 'relative', overflow: 'hidden' }}>
+      {showImage && item.image && <Image src={item.image} alt={storefrontCopy(item.name)} fill sizes="64px" style={{ objectFit: 'cover' }} />}
+    </div>
+  )
   return (
     <div style={{ display: 'flex', gap: 14 }}>
-      <div style={{ width: 64, height: 64, flexShrink: 0, background: item.colourHex || 'var(--sand)', position: 'relative', overflow: 'hidden' }}>
-        {showImage && item.image && <Image src={item.image} alt={storefrontCopy(item.name)} fill sizes="64px" style={{ objectFit: 'cover' }} />}
-      </div>
+      {itemHref ? <Link href={itemHref} onClick={onNavigate} style={{ flexShrink: 0, display: 'block' }}>{thumb}</Link> : thumb}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <p style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 400, marginBottom: 4, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><ProductName id={item.productId} name={storefrontCopy(item.name)} /></p>
-        <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 10, letterSpacing: '0.04em' }}>{fabricCartItemDescription(item)}</p>
+        <p style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 400, marginBottom: 4, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {itemHref
+            ? <Link href={itemHref} onClick={onNavigate} style={{ color: 'inherit', textDecoration: 'none' }}><ProductName id={item.productId} name={storefrontCopy(item.name)} /></Link>
+            : <ProductName id={item.productId} name={storefrontCopy(item.name)} />}
+        </p>
+        <p style={{ fontSize: 11, color: 'var(--osr-muted)', marginBottom: 10, letterSpacing: '0.04em' }}>{fabricCartItemDescription(item)}</p>
         <div className="cart-item-controls" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div className="cart-quantity" style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--warm)' }}>
             <button ref={decRef} aria-label={t('Decrease quantity of {name}', { name: storefrontCopy(item.name) })} disabled={metres && item.qty <= 1} onClick={() => change(-1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>−</button>

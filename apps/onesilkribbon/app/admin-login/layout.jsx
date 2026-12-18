@@ -1,5 +1,5 @@
 export const metadata = {
-  title: 'Admin Login',
+  title: '管理后台登录',
   robots: { index: false, follow: false },
   alternates: { canonical: '/admin-login' },
 }

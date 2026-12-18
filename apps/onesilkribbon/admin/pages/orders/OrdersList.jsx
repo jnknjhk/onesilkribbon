@@ -17,7 +17,14 @@ import { trackingUrlFor } from '../../lib/carriers'
 import { useAdminCounts } from '../../shell/AdminCounts'
 
 const regions = new Intl.DisplayNames(['zh-CN'], {type:'region'})
-const DEFAULTS = { tab: DEFAULT_ORDER_TAB, page: '1', q: '' }
+const DEFAULTS = { tab: DEFAULT_ORDER_TAB, page: '1', q: '', from: '', to: '' }
+
+function csvField(value) {
+  let str = value == null ? '' : String(value)
+  if (/^[=+\-@\t\r]/.test(str)) str = "'" + str
+  str = str.replace(/[\u0000-\u001f\u007f]/g, ' ')
+  return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
+}
 
 export default function OrdersList() {
   const router = useRouter()
@@ -34,16 +41,56 @@ export default function OrdersList() {
   const [batchOpen, setBatchOpen] = useState(false)
 
   const [preview, setPreview] = useState(null)
+  const [exporting, setExporting] = useState(false)
   const country = get('country')
   const payment = get('payment')
-  const filtered = !!(q || country || payment)
+  const fromDate = get('from')
+  const toDate = get('to')
+  const filtered = !!(q || country || payment || fromDate || toDate)
   const params = new URLSearchParams({ tab, page: String(page) })
   if (country) params.set('country', country)
   if (payment) params.set('payment', payment)
+  if (fromDate) params.set('from', fromDate)
+  if (toDate) params.set('to', toDate)
   if (q) params.set('q', q)
   const { data, loading, error, reload } = useListRequest(`/api/admin/orders?${params}`, { keepDataOnReload: true })
   useEffect(() => { if (error) toast.error('订单加载失败：' + error) }, [error, toast])
-  useEffect(() => { setSelected([]) }, [tab, page, q, country, payment])
+  useEffect(() => { setSelected([]) }, [tab, page, q, country, payment, fromDate, toDate])
+
+  async function exportCsv() {
+    if (exporting) return
+    setExporting(true)
+    try {
+      const exportParams = new URLSearchParams({ tab, export: '1' })
+      if (country) exportParams.set('country', country)
+      if (payment) exportParams.set('payment', payment)
+      if (fromDate) exportParams.set('from', fromDate)
+      if (toDate) exportParams.set('to', toDate)
+      if (q) exportParams.set('q', q)
+      const { orders: rows = [], truncated } = await api(`/api/admin/orders?${exportParams}`)
+      const header = ['Order Number', 'Created At', 'Status', 'Payment', 'Customer', 'Email', 'Country', 'Items', 'Subtotal GBP', 'Discount GBP', 'Shipping GBP', 'Total GBP', 'Carrier', 'Tracking Number']
+      const lines = [header.map(csvField).join(',')]
+      for (const o of rows) {
+        lines.push([
+          o.order_number, o.created_at, o.status, o.payment_method, o.shipping_name, o.customer_email,
+          o.shipping_country, o.item_summary, o.subtotal_gbp, o.discount_gbp, o.shipping_gbp, o.total_gbp,
+          o.tracking_carrier, o.tracking_number,
+        ].map(csvField).join(','))
+      }
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `orders-${tab}-${new Date().toISOString().slice(0, 10)}.csv`
+      document.body.appendChild(a); a.click(); a.remove()
+      URL.revokeObjectURL(url)
+      toast.success(`已导出 ${rows.length} 笔订单${truncated ? '（已达单次导出上限 1000 笔，可按日期分段导出）' : ''}`)
+    } catch (e) {
+      toast.error('导出失败：' + e.message)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const orders = useMemo(() => data?.orders || [], [data])
   const selectable = tab === 'to_ship' || tab === 'shipped'
@@ -107,6 +154,9 @@ export default function OrdersList() {
         <Select aria-label="付款方式" value={payment} style={{flex:"1 1 145px",maxWidth:190}} onChange={e => set({payment:e.target.value,page:1})}>
           <option value="">全部付款方式</option><option value="stripe">Stripe</option><option value="paypal">PayPal</option>
         </Select>
+        <Input type="date" aria-label="开始日期" value={fromDate} style={{ width: 145 }} onChange={e => set({ from: e.target.value, page: 1 })} />
+        <Input type="date" aria-label="结束日期" value={toDate} style={{ width: 145 }} onChange={e => set({ to: e.target.value, page: 1 })} />
+        <Button icon="download" loading={exporting} onClick={exportCsv}>导出 CSV</Button>
         <Button icon="refresh" onClick={reload} title="刷新订单" loading={loading && !!data}>刷新</Button>
       </div>
 
@@ -133,23 +183,31 @@ export default function OrdersList() {
   )
 }
 
-// 批量发货：同一家快递，每单填自己的单号；逐单调用和单个发货完全相同的接口
+// 批量发货：默认同一家快递，也支持单行覆写快递公司；逐单调用和单个发货完全相同的接口
 function BatchShip({ open, orders, onClose, onDone }) {
   const toast = useToast()
   const [carrier, setCarrier] = useState(initialShipValue(null))
+  const [rowCarriers, setRowCarriers] = useState({})
   const [numbers, setNumbers] = useState({})
   const [running, setRunning] = useState(false)
   const [results, setResults] = useState({})
 
-  useEffect(() => { if (open) { setNumbers({}); setResults({}) } }, [open])
+  useEffect(() => { if (open) { setNumbers({}); setRowCarriers({}); setResults({}) } }, [open])
+
+  const defaultCarrier = carrierName(carrier)
+  const carrierFor = orderNumber => (rowCarriers[orderNumber] || '').trim() || defaultCarrier
 
   async function run() {
     setRunning(true)
-    const name = carrierName(carrier)
     let ok = 0
     for (const o of orders) {
       const n = (numbers[o.order_number] || '').trim()
       if (!n || results[o.order_number]?.ok) continue
+      const name = carrierFor(o.order_number)
+      if (!name) {
+        setResults(r => ({ ...r, [o.order_number]: { ok: false, error: '请填写快递公司' } }))
+        continue
+      }
       try {
         const res = await api('/api/admin/ship', {
           method: 'POST',
@@ -165,16 +223,18 @@ function BatchShip({ open, orders, onClose, onDone }) {
     if (ok > 0) toast.success(`已发货 ${ok} 单`)
   }
 
-  const filled = orders.filter(o => (numbers[o.order_number] || '').trim()).length
+  const filled = orders.filter(o => (numbers[o.order_number] || '').trim() && !results[o.order_number]?.ok).length
+  const anySucceeded = orders.some(o => results[o.order_number]?.ok)
   const allDone = orders.length > 0 && orders.every(o => results[o.order_number]?.ok)
+  const closeHandler = anySucceeded ? onDone : onClose
 
   return (
-    <Modal open={open} title={`批量发货（${orders.length} 单）`} onClose={running ? undefined : (allDone ? onDone : onClose)} width={620}
+    <Modal open={open} title={`批量发货（${orders.length} 单）`} onClose={running ? undefined : closeHandler} width={660}
       footer={allDone
         ? <Button variant="primary" onClick={onDone}>完成</Button>
         : <>
-            <Button onClick={onClose} disabled={running}>取消</Button>
-            <Button variant="primary" icon="truck" loading={running} disabled={!filled || !carrierName(carrier)} onClick={run}>
+            <Button onClick={closeHandler} disabled={running}>{anySucceeded ? '关闭并刷新' : '取消'}</Button>
+            <Button variant="primary" icon="truck" loading={running} disabled={!filled || !defaultCarrier} onClick={run}>
               发货并通知顾客（{filled} 单）
             </Button>
           </>}>
@@ -193,15 +253,19 @@ function BatchShip({ open, orders, onClose, onDone }) {
                   </div>}
                   {r?.ok && r.historySaved === false && <div className={s.textDanger} style={{ fontSize: 12 }}>发货信息已保存，物流历史未保存；无需重复发货</div>}
                 </div>
-                <Field>
-                  <Input size="sm" placeholder="快递单号" value={numbers[o.order_number] || ''} disabled={r?.ok || running}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flex: '1 1 260px' }}>
+                  <Input size="sm" aria-label={`${o.order_number} 快递单号`} placeholder="快递单号" value={numbers[o.order_number] || ''} disabled={r?.ok || running}
+                    style={{ flex: '1 1 140px' }}
                     onChange={e => setNumbers(m => ({ ...m, [o.order_number]: e.target.value }))} />
-                </Field>
+                  <Input size="sm" aria-label={`${o.order_number} 快递公司覆写`} placeholder={defaultCarrier || '快递公司'} value={rowCarriers[o.order_number] || ''} disabled={r?.ok || running}
+                    style={{ flex: '0 1 115px' }}
+                    onChange={e => setRowCarriers(m => ({ ...m, [o.order_number]: e.target.value }))} />
+                </div>
               </div>
             )
           })}
         </div>
-        <div className={s.fieldHint}>没填单号的订单会跳过，保持“待发货”。</div>
+        <div className={s.fieldHint}>没填单号的订单会跳过，保持“待发货”；右侧快递公司留空则沿用上方默认快递。</div>
       </div>
     </Modal>
   )

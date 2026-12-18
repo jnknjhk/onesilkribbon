@@ -12,6 +12,7 @@ import HalloweenArticle from '@/components/journal/HalloweenArticle'
 import { Fragment } from 'react'
 import { formatJournalDate, journalInlineParts, journalTextBlocks, usesAutumnLayout } from '@/lib/journal-text'
 import { buildMetaDescription } from '@/lib/seo-meta'
+import { formatGBP } from '@/lib/pricing'
 import { FABRIC_COLLECTION } from '@/lib/fabric'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 
@@ -136,16 +137,30 @@ export default async function JournalPost({ params }) {
   const sections = Array.isArray(post.sections) ? post.sections : []
   const relatedCollection = Object.entries(COLLECTION_META).find(([, meta]) => meta.journalSlug === slug)
   const isFabricGuide = relatedCollection?.[0] === FABRIC_COLLECTION
-  const [{ data: relatedProducts }, { data: fabrics }] = await Promise.all([
+  const [{ data: relatedProducts }, { data: fabrics }, { data: morePosts }] = await Promise.all([
     relatedCollection
-      ? supabaseServer.from('products').select('id, name, slug, collection')
+      ? supabaseServer.from('products').select('id, name, slug, collection, images')
         .eq('collection', relatedCollection[0]).eq('is_active', true)
         .order('sort_order', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).limit(3)
       : { data: [] },
     isFabricGuide
       ? supabaseServer.from('products').select('collection, specifications').eq('collection', FABRIC_COLLECTION).eq('is_active', true)
       : { data: [] },
+    supabaseServer.from('journal_posts').select('slug, title, category, published_at, cover_image')
+      .eq('is_published', true).neq('slug', slug).order('published_at', { ascending: false }).limit(3),
   ])
+  const relatedIds = (relatedProducts || []).map(p => p.id).filter(Boolean)
+  const relatedPriceById = new Map()
+  if (relatedIds.length > 0) {
+    const { data: skuPrices } = await supabaseServer.from('product_skus')
+      .select('product_id, price_gbp').in('product_id', relatedIds).eq('is_active', true)
+    for (const row of skuPrices || []) {
+      const price = Number(row.price_gbp)
+      if (!Number.isFinite(price) || price <= 0) continue
+      const prev = relatedPriceById.get(row.product_id)
+      if (prev == null || price < prev) relatedPriceById.set(row.product_id, price)
+    }
+  }
   const typePages = fabricTypePages.filter(page => fabricGuideTypes.includes(page.id) &&
     fabrics?.some(product => matchesFabricType(product, page.id)))
 
@@ -170,8 +185,9 @@ export default async function JournalPost({ params }) {
       breadcrumb: {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Journal', item: `${SITE_ORIGIN}/journal` },
-          { '@type': 'ListItem', position: 2, name: post.title, item: postUrl },
+          { '@type': 'ListItem', position: 1, name: 'One Silk Ribbon', item: `${SITE_ORIGIN}/` },
+          { '@type': 'ListItem', position: 2, name: 'Journal', item: `${SITE_ORIGIN}/journal` },
+          { '@type': 'ListItem', position: 3, name: storefrontCopy(post.title), item: postUrl },
         ],
       },
     },
@@ -193,16 +209,39 @@ export default async function JournalPost({ params }) {
 
   const displayPost = {
     ...post,
+    title: storefrontCopy(post.title),
+    ...(post.excerpt ? { excerpt: storefrontCopy(post.excerpt) } : {}),
+    ...(post.intro ? { intro: storefrontCopy(post.intro) } : {}),
+    ...(post.closing ? { closing: storefrontCopy(post.closing) } : {}),
     ...(post.cover_image ? { cover_image: displayImageUrl(post.cover_image) } : {}),
-    ...(Array.isArray(post.sections) ? { sections: post.sections.map(section =>
-      section?.type === 'image' && section.url ? { ...section, url: displayImageUrl(section.url) } : section) } : {}),
+    ...(Array.isArray(post.sections) ? { sections: post.sections.map(section => ({
+      ...section,
+      ...(section?.heading ? { heading: storefrontCopy(section.heading) } : {}),
+      ...(section?.body ? { body: storefrontCopy(section.body) } : {}),
+      ...(section?.caption ? { caption: storefrontCopy(section.caption) } : {}),
+      ...(section?.type === 'image' && section.url ? { url: displayImageUrl(section.url) } : {}),
+    })) } : {}),
   }
 
   // The CMS owns the content, slug and publication state for this layout too.
-  if (usesAutumnLayout(post)) return <>
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
-    <HalloweenArticle post={displayPost} />
-  </>
+  if (usesAutumnLayout(post)) {
+    const autumnSlugs = [
+      'burgundy',
+      'espresso',
+      'champagne-gold-hand-frayed-silk-ribbon',
+      'handcrafted-gold-silk-pumpkin-brooch-with-ribbon-embroidery-coquette-cottagecore-floral-pin',
+    ]
+    const { data: activeAutumn } = await supabaseServer
+      .from('products')
+      .select('slug, collection')
+      .in('slug', autumnSlugs)
+      .eq('is_active', true)
+    const activeBySlug = Object.fromEntries((activeAutumn || []).map(row => [row.slug, row.collection]))
+    return <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
+      <HalloweenArticle post={displayPost} activeProducts={activeBySlug} />
+    </>
+  }
 
   return (
     <>
@@ -227,7 +266,7 @@ export default async function JournalPost({ params }) {
             </>}
           </div>
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 48, fontWeight: 300, lineHeight: 1.1, color: 'var(--ink)', maxWidth: 700 }} className="post-h1">
-            {post.title}
+            {storefrontCopy(post.title)}
           </h1>
         </header>
 
@@ -247,8 +286,8 @@ export default async function JournalPost({ params }) {
           {post.intro && (
             <div style={{ marginBottom: 56, paddingBottom: 48, borderBottom: '1px solid var(--sand)' }}>
               <JournalBlocks text={storefrontCopy(post.intro)}
-                paragraphStyle={{ fontFamily: 'var(--font-display)', fontSize: 20, fontStyle: 'italic', fontWeight: 300, lineHeight: 1.7, color: 'var(--taupe)' }}
-                quoteStyle={{ fontFamily: 'var(--font-display)', fontSize: 20, fontStyle: 'italic', fontWeight: 300, lineHeight: 1.7, color: 'var(--taupe)' }} />
+                paragraphStyle={{ fontFamily: 'var(--font-display)', fontSize: 20, fontStyle: 'italic', fontWeight: 300, lineHeight: 1.7, color: 'var(--osr-muted)' }}
+                quoteStyle={{ fontFamily: 'var(--font-display)', fontSize: 20, fontStyle: 'italic', fontWeight: 300, lineHeight: 1.7, color: 'var(--osr-muted)' }} />
             </div>
           )}
 
@@ -260,11 +299,11 @@ export default async function JournalPost({ params }) {
               return (
                 <figure key={i} style={{ margin: '0 0 48px', marginLeft: -60, marginRight: -60 }} className="post-figure">
                   <div style={{ width: '100%', aspectRatio: '16/9', overflow: 'hidden', background: 'var(--sand)', position: 'relative' }}>
-                    <Image src={displayImageUrl(s.url)} alt={s.caption || post.title} fill loading="lazy" sizes="(max-width: 700px) 100vw, 700px" style={{ objectFit: 'cover' }} />
+                    <Image src={displayImageUrl(s.url)} alt={storefrontCopy(s.caption || post.title)} fill loading="lazy" sizes="(max-width: 820px) 100vw, 820px" style={{ objectFit: 'cover' }} />
                   </div>
                   {s.caption && (
                     <figcaption style={{ fontSize: 11, letterSpacing: '.04em', color: 'var(--osr-muted)', textAlign: 'center', marginTop: 14, padding: '0 60px' }} className="post-figcaption">
-                      {s.caption}
+                      {storefrontCopy(s.caption)}
                     </figcaption>
                   )}
                 </figure>
@@ -274,12 +313,12 @@ export default async function JournalPost({ params }) {
               <div key={i} style={{ marginBottom: 48 }}>
                 {s.heading && (
                   <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 300, color: 'var(--ink)', marginBottom: 16, lineHeight: 1.3 }}>
-                    {s.heading}
+                    {storefrontCopy(s.heading)}
                   </h2>
                 )}
                 {s.body && <JournalBlocks text={storefrontCopy(s.body)}
-                  paragraphStyle={{ fontSize: 16, fontWeight: 400, lineHeight: 2.2, color: 'var(--taupe)' }}
-                  quoteStyle={{ fontSize: 16, fontWeight: 400, lineHeight: 2.2, color: 'var(--taupe)' }} />}
+                  paragraphStyle={{ fontSize: 16, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)' }}
+                  quoteStyle={{ fontSize: 16, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)' }} />}
               </div>
             )
           })}
@@ -300,15 +339,44 @@ export default async function JournalPost({ params }) {
               <Link href={`/collections/${relatedCollection[0]}`}>Browse {relatedCollection[1].name.toLowerCase()} →</Link>
               <ul>
                 {typePages.map(page => <li key={page.id}><Link href={page.path}>{page.title}</Link></li>)}
-                {relatedProducts?.map(product => (
-                  <li key={product.id}>
-                    <Link href={`/collections/${product.collection}/${product.slug}`}>
-                      <span>{storefrontCopy(product.name)}</span>
-                    </Link>
-                  </li>
-                ))}
+                {relatedProducts?.map(product => {
+                  const thumb = Array.isArray(product.images) && product.images[0] ? displayImageUrl(product.images[0]) : null
+                  const minPrice = relatedPriceById.get(product.id)
+                  return (
+                    <li key={product.id}>
+                      <Link href={`/collections/${product.collection}/${product.slug}`} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        {thumb && (
+                          <span style={{ position: 'relative', width: 44, height: 44, flexShrink: 0, overflow: 'hidden', background: 'var(--sand)', display: 'inline-block' }}>
+                            <Image src={thumb} alt="" fill sizes="44px" style={{ objectFit: 'cover' }} />
+                          </span>
+                        )}
+                        <span>
+                          <span style={{ display: 'block' }}>{storefrontCopy(product.name)}</span>
+                          {minPrice > 0 && <small style={{ color: 'var(--osr-muted)', fontSize: 12 }}>From {formatGBP(minPrice)}</small>}
+                        </span>
+                      </Link>
+                    </li>
+                  )
+                })}
               </ul>
               {!isFabricGuide && <Link href="/ribbon-guide">How to choose ribbon width and length →</Link>}
+            </section>
+          )}
+
+          {morePosts?.length > 0 && (
+            <section aria-labelledby="more-journal-title" style={{ marginTop: 56, paddingTop: 40, borderTop: '1px solid var(--sand)' }}>
+              <h2 id="more-journal-title" style={{ fontSize: 10, letterSpacing: '.26em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 20 }}>
+                More from the Journal
+              </h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 20 }}>
+                {morePosts.map(item => (
+                  <Link key={item.slug} href={`/journal/${item.slug}`} style={{ textDecoration: 'none', color: 'inherit', display: 'block', padding: 14, border: '1px solid var(--sand)', background: '#fff' }}>
+                    {item.category && <span style={{ display: 'block', fontSize: 9, letterSpacing: '.18em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 6 }}>{item.category}</span>}
+                    <span style={{ display: 'block', fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 300, color: 'var(--ink)', lineHeight: 1.35, marginBottom: 6 }}>{storefrontCopy(item.title)}</span>
+                    <time dateTime={item.published_at || undefined} style={{ fontSize: 10, color: 'var(--osr-muted)' }}>{formatJournalDate(item.published_at)}</time>
+                  </Link>
+                ))}
+              </div>
             </section>
           )}
 

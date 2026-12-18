@@ -1,17 +1,27 @@
 'use client'
 // 装箱单：一单一页，打印时自动隐藏后台的侧边栏和按钮
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
 import { date } from '../../lib/format'
-import { Button, Notice, SkeletonRows, styles as s } from '../../ui'
+import { ORDER_STATUS } from '../../lib/status'
+import { Button, ButtonLink, Notice, SkeletonRows, styles as s } from '../../ui'
+
+const NON_SHIPPABLE_STATUSES = new Set(['cancelled', 'refunded', 'pending'])
 
 export default function PrintSlips() {
   const cfg = useAdminConfig()
   const numbers = useSearchParams().get('numbers') || ''
   const [orders, setOrders] = useState(null)
+  const [shippableOnly, setShippableOnly] = useState(false)
+  const [showPickingList, setShowPickingList] = useState(false)
   const [error, setError] = useState('')
+
+  const requestedNumbers = useMemo(
+    () => numbers.split(',').map(v => v.trim()).filter(Boolean),
+    [numbers],
+  )
 
   useEffect(() => {
     if (!numbers) { setOrders([]); return }
@@ -23,14 +33,92 @@ export default function PrintSlips() {
   if (error) return <Notice tone="danger">{error}</Notice>
   if (!orders) return <SkeletonRows rows={8} />
 
+  const abnormalOrders = orders.filter(o => NON_SHIPPABLE_STATUSES.has(o.status))
+  const foundSet = new Set(orders.map(o => o.order_number))
+  const missingNumbers = requestedNumbers.slice(0, 100).filter(n => !foundSet.has(n))
+  const truncated = requestedNumbers.length > 100
+  const visibleOrders = shippableOnly ? orders.filter(o => !NON_SHIPPABLE_STATUSES.has(o.status)) : orders
+  const pickingRows = (() => {
+    const map = new Map()
+    for (const o of visibleOrders) {
+      for (const it of o.items || []) {
+        const key = `${it.product_name || ''}||${it.sku_description || ''}`
+        const prev = map.get(key) || { product_name: it.product_name || '—', sku_description: it.sku_description || '', qty: 0, orders: 0 }
+        prev.qty = Math.round((prev.qty + (Number(it.quantity) || 0)) * 100) / 100
+        prev.orders += 1
+        map.set(key, prev)
+      }
+    }
+    return [...map.values()].sort((a, b) => a.product_name.localeCompare(b.product_name) || a.sku_description.localeCompare(b.sku_description))
+  })()
+
   return (
     <div>
       <div className={s.noPrint} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
-        <div className={s.muted}>{orders.length} 张装箱单</div>
-        <Button variant="primary" icon="printer" onClick={() => window.print()} disabled={!orders.length}>打印</Button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <ButtonLink href="/admin/orders" size="sm" icon="arrowLeft">返回订单列表</ButtonLink>
+          <span className={s.muted}>{visibleOrders.length} 张装箱单</span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {visibleOrders.length > 1 && (
+            <Button size="sm" onClick={() => setShowPickingList(v => !v)}>
+              {showPickingList ? '隐藏汇总拣货单' : '附带汇总拣货单'}
+            </Button>
+          )}
+          {abnormalOrders.length > 0 && (
+            <Button size="sm" onClick={() => setShippableOnly(v => !v)}>
+              {shippableOnly ? `显示全部（含 ${abnormalOrders.length} 单异常）` : '仅保留可发货订单'}
+            </Button>
+          )}
+          <Button variant="primary" icon="printer" onClick={() => window.print()} disabled={!visibleOrders.length}>打印</Button>
+        </div>
       </div>
-      {orders.length === 0 && <Notice tone="info">没有找到要打印的订单。</Notice>}
-      {orders.map(o => (
+      {abnormalOrders.length > 0 && !shippableOnly && (
+        <div className={s.noPrint} style={{ marginBottom: 16 }}>
+          <Notice tone="danger">
+            当前打印列表包含 {abnormalOrders.length} 笔不可发货订单（
+            {abnormalOrders.map(o => `${o.order_number}：${ORDER_STATUS[o.status]?.label || o.status}`).join('、')}
+            ）。为避免误发已取消/已退款/未付款包裹，请点击上方「仅保留可发货订单」后再打印。
+          </Notice>
+        </div>
+      )}
+      {(truncated || missingNumbers.length > 0) && (
+        <div className={s.noPrint} style={{ marginBottom: 16 }}>
+          <Notice tone="warning">
+            {truncated ? `单次最多打印 100 张，已自动截断超出部分（共选择 ${requestedNumbers.length} 单）。` : ''}
+            {missingNumbers.length > 0 ? `以下订单未找到：${missingNumbers.join('、')}。` : ''}
+          </Notice>
+        </div>
+      )}
+      {visibleOrders.length === 0 && <Notice tone="info">没有找到要打印的订单。</Notice>}
+      {showPickingList && pickingRows.length > 0 && (
+        <div className={s.slip}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start' }}>
+            <div>
+              <h2>汇总拣货单 / Batch Picking List</h2>
+              <div style={{ fontSize: 12, color: '#555', marginTop: 4 }}>共 {visibleOrders.length} 笔订单 · {pickingRows.length} 种规格（此页仅供仓库配货，勿放入顾客包裹）</div>
+            </div>
+            <div style={{ textAlign: 'right', fontSize: 12, color: '#555' }}>
+              {visibleOrders.map(o => o.order_number).join(', ')}
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>商品</th><th>规格</th><th style={{ textAlign: 'right' }}>涉及订单</th><th style={{ textAlign: 'right' }}>总计数量</th><th style={{ width: 40 }}>✓</th></tr></thead>
+            <tbody>
+              {pickingRows.map((row, idx) => (
+                <tr key={idx}>
+                  <td>{row.product_name}</td>
+                  <td>{row.sku_description || '—'}</td>
+                  <td style={{ textAlign: 'right' }}>{row.orders}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600 }}>{row.qty}</td>
+                  <td>☐</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {visibleOrders.map(o => (
         <div key={o.order_number} className={s.slip}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start' }}>
             <div>

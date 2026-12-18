@@ -100,7 +100,7 @@ const getCollectionSkuRows = unstable_cache(async (fabric, productIds) => {
     for (let offset = 0; ; offset += pageSize) {
       const { data, error } = await supabaseServer
         .from('product_skus')
-        .select(fabric ? 'product_id, id, price_gbp, colour_hex, colour, attributes, is_active' : 'product_id, id, price_gbp, is_active')
+        .select(fabric ? 'product_id, id, price_gbp, colour_hex, colour, attributes, is_active' : 'product_id, id, price_gbp, colour_hex, stock_qty, is_active')
         .in('product_id', batch)
         .eq('is_active', true)
         .order('price_gbp', { ascending: true })
@@ -111,8 +111,7 @@ const getCollectionSkuRows = unstable_cache(async (fabric, productIds) => {
         const price = Number(sku.price_gbp)
         if (!Number.isFinite(price) || price <= 0) continue
         if (!skusByProduct.has(sku.product_id)) skusByProduct.set(sku.product_id, [])
-        const group = skusByProduct.get(sku.product_id)
-        if (fabric || group.length === 0) group.push(sku)
+        skusByProduct.get(sku.product_id).push(sku)
       }
       if ((data || []).length < pageSize) break
     }
@@ -242,11 +241,18 @@ async function readCollectionCards(slug, fabricTypes = []) {
 
   // Keep the catalogue order within each group, including older unmarked products.
   const products = rawProducts.toSorted((a, b) => Number(b.is_featured === true) - Number(a.is_featured === true))
-    .map(({ id, name, slug: productSlug, first_image }) => ({
-      id, name, slug: productSlug, image: displayImageUrl(first_image || null),
-      lowestPrice: parseFloat(skusByProduct.get(id)?.[0]?.price_gbp || 0),
-      firstSku: skusByProduct.get(id)?.[0] || null,
-    }))
+    .map(({ id, name, slug: productSlug, first_image }) => {
+      const skus = skusByProduct.get(id) || []
+      const inStock = skus.some(s => Number(s.stock_qty) > 0)
+      const hexes = [...new Set(skus.map(s => s.colour_hex).filter(h => typeof h === 'string' && h.trim()))].slice(0, 5)
+      return {
+        id, name, slug: productSlug, image: displayImageUrl(first_image || null),
+        lowestPrice: parseFloat(skus[0]?.price_gbp || 0),
+        firstSku: skus[0] || null,
+        inStock,
+        hexes,
+      }
+    })
   return { products, fallbackImage }
 }
 

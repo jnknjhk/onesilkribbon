@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { T, useLanguage } from '@/components/Language'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
@@ -231,8 +232,9 @@ export default function WelcomePopup() {
               letterSpacing:'0.1em',cursor:'pointer',textDecoration:'underline',display:'block',margin:'0 auto',
               padding:8,
             }}><T>No thanks</T></button>
-            <p style={{fontSize:9,color:'#C0B9B0',marginTop:16,lineHeight:1.6}}>
-              <T>By subscribing you agree to receive marketing emails. Unsubscribe anytime.</T>
+            <p style={{fontSize:11,color:'var(--osr-muted)',marginTop:16,lineHeight:1.6}}>
+              <T>By subscribing you agree to receive marketing emails. Unsubscribe anytime.</T>{' '}
+              <Link href="/privacy" onClick={handleClose} style={{ color: 'var(--osr-gold)', textDecoration: 'underline' }}><T>Privacy Policy</T></Link>
             </p>
           </>}
 
@@ -261,9 +263,10 @@ export default function WelcomePopup() {
             <p style={{fontSize:13,color:'var(--taupe)',lineHeight:1.8,marginBottom:24}}>
               <T>Use this code at checkout for 10% off your first order:</T>
             </p>
-            <div translate="no" className="notranslate" dir="ltr" style={{background:'var(--ink)',color:'var(--cream)',padding:'16px 12px',letterSpacing:'0.1em',fontSize:18,fontFamily:'monospace',marginBottom:24,wordBreak:'break-all'}}>
+            <div translate="no" className="notranslate" dir="ltr" style={{background:'var(--ink)',color:'var(--cream)',padding:'16px 12px',letterSpacing:'0.1em',fontSize:18,fontFamily:'monospace',marginBottom:12,wordBreak:'break-all'}}>
               {couponCode}
             </div>
+            <CopyCodeButton code={couponCode} />
             <p style={{fontSize:11,color:'var(--taupe)',lineHeight:1.8,marginBottom:28}}>
               <T>We&apos;ve also sent it to your email for safekeeping.</T>
             </p>
@@ -322,6 +325,31 @@ export default function WelcomePopup() {
       </div>
 
     </>
+  )
+}
+
+function CopyCodeButton({ code }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    if (!code) return
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {}
+  }
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      style={{
+        background: 'none', border: '1px solid var(--warm)', color: 'var(--deep)',
+        padding: '10px 20px', minHeight: 44, marginBottom: 20, cursor: 'pointer',
+        fontFamily: 'var(--font-body)', fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase',
+      }}
+    >
+      <T>{copied ? '✓ Copied' : 'Copy Code'}</T>
+    </button>
   )
 }
 

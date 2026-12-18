@@ -31,6 +31,8 @@ const sections = [
       { heading: 'Use a low silk setting', body: 'Set your iron to the lowest temperature (silk or delicate setting). High heat will damage the fibres and flatten the natural sheen.' },
       { heading: 'Always use a pressing cloth', body: 'Place a clean cotton cloth between the iron and the ribbon. Never iron silk directly — it can cause irreversible shine marks or scorching.' },
       { heading: 'Iron on the reverse', body: 'Where possible, iron on the matte reverse side of the ribbon to protect the lustrous front surface.' },
+      { heading: 'Do not iron vintage crinkle silk', body: 'Skip ironing for our 10mm vintage crinkle silk ribbons — pressing will flatten the intentional crinkled texture. Smooth gently by hand while damp instead.' },
+      { heading: 'Trimming hand-frayed edges', body: 'Hand-frayed ribbons naturally shed occasional loose threads along the torn edge, especially after washing. Trim any stray threads cleanly with sharp fabric scissors rather than pulling them.' },
     ],
   },
   {
@@ -135,6 +137,7 @@ export default function CareGuide() {
           <nav className="ribbon-guide-links" aria-label="Related guides and collections" style={{ marginTop: 48 }}>
             <Link href="/collections/silk-ribbons">Shop mulberry silk ribbons</Link>
             <Link href="/ribbon-guide">Ribbon width &amp; length guide</Link>
+            <Link href="/collections/handcrafted-adornments">Handcrafted bows &amp; brooches</Link>
             <Link href="/collections/studio-tools">Wooden spools for storage</Link>
             <Link href="/faq">Ordering &amp; care FAQ</Link>
             <Link href="/shipping-returns">Delivery &amp; returns</Link>

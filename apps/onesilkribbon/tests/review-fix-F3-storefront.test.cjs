@@ -93,7 +93,7 @@ function languageHarness({ pathname, params = {}, saved = null, entriesByLang = 
 }
 
 test('English-only static pages keep html lang en-GB and ignore saved language while localized routes still navigate', async () => {
-  for (const pathname of ['/about', '/faq', '/privacy', '/terms']) {
+  for (const pathname of ['/about', '/privacy', '/terms']) {
     const page = languageHarness({ pathname, saved: 'fr' })
     await page.mount()
     assert.equal(page.context.document.documentElement.lang, 'en-GB', pathname)
@@ -368,7 +368,7 @@ test('track order hides delivery estimates for closed orders and keeps them for 
   assert.equal(trackEstimate({ status: 'Delivered', estimatedDelivery: 'Delivered' }), 'Delivered')
   assert.equal(trackEstimate({ status: 'pending', estimatedDelivery: 'To be confirmed' }), 'Estimated delivery to be confirmed')
   assert.match(source, /const estimate = trackEstimate\(d\)/)
-  assert.match(source, /\{estimate && \(\s*<p style=\{\{ fontSize: 11, color: 'var\(--taupe\)' \}\}>\s*\{estimate === 'Estimated delivery to be confirmed'/)
+  assert.match(source, /\{estimate && \(\s*<p style=\{\{ fontSize: 11, color: 'var\(--(?:taupe|osr-muted)\)' \}\}>\s*\{estimate === 'Estimated delivery to be confirmed'/)
   assert.doesNotMatch(source, /hasEstimate/)
 })
 

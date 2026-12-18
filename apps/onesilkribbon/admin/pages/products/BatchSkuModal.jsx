@@ -99,6 +99,8 @@ export default function BatchSkuModal({ open, onClose, skus, attrNames, onApply,
   const [plan, setPlan] = useState(null)
   const [error, setError] = useState('')
   const [lastBatch, setLastBatch] = useState(null)
+  const [showAllChanges, setShowAllChanges] = useState(false)
+  const [pendingToggle, setPendingToggle] = useState(null) // null | true | false
   const filter = filterOverride ?? normalizeFilter(initialFilter)
   const setFilter = update => setFilterOverride(
     typeof update === 'function' ? update(filter) : update
@@ -113,6 +115,7 @@ export default function BatchSkuModal({ open, onClose, skus, attrNames, onApply,
 
   function close() {
     setValue(''); setFilterOverride(null); setStep('edit'); setPlan(null); setError('')
+    setShowAllChanges(false); setPendingToggle(null)
     onClose()
   }
 
@@ -120,6 +123,8 @@ export default function BatchSkuModal({ open, onClose, skus, attrNames, onApply,
     const result = planBatchAdjustment({ skus, targets, field, mode, value, fabricMode })
     if (result.error) { setError(result.error); return }
     setError('')
+    setShowAllChanges(false)
+    setPendingToggle(null)
     setPlan({
       ...result, field, mode,
       scope: scoped
@@ -144,8 +149,9 @@ export default function BatchSkuModal({ open, onClose, skus, attrNames, onApply,
   }
 
   function applyToggle(active) {
-    onApply(skus.map(sku => targetSet.has(sku) ? { ...sku, is_active: active } : sku),
-      `已${active ? '启用' : '停用'} ${targets.length} 个规格`)
+    const nextSkus = skus.map(sku => targetSet.has(sku) ? { ...sku, is_active: active } : sku)
+    onApply(nextSkus, `已${active ? '启用' : '停用'} ${targets.length} 个规格`)
+    setLastBatch({ before: skus, after: nextSkus, count: targets.length, fieldLabel: active ? '启用状态' : '停用状态' })
     close()
   }
 
@@ -166,11 +172,18 @@ export default function BatchSkuModal({ open, onClose, skus, attrNames, onApply,
           <Notice tone="info">范围：{plan.scope}。将修改 {plan.changes.length} 个规格的{plan.fieldLabel}。</Notice>
           {plan.clamped > 0 && <Notice tone="warning">其中 {plan.clamped} 个规格会减到 0。</Notice>}
           <div>
-            <div className={s.fieldLabel} style={{ marginBottom: 8 }}>
-              修改前 → 修改后（显示前 {Math.min(5, plan.changes.length)} 项，共 {plan.changes.length} 项）
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <div className={s.fieldLabel} style={{ margin: 0 }}>
+                修改前 → 修改后（{showAllChanges ? `全部 ${plan.changes.length} 项` : `显示前 ${Math.min(5, plan.changes.length)} 项，共 ${plan.changes.length} 项`}）
+              </div>
+              {plan.changes.length > 5 && (
+                <Button size="sm" variant="ghost" onClick={() => setShowAllChanges(v => !v)}>
+                  {showAllChanges ? '收起' : `展开全部 ${plan.changes.length} 项`}
+                </Button>
+              )}
             </div>
-            <div className={s.stack} style={{ gap: 6 }}>
-              {plan.changes.slice(0, 5).map((change, i) => (
+            <div className={s.stack} style={{ gap: 6, maxHeight: showAllChanges ? 260 : undefined, overflowY: showAllChanges ? 'auto' : undefined }}>
+              {(showAllChanges ? plan.changes : plan.changes.slice(0, 5)).map((change, i) => (
                 <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13 }}>
                   <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{change.label}</span>
                   <span className={s.num} style={{ whiteSpace: 'nowrap' }}>{change.before} → {change.after}</span>
@@ -230,10 +243,25 @@ export default function BatchSkuModal({ open, onClose, skus, attrNames, onApply,
 
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
             <div className={s.fieldLabel} style={{ marginBottom: 8 }}>或者批量启用 / 停用</div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Button size="sm" icon="check" disabled={!targets.length} onClick={() => applyToggle(true)}>启用选中的</Button>
-              <Button size="sm" variant="dangerGhost" icon="x" disabled={!targets.length} onClick={() => applyToggle(false)}>停用选中的</Button>
-            </div>
+            {pendingToggle === null ? (
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Button size="sm" icon="check" disabled={!targets.length} onClick={() => setPendingToggle(true)}>启用选中的</Button>
+                <Button size="sm" variant="dangerGhost" icon="x" disabled={!targets.length} onClick={() => setPendingToggle(false)}>停用选中的</Button>
+              </div>
+            ) : (
+              <Notice tone={pendingToggle ? 'info' : 'warning'}>
+                <div style={{ marginBottom: 8 }}>
+                  确定要批量{pendingToggle ? '启用' : '停用'} {scoped ? `筛选出的 ${targets.length}` : `全部 ${targets.length}`} 个规格吗？
+                  {!pendingToggle && !scoped && '（当前未筛选，停用全部规格后顾客将无法购买该商品）'}
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Button size="sm" variant={pendingToggle ? 'primary' : 'danger'} onClick={() => applyToggle(pendingToggle)}>
+                    确认{pendingToggle ? '启用' : '停用'} {targets.length} 个规格
+                  </Button>
+                  <Button size="sm" onClick={() => setPendingToggle(null)}>取消</Button>
+                </div>
+              </Notice>
+            )}
           </div>
           <div className={s.fieldHint}>调整后还需要点页面底部的“保存”才会生效。</div>
         </>}

@@ -7,7 +7,7 @@ import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
 import { EMAIL_ATTACHMENT_ACCEPT, MAX_EMAIL_ATTACHMENT_MB, validateEmailAttachments } from '../../lib/email-attachments'
 import { sendAdminEmail } from '../../lib/upload-email-attachments'
-import { Card, Field, Input, Textarea, Button, Notice, useUnsavedWarning, useToast, styles as s } from '../../ui'
+import { Card, Field, Input, Textarea, Button, Modal, Notice, useUnsavedWarning, useToast, styles as s } from '../../ui'
 
 export default function ComposeTab({ get, set, onDirty }) {
   const cfg = useAdminConfig()
@@ -19,6 +19,7 @@ export default function ComposeTab({ get, set, onDirty }) {
   const [body, setBody] = useState('')
   const [template, setTemplate] = useState('')
   const [sending, setSending] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [error, setError] = useState('')
   const [attachments, setAttachments] = useState([])
   const [attachmentError, setAttachmentError] = useState('')
@@ -83,21 +84,28 @@ export default function ComposeTab({ get, set, onDirty }) {
     if (!message) setAttachments(next)
   }
 
-  async function send() {
+  function requestSend() {
     setError('')
     if (!to.trim() || !subject.trim() || !body.trim()) { setError('请填写收件人、主题和正文'); return }
     if (leftover.length) { setError(`还有没替换的内容：${leftover.join(' ')}，请改好再发`); return }
     if (attachmentError) return
+    setConfirmOpen(true)
+  }
+
+  async function send() {
     setSending(true)
+    setError('')
     try {
       await sendAdminEmail({ to: to.trim(), subject, body, orderNumber: orderNumber || null }, attachments)
       toast.success(`邮件已发送给 ${to.trim()}`)
+      setConfirmOpen(false)
       setSubject(''); setBody(''); setTemplate('')
       setAttachments([])
       setCtx({ to: '', name: '', order: null })
       setTo('')
       if (orderNumber || get('to')) set({ order: '', to: '', name: '' })
     } catch (e) {
+      setConfirmOpen(false)
       setError(e.status === 413 ? '附件和邮件内容合计过大，请减小附件后重试' : '发送失败：' + e.message)
     } finally {
       setSending(false)
@@ -147,9 +155,31 @@ export default function ComposeTab({ get, set, onDirty }) {
           )}
           {leftover.length > 0 && <Notice tone="warning">把 {leftover.join(' ')} 换成实际内容后才能发送</Notice>}
           {error && <Notice tone="danger">{error}</Notice>}
-          <div><Button variant="primary" icon="send" loading={sending} disabled={!!attachmentError} onClick={send}>发送</Button></div>
+          <div><Button variant="primary" icon="send" loading={sending} disabled={!!attachmentError} onClick={requestSend}>预览并发送</Button></div>
         </div>
       </Card>
+      <Modal
+        open={confirmOpen}
+        title="确认发送邮件"
+        onClose={sending ? undefined : () => setConfirmOpen(false)}
+        width={560}
+        footer={<>
+          <Button disabled={sending} onClick={() => setConfirmOpen(false)}>返回修改</Button>
+          <Button variant="primary" icon="send" loading={sending} onClick={send}>确认发送</Button>
+        </>}
+      >
+        <div className={s.stack}>
+          <dl className={s.kv}>
+            <dt>收件人</dt><dd className={s.mono}>{to.trim()}</dd>
+            <dt>主题</dt><dd>{subject}</dd>
+            {attachments.length > 0 && <><dt>附件</dt><dd>{attachments.map(f => f.name).join('、')}</dd></>}
+          </dl>
+          <div style={{ padding: 14, borderRadius: 8, background: 'var(--bg, #f7f5f2)', border: '1px solid var(--border)', whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.7, maxHeight: 260, overflowY: 'auto' }}>
+            {body}
+          </div>
+          <div className={s.fieldHint}>邮件发出后不可撤回，同时会抄送一份到 {cfg.ownerEmail}。</div>
+        </div>
+      </Modal>
       <Card title="模板" subtitle="点一下套用，可以接着修改">
         <div className={s.stack} style={{ gap: 8 }}>
           {cfg.emailTemplates.map(t => (

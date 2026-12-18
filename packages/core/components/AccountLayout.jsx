@@ -1,5 +1,5 @@
 'use client'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth, userInitial } from '../lib/auth'
@@ -52,21 +52,38 @@ export default function AccountLayout({ children }) {
   const pathname = usePathname()
   const router = useRouter()
   const { user, loading, signOut } = useAuth()
+  const [signingOut, setSigningOut] = useState(false)
+  const [avatarFailed, setAvatarFailed] = useState(false)
+  const explicitSignOut = useRef(false)
 
   // 未登录跳转
   useEffect(() => {
-    if (!loading && !user) {
-      router.replace(`/login?next=${pathname}`)
+    if (!loading && !user && !explicitSignOut.current) {
+      const next = pathname && pathname.startsWith('/') ? pathname : '/account'
+      router.replace(`/login?next=${encodeURIComponent(next)}`)
     }
   }, [user, loading, pathname, router])
+
+  const handleSignOut = async () => {
+    if (signingOut) return
+    explicitSignOut.current = true
+    setSigningOut(true)
+    try {
+      await signOut()
+      router.replace('/login')
+    } catch {
+      explicitSignOut.current = false
+      setSigningOut(false)
+    }
+  }
 
   if (loading || !user) {
     return (
       <div style={{
         minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: 'var(--cream)',
-      }}>
-        <div className="account-spinner" style={{ width: 24, height: 24 }} />
+      }} role="status" aria-busy="true" aria-label="Loading account">
+        <div className="account-spinner" style={{ width: 24, height: 24 }} aria-hidden="true" />
       </div>
     )
   }
@@ -99,10 +116,18 @@ export default function AccountLayout({ children }) {
             marginBottom: 12,
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-              {user.avatar ? (
-                <img src={user.avatar} alt={user.name} style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid var(--gold)' }} />
+              {user.avatar && !avatarFailed ? (
+                <img
+                  src={user.avatar}
+                  alt={user.name || ''}
+                  width={40}
+                  height={40}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                  style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid var(--osr-gold)' }}
+                />
               ) : (
-                <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--gold)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>
+                <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--osr-gold)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>
                   {userInitial(user)}
                 </div>
               )}
@@ -110,20 +135,22 @@ export default function AccountLayout({ children }) {
                 <p style={{ fontSize: 13, color: 'var(--ink)', fontWeight: 400, marginBottom: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {user.name || 'My Account'}
                 </p>
-                <p style={{ fontSize: 11, color: 'var(--taupe)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <p style={{ fontSize: 11, color: 'var(--osr-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {user.email}
                 </p>
               </div>
             </div>
 
             {/* 导航 */}
-            <nav style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <nav aria-label="Account navigation" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               {NAV.map(({ href, label, icon }) => {
-                const active = pathname === href
+                const active = href === '/account'
+                  ? pathname === href
+                  : pathname === href || pathname.startsWith(`${href}/`)
                 return (
                   <Link key={href} href={href} className={`account-nav-link${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined} style={{
                     display: 'flex', alignItems: 'center', gap: 10,
-                    padding: '9px 10px',
+                    padding: '10px 10px', minHeight: 44, boxSizing: 'border-box',
                     borderRadius: 4,
                     fontSize: 12, letterSpacing: '.03em',
                     textDecoration: 'none',
@@ -131,9 +158,9 @@ export default function AccountLayout({ children }) {
                     fontWeight: active ? 400 : 300,
                   }}
                   >
-                    <span style={{ opacity: active ? 1 : 0.6 }}>{icon}</span>
+                    <span aria-hidden="true" style={{ opacity: active ? 1 : 0.6 }}>{icon}</span>
                     {label}
-                    {active && <span style={{ marginLeft: 'auto', width: 4, height: 4, borderRadius: '50%', background: 'var(--gold)', flexShrink: 0 }} />}
+                    {active && <span aria-hidden="true" style={{ marginLeft: 'auto', width: 4, height: 4, borderRadius: '50%', background: 'var(--osr-gold)', flexShrink: 0 }} />}
                   </Link>
                 )
               })}
@@ -142,17 +169,21 @@ export default function AccountLayout({ children }) {
 
           {/* 退出 */}
           <button
-            onClick={signOut}
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            aria-busy={signingOut}
             className="account-signout"
             style={{
-              width: '100%',
-              padding: '10px 16px', cursor: 'pointer',
+              width: '100%', minHeight: 44,
+              padding: '10px 16px', cursor: signingOut ? 'not-allowed' : 'pointer',
               fontSize: 11, letterSpacing: '.12em',
               textTransform: 'uppercase', fontFamily: 'var(--font-body)',
               transition: 'border-color 0.2s, color 0.2s',
+              opacity: signingOut ? 0.6 : 1,
             }}
           >
-            Sign out
+            {signingOut ? 'Signing out…' : 'Sign out'}
           </button>
         </aside>
 

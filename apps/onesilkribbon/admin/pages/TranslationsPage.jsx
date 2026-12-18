@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { targets, languages, validTranslation } from '@/lib/languages'
 import { api } from '../lib/api'
@@ -19,6 +19,7 @@ export default function TranslationsPage() {
   const [changes,setChanges] = useState({})
   const [error,setError] = useState('')
   const [saving,setSaving] = useState(false)
+  const importRef = useRef(null)
   const q = get('q')
   // useDebouncedQuery 默认把页码设成 1（1-based 列表页）；翻译页是 0-based，这里覆盖回 0。
   const setDebouncedSearch = useCallback(patch => set({ ...patch, page: 0 }), [set])
@@ -76,8 +77,64 @@ export default function TranslationsPage() {
     } catch (err) { toast.error(err.message) }
     finally { setSaving(false) }
   }
+  function exportJson() {
+    if (!data) return
+    const payload = {
+      lang,
+      exportedAt: new Date().toISOString(),
+      entries: Object.fromEntries(rows.map(row => [row.id, {
+        group: row.group,
+        title: row.title || '',
+        source: row.source,
+        base: row.base || '',
+        override: current(row),
+      }])),
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `translations-${lang}-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(a); a.click(); a.remove()
+    URL.revokeObjectURL(url)
+    toast.success(`已导出 ${rows.length} 条 ${languages[lang]} 译文`)
+  }
+  async function importJson(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !data) return
+    try {
+      const parsed = JSON.parse(await file.text())
+      const sourceMap = parsed?.entries && typeof parsed.entries === 'object' ? parsed.entries : parsed
+      if (!sourceMap || typeof sourceMap !== 'object' || Array.isArray(sourceMap)) {
+        toast.error('JSON 格式无效：需为词条对象或导出的翻译文件')
+        return
+      }
+      const next = { ...changes }
+      let applied = 0
+      for (const row of allRows) {
+        if (!Object.hasOwn(sourceMap, row.id)) continue
+        const rawEntry = sourceMap[row.id]
+        const nextVal = typeof rawEntry === 'string'
+          ? rawEntry
+          : (rawEntry && typeof rawEntry === 'object' && typeof rawEntry.override === 'string' ? rawEntry.override : null)
+        if (nextVal === null) continue
+        if (nextVal === saved(row)) delete next[row.id]
+        else { next[row.id] = nextVal; applied += 1 }
+      }
+      setChanges(next)
+      toast.success(applied > 0 ? `已载入 ${applied} 项待发布译文，请核对后点击「发布译文」` : '文件中没有与当前已发布译文不同的修改')
+    } catch {
+      toast.error('无法解析 JSON 文件，请检查格式')
+    }
+  }
   return <div className={s.stack}>
-    <PageHeader title="翻译管理" subtitle="英文为原文。手动译文优先，清空后恢复默认译文或英文。发布不会修改商品、价格或历史订单。" />
+    <PageHeader title="翻译管理" subtitle="英文为原文。手动译文优先，清空后恢复默认译文或英文。发布不会修改商品、价格或历史订单。"
+      actions={data && <>
+        <input ref={importRef} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={importJson} />
+        <Button size="sm" icon="download" onClick={exportJson}>导出 JSON</Button>
+        <Button size="sm" disabled={saving} onClick={() => importRef.current?.click()}>导入 JSON</Button>
+      </>} />
     {product && <Notice tone="info">{data && !rows.length ? '未找到此商品，请确认商品已上架' : '只显示当前商品的名称和介绍'}　<Link href="/admin/translations">查看全部翻译</Link></Notice>}
     <Card title="选择翻译内容" subtitle={data ? '共 ' + rows.length + ' 项 · 已有译文 ' + (rows.length-missing) + ' 项 · 待翻译 ' + missing + ' 项' : ''}>
       {!!rows.length && <div className={s.summaryLine}>

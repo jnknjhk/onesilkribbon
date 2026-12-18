@@ -31,11 +31,14 @@ export default function CollectionClient({
   const slug = initialSlug || ''
   const products = initialProducts || []
   const [sort, setSort] = useState('default')
+  const [inStockOnly, setInStockOnly] = useState(false)
   const heroImg = initialHeroImage
 
   const meta = COLLECTION_META[slug] || { name: slug, desc: '', bg: 'var(--osr-paper-2)' }
+  const hasSoldOut = products.some(product => product.inStock === false)
+  const visible = inStockOnly ? products.filter(product => product.inStock !== false) : products
 
-  const sorted = sort === 'default' ? products : [...products].sort((a, b) => {
+  const sorted = sort === 'default' ? visible : [...visible].sort((a, b) => {
     if (sort === 'price-asc') return a.lowestPrice - b.lowestPrice
     if (sort === 'price-desc') return b.lowestPrice - a.lowestPrice
     return safe(a.name).localeCompare(safe(b.name))
@@ -94,7 +97,25 @@ export default function CollectionClient({
         )}
 
         <div className="coll-toolbar">
-          <span>{sorted.length} {t(sorted.length === 1 ? 'product' : 'products')}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            <span>{sorted.length} {t(sorted.length === 1 ? 'product' : 'products')}</span>
+            {hasSoldOut && (
+              <button
+                type="button"
+                aria-pressed={inStockOnly}
+                onClick={() => setInStockOnly(v => !v)}
+                style={{
+                  minHeight: 36, padding: '6px 12px', cursor: 'pointer',
+                  border: `1px solid ${inStockOnly ? 'var(--ink)' : 'var(--warm)'}`,
+                  background: inStockOnly ? 'var(--ink)' : 'transparent',
+                  color: inStockOnly ? '#fff' : 'var(--ink)',
+                  fontFamily: 'var(--font-body)', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase',
+                }}
+              >
+                <T>In stock only</T>
+              </button>
+            )}
+          </div>
           <div className="coll-sort">
             <label htmlFor="collection-sort"><T>Sort</T></label>
             <select id="collection-sort" aria-label="Sort products" value={sort} onChange={event => setSort(event.target.value)}>
@@ -115,6 +136,8 @@ export default function CollectionClient({
               const price = safeNum(product.lowestPrice)
               const name = safe(product.name)
               const productSlug = safe(product.slug)
+              const hexes = Array.isArray(product.hexes) ? product.hexes : []
+              const soldOut = product.inStock === false
               return (
                 <Link key={safe(product.id)} href={`/collections/${slug}/${productSlug}`} className="coll-card">
                   <div className="coll-card-media">
@@ -129,10 +152,20 @@ export default function CollectionClient({
                     ) : (
                       <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(170deg,#E8DDD0,#C4A882)' }} />
                     )}
+                    {soldOut && (
+                      <span style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(28,23,20,.82)', color: '#fff', padding: '4px 9px', fontSize: 9, letterSpacing: '.14em', textTransform: 'uppercase' }}>
+                        <T>Sold out</T>
+                      </span>
+                    )}
                   </div>
                   <div className="coll-card-body">
                     <h3><ProductName id={product.id} name={name} /></h3>
                     {price > 0 && <p><T>From</T> {formatGBP(price)}</p>}
+                    {hexes.length > 0 && (
+                      <div className="osr-swatch-dots" aria-hidden="true" style={{ marginTop: 6 }}>
+                        {hexes.map(hex => <span key={hex} className="osr-swatch-dot" style={{ background: hex }} />)}
+                      </div>
+                    )}
                   </div>
                 </Link>
               )

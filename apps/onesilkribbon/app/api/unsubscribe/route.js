@@ -3,7 +3,10 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { resolveUnsubscribeEmail } from '@/lib/unsubscribe'
 
-function unavailable() {
+function unavailable(wantsHtml, req) {
+  if (wantsHtml) {
+    return NextResponse.redirect(new URL('/unsubscribe?error=unavailable', publicOrigin(req)), 303)
+  }
   return NextResponse.json({ error: 'Unsubscribe could not be completed. Please try again.' }, {
     status: 503,
     headers: { 'Cache-Control': 'no-store' },
@@ -63,7 +66,7 @@ export async function POST(req) {
   try {
     normalized = await resolveUnsubscribeEmail(token, email)
   } catch {
-    return unavailable()
+    return unavailable(wantsHtml, req)
   }
   if (!normalized) return finish(false)
 
@@ -86,6 +89,6 @@ export async function POST(req) {
     if (legacyError) console.error('Unsubscribe legacy cleanup failed')
     return finish(true)
   } catch {
-    return unavailable()
+    return unavailable(wantsHtml, req)
   }
 }

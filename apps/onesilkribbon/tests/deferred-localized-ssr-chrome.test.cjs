@@ -269,7 +269,7 @@ test('root layout stays static and localized chrome is rendered by the [lang] la
   assert.doesNotMatch(layout, /next\/headers|headers\(\)|x-osr-lang|x-nonce|requestCspNonce/)
   assert.match(layout, /export default function RootLayout/)
   assert.match(layout, /<StoreDocument/)
-  assert.match(layout, /<LanguageProvider>/)
+  assert.match(layout, /<LanguageProvider(?:\s+skipOnLocalizedRoute)?>/)
   assert.match(layout, /localizedPrefixes=\{targets\}/)
   assert.match(layout, /welcomePopup=/)
   assert.match(layout, /__html: safeJsonLd\(organizationSchema\)/)

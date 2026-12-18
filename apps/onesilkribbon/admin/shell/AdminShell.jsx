@@ -85,7 +85,9 @@ function ShellBody({ config, children }) {
   }
 
   const [prefs, toggle] = usePreferences()
-  const current = entries.find(([, href]) => pathname === href || (href !== '/admin' && pathname.startsWith(href + '/')))
+  const current = entries
+    .filter(([, href]) => pathname === href || (href !== '/admin' && pathname.startsWith(href + '/')))
+    .sort((a, b) => b[1].length - a[1].length)[0]
   const pinned = entries.filter(([, href]) => prefs[href])
   useEffect(() => {
     const screen = matchMedia('(min-width: 901px)')

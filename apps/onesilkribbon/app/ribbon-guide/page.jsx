@@ -1,5 +1,6 @@
 import { pageMetadata } from '@/lib/page-metadata'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
+import RibbonCalculator from '@/components/RibbonCalculator'
 import Link from 'next/link'
 
 export const metadata = pageMetadata({
@@ -24,6 +25,8 @@ const ribbonGuideJsonLd = {
   description: metadata.description,
   url: 'https://onesilkribbon.com/ribbon-guide',
   image: ['https://onesilkribbon.com/og-image.jpg'],
+  datePublished: '2026-10-01',
+  dateModified: '2026-12-18',
   inLanguage: 'en-GB',
   author: { '@id': 'https://onesilkribbon.com/#organization', '@type': 'Organization', name: 'One Silk Ribbon', url: 'https://onesilkribbon.com' },
   publisher: {
@@ -48,7 +51,7 @@ export default function RibbonGuide() {
     <article className="ribbon-guide-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(ribbonGuideJsonLd) }} />
       <header>
-        <p className="eyebrow">A practical starting point</p>
+        <p className="eyebrow" style={{ color: 'var(--osr-gold)' }}>A practical starting point</p>
         <h1>How to choose <em>silk ribbon</em></h1>
         <p>Start with what you are making. Width, edge finish and the length used in one sample are more useful than choosing by colour alone. Use this guide to narrow the options, then check the exact specifications on the product page.</p>
       </header>
@@ -70,7 +73,8 @@ export default function RibbonGuide() {
         <h2 id="guide-length">2. Measure a complete sample</h2>
         <p>There is no single ribbon length that suits every bouquet or invitation. Tie one bow or finish one piece in the way you intend to use it, then untie it and measure the ribbon. Include the knot, wrap and tails. For embroidery, measure the length used for one finished motif.</p>
         <p>Multiply that measurement by the number of pieces you are making, then allow extra for test pieces, trimming and mistakes. For example, a sample using 0.4m for each of 25 invitations needs 10m before any allowance. This is a calculation example, not a recommended length for every invitation.</p>
-        <p>Check the length listed for the selected product option. Width and length are different measurements: a 10mm-wide ribbon is not necessarily supplied in a 10m length.</p>
+        <p>Check the length listed for the selected product option. Width and length are different measurements: a 10mm-wide ribbon is not necessarily supplied in a 10m length. Note also that our fine silk embroidery ribbons are supplied in metres (10m spools), whereas hand-frayed silk ribbons are offered in yards (1, 3 or 5 yards — 1 yard is approximately 0.914m).</p>
+        <RibbonCalculator />
       </section>
 
       <section aria-labelledby="guide-colour">

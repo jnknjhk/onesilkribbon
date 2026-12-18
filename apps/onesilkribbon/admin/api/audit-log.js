@@ -2,9 +2,10 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
-import { isMissingRelation } from './_helpers'
+import { escapeLike, isMissingRelation } from './_helpers'
 
 const PAGE_SIZE = 50
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 export async function GET(req) {
   const admin = await verifyAdmin()
@@ -12,13 +13,26 @@ export async function GET(req) {
 
   const { searchParams } = new URL(req.url)
   const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1)
+  const action = (searchParams.get('action') || '').trim()
+  const q = (searchParams.get('q') || '').trim()
+  const fromDate = (searchParams.get('from') || '').trim()
+  const toDate = (searchParams.get('to') || '').trim()
   const from = (page - 1) * PAGE_SIZE
 
-  const { data, error, count } = await supabaseAdmin
+  let query = supabaseAdmin
     .from('admin_audit_log')
     .select('id, actor_email, action, target_type, target_id, detail, created_at', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id', { ascending: false })
-    .range(from, from + PAGE_SIZE - 1)
+
+  if (action) query = query.eq('action', action)
+  if (q) {
+    const safe = escapeLike(q)
+    query = query.or(`actor_email.ilike.%${safe}%,target_id.ilike.%${safe}%`)
+  }
+  if (DATE_RE.test(fromDate)) query = query.gte('created_at', `${fromDate}T00:00:00.000Z`)
+  if (DATE_RE.test(toDate)) query = query.lte('created_at', `${toDate}T23:59:59.999Z`)
+
+  const { data, error, count } = await query.range(from, from + PAGE_SIZE - 1)
 
   if (error) {
     if (isMissingRelation(error)) {

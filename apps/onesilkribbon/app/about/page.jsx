@@ -33,9 +33,10 @@ const MADE_FOR = [
   {
     title: 'Weddings',
     body: 'For bouquets, invitations, table settings and the details that make a celebration feel personal.',
-    cta: 'Explore Fine Silk Ribbons',
-    href: '/collections/fine-silk-ribbons',
+    cta: 'Explore Hand-Frayed Silk Ribbons',
+    href: '/collections/hand-frayed-silk-ribbons',
     imgKey: 'about_wedding',
+    alt: 'Hand-frayed mulberry silk ribbons styled for wedding bouquets and invitations',
   },
   {
     title: 'Gifting',
@@ -43,6 +44,7 @@ const MADE_FOR = [
     cta: 'Explore Handcrafted Adornments',
     href: '/collections/handcrafted-adornments',
     imgKey: 'about_gifting',
+    alt: 'Handcrafted silk ribbon bows and embroidered brooches for gift wrapping',
   },
   {
     title: 'Making',
@@ -50,6 +52,7 @@ const MADE_FOR = [
     cta: 'Explore Studio Tools',
     href: '/collections/studio-tools',
     imgKey: 'about_making',
+    alt: 'Wooden spools and beechwood embroidery tools on a studio workbench',
   },
 ]
 
@@ -65,7 +68,7 @@ export default async function About() {
         {/* HERO */}
         <div style={{ position: 'relative', paddingTop: 68, height: '72vh', minHeight: 440, overflow: 'hidden' }}>
           {imgMap.about_hero ? (
-            <Image src={imgMap.about_hero} alt="One Silk Ribbon" fill loading="eager" fetchPriority="high" sizes="100vw" style={{ objectFit: 'cover' }} />
+            <Image src={imgMap.about_hero} alt="Handmade Grade 6A mulberry silk ribbons rolled on wooden spools" fill loading="eager" fetchPriority="high" sizes="100vw" style={{ objectFit: 'cover' }} />
           ) : (
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(160deg, #E8DDD0 0%, #C4A882 100%)' }} />
           )}
@@ -101,7 +104,7 @@ export default async function About() {
           <div style={{ padding: '96px 0 96px 80px' }}>
             <div style={{ aspectRatio: '4/5', overflow: 'hidden', background: 'var(--sand)', position: 'relative' }}>
               {imgMap.about_main
-                ? <Image src={imgMap.about_main} alt="Our Story" fill sizes="(max-width: 900px) 100vw, 50vw" style={{ objectFit: 'cover' }} />
+                ? <Image src={imgMap.about_main} alt="Soft mulberry silk ribbon draped beside studio tools" fill loading="lazy" sizes="(max-width: 900px) 100vw, 50vw" style={{ objectFit: 'cover' }} />
                 : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(160deg, #E8DDD0 0%, #C4A882 100%)' }} />}
             </div>
           </div>
@@ -132,7 +135,7 @@ export default async function About() {
           </div>
           {imgMap.about_craft && (
             <div style={{ aspectRatio: '21/9', overflow: 'hidden', borderRadius: 2, position: 'relative' }}>
-              <Image src={imgMap.about_craft} alt="Our Craft" fill loading="lazy" sizes="(max-width: 1360px) 100vw, 1360px" style={{ objectFit: 'cover' }} />
+              <Image src={imgMap.about_craft} alt="Hand-torn mulberry silk ribbon edge detail showing natural frayed texture" fill loading="lazy" sizes="(max-width: 1360px) 100vw, 1360px" style={{ objectFit: 'cover' }} />
             </div>
           )}
         </div>
@@ -153,7 +156,7 @@ export default async function About() {
           </div>
           <div style={{ aspectRatio: '5/4', overflow: 'hidden', background: 'var(--sand)', position: 'relative' }}>
             {imgMap.about_colour
-              ? <Image src={imgMap.about_colour} alt="A World of Colour" fill loading="lazy" sizes="(max-width: 900px) 100vw, 50vw" style={{ objectFit: 'cover' }} />
+              ? <Image src={imgMap.about_colour} alt="Curated palette of dyed mulberry silk ribbons in soft neutrals and deep tones" fill loading="lazy" sizes="(max-width: 900px) 100vw, 50vw" style={{ objectFit: 'cover' }} />
               : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(135deg, #E8B4B8 0%, #C4A882 25%, #8B9A7A 50%, #A89BC4 75%, #D4C4A8 100%)' }} />}
           </div>
         </div>
@@ -163,11 +166,11 @@ export default async function About() {
           <div style={{ maxWidth: 1360, margin: '0 auto' }}>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 300, color: 'var(--ink)', marginBottom: 56, textAlign: 'center' }}>Made for the moments in between</h2>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 32 }} className="made-for-grid">
-              {MADE_FOR.map(({ title, body, cta, href, imgKey }) => (
+              {MADE_FOR.map(({ title, body, cta, href, imgKey, alt }) => (
                 <Link key={title} href={href} style={{ display: 'block', textDecoration: 'none', background: 'var(--cream)' }}>
                   <div style={{ aspectRatio: '4/3', overflow: 'hidden', background: 'var(--sand)', position: 'relative' }}>
                     {imgMap[imgKey]
-                      ? <Image src={imgMap[imgKey]} alt={title} fill loading="lazy" sizes="(max-width: 900px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
+                      ? <Image src={imgMap[imgKey]} alt={alt} fill loading="lazy" sizes="(max-width: 900px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
                       : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(160deg, #E8DDD0 0%, #C4A882 100%)' }} />}
                   </div>
                   <div style={{ padding: '28px 28px 32px' }}>

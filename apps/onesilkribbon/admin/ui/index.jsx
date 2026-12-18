@@ -520,9 +520,11 @@ export function shouldConfirmLinkClick(a, e, loc = window.location) {
 
 function syncUnsavedGuard() {
   if (!unsavedSources.size) {
+    if (typeof window !== 'undefined') delete window.__osrAdminHasUnsaved
     unsavedGuard?.()
     return
   }
+  if (typeof window !== 'undefined') window.__osrAdminHasUnsaved = hasUnsavedChanges
   if (unsavedGuard) return
   let currentHref = window.location.href
   let currentState = window.history.state

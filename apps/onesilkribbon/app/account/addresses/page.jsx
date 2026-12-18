@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import AccountLayout from '@osr/core/components/AccountLayout'
 import { useAuth } from '@osr/core/lib/auth'
 import { accountRequest } from '@/lib/account-request'
-import { CHECKOUT_COUNTRIES as COUNTRIES, checkoutAdminAreaError } from '@/lib/checkout-countries'
+import { CHECKOUT_COUNTRIES as COUNTRIES, checkoutAdminAreaError, checkoutPostcodeError } from '@/lib/checkout-countries'
 
 const EMPTY_FORM = { label: 'Home', first_name: '', last_name: '', line1: '', line2: '', city: '', postcode: '', country: 'GB', admin_area1: '', phone: '', is_default: false }
 
@@ -24,64 +24,93 @@ const inputStyle = {
 
 function AddressForm({ initial, onSave, onCancel, saving }) {
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...(initial || {}), admin_area1: initial?.admin_area1 || '' }))
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  const [fieldErrors, setFieldErrors] = useState({})
+  const set = (k, v) => {
+    setForm(f => ({ ...f, [k]: v }))
+    setFieldErrors(prev => prev[k] ? { ...prev, [k]: '' } : prev)
+  }
   const country = COUNTRIES.find(c => c.code === form.country) || COUNTRIES[0]
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    const nextErrors = {}
+    if (!form.first_name?.trim()) nextErrors.first_name = 'Required'
+    if (!form.last_name?.trim()) nextErrors.last_name = 'Required'
+    if (!form.line1?.trim()) nextErrors.line1 = 'Required'
+    if (!form.city?.trim()) nextErrors.city = 'Required'
+    const postcodeErr = checkoutPostcodeError(country.code, form.postcode)
+    if (postcodeErr) nextErrors.postcode = postcodeErr
+    const adminErr = checkoutAdminAreaError(country.code, form.admin_area1)
+    if (adminErr) nextErrors.admin_area1 = adminErr
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors)
+      return
+    }
+    onSave(form)
+  }
   const inp = (k, label, opts = {}) => (
     <Field label={label} id={`address-${k}`}>
       <input {...opts} id={`address-${k}`} name={k} value={form[k]} onChange={e => set(k, e.target.value)}
+        aria-invalid={!!fieldErrors[k]}
+        aria-describedby={fieldErrors[k] ? `address-${k}-error` : undefined}
         className="account-input"
-        style={inputStyle}
+        style={{ ...inputStyle, borderColor: fieldErrors[k] ? '#C0392B' : undefined }}
       />
+      {fieldErrors[k] && <p id={`address-${k}-error`} role="alert" style={{ fontSize: 11, color: '#C0392B', marginTop: 4 }}>{fieldErrors[k]}</p>}
     </Field>
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Field label="Label" id="address-label">
         <select id="address-label" value={form.label} onChange={e => set('label', e.target.value)} className="account-input" style={{ ...inputStyle, cursor: 'pointer' }}>
           {['Home', 'Work', 'Other'].map(l => <option key={l} value={l}>{l}</option>)}
         </select>
       </Field>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        {inp('first_name', 'First Name')}
-        {inp('last_name', 'Last Name')}
+        {inp('first_name', 'First Name', { autoComplete: 'given-name', required: true })}
+        {inp('last_name', 'Last Name', { autoComplete: 'family-name', required: true })}
       </div>
-      {inp('line1', 'Address Line 1')}
-      {inp('line2', 'Address Line 2 (optional)')}
+      {inp('line1', 'Address Line 1', { autoComplete: 'address-line1', required: true })}
+      {inp('line2', 'Address Line 2 (optional)', { autoComplete: 'address-line2' })}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        {inp('city', 'City')}
-        {inp('postcode', 'Postcode')}
+        {inp('city', 'City', { autoComplete: 'address-level2', required: true })}
+        {inp('postcode', country.noPostcode ? 'Postcode (not required)' : 'Postcode', {
+          autoComplete: 'postal-code',
+          disabled: country.noPostcode,
+          placeholder: country.noPostcode ? 'N/A' : country.postcodeTip,
+          required: !country.noPostcode,
+        })}
       </div>
       {country.adminAreaRequired && inp('admin_area1', country.adminAreaLabel, {
         autoComplete: 'address-level1', required: true, placeholder: `e.g. ${country.adminAreaTip}`,
       })}
       <Field label="Country" id="address-country">
-        <select id="address-country" value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value, admin_area1: '' }))} className="account-input" style={{ ...inputStyle, cursor: 'pointer' }}>
+        <select id="address-country" autoComplete="country" value={form.country} onChange={e => { setForm(f => ({ ...f, country: e.target.value, admin_area1: '' })); set('postcode', ''); setFieldErrors(prev => ({ ...prev, admin_area1: '', postcode: '' })) }} className="account-input" style={{ ...inputStyle, cursor: 'pointer' }}>
           {COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
         </select>
       </Field>
-      {inp('phone', 'Phone (optional)', { type: 'tel' })}
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 12, color: 'var(--deep)' }}>
+      {inp('phone', 'Phone (optional)', { type: 'tel', autoComplete: 'tel' })}
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 12, color: 'var(--deep)', minHeight: 44 }}>
         <input type="checkbox" checked={form.is_default} onChange={e => set('is_default', e.target.checked)} />
         Set as default address
       </label>
       <div style={{ display: 'flex', gap: 10, paddingTop: 4, flexWrap: 'wrap' }}>
-        <button onClick={() => onSave(form)} disabled={saving} className="account-btn account-btn--primary" aria-busy={saving} style={{
-          padding: '11px 24px',
+        <button type="submit" disabled={saving} className="account-btn account-btn--primary" aria-busy={saving} style={{
+          padding: '11px 24px', minHeight: 44,
           fontSize: 10, letterSpacing: '.2em',
           textTransform: 'uppercase', fontFamily: 'var(--font-body)',
         }}>
           {saving ? 'Saving…' : 'Save Address'}
         </button>
-        <button onClick={onCancel} disabled={saving} className="account-btn account-btn--ghost" style={{
-          padding: '11px 20px',
+        <button type="button" onClick={onCancel} disabled={saving} className="account-btn account-btn--ghost" style={{
+          padding: '11px 20px', minHeight: 44,
           fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase',
           fontFamily: 'var(--font-body)',
         }}>
           Cancel
         </button>
       </div>
-    </div>
+    </form>
   )
 }
 
@@ -93,18 +122,25 @@ export default function AddressesPage() {
   const [mode, setMode] = useState(null) // null | 'add' | { edit: address }
   const [deleteId, setDeleteId] = useState(null)
   const [error, setError] = useState('')
+  const [errorSource, setErrorSource] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [settingDefaultId, setSettingDefaultId] = useState(null)
   const operation = useRef(false)
 
   const load = useCallback(async (signal) => {
     if (!user) return
     setLoading(true)
     setError('')
+    setErrorSource('')
     try {
       const data = await accountRequest('/api/user/addresses', user, { signal })
       if (!Array.isArray(data.addresses)) throw new Error('Unable to load saved addresses. Please try again.')
       if (!signal?.aborted) setAddresses(data.addresses)
     } catch (err) {
-      if (!signal?.aborted) setError(err.message || 'Unable to load saved addresses. Please try again.')
+      if (!signal?.aborted) {
+        setError(err.message || 'Unable to load saved addresses. Please try again.')
+        setErrorSource('load')
+      }
     } finally { if (!signal?.aborted) setLoading(false) }
   }, [user])
 
@@ -121,11 +157,13 @@ export default function AddressesPage() {
     if (adminError) {
       const label = COUNTRIES.find(c => c.code === countryCode)?.adminAreaLabel || 'State or Province'
       setError(adminError === 'Required' ? `Please enter a ${label.toLowerCase()}.` : adminError)
+      setErrorSource('action')
       return
     }
     operation.current = true
     setSaving(true)
     setError('')
+    setErrorSource('')
     try {
       await accountRequest('/api/user/addresses', user, {
         method: mode === 'add' ? 'POST' : 'PATCH',
@@ -133,20 +171,44 @@ export default function AddressesPage() {
       })
       setMode(null)
       await load()
-    } catch (err) { setError(err.message || 'Address was not saved. Please try again.') }
-    finally { operation.current = false; setSaving(false) }
+    } catch (err) {
+      setError(err.message || 'Address was not saved. Please try again.')
+      setErrorSource('action')
+    } finally { operation.current = false; setSaving(false) }
   }
 
-  const remove = async (id) => {
-    if (!user || operation.current || !window.confirm('Remove this saved address?')) return
+  const remove = async (id, confirmed = false) => {
+    if (!user || operation.current || (!confirmed && !window.confirm('Remove this saved address?'))) return
     operation.current = true
     setDeleteId(id)
     setError('')
+    setErrorSource('')
     try {
       await accountRequest('/api/user/addresses', user, { method: 'DELETE', body: { id } })
       setAddresses(prev => prev.filter(a => a.id !== id))
-    } catch (err) { setError(err.message || 'Address was not removed. Please try again.') }
-    finally { operation.current = false; setDeleteId(null) }
+      setConfirmDeleteId(null)
+    } catch (err) {
+      setError(err.message || 'Address was not removed. Please try again.')
+      setErrorSource('action')
+    } finally { operation.current = false; setDeleteId(null) }
+  }
+
+  const setAsDefault = async (addr) => {
+    if (!user || operation.current || addr.is_default) return
+    operation.current = true
+    setSettingDefaultId(addr.id)
+    setError('')
+    setErrorSource('')
+    try {
+      await accountRequest('/api/user/addresses', user, {
+        method: 'PATCH',
+        body: { ...addr, is_default: true },
+      })
+      await load()
+    } catch (err) {
+      setError(err.message || 'Could not update default address. Please try again.')
+      setErrorSource('action')
+    } finally { operation.current = false; setSettingDefaultId(null) }
   }
 
   return (
@@ -166,7 +228,10 @@ export default function AddressesPage() {
       </div>
 
       {error && <div role="alert" style={{ color: '#B91C1C', fontSize: 13, marginBottom: 20 }}>
-        {error} <button onClick={() => load()} disabled={saving || !!deleteId} className="btn-text">Retry loading</button>
+        {error}
+        {errorSource === 'load' && (
+          <> <button type="button" onClick={() => load()} disabled={saving || !!deleteId} className="btn-text">Retry loading</button></>
+        )}
       </div>}
 
       {/* 新增表单 */}
@@ -218,13 +283,49 @@ export default function AddressesPage() {
                     </p>
                     {addr.phone && <p style={{ fontSize: 11, color: 'var(--taupe)', marginTop: 6, overflowWrap: 'anywhere' }}>{addr.phone}</p>}
                   </div>
-                  <div className="address-actions" style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                    <button onClick={() => setMode({ edit: addr })} className="account-action" style={{ minHeight: 44, padding: '10px 16px', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'var(--font-body)', color: 'var(--deep)' }}>
-                      Edit
-                    </button>
-                    <button onClick={() => remove(addr.id)} disabled={deleteId === addr.id} className="account-action account-action--danger" style={{ minHeight: 44, padding: '10px 16px', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'var(--font-body)', color: '#B91C1C' }}>
-                      {deleteId === addr.id ? '…' : 'Remove'}
-                    </button>
+                  <div className="address-actions" style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
+                    {!addr.is_default && confirmDeleteId !== addr.id && (
+                      <button
+                        type="button"
+                        onClick={() => setAsDefault(addr)}
+                        disabled={settingDefaultId === addr.id}
+                        className="account-action"
+                        style={{ minHeight: 44, padding: '10px 14px', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'var(--font-body)', color: 'var(--osr-gold)' }}
+                      >
+                        {settingDefaultId === addr.id ? 'Saving…' : 'Set Default'}
+                      </button>
+                    )}
+                    {confirmDeleteId === addr.id ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => remove(addr.id, true)}
+                          disabled={deleteId === addr.id}
+                          className="account-action account-action--danger"
+                          style={{ minHeight: 44, padding: '10px 14px', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'var(--font-body)', color: '#fff', background: '#B91C1C', borderColor: '#B91C1C' }}
+                        >
+                          {deleteId === addr.id ? 'Removing…' : 'Confirm Remove'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          disabled={deleteId === addr.id}
+                          className="account-action"
+                          style={{ minHeight: 44, padding: '10px 14px', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'var(--font-body)', color: 'var(--deep)' }}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" onClick={() => setMode({ edit: addr })} className="account-action" style={{ minHeight: 44, padding: '10px 16px', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'var(--font-body)', color: 'var(--deep)' }}>
+                          Edit
+                        </button>
+                        <button type="button" onClick={() => setConfirmDeleteId(addr.id)} disabled={deleteId === addr.id} className="account-action account-action--danger" style={{ minHeight: 44, padding: '10px 16px', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', fontFamily: 'var(--font-body)', color: '#B91C1C' }}>
+                          Remove
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               )}

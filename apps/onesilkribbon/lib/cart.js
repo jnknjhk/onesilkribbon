@@ -36,7 +36,7 @@ export const useCart = create(
       closeCart:  () => set({ isOpen: false }),
       toggleCart: () => set(s => ({ isOpen: !s.isOpen })),
 
-      addItem: (item) => {
+      addItem: (item, { openDrawer = true } = {}) => {
         const items = get().items
         const existing = items.find(i => i.skuId === item.skuId)
         const stockQty = item.stockQty ?? existing?.stockQty
@@ -46,9 +46,9 @@ export const useCart = create(
         if (item.qty < 1 || (fabric ? !isFabricLength(item.qty) : !Number.isSafeInteger(item.qty))) return false
         if (qty < 1 || qty > basketQuantityLimit(stockQty, unit)) return false
         const nextItems = existing
-          ? items.map(i => i.skuId === item.skuId ? { ...i, stockQty, qty } : i)
+          ? items.map(i => i.skuId === item.skuId ? { ...i, stockQty, qty, ...(item.href ? { href: item.href } : {}) } : i)
           : [...items, item]
-        set({ items: nextItems, isOpen: true })
+        set(openDrawer ? { items: nextItems, isOpen: true } : { items: nextItems })
         return true
       },
 

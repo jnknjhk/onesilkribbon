@@ -1,5 +1,8 @@
 'use client'
 import { T } from '@/components/Language'
+import { useMarket } from '@/components/Market'
+import { shippingDescription } from '@/lib/pricing'
+import Link from 'next/link'
 import { useId, useState } from 'react'
 
 function FAQItem({ q, a, template, values }) {
@@ -23,6 +26,8 @@ function FAQItem({ q, a, template, values }) {
 }
 
 export default function FAQContent({ faqs }) {
+  const { shipping, money, countryName, ready } = useMarket()
+
   return (
     <>
       <div style={{ paddingTop: 68, background: 'var(--cream)', minHeight: '100vh' }}>
@@ -32,6 +37,12 @@ export default function FAQContent({ faqs }) {
           <h1 className="faq-h1" style={{ fontFamily: 'var(--font-display)', fontSize: 56, fontWeight: 300, lineHeight: 1.08, color: 'var(--ink)' }}>
             <T fallback={<>Frequently Asked<br /><em>Questions</em></>}>FAQ</T>
           </h1>
+          {ready && shipping && (
+            <p style={{ marginTop: 20, fontSize: 13, color: 'var(--osr-muted)', lineHeight: 1.8 }}>
+              <T>Current shipping estimate for</T> <strong style={{ color: 'var(--ink)', fontWeight: 500 }}>{countryName || 'your selected region'}</strong>: {shippingDescription(shipping, money)}.{' '}
+              <Link href="/shipping-returns" style={{ color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}><T>Full delivery &amp; returns policy</T></Link>
+            </p>
+          )}
         </div>
 
         <div style={{ maxWidth: 860, margin: '0 auto', padding: '72px 60px 120px' }} className="faq-pad">
@@ -42,11 +53,20 @@ export default function FAQContent({ faqs }) {
             </div>
           ))}
 
-          <div style={{ marginTop: 32, padding: '36px 40px', background: 'var(--sand)', borderTop: '2px solid var(--warm)' }}>
+          <nav aria-label="Helpful guides" style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginBottom: 28, fontSize: 12 }}>
+            <Link href="/shipping-returns" style={{ color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}><T>Shipping &amp; Returns</T></Link>
+            <Link href="/track-order" style={{ color: 'var(--deep)', textDecoration: 'underline', textUnderlineOffset: 3 }}><T>Track Your Order</T></Link>
+            <Link href="/ribbon-guide" style={{ color: 'var(--deep)', textDecoration: 'underline', textUnderlineOffset: 3 }}><T>Ribbon Width &amp; Length Guide</T></Link>
+            <Link href="/care-guide" style={{ color: 'var(--deep)', textDecoration: 'underline', textUnderlineOffset: 3 }}><T>Silk Care Guide</T></Link>
+            <Link href="/bespoke" style={{ color: 'var(--deep)', textDecoration: 'underline', textUnderlineOffset: 3 }}><T>Bespoke &amp; Wholesale</T></Link>
+            <Link href="/contact" style={{ color: 'var(--deep)', textDecoration: 'underline', textUnderlineOffset: 3 }}><T>Contact Us</T></Link>
+          </nav>
+
+          <div style={{ marginTop: 16, padding: '36px 40px', background: 'var(--sand)', borderTop: '2px solid var(--warm)' }}>
             <p style={{ fontSize: 15, fontWeight: 400, color: 'var(--osr-muted)', lineHeight: 2 }}>
-              Still have a question? Email us at{' '}
-              <a href="mailto:song@onesilkribbon.com" style={{ color: 'var(--osr-gold)', textDecoration: 'underline' }}>song@onesilkribbon.com</a>
-              {' '}and we will get back to you within 2 working days.
+              <T>Still have a question? Email us at</T>{' '}
+              <a href="mailto:song@onesilkribbon.com" style={{ color: 'var(--osr-gold)', textDecoration: 'underline' }}>song@onesilkribbon.com</a>{' '}
+              <T>and we will get back to you within 2 working days.</T>
             </p>
           </div>
         </div>

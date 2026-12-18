@@ -15,10 +15,10 @@ import { useListRequest } from '../../lib/use-list-request'
 import { useCustomerDetail } from '../../lib/use-customer-detail'
 import {
   PageHeader, Card, Tabs, TabPanel, SearchInput, Select, Segmented, DataTable, Pager, Badge, Button, ButtonLink,
-  EmptyState, Notice, Stat, SkeletonRows, Modal, Field, Input, useToast, styles as s,
+  Checkbox, ConfirmDialog, EmptyState, Notice, Stat, SkeletonRows, Modal, Field, Input, useToast, styles as s,
 } from '../../ui'
 
-const DEFAULTS = { tab: 'customers', q: '', type: 'all', source: '', page: '1', email: '' }
+const DEFAULTS = { tab: 'customers', q: '', type: 'all', source: '', status: '', page: '1', email: '' }
 
 export default function CustomersPage() {
   const [get, set] = useUrlState(DEFAULTS)
@@ -29,7 +29,7 @@ export default function CustomersPage() {
   return (
     <div>
       <PageHeader title="客户" />
-      <Tabs idPrefix="customers" value={tab} onChange={v => set({ tab: v, q: '', page: 1, type: '', source: '' })}
+      <Tabs idPrefix="customers" value={tab} onChange={v => set({ tab: v, q: '', page: 1, type: '', source: '', status: '' })}
         tabs={[{ key: 'customers', label: '客户' }, { key: 'subscribers', label: '订阅者' }]} />
       {tab === 'subscribers'
         ? <TabPanel idPrefix="customers" tabKey="subscribers"><SubscriberList get={get} set={set} /></TabPanel>
@@ -287,27 +287,37 @@ function SubscriberList({ get, set }) {
   const q = get('q')
   const [search, setSearch] = useDebouncedQuery(q, set)
   const source = get('source')
+  const status = get('status')
   const page = parseInt(get('page'), 10) || 1
   const [exporting, setExporting] = useState(false)
+  const [exportVerifiedOnly, setExportVerifiedOnly] = useState(true)
+  const [confirmSub, setConfirmSub] = useState(null)
+  const [toggling, setToggling] = useState(false)
 
   const sourceLabel = useCallback(v => cfg.subscriberSources.find(x => x.value === v)?.label || v || '—', [cfg])
 
   const params = new URLSearchParams({ page: String(page) })
   if (q) params.set('search', q)
   if (source) params.set('source', source)
+  if (status) params.set('status', status)
   const { data, loading, error, reload } = useListRequest(`/api/admin/subscribers?${params}`)
 
   async function toggleSubscription(row) {
+    if (!row || toggling) return
     const unsubscribed = row.status !== 'unsubscribed'
+    setToggling(true)
     try {
       await api('/api/admin/subscribers', {
         method: 'PATCH',
         body: row.id ? { id: row.id, unsubscribed } : { email: row.email, unsubscribed },
       })
       toast.success(unsubscribed ? '已标记退订' : '已恢复订阅')
+      setConfirmSub(null)
       reload()
     } catch (e) {
       toast.error('操作失败：' + e.message)
+    } finally {
+      setToggling(false)
     }
   }
 
@@ -315,14 +325,16 @@ function SubscriberList({ get, set }) {
   async function exportCsv() {
     setExporting(true)
     try {
-      const params = new URLSearchParams({ all: '1' })
-      if (q) params.set('search', q)
-      if (source) params.set('source', source)
-      const { subscribers = [] } = await api(`/api/admin/subscribers?${params}`)
+      const exportParams = new URLSearchParams({ all: '1' })
+      if (q) exportParams.set('search', q)
+      if (source) exportParams.set('source', source)
+      if (status) exportParams.set('status', status)
+      else if (exportVerifiedOnly) exportParams.set('status', 'verified')
+      const { subscribers = [] } = await api(`/api/admin/subscribers?${exportParams}`)
       const lines = [['Email', 'Source', 'Status', 'Subscribed At'].map(csvField).join(',')]
       for (const r of subscribers) {
-        const status = r.status === 'unsubscribed' ? 'Unsubscribed' : r.verified ? 'Verified' : 'Pending'
-        lines.push([r.email, sourceLabel(r.source), status, date(r.subscribed_at || r.created_at)].map(csvField).join(','))
+        const st = r.status === 'unsubscribed' ? 'Unsubscribed' : r.verified ? 'Verified' : 'Pending'
+        lines.push([r.email, sourceLabel(r.source), st, date(r.subscribed_at || r.created_at)].map(csvField).join(','))
       }
       const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' })
       const url = URL.createObjectURL(blob)
@@ -340,10 +352,19 @@ function SubscriberList({ get, set }) {
     <>
       <div className={s.toolbar}>
         <SearchInput value={search} onChange={setSearch} placeholder="搜索邮箱" style={{ flex: 1, minWidth: 220 }} />
-        <Select value={source} onChange={e => set({ source: e.target.value, page: 1 })} style={{ width: 160 }}>
+        <Select aria-label="订阅状态" value={status} onChange={e => set({ status: e.target.value, page: 1 })} style={{ width: 135 }}>
+          <option value="">全部状态</option>
+          <option value="verified">已验证</option>
+          <option value="pending">待验证</option>
+          <option value="unsubscribed">已退订</option>
+        </Select>
+        <Select aria-label="订阅来源" value={source} onChange={e => set({ source: e.target.value, page: 1 })} style={{ width: 160 }}>
           <option value="">全部来源</option>
           {cfg.subscriberSources.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}
         </Select>
+        {!status && (
+          <Checkbox checked={exportVerifiedOnly} onChange={setExportVerifiedOnly}>仅导出已验证</Checkbox>
+        )}
         <Button icon="download" loading={exporting} onClick={exportCsv}>导出 CSV</Button>
       </div>
       {error && (
@@ -355,7 +376,7 @@ function SubscriberList({ get, set }) {
         <DataTable
           loading={loading && !data}
           rows={data?.subscribers || []}
-          empty={<EmptyState icon="mail" title={q || source ? '没有匹配的订阅者' : '还没有订阅者'} />}
+          empty={<EmptyState icon="mail" title={q || source || status ? '没有匹配的订阅者' : '还没有订阅者'} />}
           columns={[
             { key: 'email', header: '邮箱', primary: true, render: r => <Link className={s.cellMain} href={'/admin/customers?email=' + encodeURIComponent(r.email)}>{r.email}</Link> },
             { key: 'source', header: '来源', render: r => sourceLabel(r.source) },
@@ -363,7 +384,7 @@ function SubscriberList({ get, set }) {
             { key: 'date', header: '订阅时间', align: 'right', render: r => <span className={s.muted}>{date(r.subscribed_at || r.created_at)}</span> },
             {
               key: 'actions', header: '', align: 'right',
-              render: r => <Button size="sm" onClick={() => toggleSubscription(r)}>
+              render: r => <Button size="sm" onClick={() => setConfirmSub(r)}>
                 {r.status === 'unsubscribed' ? '恢复订阅' : '标记退订'}
               </Button>,
             },
@@ -371,6 +392,18 @@ function SubscriberList({ get, set }) {
         />
         {data && <Pager page={page} totalPages={data.totalPages} total={data.total} unit="位订阅者" onChange={p => set({ page: p })} />}
       </Card>
+      <ConfirmDialog
+        open={!!confirmSub}
+        title={confirmSub?.status === 'unsubscribed' ? '确认恢复订阅' : '确认标记退订'}
+        danger={confirmSub?.status === 'unsubscribed'}
+        confirmLabel={confirmSub?.status === 'unsubscribed' ? '确认恢复' : '标记退订'}
+        loading={toggling}
+        message={confirmSub?.status === 'unsubscribed'
+          ? `确定将 ${confirmSub?.email} 恢复为已订阅吗？根据 UK PECR / GDPR 合规要求，请仅在顾客明确重新同意接收营销邮件时执行此操作。`
+          : `确定将 ${confirmSub?.email} 标记为已退订吗？退订后该邮箱不会再收到营销通讯。`}
+        onCancel={() => { if (!toggling) setConfirmSub(null) }}
+        onConfirm={() => toggleSubscription(confirmSub)}
+      />
     </>
   )
 }

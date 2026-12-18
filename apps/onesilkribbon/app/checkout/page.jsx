@@ -38,7 +38,7 @@ const PAYMENT_ERROR_MESSAGES = {
   cancel_failed: 'We could not confirm the cancellation. Please do not pay again; contact us if you were charged.',
 }
 
-const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim())
+const validEmail = v => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(v.trim())
 
 const deliveryFields = [
   { id: 'email', label: 'Email Address', type: 'email', autoComplete: 'email' },
@@ -70,6 +70,7 @@ function CheckoutContent() {
   const paymentMessage = paymentError && (Object.hasOwn(PAYMENT_ERROR_MESSAGES, paymentError)
     ? PAYMENT_ERROR_MESSAGES[paymentError] : PAYMENT_ERROR_MESSAGES.exception)
   const items = useCart(state => state.items)
+  const toggleCart = useCart(state => state.toggleCart)
   const hasItems = items.length > 0
   const getSubtotal = useCart(state => state.getSubtotal)
   const { user } = useAuth()
@@ -455,6 +456,27 @@ function CheckoutContent() {
               {paymentMessage}
             </div>
           )}
+          <details className="checkout-mobile-summary">
+            <summary style={{ padding: '14px 16px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: 'var(--ink)' }}>
+              <span><T>Order Summary</T> ({items.length})</span>
+              <strong style={{ fontWeight: 500 }}>{shippingSettings ? gbpMoney(totals.total) : t('Calculating…')}</strong>
+            </summary>
+            <div style={{ padding: '0 16px 16px', borderTop: '1px solid var(--sand)' }}>
+              {items.map(item => (
+                <div key={item.skuId} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--mist)', fontSize: 12 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ color: 'var(--ink)' }}><ProductName id={item.productId} name={item.name} /></div>
+                    <div style={{ fontSize: 11, color: 'var(--osr-muted)' }}>{item.skuDesc} × {item.qty}{item.unit === 'm' ? 'm' : ''}</div>
+                  </div>
+                  <span style={{ color: 'var(--ink)', flexShrink: 0 }}>{gbpMoney(Number(item.price) * Number(item.qty))}</span>
+                </div>
+              ))}
+              <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 10, fontSize: 11 }}>
+                <a href="#checkout-summary" className="checkout-text-link"><T>Promo code &amp; full breakdown</T></a>
+                <button type="button" onClick={openCart} className="checkout-text-link" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 11 }}><T>Edit basket</T></button>
+              </div>
+            </div>
+          </details>
           <a className="checkout-summary-link" href="#checkout-summary">View order summary · {shippingSettings ? gbpMoney(totals.total) : 'Calculating…'}</a>
           <div className="checkout-steps" style={{ display:'flex', gap:32, marginBottom:48, borderBottom:'1px solid var(--sand)', paddingBottom:24 }}>
             {[['details','1. Your Details'],['payment','2. Payment']].map(([id, label]) => (
@@ -518,11 +540,11 @@ function CheckoutContent() {
                   <label htmlFor="checkout-phone" className="input-label"><T>Phone Number</T></label>
                   <div style={{ display:'flex', gap:8 }}>
                     <select aria-label="Telephone country calling code" name="dialCode" autoComplete="tel-country-code" value={form.dialCode} onChange={e => handleChange('dialCode', e.target.value)}
-                      style={{ width:120, padding:'12px 10px', background:'var(--cream)', border:'1px solid var(--warm)', fontFamily:'var(--font-body)', fontSize:13, color:'var(--ink)', minHeight:48, flexShrink:0 }}>
-                      {DIAL_CODES.map(c => <option key={c.dialCode} value={c.dialCode}>{c.dialCode} {c.name}</option>)}
+                      style={{ width:150, padding:'12px 10px', background:'var(--cream)', border:'1px solid var(--warm)', fontFamily:'var(--font-body)', fontSize:13, color:'var(--ink)', minHeight:48, flexShrink:0 }}>
+                      {DIAL_CODES.map(c => <option key={c.dialCode} value={c.dialCode}>{c.dialLabel || `${c.dialCode} ${c.name}`}</option>)}
                     </select>
                     <div style={{ flex:1, minWidth:0 }}>
-                      <DeliveryInput id="phone" delivery={delivery} type="tel" placeholder="e.g. 07700900123" autoComplete="tel-national" />
+                      <DeliveryInput id="phone" delivery={delivery} type="tel" placeholder={country.code === 'GB' ? 'e.g. 07700900123' : 'Phone number'} autoComplete="tel-national" required />
                     </div>
                   </div>
                 </div>
@@ -567,7 +589,14 @@ function CheckoutContent() {
 
               {stockError && (
                 <div role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', marginBottom:20, fontSize:13, color:'#B91C1C', lineHeight:1.6 }}>
-                  {stockError} Please return to your basket and adjust before continuing.
+                  <p style={{ marginBottom: 10 }}>{stockError} Please return to your basket and adjust before continuing.</p>
+                  <button
+                    type="button"
+                    onClick={toggleCart}
+                    style={{ background: 'none', border: '1px solid #B91C1C', color: '#B91C1C', padding: '8px 16px', minHeight: 40, fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', cursor: 'pointer', fontFamily: 'var(--font-body)' }}
+                  >
+                    <T>Edit Basket</T>
+                  </button>
                 </div>
               )}
               {paymentRequestError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:13, lineHeight:1.6, marginBottom:16 }}>{paymentRequestError}</p>}

@@ -41,10 +41,11 @@ export function AuthProvider({ children }) {
 
   async function signInWithGoogle(next = '/account') {
     const supabase = createSupabaseBrowserClient()
-    await supabase.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}` },
     })
+    if (error) throw error
   }
 
   async function signInWithEmail(email, password) {
@@ -54,14 +55,23 @@ export function AuthProvider({ children }) {
     return data
   }
 
-  async function signUpWithEmail(email, password, name) {
+  async function signUpWithEmail(email, password, name, next = '/account') {
     const supabase = createSupabaseBrowserClient()
+    const emailRedirectTo = typeof window !== 'undefined'
+      ? `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}`
+      : undefined
     const { data, error } = await supabase.auth.signUp({
       email, password,
-      options: { data: { full_name: name } }
+      options: { data: { full_name: name }, ...(emailRedirectTo ? { emailRedirectTo } : {}) },
     })
     if (error) throw error
     return data
+  }
+
+  async function refreshSession() {
+    const supabase = createSupabaseBrowserClient()
+    const { data } = await supabase.auth.refreshSession()
+    if (data?.session) setUser(buildUser(data.session))
   }
 
   async function signOut() {
@@ -71,7 +81,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, signInWithGoogle, signInWithEmail, signUpWithEmail, signOut }}>
+    <AuthContext.Provider value={{ user, loading, signInWithGoogle, signInWithEmail, signUpWithEmail, refreshSession, signOut }}>
       {children}
     </AuthContext.Provider>
   )

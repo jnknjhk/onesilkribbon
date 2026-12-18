@@ -138,7 +138,7 @@ export default function RootLayout({ children }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd(organizationSchema) }}
         />
-        <LanguageProvider>
+        <LanguageProvider skipOnLocalizedRoute>
         <MarketProvider>
         <CartProvider>
           <AuthProvider>

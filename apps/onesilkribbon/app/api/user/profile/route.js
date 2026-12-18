@@ -90,5 +90,15 @@ export async function PATCH(request) {
     .single()
 
   if (error) return privateError(error, { tag: 'user-profile-update' })
+
+  if (Object.hasOwn(updates, 'first_name') || Object.hasOwn(updates, 'last_name')) {
+    const fullName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim()
+    try {
+      await supabaseAdmin.auth?.admin?.updateUserById?.(user.id, {
+        user_metadata: { ...(user.user_metadata || {}), full_name: fullName },
+      })
+    } catch {}
+  }
+
   return privateJson({ profile })
 }

@@ -16,7 +16,19 @@ export async function api(path, { method = 'GET', body, signal, cache } = {}) {
   let data = null
   try { data = await res.json() } catch {}
   if (res.status === 401) {
-    if (typeof window !== 'undefined') window.location.assign('/admin-login')
+    if (typeof window !== 'undefined') {
+      const hasUnsaved = typeof window.__osrAdminHasUnsaved === 'function' && window.__osrAdminHasUnsaved()
+      const proceed = !hasUnsaved || typeof window.confirm !== 'function' ||
+        window.confirm('登录已过期。直接跳转将丢失未保存的修改。点“取消”留在当前页复制/备份内容，点“确定”前往重新登录。')
+      if (proceed) {
+        const currentPath = (window.location?.pathname || '') + (window.location?.search || '')
+        if (currentPath.startsWith('/admin/') || (currentPath.startsWith('/admin?') && currentPath.length > 7)) {
+          window.location.assign(`/admin-login?next=${encodeURIComponent(currentPath)}`)
+        } else {
+          window.location.assign('/admin-login')
+        }
+      }
+    }
     throw new ApiError('登录已过期，请重新登录', 401, data)
   }
   // errorResponse() 的兜底文案是给前台用的英文；后台统一翻成中文，避免中英混排

@@ -3,14 +3,25 @@ import { useRef, useState } from 'react'
 import { sendContactMessage } from '@/lib/contact-request'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PROJECT_TYPES = [
+  { value: 'Wedding & Bridal', label: 'Wedding & Bridal' },
+  { value: 'Brand Packaging', label: 'Brand Packaging' },
+  { value: 'Wholesale / Trade', label: 'Wholesale / Trade Account' },
+  { value: 'Custom Dyeing', label: 'Custom Colour / Dyeing' },
+  { value: 'Silk Fabric & Swatches', label: 'Silk Fabric / Swatch Request' },
+  { value: 'Other', label: 'Other Commission' },
+]
 const FIELDS = [
-  { name: 'name', label: 'Your Name', autoComplete: 'name', required: true, maxLength: 100, placeholder: 'Company / Studio / Your Name' },
+  { name: 'name', label: 'Your Name', autoComplete: 'name', required: true, maxLength: 100, placeholder: 'Jane Smith' },
+  { name: 'company', label: 'Studio / Brand (optional)', autoComplete: 'organization', required: false, maxLength: 120, placeholder: 'Company, Florist or Studio Name' },
   { name: 'email', label: 'Email Address', type: 'email', autoComplete: 'email', required: true, maxLength: 254, placeholder: 'jane@example.com' },
 ]
 
 export default function Bespoke() {
   // website is a honeypot: hidden from people, filled by bots (see /api/contact).
-  const [form, setForm] = useState({ name: '', email: '', message: '', website: '' })
+  const [form, setForm] = useState({
+    name: '', company: '', email: '', projectType: 'Wedding & Bridal', quantity: '', targetDate: '', message: '', website: '',
+  })
   const [status, setStatus] = useState('idle') // idle | sending | sent | error
   const [errorMsg, setErrorMsg] = useState('')
   const submitting = useRef(false)
@@ -23,13 +34,23 @@ export default function Bespoke() {
   const handleSubmit = async event => {
     event.preventDefault()
     if (submitting.current || status === 'sent') return
+    const trimmedMessage = form.message.trim()
+    const summaryLines = [
+      `Project type: ${form.projectType}`,
+      form.company.trim() ? `Company / Studio: ${form.company.trim()}` : '',
+      form.quantity.trim() ? `Estimated quantity: ${form.quantity.trim()}` : '',
+      form.targetDate.trim() ? `Target date: ${form.targetDate.trim()}` : '',
+    ].filter(Boolean)
+    const composedMessage = trimmedMessage
+      ? (summaryLines.length ? `${summaryLines.join('\n')}\n\n${trimmedMessage}` : trimmedMessage)
+      : ''
     const payload = {
-      ...form,
       name: form.name.trim(),
       email: form.email.trim(),
-      message: form.message.trim(),
+      message: composedMessage,
+      website: form.website,
     }
-    if (!payload.name || !payload.email || !payload.message) {
+    if (!payload.name || !payload.email || !trimmedMessage) {
       setStatus('error')
       setErrorMsg('Please fill in your name, email address and requirements.')
       const missing = !payload.name ? 'name' : !payload.email ? 'email' : 'message'
@@ -48,7 +69,7 @@ export default function Bespoke() {
     try {
       const { ok, data } = await sendContactMessage({
         ...payload,
-        subject: `Bespoke & Wholesale Enquiry — ${payload.name}`,
+        subject: `Bespoke & Wholesale (${form.projectType}) — ${payload.name}`,
       })
       if (ok && data.success) setStatus('sent')
       else {
@@ -62,10 +83,10 @@ export default function Bespoke() {
   }
 
   const specs = [
-    { label: 'Bespoke Minimum', value: 'No minimum' },
-    { label: 'Wholesale Minimum', value: 'No minimum' },
+    { label: 'Bespoke Minimum', value: 'No minimum to enquire — confirmed per colourway' },
+    { label: 'Wholesale Minimum', value: 'No minimum to enquire' },
     { label: 'Lead Time', value: 'Depends on your order' },
-    { label: 'Enquiries', value: 'song@onesilkribbon.com' },
+    { label: 'Enquiries', value: 'song@onesilkribbon.com', href: 'mailto:song@onesilkribbon.com' },
   ]
 
   return (
@@ -73,8 +94,8 @@ export default function Bespoke() {
       <div style={{ paddingTop: 68, background: 'var(--cream)', minHeight: '100vh' }}>
 
         {/* Hero */}
-        <div style={{ borderBottom: '1px solid var(--sand)', padding: '80px 60px 48px', maxWidth: 1360, margin: '0 auto' }}>
-          <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>Trade & Custom</p>
+        <div className="bespoke-hero" style={{ borderBottom: '1px solid var(--sand)', padding: '80px 60px 48px', maxWidth: 1360, margin: '0 auto' }}>
+          <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>Trade &amp; Custom</p>
           <h1 className="bespoke-h1" style={{ fontFamily: 'var(--font-display)', fontSize: 56, fontWeight: 300, lineHeight: 1.08, color: 'var(--ink)' }}>
             Bespoke &amp; <em>Wholesale.</em>
           </h1>
@@ -89,24 +110,26 @@ export default function Bespoke() {
               We welcome enquiries for bespoke commissions — weddings, special occasions, editorial shoots and gifting — as well as wholesale and trade accounts for florists, stylists, boutiques and brands.
             </p>
             <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 40 }}>
-              Tell us what you&apos;re looking for and we will be in touch within a few working days with pricing and timeline.
+              Tell us what you&apos;re looking for and we will be in touch within 2 working days with pricing and timeline.
             </p>
 
-            {specs.map(({ label, value }) => (
-              <div key={label} style={{ display: 'flex', justifyContent: 'space-between', padding: '14px 0', borderBottom: '1px solid var(--sand)', fontSize: 12 }}>
-                <span style={{ fontSize: 9, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}>{label}</span>
-                <span style={{ color: 'var(--ink)', textAlign: 'right', maxWidth: 260, lineHeight: 1.7 }}>{value}</span>
+            {specs.map(({ label, value, href }) => (
+              <div key={label} style={{ display: 'flex', justifyContent: 'space-between', padding: '14px 0', borderBottom: '1px solid var(--sand)', fontSize: 12, gap: 16 }}>
+                <span style={{ fontSize: 10, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}>{label}</span>
+                {href
+                  ? <a href={href} style={{ color: 'var(--osr-gold)', textDecoration: 'underline', textAlign: 'right' }}>{value}</a>
+                  : <span style={{ color: 'var(--ink)', textAlign: 'right', maxWidth: 260, lineHeight: 1.7 }}>{value}</span>}
               </div>
             ))}
           </div>
 
           {/* Right — form */}
           <div>
-            <p style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--osr-muted)', marginBottom: 28 }}>
+            <p style={{ fontSize: 10, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--osr-muted)', marginBottom: 28 }}>
               Enquiry
             </p>
 
-            <form onSubmit={handleSubmit} aria-label="Bespoke and wholesale enquiry" aria-busy={status === 'sending'}>
+            <form onSubmit={handleSubmit} noValidate aria-label="Bespoke and wholesale enquiry" aria-busy={status === 'sending'}>
               {FIELDS.map(({ name, label, ...attributes }) => (
                 <div key={name} style={{ marginBottom: 18 }}>
                   <label className="input-label" htmlFor={`bespoke-${name}`}>{label}</label>
@@ -115,11 +138,31 @@ export default function Bespoke() {
                 </div>
               ))}
 
+              <div style={{ marginBottom: 18 }}>
+                <label className="input-label" htmlFor="bespoke-projectType">Project Type</label>
+                <select id="bespoke-projectType" name="projectType" value={form.projectType} onChange={handleChange} className="input" style={{ fontFamily: 'var(--font-body)', cursor: 'pointer' }}>
+                  {PROJECT_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                </select>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 18 }}>
+                <div>
+                  <label className="input-label" htmlFor="bespoke-quantity">Est. Quantity / Metres</label>
+                  <input id="bespoke-quantity" name="quantity" maxLength={80} value={form.quantity} onChange={handleChange}
+                    placeholder="e.g. 50 spools / 20m" className="input" style={{ fontFamily: 'var(--font-body)' }} />
+                </div>
+                <div>
+                  <label className="input-label" htmlFor="bespoke-targetDate">Target Date (optional)</label>
+                  <input id="bespoke-targetDate" name="targetDate" type="date" value={form.targetDate} onChange={handleChange}
+                    className="input" style={{ fontFamily: 'var(--font-body)' }} />
+                </div>
+              </div>
+
               <div style={{ marginBottom: 28 }}>
                 <label className="input-label" htmlFor="bespoke-message">Your Requirements</label>
                 <textarea id="bespoke-message" name="message" required maxLength={5000} value={form.message} onChange={handleChange}
-                  placeholder="Tell us what you're looking for"
-                  className="input" style={{ minHeight: 100, fontFamily: 'var(--font-body)', resize: 'vertical' }} />
+                  placeholder="Share preferred ribbon width, colour palette or fabric weight…"
+                  className="input" style={{ minHeight: 110, fontFamily: 'var(--font-body)', resize: 'vertical' }} />
               </div>
 
               <input
@@ -130,9 +173,9 @@ export default function Bespoke() {
 
               <button type="submit" disabled={status === 'sending' || status === 'sent'} style={{
                 width: '100%', height: 50,
-                background: status === 'sent' ? 'var(--gold)' : 'var(--ink)',
+                background: status === 'sent' ? 'var(--osr-gold)' : 'var(--ink)',
                 color: '#fff', border: 'none',
-                fontFamily: 'var(--font-body)', fontSize: 9, letterSpacing: '.3em', textTransform: 'uppercase',
+                fontFamily: 'var(--font-body)', fontSize: 10, letterSpacing: '.3em', textTransform: 'uppercase',
                 cursor: status === 'sending' ? 'wait' : status === 'sent' ? 'not-allowed' : 'pointer',
                 opacity: status === 'sending' ? 0.7 : 1,
                 transition: 'background .28s',

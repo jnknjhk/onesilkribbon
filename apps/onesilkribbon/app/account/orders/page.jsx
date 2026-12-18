@@ -7,13 +7,23 @@ import AccountOrdersError from '@/components/AccountOrdersError'
 import OrderStatusBadge from '@/components/OrderStatusBadge'
 import { useAccountOrders } from '@/lib/use-account-orders'
 
-const FILTERS = ['all', 'paid', 'shipped', 'delivered', 'cancelled']
-const FILTER_LABEL = { all: 'All', paid: 'Paid', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' }
+const BASE_FILTERS = ['all', 'paid', 'shipped', 'delivered', 'refunded', 'cancelled']
+const FILTER_LABEL = {
+  all: 'All',
+  pending: 'Pending',
+  paid: 'Paid',
+  shipped: 'Shipped',
+  delivered: 'Delivered',
+  refunded: 'Refunded',
+  cancelled: 'Cancelled',
+}
 
 export default function OrdersPage() {
   const { user } = useAuth()
   const { orders, loading, error, retry } = useAccountOrders(user)
   const [filter, setFilter] = useState('all')
+  const hasPending = orders.some(o => o.status === 'pending')
+  const filters = hasPending ? ['all', 'pending', ...BASE_FILTERS.slice(1)] : BASE_FILTERS
 
   const filtered = filter === 'all' ? orders : orders.filter(o => o.status === filter)
   const fmtDate = s => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -28,9 +38,9 @@ export default function OrdersPage() {
 
       {/* 过滤标签 */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
-        {FILTERS.map(f => (
+        {filters.map(f => (
           <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={`account-filter${filter === f ? ' is-active' : ''}`} style={{
-            padding: '6px 16px',
+            padding: '10px 16px', minHeight: 44,
             fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase',
             cursor: 'pointer', fontFamily: 'var(--font-body)',
           }}>

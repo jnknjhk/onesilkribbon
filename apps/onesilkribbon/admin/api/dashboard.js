@@ -16,6 +16,27 @@ export async function GET() {
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
       return errorResponse(new Error('Invalid dashboard response'), { tag: 'admin-dashboard' })
     }
+    if (typeof supabaseAdmin.from === 'function' && data.todo && typeof data.todo === 'object') {
+      try {
+        const [disputesRes, refundsRes] = await Promise.all([
+          supabaseAdmin.from('payment_disputes').select('dispute_id', { count: 'exact', head: true }).is('resolved_at', null),
+          supabaseAdmin.from('refund_requests').select('order_id', { count: 'exact', head: true }).is('completed_at', null),
+        ])
+        const openDisputes = disputesRes.error ? 0 : (disputesRes.count || 0)
+        const pendingRefunds = refundsRes.error ? 0 : (refundsRes.count || 0)
+        return Response.json({
+          ...data,
+          todo: {
+            ...data.todo,
+            openDisputes,
+            pendingRefunds,
+            paymentAlerts: openDisputes + pendingRefunds,
+          },
+        })
+      } catch {
+        // Non-fatal: fall through to core dashboard data
+      }
+    }
     return Response.json(data)
   } catch (err) {
     return errorResponse(err, { tag: 'admin-dashboard' })

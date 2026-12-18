@@ -32,6 +32,8 @@ export default function CouponsTab({ get, set }) {
   const { data, loading, error, reload } = useListRequest('/api/admin/coupons?' + params)
   const [editing, setEditing] = useState(null) // null | 'new' | coupon
   const [confirm, setConfirm] = useState(null)
+  const [confirmToggle, setConfirmToggle] = useState(null)
+  const [toggling, setToggling] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -45,11 +47,15 @@ export default function CouponsTab({ get, set }) {
   }, [data, page, set])
 
   async function toggle(c) {
+    if (!c || toggling) return
+    setToggling(true)
     try {
       await api('/api/admin/coupons', { method: 'PATCH', body: { id: c.id, active: !c.active } })
       toast.success(c.active ? `${c.code} 已停用` : `${c.code} 已启用`)
+      setConfirmToggle(null)
       reload()
     } catch (e) { toast.error(e.message) }
+    finally { setToggling(false) }
   }
 
   async function remove() {
@@ -102,7 +108,7 @@ export default function CouponsTab({ get, set }) {
               <span style={{ display: 'inline-flex', gap: 4 }}>
                 <Copy code={c.code} />
                 <Button size="sm" variant="ghost" onClick={() => setDetail(c)}>详情</Button>
-                {!c.archived && <Button size="sm" variant="ghost" onClick={() => toggle(c)}>{c.active ? '停用' : '启用'}</Button>}
+                {!c.archived && <Button size="sm" variant="ghost" onClick={() => setConfirmToggle(c)}>{c.active ? '停用' : '启用'}</Button>}
                 {!c.automatic && !c.uses_count && <Button size="sm" variant="ghost" iconOnly icon="trash" aria-label="删除" onClick={() => setConfirm(c)} />}
               </span>
             ) },
@@ -114,6 +120,15 @@ export default function CouponsTab({ get, set }) {
       <ConfirmDialog open={!!confirm} title="删除优惠码" danger confirmLabel="删除" loading={busy}
         message={`确定删除 ${confirm?.code} 吗？已经用过它的订单不受影响；如果只是暂时不想让人用，可以"停用"。`}
         onCancel={() => setConfirm(null)} onConfirm={remove} />
+      <ConfirmDialog open={!!confirmToggle}
+        title={confirmToggle?.active ? '确认停用优惠码' : '确认启用优惠码'}
+        confirmLabel={confirmToggle?.active ? '停用' : '启用'}
+        loading={toggling}
+        message={confirmToggle?.active
+          ? `停用后，顾客在结账页将无法再使用 ${confirmToggle?.code}。`
+          : `启用后，符合条件的顾客可立即在结账页使用 ${confirmToggle?.code}（${confirmToggle ? fmtDiscount(confirmToggle) : ''}）。`}
+        onCancel={() => { if (!toggling) setConfirmToggle(null) }}
+        onConfirm={() => toggle(confirmToggle)} />
     </>
   )
 }
@@ -138,6 +153,10 @@ function CouponForm({ coupon, onClose, onSaved }) {
     const value = parseFloat(form.discount_value)
     if (!(value > 0)) { setError('折扣要大于 0'); return }
     if (form.discount_type === 'percentage' && value > 100) { setError('百分比折扣不能超过 100%'); return }
+    if ((form.discount_type === 'percentage' && value > 50) || (form.discount_type === 'fixed' && value >= 50)) {
+      const desc = form.discount_type === 'percentage' ? `${value}% off` : `立减 ${money(value)}`
+      if (!window.confirm(`当前设置的优惠力度较大（${desc}），确认保存优惠码 ${form.code.toUpperCase().trim()} 吗？`)) return
+    }
     setSaving(true)
     // 和旧版提交的字段完全一样
     const payload = {

@@ -27,7 +27,12 @@ export const CHECKOUT_COUNTRIES = [
 export const CONTINENTS = ['Popular', 'Europe', 'Asia Pacific', 'Middle East']
 export const checkoutCountry = code => CHECKOUT_COUNTRIES.find(country => country.code === code) || CHECKOUT_COUNTRIES[0]
 export const isCheckoutCountry = code => CHECKOUT_COUNTRIES.some(country => country.code === code)
-export const CHECKOUT_DIAL_CODES = [...new Map(CHECKOUT_COUNTRIES.map(country => [country.dialCode, country])).values()]
+export const CHECKOUT_DIAL_CODES = [...new Map(
+  CHECKOUT_COUNTRIES.map(country => [country.dialCode, country])
+).entries()].map(([dialCode, country]) => {
+  const shared = CHECKOUT_COUNTRIES.filter(c => c.dialCode === dialCode).map(c => c.name)
+  return { ...country, dialLabel: `${dialCode} ${shared.join(' / ')}` }
+})
 export const checkoutDialCodes = CHECKOUT_DIAL_CODES.map(country => country.dialCode)
 
 export function checkoutPostcodeError(code, value) {

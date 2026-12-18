@@ -25,6 +25,8 @@ const nextConfig = {
       // /products/[slug] 这个路由结构带出的一个天然但不存在的父路径，与其让它 404，
       // 不如直接 301 到系列页，接回"首页/系列/商品"这条预期的浏览路径
       { source: '/products', destination: '/collections', permanent: true },
+      // Bespoke 和 Wholesale 合并成了一页，在路由层直接永久重定向到 /bespoke
+      { source: '/wholesale', destination: '/bespoke', permanent: true },
       // 面料类目（satin 家族页）已下线，只保留具体布种页面；旧链接永久回到真丝面料总览
       { source: '/collections/silk-fabric/types/satin', destination: '/collections/silk-fabric', permanent: true },
       // 后台菜单合并后的旧地址（收藏夹、浏览器历史里的链接还能用）。不用 permanent：

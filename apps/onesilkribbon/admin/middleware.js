@@ -73,6 +73,12 @@ export async function adminMiddleware(request) {
   forwardedHeaders.delete(ADMIN_HEADER)
   if (isAuthorized) forwardedHeaders.set(ADMIN_HEADER, user.email)
 
+  const loginTarget = !error && user
+    ? '/admin-login?error=forbidden'
+    : (pathname !== '/admin' || request.nextUrl.search)
+      ? `/admin-login?next=${encodeURIComponent(pathname + request.nextUrl.search)}`
+      : '/admin-login'
+
   const response = isAuthorized
     ? NextResponse.next({ request: { headers: forwardedHeaders } })
     // /api/admin/* 是接口，未授权时必须返回 401 JSON——重定向到登录页对 fetch() 调用方
@@ -80,7 +86,7 @@ export async function adminMiddleware(request) {
     // 这里也会先拦住
     : isAdminApi
       ? NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-      : NextResponse.redirect(new URL(`/admin-login${!error && user ? '?error=forbidden' : ''}`, request.url))
+      : NextResponse.redirect(new URL(loginTarget, request.url))
 
   pendingCookies.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
   return response

@@ -5,12 +5,13 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import AccountLayout from '@osr/core/components/AccountLayout'
 import { useAuth } from '@osr/core/lib/auth'
+import AccountOrdersError from '@/components/AccountOrdersError'
 import OrderStatusBadge from '@/components/OrderStatusBadge'
 import { TRACKABLE_ORDER_STATUSES } from '@/lib/order-status'
 
-// 订单状态进度条步骤（与系统实际使用的状态保持一致：pending/paid/shipped）
-const STEPS = ['pending', 'paid', 'shipped']
-const STEP_LABEL = { pending: 'Order Placed', paid: 'Payment Confirmed', shipped: 'Shipped' }
+// 订单状态进度条步骤（覆盖系统全部可追踪状态：pending/paid/shipped/delivered）
+const STEPS = ['pending', 'paid', 'shipped', 'delivered']
+const STEP_LABEL = { pending: 'Order Placed', paid: 'Payment Confirmed', shipped: 'Shipped', delivered: 'Delivered' }
 
 function OrderProgress({ status }) {
   const currentIdx = STEPS.indexOf(status)
@@ -65,9 +66,10 @@ export default function OrderDetailPage() {
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
+  const userId = user?.id ?? null
 
   useEffect(() => {
-    if (!user || !id) return
+    if (!user || !userId || !id) return
     const controller = new AbortController()
     setLoading(true); setNotFound(false); setError(''); setOrder(null)
     fetch(`/api/user/orders?id=${encodeURIComponent(id)}`, {
@@ -77,20 +79,33 @@ export default function OrderDetailPage() {
       .then(r => {
         if (controller.signal.aborted) return null
         if (r.status === 404) { setNotFound(true); return null }
-        if (!r.ok) throw new Error(r.status === 401 ? 'Your session has expired. Please sign in again.' : 'We could not load your order. Please try again.')
+        if (!r.ok) {
+          const err = new Error(r.status === 401 ? 'session-expired' : 'unavailable')
+          err.status = r.status
+          throw err
+        }
         return r.json()
       })
       .then(data => {
         if (!data || controller.signal.aborted) return
-        if (!data.order || !Array.isArray(data.items) || !Array.isArray(data.tracking)) throw new Error('We could not load your order. Please try again.')
+        if (!data.order || !Array.isArray(data.items) || !Array.isArray(data.tracking)) throw new Error('unavailable')
         setOrder(data.order)
         setItems(data.items || [])
         setTracking(data.tracking || [])
       })
-      .catch(err => { if (!controller.signal.aborted) setError(err.message || 'We could not load your order. Please try again.') })
+      .catch(err => {
+        if (!controller.signal.aborted) {
+          setError(
+            err?.status === 401 || err?.message === 'session-expired'
+              ? 'session-expired'
+              : 'We could not load this order right now. Please try again.'
+          )
+        }
+      })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [user, id, retry])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, id, retry])
 
   const fmtDate = s => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
   const fmtTime = s => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -110,9 +125,8 @@ export default function OrderDetailPage() {
           <div className="account-spinner" style={{ width: 22, height: 22, margin: '0 auto' }} />
         </div>
       ) : error ? (
-        <div role="alert" style={{ padding: '60px 0', textAlign: 'center' }}>
-          <p style={{ fontSize: 14, color: 'var(--taupe)', marginBottom: 20 }}>{error}</p>
-          <button className="btn-text" onClick={() => setRetry(value => value + 1)}>Retry loading order</button>
+        <div style={{ background: '#fff', border: '1px solid var(--sand)' }}>
+          <AccountOrdersError error={error} retry={() => setRetry(value => value + 1)} />
         </div>
       ) : notFound ? (
         <div style={{ padding: '60px 0', textAlign: 'center' }}>
@@ -129,7 +143,17 @@ export default function OrderDetailPage() {
               <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 300, color: 'var(--ink)', minWidth: 0, overflowWrap: 'anywhere' }}>{order.order_number}</h1>
               <p style={{ fontSize: 12, color: 'var(--taupe)', marginTop: 4 }}>Placed {fmtDate(order.created_at)}</p>
             </div>
-            <OrderStatusBadge status={order.status} large />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <OrderStatusBadge status={order.status} large />
+              <button
+                type="button"
+                className="no-print"
+                onClick={() => window.print()}
+                style={{ minHeight: 36, padding: '6px 14px', border: '1px solid var(--warm)', background: 'transparent', color: 'var(--deep)', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', cursor: 'pointer', fontFamily: 'var(--font-body)' }}
+              >
+                Print Receipt
+              </button>
+            </div>
           </div>
 
           {/* 状态进度 */}
@@ -143,11 +167,21 @@ export default function OrderDetailPage() {
           {/* 物流追踪 */}
           {order.tracking_number && (
             <div style={{ background: '#fff', border: '1px solid var(--sand)', padding: '20px 24px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                <p style={{ fontSize: 9, letterSpacing: '.22em', textTransform: 'uppercase', color: 'var(--taupe)' }}>Tracking</p>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
+                <p style={{ fontSize: 9, letterSpacing: '.22em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}>Tracking</p>
                 <div style={{ textAlign: 'right' }}>
                   <p style={{ fontSize: 12, color: 'var(--ink)', fontWeight: 400 }}>{order.tracking_number}</p>
-                  {order.tracking_carrier && <p style={{ fontSize: 10, color: 'var(--taupe)', marginTop: 2 }}>{order.tracking_carrier}</p>}
+                  {order.tracking_carrier && <p style={{ fontSize: 10, color: 'var(--osr-muted)', marginTop: 2 }}>{order.tracking_carrier}</p>}
+                  <div className="no-print" style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
+                    {order.tracking_url && (
+                      <a href={order.tracking_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                        Track with carrier ↗
+                      </a>
+                    )}
+                    <Link href={`/track-order?order=${encodeURIComponent(order.order_number)}`} style={{ fontSize: 11, color: 'var(--deep)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                      Live tracking page →
+                    </Link>
+                  </div>
                 </div>
               </div>
 

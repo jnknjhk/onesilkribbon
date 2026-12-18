@@ -9,7 +9,7 @@ import { slugify } from '../../lib/format'
 import { journalLayout, prepareJournalSections } from '../../lib/journal-content'
 import MediaPicker from '../../MediaPicker'
 import {
-  PageHeader, Card, Field, Input, Textarea, Select, Segmented, Button, Badge, Notice, ConfirmDialog,
+  PageHeader, Card, Field, Input, Textarea, Select, Segmented, Button, Badge, Modal, Notice, ConfirmDialog,
   SkeletonRows, Icon, SaveBar, useToast, useUnsavedWarning, styles as s,
 } from '../../ui'
 
@@ -78,6 +78,7 @@ function Form({ post, cfg, onBack, onSaved }) {
   const [err, setErr] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   const snapshot = useMemo(() => JSON.stringify(form), [form])
   const [baseline, setBaseline] = useState(snapshot)
@@ -140,11 +141,14 @@ function Form({ post, cfg, onBack, onSaved }) {
       <PageHeader back={{ onClick: leave, label: '文章列表' }}
         title={isNew ? '写新文章' : (form.title || '未命名文章')}
         subtitle={!isNew && (post.is_published ? <Badge tone="success">已发布</Badge> : <Badge>草稿</Badge>)}
-        actions={!isNew && post.is_published && (
-          <a className={`${s.btn} ${s.btn_secondary}`} href={`${cfg.siteUrl}/journal/${post.slug}`} target="_blank" rel="noreferrer">
-            <Icon name="external" size={16} /><span>在网站上查看</span>
-          </a>
-        )} />
+        actions={<>
+          <Button size="sm" onClick={() => setPreviewOpen(true)}>预览草稿</Button>
+          {!isNew && post.is_published && (
+            <a className={`${s.btn} ${s.btn_secondary}`} href={`${cfg.siteUrl}/journal/${post.slug}`} target="_blank" rel="noreferrer">
+              <Icon name="external" size={16} /><span>在网站上查看</span>
+            </a>
+          )}
+        </>} />
 
       <div className={s.split}>
         <div className={s.stack}>
@@ -273,6 +277,41 @@ function Form({ post, cfg, onBack, onSaved }) {
       </SaveBar>
 
       <MediaPicker open={picker !== null} namespace="journal" onClose={() => setPicker(null)} onSelect={picked} />
+      <Modal open={previewOpen} title="文章草稿预览" onClose={() => setPreviewOpen(false)} width={720}
+        footer={<Button onClick={() => setPreviewOpen(false)}>关闭预览</Button>}>
+        <article style={{ padding: '4px 0', color: 'var(--text)' }}>
+          <div style={{ fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--text-3)', marginBottom: 8 }}>
+            {form.category || 'Journal'}{form.read_time ? ` · ${form.read_time}` : ''}
+          </div>
+          <h2 style={{ fontSize: 24, fontWeight: 500, margin: '0 0 16px', lineHeight: 1.25 }}>{form.title || '（未填写标题）'}</h2>
+          {form.cover_image && (
+            <img src={displayImageUrl(form.cover_image, 960)} alt="" style={{ width: '100%', maxHeight: 300, objectFit: 'cover', borderRadius: 8, marginBottom: 20, display: 'block' }} />
+          )}
+          {form.intro && (
+            <p style={{ fontSize: 16, fontStyle: 'italic', lineHeight: 1.8, color: 'var(--text-2)', paddingBottom: 16, borderBottom: '1px solid var(--border)', marginBottom: 20, whiteSpace: 'pre-wrap' }}>
+              {form.intro}
+            </p>
+          )}
+          {form.sections.map((sec, idx) => sec.type === 'image' ? (
+            sec.url ? (
+              <figure key={idx} style={{ margin: '0 0 20px' }}>
+                <img src={displayImageUrl(sec.url, 960)} alt={sec.caption || ''} style={{ width: '100%', maxHeight: 360, objectFit: 'cover', borderRadius: 8, display: 'block' }} />
+                {sec.caption && <figcaption style={{ fontSize: 12, color: 'var(--text-3)', textAlign: 'center', marginTop: 6 }}>{sec.caption}</figcaption>}
+              </figure>
+            ) : null
+          ) : (
+            <div key={idx} style={{ marginBottom: 20 }}>
+              {sec.heading && <h3 style={{ fontSize: 18, fontWeight: 500, margin: '0 0 8px' }}>{sec.heading}</h3>}
+              {sec.body && <p style={{ margin: 0, lineHeight: 1.9, whiteSpace: 'pre-wrap', color: 'var(--text-2)' }}>{sec.body}</p>}
+            </div>
+          ))}
+          {form.closing && (
+            <p style={{ fontSize: 15, fontStyle: 'italic', lineHeight: 1.8, paddingTop: 16, borderTop: '1px solid var(--border)', whiteSpace: 'pre-wrap' }}>
+              {form.closing}
+            </p>
+          )}
+        </article>
+      </Modal>
       <ConfirmDialog open={confirmDelete} title="删除文章" danger confirmLabel="删除" loading={deleting}
         message={`确定删除「${post?.title || ''}」吗？删除后无法恢复。`}
         onCancel={() => setConfirmDelete(false)} onConfirm={remove} />

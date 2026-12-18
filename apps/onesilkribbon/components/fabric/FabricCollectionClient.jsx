@@ -24,6 +24,7 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
   const fabricProducts = useMemo(() => (products || []).filter(product => product.fabric), [products])
   const options = useMemo(() => initialOptions ?? buildFabricFilters(fabricProducts), [initialOptions, fabricProducts])
   const [filters, setFilters] = useState(initialFilters ?? EMPTY_FABRIC_FILTERS)
+  const [sort, setSort] = useState('default')
 
   useEffect(() => {
     const read = () => setFilters(parseFabricFilters(new URLSearchParams(window.location.search), options))
@@ -32,7 +33,16 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
     return () => window.removeEventListener('popstate', read)
   }, [initialFilters, options])
 
-  const filtered = useMemo(() => filterFabricProducts(fabricProducts, filters), [fabricProducts, filters])
+  const filtered = useMemo(() => {
+    const base = filterFabricProducts(fabricProducts, filters)
+    if (sort === 'default') return base
+    const priceOf = item => Number(item.fabric?.catalogueOnly ? item.fabric?.cataloguePrice : item.fabric?.priceFrom) || 0
+    return [...base].sort((a, b) => {
+      if (sort === 'price-asc') return priceOf(a) - priceOf(b)
+      if (sort === 'price-desc') return priceOf(b) - priceOf(a)
+      return String(a.name || '').localeCompare(String(b.name || ''))
+    })
+  }, [fabricProducts, filters, sort])
 
   const update = next => {
     setFilters(next)
@@ -210,8 +220,19 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
             </div>
 
             <div className="fabric-results-head">
-              <h2 id="fabric-library-title" aria-live="polite" aria-atomic="true">{filtered.length} {filtered.length === 1 ? 'cloth' : 'cloths'}</h2>
-              <p>{active.length > 0 ? `${active.length} filter${active.length === 1 ? '' : 's'} applied` : 'No filters applied'}</p>
+              <div>
+                <h2 id="fabric-library-title" aria-live="polite" aria-atomic="true">{filtered.length} {filtered.length === 1 ? 'cloth' : 'cloths'}</h2>
+                <p>{active.length > 0 ? `${active.length} filter${active.length === 1 ? '' : 's'} applied` : 'No filters applied'}</p>
+              </div>
+              <div className="coll-sort">
+                <label htmlFor="fabric-sort">Sort</label>
+                <select id="fabric-sort" aria-label="Sort fabrics" value={sort} onChange={e => setSort(e.target.value)}>
+                  <option value="default">Featured</option>
+                  <option value="price-asc">Price: Low to High</option>
+                  <option value="price-desc">Price: High to Low</option>
+                  <option value="name">Name A–Z</option>
+                </select>
+              </div>
             </div>
 
             {filtered.length === 0 ? (
@@ -252,7 +273,8 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
             )}
 
             <p className="osr-note fabric-library-note">
-              Fabrics start at 1 m, with additional length in 0.1 m increments.
+              Fabrics start at 1 m, with additional length in 0.1 m increments. Need a swatch or custom bolt?{' '}
+              <Link href="/bespoke" style={{ color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}>Request a swatch or bespoke quote →</Link>
             </p>
           </div>
       </section>

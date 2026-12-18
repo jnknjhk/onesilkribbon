@@ -247,7 +247,7 @@ test('client-translated checkout and product pages expose content lang while htm
 })
 
 test('static English pages restore en-GB and admin keeps its document language', async () => {
-  for (const pathname of ['/about', '/faq', '/privacy', '/terms']) {
+  for (const pathname of ['/about', '/privacy', '/terms']) {
     const page = languageHarness({ pathname, saved: 'fr', bodyLang: 'de' })
     await page.mount()
     assert.equal(page.context.document.documentElement.lang, 'en-GB', pathname)
@@ -256,12 +256,26 @@ test('static English pages restore en-GB and admin keeps its document language',
     assert.deepEqual(Object.keys(page.view.entries), [], pathname)
     assert.deepEqual(page.fetches, [], pathname)
     assert.deepEqual(page.replaced, [], pathname)
+    page.context.window.location.search = '?from=about'
+    page.context.window.location.hash = '#section'
     page.view.choose('de')
     assert.deepEqual(page.replaced, ['/de'], pathname)
     assert.deepEqual(page.writes, [], pathname)
     assert.equal(page.context.document.documentElement.lang, 'en-GB', pathname)
     assert.equal(page.context.document.body.lang, 'en-GB', pathname)
   }
+
+  const faq = languageHarness({
+    pathname: '/faq',
+    saved: 'de',
+    entriesByLang: { de: { Help: 'Hilfe' } },
+  })
+  await faq.mount()
+  assert.equal(faq.view.lang, 'de')
+  assert.equal(faq.view.entries.Help, 'Hilfe')
+  assert.equal(faq.context.document.documentElement.lang, 'en-GB')
+  assert.equal(faq.context.document.body.lang, 'de')
+  assert.deepEqual(faq.replaced, [])
 
   const admin = languageHarness({ pathname: '/admin/orders', saved: 'fr', bodyLang: '' })
   await admin.mount()

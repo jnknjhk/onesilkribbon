@@ -8,10 +8,10 @@ import { footerShopLinksFor } from '@/lib/storefront-nav'
 import { OPEN_CONSENT_EVENT } from './CookieBanner'
 
 const SOCIAL_LINKS = [
-  { label: 'Ig', href: 'https://www.instagram.com/onesilkribbon' },
-  { label: 'Pt', href: 'https://pin.it/4xnOTKJUY' },
-  { label: 'Tk', href: 'https://www.tiktok.com/@miaowsilkribbons' },
-  { label: 'Fb', href: 'https://www.facebook.com/profile.php?id=61586481380538' },
+  { label: 'Ig', name: 'Instagram', href: 'https://www.instagram.com/onesilkribbon' },
+  { label: 'Pt', name: 'Pinterest', href: 'https://www.pinterest.com/onesilkribbon' },
+  { label: 'Tk', name: 'TikTok', href: 'https://www.tiktok.com/@miaowsilkribbons' },
+  { label: 'Fb', name: 'Facebook', href: 'https://www.facebook.com/profile.php?id=61586481380538' },
 ]
 
 export function Footer({ fabricAvailable = false, year }) {
@@ -31,7 +31,7 @@ export function Footer({ fabricAvailable = false, year }) {
             <div style={{ maxWidth:190, marginBlock:16 }}><LanguageSelect /></div>
             <div className="osr-footer-social">
               {SOCIAL_LINKS.map(social => (
-                <a key={social.label} href={social.href} target="_blank" rel="noopener noreferrer" aria-label={social.label}>
+                <a key={social.label} href={social.href} target="_blank" rel="noopener noreferrer" aria-label={social.name}>
                   {social.label}
                 </a>
               ))}

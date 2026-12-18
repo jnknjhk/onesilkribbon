@@ -34,7 +34,7 @@ const firstImage = product => {
 }
 
 async function readActiveHomepageProducts() {
-  const columns = 'id, name, slug, images, collection, sort_order, created_at, specifications, attribute_config'
+  const columns = 'id, name, slug, images, collection, sort_order, is_featured, created_at, specifications, attribute_config'
   const pageSize = 500
   const rows = []
   for (let offset = 0; ; offset += pageSize) {
@@ -161,6 +161,8 @@ export default async function HomePage({ params }) {
 
   const handFrayed = sellableProducts.filter(product => product.collection === 'hand-frayed-silk-ribbons')
   const vintage = sellableProducts.filter(product => product.collection === 'vintage-inspired-ribbons')
+  const fine = sellableProducts.filter(product => product.collection === 'fine-silk-ribbons')
+  const featuredRibbons = [...handFrayed, ...vintage, ...fine].filter(product => product.is_featured === true)
   const cabinetSlugs = [
     'pearl-white-hand-frayed-silk-ribbon',
     'lotus-pink-hand-frayed-silk-ribbon',
@@ -168,11 +170,16 @@ export default async function HomePage({ params }) {
     '10mm-vintage-crinkle-silk-ribbon-on-wooden-spool-100-pure-mulberry-silk',
   ]
   const cabinetProducts = []
-  for (const slug of cabinetSlugs) {
-    const product = bySlug.get(slug)
-    if (product) cabinetProducts.push(product)
+  for (const product of featuredRibbons) {
+    if (cabinetProducts.length >= 4) break
+    if (!cabinetProducts.includes(product)) cabinetProducts.push(product)
   }
-  for (const product of [...handFrayed, ...vintage]) {
+  for (const slug of cabinetSlugs) {
+    if (cabinetProducts.length >= 4) break
+    const product = bySlug.get(slug)
+    if (product && !cabinetProducts.includes(product)) cabinetProducts.push(product)
+  }
+  for (const product of [...handFrayed, ...vintage, ...fine]) {
     if (cabinetProducts.length >= 4) break
     if (!cabinetProducts.includes(product)) cabinetProducts.push(product)
   }

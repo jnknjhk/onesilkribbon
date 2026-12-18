@@ -36,6 +36,19 @@ export default function HomeClient({ lang, heroImages, doors = [], ribbonHouses 
     <div className="osr-home">
       <GalleryHero heroImages={heroImages} freeThreshold={freeThreshold} freeEnabled={freeEnabled} />
 
+      <section aria-label="Studio standards" style={{ borderBottom: '1px solid var(--sand)', background: 'var(--cream)' }}>
+        <div className="osr-container" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, padding: '22px 24px', textAlign: 'center' }}>
+          <div style={{ fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}><T>100% Grade 6A Mulberry Silk</T></div>
+          <div style={{ fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}><T>Hand-Finished in Small Batches</T></div>
+          <div style={{ fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}><T>Tracked Worldwide Delivery</T></div>
+          <div style={{ fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase' }}>
+            <Link href="/bespoke" style={{ color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 4 }}>
+              <T>Bespoke &amp; Trade Enquiries →</T>
+            </Link>
+          </div>
+        </div>
+      </section>
+
       <WelcomeInvite />
 
       <section className="osr-doors" id="rooms">

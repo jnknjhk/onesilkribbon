@@ -206,6 +206,39 @@ export default function ProductList({ data, loading, reload, get, set, grid, sta
       onClose={() => setOpenIds(prev => ({ ...prev, [product.id]: false }))}/>
   }
 
+  function exportCurrentPageCsv() {
+    if (!products.length) return
+    const esc = v => {
+      let str = v == null ? '' : String(v)
+      if (/^[=+\-@\t\r]/.test(str)) str = "'" + str
+      str = str.replace(/[\u0000-\u001f\u007f]/g, ' ')
+      return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
+    }
+    const header = ['Name', 'Internal Name', 'Collection', 'Status', 'SKUs', 'Min Price GBP', 'Max Price GBP', 'Total Stock', 'Issues']
+    const lines = [header.map(esc).join(',')]
+    for (const item of products) {
+      lines.push([
+        item.storefrontName || item.name,
+        item.internal_name || '',
+        collectionLabel(cfg, item.collection),
+        item.is_active !== false ? 'Active' : 'Inactive',
+        item.sku_count ?? 0,
+        item.min_price ?? '',
+        item.max_price ?? '',
+        item.stock_total ?? '',
+        (item.issues || []).join('; '),
+      ].map(esc).join(','))
+    }
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `products-page-${page}-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(a); a.click(); a.remove()
+    URL.revokeObjectURL(url)
+    toast.success(`已导出当前页 ${products.length} 个商品`)
+  }
+
   return (
     <>
       <div className={s.toolbar + ' ' + p.controls}>
@@ -219,6 +252,7 @@ export default function ProductList({ data, loading, reload, get, set, grid, sta
           <option value="">最新添加</option><option value="old">最早添加</option>
           <option value="name">名称排序</option><option value="position">店铺顺序</option>
         </Select>
+        <Button size="sm" icon="download" disabled={!products.length} onClick={exportCurrentPageCsv}>导出 CSV</Button>
       </div>
       <div className={p.filters}>
         {[['','全部商品'],['active','上架中'],['inactive','已下架'],['low','库存偏低'],['out','已售罄'],['attention','待完善']].map(([value,label]) =>

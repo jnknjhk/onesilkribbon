@@ -182,11 +182,13 @@ test('P2-1 corrupt product split settings return null and legacy redirects degra
   }
 })
 
-test('P2-2 product page has no searchParams and clients apply ?sku= after mount with stable keys', () => {
+test('P2-2 product metadata stays canonical while ProductPage renders requested ?sku= price server-side', () => {
   const page = read('app/collections/[slug]/[productSlug]/page.jsx')
-  assert.doesNotMatch(page, /searchParams/)
-  assert.match(page, /selectInitialSku\(orderedSkus, ''\)/)
-  assert.match(page, /initialFabricSku\(fabricProduct, orderedSkus, ''\)/)
+  const metadataBlock = page.slice(page.indexOf('export async function generateMetadata'), page.indexOf('// ── 服务端渲染'))
+  assert.doesNotMatch(metadataBlock, /searchParams/)
+  assert.match(page, /export default async function ProductPage\(\{ params, searchParams \}\)/)
+  assert.match(page, /selectInitialSku\(orderedSkus, requestedSkuId\)/)
+  assert.match(page, /initialFabricSku\(fabricProduct, orderedSkus, requestedSkuId\)/)
   assert.match(page, /<ProductClient key=\{product\.id\}/)
   assert.match(page, /<FabricProductClient\s+key=\{product\.id\}/)
   assert.doesNotMatch(page, /requestCspNonce/)

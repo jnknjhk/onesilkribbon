@@ -23,12 +23,14 @@ test('product page degrades optional family navigation and keeps redirect target
   assert.match(source, /getCachedWoodSpoolFamily\(\)\.catch\(\(\) => null\)/)
   assert.match(source, /getCachedFineSilkChoices\(family\)\.catch\(\(\) => \[\]\)/)
   assert.match(source, /getCachedWoodSpoolChoices\(family\)\.catch\(\(\) => \[\]\)/)
-  // Redirect resolution no longer reads ?sku= on the product route.
-  assert.match(source, /const target = await fineSilkLegacyTarget\(supabaseServer\)/)
-  assert.match(source, /const target = await splitLegacyTarget\(supabaseServer, WOOD_SPOOL_SPLIT\)/)
-  assert.doesNotMatch(source, /searchParams/)
-  assert.match(source, /selectInitialSku\(orderedSkus, ''\)/)
-  assert.match(source, /initialFabricSku\(fabricProduct, orderedSkus, ''\)/)
+  // Redirects and SSR variant pricing honour ?sku= so Google Merchant Center
+  // always verifies the exact offer price in SSR HTML and price meta tags.
+  assert.match(source, /const target = await fineSilkLegacyTarget\(supabaseServer, requestedSkuId\)/)
+  assert.match(source, /const target = await splitLegacyTarget\(supabaseServer, WOOD_SPOOL_SPLIT, requestedSkuId\)/)
+  const metadataBlock = source.slice(source.indexOf('export async function generateMetadata'), source.indexOf('// ── 服务端渲染'))
+  assert.doesNotMatch(metadataBlock, /searchParams/)
+  assert.match(source, /selectInitialSku\(orderedSkus, requestedSkuId\)/)
+  assert.match(source, /initialFabricSku\(fabricProduct, orderedSkus, requestedSkuId\)/)
   // Fabric and non-fabric clients use a stable product key and pass analytics SKUs.
   assert.match(source, /<FabricProductClient\s+key=\{product\.id\}/)
   assert.match(source, /<ProductClient key=\{product\.id\}/)

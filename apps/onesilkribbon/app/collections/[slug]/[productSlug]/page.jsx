@@ -27,11 +27,6 @@ import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 
 export const revalidate = 60
 
-// Enable on-demand ISR for product URLs without enumerating the catalogue at build time.
-export function generateStaticParams() {
-  return []
-}
-
 const SITE_ORIGIN = 'https://onesilkribbon.com'
 const productCacheOptions = { revalidate: 60, tags: [PRODUCT_DETAIL_CACHE_TAG] }
 const siblingVariantUrls = (choices, currentId) => choices.filter(choice => choice.id !== currentId)
@@ -247,31 +242,36 @@ export async function generateMetadata({ params }) {
 }
 
 // ── 服务端渲染：预取产品数据 ───────────────────────────────────────────────────
-export default async function ProductPage({ params }) {
+// Read ?sku= server-side (while keeping all catalogue/SKU reads in unstable_cache)
+// so Google Merchant Center & Shopping crawlers always see the exact requested
+// variant price and availability in SSR HTML and product:price:amount meta tags.
+export default async function ProductPage({ params, searchParams }) {
   const { slug, productSlug } = await params
+  const query = await searchParams
+  const requestedSkuId = typeof query?.sku === 'string' ? query.sku : ''
   const product = await getProduct(productSlug)
 
   // 商品不存在——之前这里不管 product 是不是 null 都照样往下渲染，只是 ProductClient
   // 里显示一个"Product not found"的样子，HTTP 状态码还是 200，不是真的 404
   if (!product) {
     if (slug === FINE_SILK_COLLECTION && productSlug === FINE_SILK_SOURCE_SLUG) {
-      const target = await fineSilkLegacyTarget(supabaseServer)
+      const target = await fineSilkLegacyTarget(supabaseServer, requestedSkuId)
       if (target) permanentRedirect(target)
     }
     if (slug === WOOD_SPOOL_SPLIT.collection && productSlug === WOOD_SPOOL_SPLIT.sourceSlug) {
-      const target = await splitLegacyTarget(supabaseServer, WOOD_SPOOL_SPLIT)
+      const target = await splitLegacyTarget(supabaseServer, WOOD_SPOOL_SPLIT, requestedSkuId)
       if (target) permanentRedirect(target)
     }
     // 商品在后台改过网址：旧链接 301 到现在的网址，而不是 404
     const moved = await findRenamedProduct(supabaseServer, productSlug)
-    if (moved) permanentRedirect(await productRedirectPath(supabaseServer, moved))
+    if (moved) permanentRedirect(await productRedirectPath(supabaseServer, moved, requestedSkuId))
     notFound()
   }
 
   // URL 里的系列 slug 和商品实际所属系列对不上（后台改了商品分类、或者有人手改了 URL），
   // 301 到按商品真实 collection 算出来的正确 URL，而不是直接 404 或者忍受重复内容
   if (product.collection !== slug) {
-    permanentRedirect(await productRedirectPath(supabaseServer, product))
+    permanentRedirect(await productRedirectPath(supabaseServer, product, requestedSkuId))
   }
 
   // 同样要过滤 is_active，否则已停用的规格会出现在规格选择器和页面的结构化数据里，
@@ -293,8 +293,8 @@ export default async function ProductPage({ params }) {
   const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus, fabricTypes) : null
   const fabricColours = fabricProduct?.fabric.colours || []
   const initialSku = fabricProduct
-    ? initialFabricSku(fabricProduct, orderedSkus, '')
-    : selectInitialSku(orderedSkus, '')
+    ? initialFabricSku(fabricProduct, orderedSkus, requestedSkuId)
+    : selectInitialSku(orderedSkus, requestedSkuId)
   const catalogueOnly = fabricProduct?.fabric.catalogueOnly
   const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug)
   const spoolSize = spoolFamily?.sizes?.[product.id]

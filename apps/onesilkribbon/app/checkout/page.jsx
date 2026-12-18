@@ -547,6 +547,7 @@ function CheckoutContent() {
                       <DeliveryInput id="phone" delivery={delivery} type="tel" placeholder={country.code === 'GB' ? 'e.g. 07700900123' : 'Phone number'} autoComplete="tel-national" required />
                     </div>
                   </div>
+                  <p style={{ fontSize:11, color:'var(--osr-muted)', marginTop:6 }}><T>For courier delivery updates</T></p>
                 </div>
               </div>
               {closed && <p role="alert">Delivery is unavailable to this address. Please select another country.</p>}

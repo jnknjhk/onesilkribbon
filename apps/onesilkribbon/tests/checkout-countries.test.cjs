@@ -25,7 +25,7 @@ test('the checkout destination list is unique and every region has at least one 
 test('the server accepts every destination the checkout offers and rejects others', () => {
   const base = {
     email: 'buyer@example.org', firstName: 'Test', lastName: 'Buyer',
-    line1: '1 Street', city: 'London', country: 'GB',
+    line1: '1 Street', city: 'London', country: 'GB', dialCode: '+44', phone: '07700900123',
   }
   for (const country of countries.CHECKOUT_COUNTRIES) {
     const postcode = country.noPostcode ? '' : country.postcodeTip
@@ -40,7 +40,7 @@ test('the server accepts every destination the checkout offers and rejects other
 })
 
 test('postcode rules match the destination and postal-code-free destinations remain usable', () => {
-  const base = { email: 'buyer@example.org', firstName: 'Test', lastName: 'Buyer', line1: '1 Street', city: 'London' }
+  const base = { email: 'buyer@example.org', firstName: 'Test', lastName: 'Buyer', line1: '1 Street', city: 'London', dialCode: '+44', phone: '07700900123' }
   assert.equal(checkoutForm({ ...base, country: 'GB', postcode: 'sw1a 2aa' }).postcode, 'sw1a 2aa')
   assert.throws(() => checkoutForm({ ...base, country: 'GB', postcode: '10001' }), { code: 'INVALID_CHECKOUT_FORM' })
   assert.throws(() => checkoutForm({ ...base, country: 'US', postcode: '' }), { code: 'INVALID_CHECKOUT_FORM' })

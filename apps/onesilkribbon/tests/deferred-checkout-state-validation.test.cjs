@@ -22,6 +22,7 @@ const { mergeCheckoutAutofill } = load('lib/checkout-autofill.js', {}, '({ merge
 const base = {
   email: 'buyer@example.org', firstName: 'Test', lastName: 'Buyer',
   line1: '1 Main Street', city: 'Los Angeles', postcode: '90001', country: 'US',
+  dialCode: '+44', phone: '07700900123',
 }
 
 test('US, CA and AU require state/province/territory metadata while other destinations stay compatible', () => {
@@ -68,6 +69,7 @@ test('server validation requires and trims adminArea1 for US/CA/AU but keeps leg
   const legacy = checkoutForm({
     email: 'buyer@example.org', firstName: 'Test', lastName: 'Buyer',
     line1: '1 Street', city: 'London', postcode: 'SW1A 2AA', country: 'GB',
+    dialCode: '+44', phone: '07700900123',
   })
   assert.equal(legacy.adminArea1, '')
   assert.equal(legacy.country, 'GB')

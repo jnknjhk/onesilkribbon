@@ -145,7 +145,9 @@ const layout = (content) => {
       <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a>
     </p>
     <p style="margin-top:8px;">© ${new Date().getFullYear()} One Silk Ribbon. All rights reserved.</p>
+    <p style="margin-top:4px;">One Silk Ribbon is a trading name of Jinan Yuanmi Trading Co., Ltd. &nbsp;·&nbsp; UK VAT No. GB511227635</p>
     <p style="margin-top:8px;">
+      <a href="${escapeHtml(site)}/shipping-returns">Shipping &amp; Returns</a> &nbsp;·&nbsp;
       <a href="${escapeHtml(site)}/privacy">Privacy Policy</a> &nbsp;·&nbsp;
       <a href="${escapeHtml(site)}/terms">Terms of Service</a>
     </p>
@@ -174,7 +176,7 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
     <p class="text">
       Dear ${escapeHtml(form.firstName)},<br><br>
       We've received your order and it's being lovingly prepared.
-      You'll receive a shipping notification once your ribbons are on their way.
+      You'll receive a shipping notification once your order is on its way.
     </p>
 
     <div class="order-box">
@@ -266,7 +268,7 @@ export async function sendShippingNotification({ order, trackingNumber, carrier,
     <p class="text">
       Dear ${escapeHtml(order.shipping_name?.split(' ')[0] || 'Customer')},<br><br>
       Your One Silk Ribbon order has been carefully packaged and handed to our courier. 
-      We hope you love your ribbons as much as we loved making them.
+      We hope you love your pieces as much as we loved crafting them.
     </p>
 
     <div class="order-box">

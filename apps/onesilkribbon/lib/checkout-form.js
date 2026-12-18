@@ -11,7 +11,7 @@ export function checkoutForm(input) {
   for (const [field, max, required] of [
     ['email',254,true], ['firstName',100,true], ['lastName',100,true], ['line1',200,true],
     ['line2',200,false], ['city',100,true], ['postcode',32,false], ['adminArea1',50,false],
-    ['country',2,true], ['phone',40,false], ['dialCode',10,false],
+    ['country',2,true], ['phone',40,true], ['dialCode',10,false],
   ]) {
     if (input[field] != null && typeof input[field] !== 'string') return bad()
     const value = (input[field] || '').trim()

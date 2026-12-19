@@ -465,10 +465,10 @@ function CheckoutContent() {
               {items.map(item => (
                 <div key={item.skuId} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--mist)', fontSize: 12 }}>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ color: 'var(--ink)' }}><ProductName id={item.productId} name={item.name} /></div>
+                    <div style={{ color: 'var(--ink)' }}><ProductName id={item.productId} name={storefrontCopy(item.name)} /></div>
                     <div style={{ fontSize: 11, color: 'var(--osr-muted)' }}>{item.skuDesc} × {item.qty}{item.unit === 'm' ? 'm' : ''}</div>
                   </div>
-                  <span style={{ color: 'var(--ink)', flexShrink: 0 }}>{gbpMoney(Number(item.price) * Number(item.qty))}</span>
+                  <span style={{ color: 'var(--ink)', flexShrink: 0 }}>{gbpMoney(penceToGBP(lineSubtotalPence(item)))}</span>
                 </div>
               ))}
               <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 10, fontSize: 11 }}>
@@ -477,7 +477,6 @@ function CheckoutContent() {
               </div>
             </div>
           </details>
-          <a className="checkout-summary-link" href="#checkout-summary">View order summary · {shippingSettings ? gbpMoney(totals.total) : 'Calculating…'}</a>
           <div className="checkout-steps" style={{ display:'flex', gap:32, marginBottom:48, borderBottom:'1px solid var(--sand)', paddingBottom:24 }}>
             {[['details','1. Your Details'],['payment','2. Payment']].map(([id, label]) => (
               <button type="button" key={id} disabled={step!=='payment' || id!=='details'} aria-current={step===id ? 'step' : undefined} onClick={() => { if (step==='payment' && id==='details') setStep('details') }}

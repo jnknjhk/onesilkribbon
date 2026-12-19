@@ -105,6 +105,10 @@ export default function TranslationsPage() {
     if (!file || !data) return
     try {
       const parsed = JSON.parse(await file.text())
+      if (parsed && typeof parsed === 'object' && typeof parsed.lang === 'string' && parsed.lang !== lang) {
+        const fileLangLabel = languages[parsed.lang] || parsed.lang
+        if (!window.confirm(`导入文件标注的语言为「${fileLangLabel}」，与当前正在编辑的「${languages[lang]}」不一致。确定仍要载入吗？`)) return
+      }
       const sourceMap = parsed?.entries && typeof parsed.entries === 'object' ? parsed.entries : parsed
       if (!sourceMap || typeof sourceMap !== 'object' || Array.isArray(sourceMap)) {
         toast.error('JSON 格式无效：需为词条对象或导出的翻译文件')

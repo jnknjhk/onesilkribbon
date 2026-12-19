@@ -52,6 +52,12 @@ function buildHtml(subject, body, unsubscribeUrl) {
       <a href="mailto:${ownerEmail}">${ownerEmail}</a>
     </p>
     <p style="margin-top:8px;">© ${new Date().getFullYear()} ${brand}. All rights reserved.</p>
+    <p style="margin-top:4px;">One Silk Ribbon is a trading name of Jinan Yuanmi Trading Co., Ltd. &nbsp;·&nbsp; UK VAT No. GB511227635</p>
+    <p style="margin-top:8px;">
+      <a href="${siteUrl}/shipping-returns">Shipping &amp; Returns</a> &nbsp;·&nbsp;
+      <a href="${siteUrl}/privacy">Privacy Policy</a> &nbsp;·&nbsp;
+      <a href="${siteUrl}/terms">Terms of Service</a>
+    </p>
   </div>
 </div>
 </body>

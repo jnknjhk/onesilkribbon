@@ -345,7 +345,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
   return (
     <>
-      <div style={{ paddingTop: 'calc(68px + env(safe-area-inset-top, 0px))', background: 'var(--cream)', minHeight: '100vh' }}>
+      <div className="product-page-root" style={{ paddingTop: 'calc(68px + env(safe-area-inset-top, 0px))', background: 'var(--cream)', minHeight: '100vh' }}>
 
         {/* Breadcrumb */}
         <nav aria-label={t('Breadcrumb')} style={{ padding: '16px 60px', borderBottom: '1px solid var(--sand)', fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--taupe)' }} className="bc-pad">
@@ -415,7 +415,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
           </div>
 
           {/* RIGHT: attributes */}
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div id="product-options" style={{ display: 'flex', flexDirection: 'column', scrollMarginTop: 'calc(var(--osr-nav-h, 68px) + 20px)' }}>
             <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--gold)', marginBottom: 14 }}><T>{collectionName}</T></p>
             <h1 className="product-title" style={{ fontFamily: 'var(--font-display)', fontSize: 36, fontWeight: 300, lineHeight: 1.12, color: 'var(--ink)', marginBottom: 28 }}><ProductName id={product.id} name={safe(product.name)} /></h1>
 
@@ -724,13 +724,20 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
           </div>
           <button
             type="button"
-            disabled={!canPurchase}
-            onClick={handleAdd}
+            disabled={hasSelected && selectionComplete && !canPurchase}
+            onClick={() => {
+              if (!hasSelected || !selectionComplete) {
+                document.getElementById('product-options')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                return
+              }
+              handleAdd()
+            }}
             style={{
               height: 44, padding: '0 22px', flexShrink: 0,
               background: added ? 'var(--osr-gold)' : 'var(--ink)', color: '#fff', border: 'none',
               fontFamily: 'var(--font-body)', fontSize: 9, letterSpacing: '.24em', textTransform: 'uppercase',
-              cursor: canPurchase ? 'pointer' : 'not-allowed', opacity: !canPurchase ? 0.5 : 1,
+              cursor: (!hasSelected || !selectionComplete || canPurchase) ? 'pointer' : 'not-allowed',
+              opacity: (hasSelected && selectionComplete && !canPurchase) ? 0.5 : 1,
             }}
           >
             <T>{added ? '✓ Added' : !hasSelected || !selectionComplete ? 'Select Options' : !inStock ? 'Sold Out' : 'Add to Basket'}</T>

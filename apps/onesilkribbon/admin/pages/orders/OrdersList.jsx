@@ -154,11 +154,16 @@ export default function OrdersList() {
         <Select aria-label="付款方式" value={payment} style={{flex:"1 1 145px",maxWidth:190}} onChange={e => set({payment:e.target.value,page:1})}>
           <option value="">全部付款方式</option><option value="stripe">Stripe</option><option value="paypal">PayPal</option>
         </Select>
-        <Input type="date" aria-label="开始日期" value={fromDate} style={{ width: 145 }} onChange={e => set({ from: e.target.value, page: 1 })} />
-        <Input type="date" aria-label="结束日期" value={toDate} style={{ width: 145 }} onChange={e => set({ to: e.target.value, page: 1 })} />
+        <Input type="date" aria-label="开始日期" value={fromDate} max={toDate || undefined} style={{ width: 145 }} onChange={e => set({ from: e.target.value, page: 1 })} />
+        <Input type="date" aria-label="结束日期" value={toDate} min={fromDate || undefined} style={{ width: 145 }} onChange={e => set({ to: e.target.value, page: 1 })} />
         <Button icon="download" loading={exporting} onClick={exportCsv}>导出 CSV</Button>
         <Button icon="refresh" onClick={reload} title="刷新订单" loading={loading && !!data}>刷新</Button>
       </div>
+      {fromDate && toDate && fromDate > toDate && (
+        <div style={{ marginBottom: 14 }}>
+          <Notice tone="warning">开始日期（{fromDate}）晚于结束日期（{toDate}），请调整筛选范围。</Notice>
+        </div>
+      )}
 
       <Card padded={false}>
         <DataTable

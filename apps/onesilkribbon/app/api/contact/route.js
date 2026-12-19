@@ -257,6 +257,8 @@ export async function POST(req) {
       <div class="footer">
         <p><a href="${escapeHtml(site)}">${escapeHtml(host)}</a> · <a href="mailto:song@onesilkribbon.com">song@onesilkribbon.com</a></p>
         <p style="margin-top:8px">© ${new Date().getFullYear()} One Silk Ribbon. All rights reserved.</p>
+        <p style="margin-top:4px">One Silk Ribbon is a trading name of Jinan Yuanmi Trading Co., Ltd. · UK VAT No. GB511227635</p>
+        <p style="margin-top:8px"><a href="${escapeHtml(site)}/shipping-returns">Shipping &amp; Returns</a> · <a href="${escapeHtml(site)}/privacy">Privacy Policy</a> · <a href="${escapeHtml(site)}/terms">Terms of Service</a></p>
       </div>
     </div></body></html>`
 

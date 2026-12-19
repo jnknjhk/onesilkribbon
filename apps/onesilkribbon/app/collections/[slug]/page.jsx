@@ -183,11 +183,11 @@ export async function generateMetadata({ params }) {
     },
     'hand-frayed-silk-ribbons': {
       title: 'Hand-Frayed Silk Ribbon — Bridal Bouquets',
-      desc: 'Buy hand-frayed 100% mulberry silk ribbon on wooden spools for wedding bouquets, invitations & gifts. 5 widths, 3 lengths, tracked UK & worldwide delivery.',
+      desc: 'Buy hand-frayed 100% mulberry silk ribbon on wooden spools for wedding bouquets, invitations & gifts. 5 widths, 3 lengths, tracked UK & international delivery.',
     },
     'vintage-inspired-ribbons': {
       title: 'Vintage Silk Ribbon — 10mm Crinkle Spools',
-      desc: 'Shop vintage silk ribbon: 10mm hand-crinkled 100% mulberry silk on wooden spools for weddings, bouquets & luxury gift wrapping. Tracked UK & global delivery.',
+      desc: 'Shop vintage silk ribbon: 10mm hand-crinkled 100% mulberry silk on wooden spools for weddings, bouquets & luxury gift wrapping. Tracked UK & international delivery.',
     },
   }[slug]
   const title = enSeo?.title || meta.seoTitle || meta.name

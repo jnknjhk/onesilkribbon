@@ -145,7 +145,7 @@ export default function Bespoke() {
                 </select>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 18 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14, marginBottom: 18 }}>
                 <div>
                   <label className="input-label" htmlFor="bespoke-quantity">Est. Quantity / Metres</label>
                   <input id="bespoke-quantity" name="quantity" maxLength={80} value={form.quantity} onChange={handleChange}

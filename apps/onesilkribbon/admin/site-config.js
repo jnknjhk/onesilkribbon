@@ -19,7 +19,7 @@ export const siteConfig = {
       desc: '首页首屏主视觉，按设备画幅分别配图。平板与手机不单独上传时自动沿用桌面端主图；全部清空则恢复系统默认图',
       previewHref: '/',
       keys: [
-        { key: 'home_hero_desktop', label: '桌面端主图（建议 1920×820px 以上，宽屏横向）', aspect: '16 / 9' },
+        { key: 'home_hero_desktop', label: '桌面端主图（建议 2400×1350px 以上横版高清原图，避免方形小图）', aspect: '16 / 9' },
         { key: 'home_hero_tablet',  label: '平板端图 · 选填（建议 1440×1080px，4:3）', aspect: '4 / 3' },
         { key: 'home_hero_mobile',  label: '手机端竖图 · 选填（建议 900×1600px，竖向）', aspect: '3 / 4' },
       ],

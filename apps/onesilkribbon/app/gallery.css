@@ -953,7 +953,6 @@
   height: 100%;
   object-fit: cover;
   object-position: 90% center;
-  animation: osrKen 20s ease-out both;
 }
 
 .osr-hero-shade {

@@ -108,7 +108,11 @@ export default async function HomePage({ params }) {
   ])
 
   const imgMap = {}
-  for (const row of siteImages) imgMap[row.key] = displayImageUrl(normalizeMediaUrl(row.url))
+  const rawImgMap = {}
+  for (const row of siteImages) {
+    rawImgMap[row.key] = normalizeMediaUrl(row.url)
+    imgMap[row.key] = displayImageUrl(normalizeMediaUrl(row.url))
+  }
 
   const productIds = products.map(product => product.id)
   const skuRows = []
@@ -252,9 +256,10 @@ export default async function HomePage({ params }) {
   const freeEnabled = settingsMap.free_shipping_enabled !== 'false'
 
   const storyImage = imgMap.home_story || collectionStats['hand-frayed-silk-ribbons']?.image || displayImageUrl('/images/silk-gallery/hero-desktop.jpg')
+  // Desktop & tablet hero banners serve the full-resolution original so wide/Retina displays are never downsampled to 1600px.
   const heroImages = {
-    desktop: imgMap.home_hero_desktop || null,
-    tablet: imgMap.home_hero_tablet || null,
+    desktop: rawImgMap.home_hero_desktop || null,
+    tablet: rawImgMap.home_hero_tablet || null,
     mobile: imgMap.home_hero_mobile || null,
   }
 

@@ -17,16 +17,13 @@ const DEFAULT_HERO = {
 
 export default function GalleryHero({ heroImages = null, freeThreshold = 45, freeEnabled = true }) {
   const customDesktop = heroImages?.desktop || null
-  const desktopSrc = customDesktop ? clientDisplayImageUrl(customDesktop, 1600) : DEFAULT_HERO.desktop
-  const tabletSrc = heroImages?.tablet
-    ? clientDisplayImageUrl(heroImages.tablet, 1600)
+  // Desktop and tablet hero banners use the original high-resolution upload directly (avoiding the 1600px display-variant cap).
+  const desktopSrc = customDesktop || DEFAULT_HERO.desktop
+  const tabletSrc = heroImages?.tablet || customDesktop || DEFAULT_HERO.tablet
+  const mobileSrc = heroImages?.mobile
+    ? clientDisplayImageUrl(heroImages.mobile, 1600)
     : customDesktop
       ? clientDisplayImageUrl(customDesktop, 1600)
-      : DEFAULT_HERO.tablet
-  const mobileSrc = heroImages?.mobile
-    ? clientDisplayImageUrl(heroImages.mobile, 960)
-    : customDesktop
-      ? clientDisplayImageUrl(customDesktop, 960)
       : DEFAULT_HERO.mobile
   const { lang } = useLanguage()
   const { shipping, money: marketMoney, available, currency, ready } = useMarket()
@@ -112,13 +109,13 @@ export default function GalleryHero({ heroImages = null, freeThreshold = 45, fre
               src={desktopSrc}
               width={1920}
               height={820}
+              style={customDesktop ? { objectPosition: 'center center' } : undefined}
               alt="Pearl White and Lotus Pink hand-frayed silk ribbons and a sage crinkle ribbon on wooden spools, arranged on red silk satin"
               loading="eager"
               fetchPriority="high"
             />
           </picture>
           <div className="osr-hero-shade" />
-          <div className="osr-hero-grain" />
         </div>
 
         <div className="osr-hero-copy">

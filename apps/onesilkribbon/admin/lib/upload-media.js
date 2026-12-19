@@ -6,7 +6,12 @@ import { compressImage, friendlyUploadError, MAX_UPLOAD_BYTES } from './compress
 
 export async function uploadMedia(file, namespace = 'general') {
   const preserveOriginal = namespace === 'product'
-  const uploadFile = preserveOriginal ? file : await compressImage(file)
+  // 站点主图/横幅保留更高分辨率（3.5MB 内原样直传，超限时按 3200px / 0.92 轻压），避免首屏大图发糊
+  const uploadFile = preserveOriginal
+    ? file
+    : namespace === 'site'
+      ? await compressImage(file, { maxDimension: 3200, quality: 0.92, skipIfUnder: 3.5 * 1024 * 1024 })
+      : await compressImage(file)
   if (uploadFile.size > MAX_UPLOAD_BYTES) {
     throw new Error(preserveOriginal ? '商品图片不能超过 4 MiB，请选择较小的文件后重试' : '图片太大，请压缩后重试')
   }

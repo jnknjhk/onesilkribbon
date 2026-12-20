@@ -473,7 +473,7 @@ function CheckoutContent() {
               ))}
               <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 10, fontSize: 11 }}>
                 <a href="#checkout-summary" className="checkout-text-link"><T>Promo code &amp; full breakdown</T></a>
-                <button type="button" onClick={openCart} className="checkout-text-link" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 11 }}><T>Edit basket</T></button>
+                <button type="button" onClick={toggleCart} className="checkout-text-link" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 11 }}><T>Edit basket</T></button>
               </div>
             </div>
           </details>

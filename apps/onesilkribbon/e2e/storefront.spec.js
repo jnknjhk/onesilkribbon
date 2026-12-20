@@ -23,18 +23,31 @@ async function chooseRibbon(page, sampled = []) {
     sampled.push(name)
     await card.click()
     await expect(page.locator('h1.product-title')).toHaveText(name)
-    const select = page.locator('#product-option-0')
-    await expect(select).toBeVisible()
-    const initial = await select.inputValue()
-    const options = await select.locator('option:enabled').evaluateAll(nodes =>
-      nodes.map(node => node.value).filter(value => value && value !== '__placeholder__'))
+    const optionEl = page.locator('#product-option-0')
+    await expect(optionEl).toBeVisible()
+    const tag = await optionEl.evaluate(el => el.tagName)
+    let initial = ''
+    let options = []
+    if (tag === 'SELECT') {
+      initial = await optionEl.inputValue()
+      options = await optionEl.locator('option:enabled').evaluateAll(nodes =>
+        nodes.map(node => node.value).filter(value => value && value !== '__placeholder__'))
+    } else {
+      initial = (await optionEl.locator('button[aria-pressed="true"]').first().getAttribute('data-value').catch(() => '')) || ''
+      options = await optionEl.locator('button.product-option-pill').evaluateAll(nodes =>
+        nodes.map(node => node.getAttribute('data-value') || '').filter(Boolean))
+    }
     expect(options.length).toBeGreaterThan(0)
     // 优先切换到非默认宽度。只有明确显示售罄才换规格或商品。
     const add = page.locator('.product-add')
     const widths = options.filter(value => value !== initial)
     if (options.includes(initial)) widths.push(initial)
     for (const width of widths) {
-      await select.selectOption(width)
+      if (tag === 'SELECT') {
+        await optionEl.selectOption(width)
+      } else {
+        await optionEl.locator('button.product-option-pill').filter({ has: page.locator('span', { hasText: new RegExp(`^${width.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first().click()
+      }
       await expect(page.locator('.selection-summary').getByText(width, { exact: true })).toBeVisible()
       if ((await add.textContent()).trim() === 'Sold Out') continue
       await expect(add).toBeEnabled()

@@ -448,7 +448,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                   )}
                 </div>
                 {attr.options.length <= 12 ? (
-                  <div className="product-option-pills" role="group" aria-label={t(attr.name)}>
+                  <div id={`product-option-${attrIndex}`} className="product-option-pills" role="group" aria-label={t(attr.name)}>
                     {attr.options.map(opt => {
                       const val = typeof opt === 'object' ? opt.value : opt
                       const active = selectedAttrs[attr.name] === val
@@ -457,6 +457,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                         <button
                           key={val}
                           type="button"
+                          data-value={val}
                           className={`product-option-pill${active ? ' is-active' : ''}${!available ? ' is-sold-out' : ''}`}
                           aria-pressed={active}
                           onClick={() => handleAttrChange(attr.name, val)}

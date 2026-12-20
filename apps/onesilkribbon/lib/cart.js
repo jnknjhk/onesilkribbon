@@ -46,7 +46,7 @@ export const useCart = create(
         if (item.qty < 1 || (fabric ? !isFabricLength(item.qty) : !Number.isSafeInteger(item.qty))) return false
         if (qty < 1 || qty > basketQuantityLimit(stockQty, unit)) return false
         const nextItems = existing
-          ? items.map(i => i.skuId === item.skuId ? { ...i, stockQty, qty, ...(item.href ? { href: item.href } : {}) } : i)
+          ? items.map(i => i.skuId === item.skuId ? { ...i, ...item, stockQty, qty, unit, href: item.href || i.href } : i)
           : [...items, item]
         set(openDrawer ? { items: nextItems, isOpen: true } : { items: nextItems })
         return true
@@ -83,7 +83,18 @@ export const useCart = create(
       // the server-rendered basket count during hydration.
       skipHydration: true,
       partialize: state => ({ items: state.items }),
-      merge: (saved, current) => ({ ...current, items: Array.isArray(saved?.items) ? saved.items : current.items }),
+      merge: (saved, current) => {
+        if (!Array.isArray(saved?.items)) return current
+        const validItems = saved.items.filter(item => {
+          if (!item || typeof item !== 'object' || typeof item.skuId !== 'string' || !item.skuId.trim()) return false
+          const price = Number(item.price)
+          if (!Number.isFinite(price) || price < 0) return false
+          const qty = Number(item.qty)
+          if (!Number.isFinite(qty) || qty < 1) return false
+          return item.unit === 'm' ? isFabricLength(qty) : Number.isSafeInteger(qty)
+        })
+        return { ...current, items: validItems }
+      },
     }
   )
 )

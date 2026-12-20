@@ -23,7 +23,25 @@ const inputStyle = {
 }
 
 function AddressForm({ initial, onSave, onCancel, saving }) {
-  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...(initial || {}), admin_area1: initial?.admin_area1 || '' }))
+  const [form, setForm] = useState(() => {
+    const rawCountry = typeof initial?.country === 'string' ? initial.country.trim().toUpperCase() : 'GB'
+    const safeCountry = COUNTRIES.some(c => c.code === rawCountry) ? rawCountry : COUNTRIES[0].code
+    return {
+      ...EMPTY_FORM,
+      ...(initial?.id ? { id: initial.id } : {}),
+      label: typeof initial?.label === 'string' && initial.label.trim() ? initial.label.trim() : 'Home',
+      first_name: initial?.first_name ?? '',
+      last_name: initial?.last_name ?? '',
+      line1: initial?.line1 ?? '',
+      line2: initial?.line2 ?? '',
+      city: initial?.city ?? '',
+      postcode: initial?.postcode ?? '',
+      country: safeCountry,
+      admin_area1: initial?.admin_area1 ?? '',
+      phone: initial?.phone ?? '',
+      is_default: Boolean(initial?.is_default),
+    }
+  })
   const [fieldErrors, setFieldErrors] = useState({})
   const set = (k, v) => {
     setForm(f => ({ ...f, [k]: v }))
@@ -63,33 +81,34 @@ function AddressForm({ initial, onSave, onCancel, saving }) {
     <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Field label="Label" id="address-label">
         <select id="address-label" value={form.label} onChange={e => set('label', e.target.value)} className="account-input" style={{ ...inputStyle, cursor: 'pointer' }}>
-          {['Home', 'Work', 'Other'].map(l => <option key={l} value={l}>{l}</option>)}
+          {['Home', 'Work', 'Other', ...(form.label && !['Home', 'Work', 'Other'].includes(form.label) ? [form.label] : [])].map(l => <option key={l} value={l}>{l}</option>)}
         </select>
       </Field>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        {inp('first_name', 'First Name', { autoComplete: 'given-name', required: true })}
-        {inp('last_name', 'Last Name', { autoComplete: 'family-name', required: true })}
+        {inp('first_name', 'First Name', { autoComplete: 'given-name', required: true, maxLength: 100 })}
+        {inp('last_name', 'Last Name', { autoComplete: 'family-name', required: true, maxLength: 100 })}
       </div>
-      {inp('line1', 'Address Line 1', { autoComplete: 'address-line1', required: true })}
-      {inp('line2', 'Address Line 2 (optional)', { autoComplete: 'address-line2' })}
+      {inp('line1', 'Address Line 1', { autoComplete: 'address-line1', required: true, maxLength: 200 })}
+      {inp('line2', 'Address Line 2 (optional)', { autoComplete: 'address-line2', maxLength: 200 })}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        {inp('city', 'City', { autoComplete: 'address-level2', required: true })}
+        {inp('city', 'City', { autoComplete: 'address-level2', required: true, maxLength: 100 })}
         {inp('postcode', country.noPostcode ? 'Postcode (not required)' : 'Postcode', {
           autoComplete: 'postal-code',
           disabled: country.noPostcode,
           placeholder: country.noPostcode ? 'N/A' : country.postcodeTip,
           required: !country.noPostcode,
+          maxLength: 32,
         })}
       </div>
       {country.adminAreaRequired && inp('admin_area1', country.adminAreaLabel, {
-        autoComplete: 'address-level1', required: true, placeholder: `e.g. ${country.adminAreaTip}`,
+        autoComplete: 'address-level1', required: true, placeholder: `e.g. ${country.adminAreaTip}`, maxLength: 50,
       })}
       <Field label="Country" id="address-country">
         <select id="address-country" autoComplete="country" value={form.country} onChange={e => { setForm(f => ({ ...f, country: e.target.value, admin_area1: '' })); set('postcode', ''); setFieldErrors(prev => ({ ...prev, admin_area1: '', postcode: '' })) }} className="account-input" style={{ ...inputStyle, cursor: 'pointer' }}>
           {COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
         </select>
       </Field>
-      {inp('phone', 'Phone (optional)', { type: 'tel', autoComplete: 'tel' })}
+      {inp('phone', 'Phone (optional)', { type: 'tel', autoComplete: 'tel', maxLength: 40 })}
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 12, color: 'var(--deep)', minHeight: 44 }}>
         <input type="checkbox" checked={form.is_default} onChange={e => set('is_default', e.target.checked)} />
         Set as default address
@@ -115,7 +134,10 @@ function AddressForm({ initial, onSave, onCancel, saving }) {
 }
 
 export default function AddressesPage() {
-  const { user } = useAuth()
+  const { user, refreshSession } = useAuth()
+  const userId = user?.id ?? null
+  const userRef = useRef(user)
+  useEffect(() => { userRef.current = user }, [user])
   const [addresses, setAddresses] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -127,13 +149,14 @@ export default function AddressesPage() {
   const [settingDefaultId, setSettingDefaultId] = useState(null)
   const operation = useRef(false)
 
-  const load = useCallback(async (signal) => {
-    if (!user) return
-    setLoading(true)
+  const load = useCallback(async (signal, { silent = false } = {}) => {
+    const activeUser = userRef.current
+    if (!activeUser || !userId) return
+    if (!silent) setLoading(true)
     setError('')
     setErrorSource('')
     try {
-      const data = await accountRequest('/api/user/addresses', user, { signal })
+      const data = await accountRequest('/api/user/addresses', activeUser, { signal, refreshSession })
       if (!Array.isArray(data.addresses)) throw new Error('Unable to load saved addresses. Please try again.')
       if (!signal?.aborted) setAddresses(data.addresses)
     } catch (err) {
@@ -142,7 +165,7 @@ export default function AddressesPage() {
         setErrorSource('load')
       }
     } finally { if (!signal?.aborted) setLoading(false) }
-  }, [user])
+  }, [userId])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -168,6 +191,7 @@ export default function AddressesPage() {
       await accountRequest('/api/user/addresses', user, {
         method: mode === 'add' ? 'POST' : 'PATCH',
         body: mode === 'add' ? form : { ...form, id: mode.edit.id },
+        refreshSession,
       })
       setMode(null)
       await load()
@@ -184,7 +208,7 @@ export default function AddressesPage() {
     setError('')
     setErrorSource('')
     try {
-      await accountRequest('/api/user/addresses', user, { method: 'DELETE', body: { id } })
+      await accountRequest('/api/user/addresses', user, { method: 'DELETE', body: { id }, refreshSession })
       setAddresses(prev => prev.filter(a => a.id !== id))
       setConfirmDeleteId(null)
     } catch (err) {
@@ -195,6 +219,14 @@ export default function AddressesPage() {
 
   const setAsDefault = async (addr) => {
     if (!user || operation.current || addr.is_default) return
+    const countryCode = typeof addr?.country === 'string' && addr.country.trim() ? addr.country.trim().toUpperCase() : 'GB'
+    if (checkoutAdminAreaError(countryCode, addr?.admin_area1)) {
+      const label = COUNTRIES.find(c => c.code === countryCode)?.adminAreaLabel || 'State or Province'
+      setMode({ edit: { ...addr, is_default: true } })
+      setError(`Please add a ${label.toLowerCase()} to save this address as default.`)
+      setErrorSource('action')
+      return
+    }
     operation.current = true
     setSettingDefaultId(addr.id)
     setError('')
@@ -203,8 +235,9 @@ export default function AddressesPage() {
       await accountRequest('/api/user/addresses', user, {
         method: 'PATCH',
         body: { ...addr, is_default: true },
+        refreshSession,
       })
-      await load()
+      await load(undefined, { silent: true })
     } catch (err) {
       setError(err.message || 'Could not update default address. Please try again.')
       setErrorSource('action')

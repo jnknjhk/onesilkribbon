@@ -60,7 +60,9 @@ export async function POST(req) {
         const reply = { approvalUrl: outcome.approvalUrl, checkoutToken: outcome.checkoutToken }
         await saveCheckoutReply(claimKey, claim.recover.orderNumber, reply,
           outcome.expiresAt || new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString())
-        await saveCheckoutDetailsToAccount({ userId, form })
+        if (userId && typeof saveCheckoutDetailsToAccount === 'function') {
+      await saveCheckoutDetailsToAccount({ userId, form })
+    }
         return Response.json(reply)
       }
       if (['paid', 'shipped', 'delivered', 'refunded'].includes(outcome.status)) return checkoutAlreadyCompleted()
@@ -89,7 +91,9 @@ export async function POST(req) {
     prepared = true
     // Preparation can be slow; re-assert ownership before calling PayPal so a
     // request that lost its claim cannot create a new approval link.
-    if (!await assertCheckoutClaim(claimKey, orderNumber)) return checkoutRestarted()
+    if (!await assertCheckoutClaim(claimKey, orderNumber)) {
+      const err = new Error('Checkout restarted'); err.code = 'CHECKOUT_RESTARTED'; throw err
+    }
     const token = await getPayPalToken()
 
     const paypalOrder = await fetch(`${PAYPAL_BASE}/v2/checkout/orders`, {
@@ -115,7 +119,7 @@ export async function POST(req) {
             },
           },
           items: orderLineItems.map(i => ({
-            name: i.name,
+            name: String(i.name || '').slice(0, 127),
             description: (i.skuDesc || '').slice(0, 127),
             quantity: i.unit === 'm' ? '1' : String(i.qty),
             unit_amount: { currency_code: 'GBP', value: i.unit === 'm'
@@ -153,7 +157,9 @@ export async function POST(req) {
 
     // The provider call can take time; never persist a session for a checkout
     // that was reclaimed, released or cancelled in the meantime.
-    if (!await assertCheckoutClaim(claimKey, orderNumber)) return checkoutRestarted()
+    if (!await assertCheckoutClaim(claimKey, orderNumber)) {
+      const err = new Error('Checkout restarted'); err.code = 'CHECKOUT_RESTARTED'; throw err
+    }
     if (!await checkoutOrderPending(orderNumber)) throw new Error('PayPal checkout is no longer pending')
     // 存临时 session（服务端权威价格），支付成功后才创建正式订单
     const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()
@@ -175,6 +181,10 @@ export async function POST(req) {
 
     if (saveError) throw saveError
 
+    if (userId && typeof saveCheckoutDetailsToAccount === 'function') {
+      await saveCheckoutDetailsToAccount({ userId, form })
+    }
+
     const reply = { approvalUrl, checkoutToken: ppData.id }
     boundReply = true
     await saveCheckoutReply(claimKey, orderNumber, reply, expiresAt)
@@ -192,6 +202,7 @@ export async function POST(req) {
         })
       }
     }
+    if (err?.code === 'CHECKOUT_RESTARTED') return checkoutRestarted()
     if (err?.code === 'INVALID_CHECKOUT_FORM' || err instanceof SyntaxError) return invalidCheckoutDetails()
     if (!prepared && err?.code === 'P0001') preparationStarted = false
     if (err?.code === 'P0001' && recovering) return errorResponse(err, { tag: 'paypal-checkout-recovery' })

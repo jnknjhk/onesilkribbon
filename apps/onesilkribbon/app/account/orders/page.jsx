@@ -19,8 +19,8 @@ const FILTER_LABEL = {
 }
 
 export default function OrdersPage() {
-  const { user } = useAuth()
-  const { orders, loading, error, retry } = useAccountOrders(user)
+  const { user, refreshSession } = useAuth()
+  const { orders, loading, error, retry } = useAccountOrders(user, refreshSession)
   const [filter, setFilter] = useState('all')
   const hasPending = orders.some(o => o.status === 'pending')
   const filters = hasPending ? ['all', 'pending', ...BASE_FILTERS.slice(1)] : BASE_FILTERS

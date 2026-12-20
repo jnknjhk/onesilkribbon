@@ -21,9 +21,11 @@ export function CartDrawer() {
     const subtotal = useCart(state => state.getSubtotal())
     const drawerRef = React.useRef(null)
     const { t, lang } = useLanguage()
-    const { country, money: formatGBP, currency } = useMarket()
+    const { country, money: formatGBP, currency, shipping: marketShipping } = useMarket()
     const [delivery, setDelivery] = React.useState(null)
-    const shippingSettings = delivery?.country === country ? delivery.settings : null
+    const [deliveryFailedCountry, setDeliveryFailedCountry] = React.useState(null)
+    const shippingSettings = delivery?.country === country ? delivery.settings : marketShipping || null
+    const deliveryFailed = !shippingSettings && deliveryFailedCountry === country
     const [imagesReady, setImagesReady] = React.useState(false)
 
     // Only mount line-item thumbnails once the drawer has been opened. The
@@ -39,8 +41,8 @@ export function CartDrawer() {
       if (!isOpen) return
       const controller = new AbortController()
       fetchShippingSettings(controller.signal, country)
-        .then(settings => { if (!controller.signal.aborted) setDelivery({ country, settings }) })
-        .catch(() => {})
+        .then(settings => { if (!controller.signal.aborted) { setDelivery({ country, settings }); setDeliveryFailedCountry(null) } })
+        .catch(() => { if (!controller.signal.aborted) setDeliveryFailedCountry(country) })
       return () => controller.abort()
     }, [isOpen, country])
 
@@ -152,7 +154,7 @@ export function CartDrawer() {
               <Row label="Subtotal" value={formatGBP(totals.subtotal)} />
               <Row label={t('Shipping') + ' · ' + country} value={!shippingSettings ? t('Calculated at checkout') : totals.freeShipping ? t('Free') : formatGBP(totals.shipping)} />
               <div style={{ height: 1, background: 'var(--sand)', margin: '4px 0' }} />
-              <Row label="Total" value={!shippingSettings ? t('Calculating…') : formatGBP(totals.total)} bold />
+              <Row label="Total" value={!shippingSettings ? (deliveryFailed ? t('Calculated at checkout') : t('Calculating…')) : formatGBP(totals.total)} bold />
               <p style={{ fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.04em' }}>{currency !== 'GBP' && shippingSettings ? t('Estimate only · Charged in GBP ({amount})',{ amount:pounds(totals.total) }) : t('All prices include tax')}</p>
             </div>
 

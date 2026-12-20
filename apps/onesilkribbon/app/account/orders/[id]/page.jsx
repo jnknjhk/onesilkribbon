@@ -58,7 +58,7 @@ function OrderProgress({ status }) {
 
 export default function OrderDetailPage() {
   const { id } = useParams()
-  const { user } = useAuth()
+  const { user, refreshSession } = useAuth()
   const [order, setOrder] = useState(null)
   const [items, setItems] = useState([])
   const [tracking, setTracking] = useState([])
@@ -72,20 +72,27 @@ export default function OrderDetailPage() {
     if (!user || !userId || !id) return
     const controller = new AbortController()
     setLoading(true); setNotFound(false); setError(''); setOrder(null)
-    fetch(`/api/user/orders?id=${encodeURIComponent(id)}`, {
-      headers: user.accessToken ? { Authorization: `Bearer ${user.accessToken}` } : {},
+    const run = async (token) => fetch(`/api/user/orders?id=${encodeURIComponent(id)}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
       signal: controller.signal, credentials: 'same-origin', cache: 'no-store',
     })
-      .then(r => {
-        if (controller.signal.aborted) return null
-        if (r.status === 404) { setNotFound(true); return null }
-        if (!r.ok) {
-          const err = new Error(r.status === 401 ? 'session-expired' : 'unavailable')
-          err.status = r.status
-          throw err
+    ;(async () => {
+      let r = await run(user.accessToken)
+      if (r.status === 401 && typeof refreshSession === 'function' && !controller.signal.aborted) {
+        const refreshed = await refreshSession().catch(() => null)
+        if (refreshed?.accessToken && refreshed.accessToken !== user.accessToken && !controller.signal.aborted) {
+          r = await run(refreshed.accessToken)
         }
-        return r.json()
-      })
+      }
+      if (controller.signal.aborted) return null
+      if (r.status === 404) { setNotFound(true); return null }
+      if (!r.ok) {
+        const err = new Error(r.status === 401 ? 'session-expired' : 'unavailable')
+        err.status = r.status
+        throw err
+      }
+      return r.json()
+    })()
       .then(data => {
         if (!data || controller.signal.aborted) return
         if (!data.order || !Array.isArray(data.items) || !Array.isArray(data.tracking)) throw new Error('unavailable')
@@ -222,7 +229,7 @@ export default function OrderDetailPage() {
                   {item.sku_description && <p style={{ fontSize: 11, color: 'var(--taupe)' }}>{storefrontCopy(item.sku_description)}</p>}
                   <p style={{ fontSize: 11, color: 'var(--taupe)', marginTop: 2 }}>Qty: {item.quantity}</p>
                 </div>
-                <p style={{ fontSize: 13, color: 'var(--ink)', flexShrink: 0 }}>{fmtGBP(item.line_total_gbp || item.unit_price_gbp * item.quantity)}</p>
+                <p style={{ fontSize: 13, color: 'var(--ink)', flexShrink: 0 }}>{fmtGBP(item.line_total_gbp ?? (item.unit_price_gbp * item.quantity))}</p>
               </div>
             ))}
 

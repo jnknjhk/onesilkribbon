@@ -53,8 +53,8 @@ test('checkout waits for cart hydration before showing the empty basket', () => 
   assert.match(page, /persist\.onFinishHydration\?\.\(finish\)/)
   assert.match(page, /if \(items\.length === 0\) \{\n    if \(!hydrated\) return <div[^>]*aria-busy="true" \/>/)
   assert.match(page, /if \(!hydrated \|\| !items\.length \|\| manualCoupon\.current\) return/)
-  assert.match(page, /if \(!hydrated \|\| !hasItems\) return\n    const controller = new AbortController\(\)/)
-  assert.match(page, /\}, \[form\.country, shippingRetry, hydrated, hasItems\]\)/)
+  assert.match(page, /if \(!hydrated \|\| !hasItems \|\| closed\) return\n    const controller = new AbortController\(\)/)
+  assert.match(page, /\}, \[form\.country, shippingRetry, hydrated, hasItems, closed\]\)/)
 })
 
 test('failed delivery charge loading offers a visible retry beside both buttons', () => {
@@ -62,7 +62,7 @@ test('failed delivery charge loading offers a visible retry beside both buttons'
   assert.match(page, /const \[shippingRetry, setShippingRetry\] = useState\(0\)/)
   assert.match(page, /const shippingFailed = !shippingSettings && !!shippingError/)
   assert.match(page, /const retryShipping = \(\) => setShippingRetry\(value => value \+ 1\)/)
-  assert.match(page, /\}, \[form\.country, shippingRetry, hydrated, hasItems\]\)/)
+  assert.match(page, /\}, \[form\.country, shippingRetry, hydrated, hasItems, closed\]\)/)
   assert.match(page, /const hasItems = items\.length > 0/)
   assert.equal((page.match(/Retry delivery charges/g) || []).length, 2)
   assert.match(page, /onClick=\{retryShipping\}/)

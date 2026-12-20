@@ -8,6 +8,8 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url)
   const origin = publicOrigin(request)
   const code = searchParams.get('code')
+  const tokenHash = searchParams.get('token_hash') || searchParams.get('token')
+  const otpType = searchParams.get('type') || 'signup'
   // next 来自 URL，必须过滤成站内路径——否则 next=.evil.com 拼在 origin 后面
   // 就成了 https://本站.evil.com，登录完直接被送去钓鱼站（见 safe-next.js）
   const next = safeNextPath(searchParams.get('next'))
@@ -17,7 +19,7 @@ export async function GET(request) {
     return NextResponse.redirect(`${origin}/login?error=auth_failed`)
   }
 
-  if (!code) {
+  if (!code && !tokenHash) {
     return NextResponse.redirect(`${origin}/login?error=no_code`)
   }
 
@@ -47,7 +49,9 @@ export async function GET(request) {
     }
   )
 
-  const { data: exchanged, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
+  const { data: exchanged, error: exchangeError } = tokenHash
+    ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: otpType })
+    : await supabase.auth.exchangeCodeForSession(code)
 
   if (exchangeError) {
     console.error('Exchange error:', exchangeError)

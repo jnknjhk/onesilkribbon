@@ -20,8 +20,11 @@ export async function GET(req) {
         // PayPal 已找不到这个订单（过期/清理），它不可能再被捕获；可以安全释放本地预占。
         if (!/not found/i.test(err?.message || '')) throw err
       }
+      const failedStatuses = new Set(['DECLINED', 'DENIED', 'FAILED'])
       const captured = provider?.status === 'COMPLETED' ||
-        provider?.purchase_units?.some(unit => unit?.payments?.captures?.length > 0)
+        provider?.purchase_units?.some(unit =>
+          (unit?.payments?.captures || []).some(c => !failedStatuses.has(String(c?.status || '').toUpperCase()))
+        )
       if (captured) {
         // 客户其实已经付了款：先把本地订单补记完成，再告诉他不要重复支付。
         try { await recoverPayPal(order, session.paypal_order_id, { capture: false }) } catch {}

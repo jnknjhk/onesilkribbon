@@ -9,6 +9,7 @@ import { FABRIC_COLLECTION, fabricType, fabricWeight, fabricWidth, sellablePubli
 import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { pageMetadata } from '@/lib/page-metadata'
+import { MarketPrice } from '@/components/Market'
 import { formatGBP } from '@/lib/pricing'
 import { displayImageUrl } from '@/lib/display-image'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
@@ -168,7 +169,7 @@ export default async function SilkFabricTypePage({ params }) {
                 </div>
                 {product.minPrice > 0 && (
                   <div className="fabric-card-price">
-                    <strong>From {formatGBP(product.minPrice)}</strong><span>per metre</span>
+                    <strong>From <MarketPrice amount={product.minPrice} /></strong><span>per metre</span>
                   </div>
                 )}
               </div>

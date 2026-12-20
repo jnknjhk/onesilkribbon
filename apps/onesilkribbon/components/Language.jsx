@@ -75,7 +75,7 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
     }
     let saved
     try { saved = localStorage.getItem(key) } catch {}
-    const code = route || detectLanguage(saved || choice?.code, navigator.languages || [navigator.language])
+    const code = route || detectLanguage(choice?.code || saved, navigator.languages || [navigator.language])
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10000)
     let active = true

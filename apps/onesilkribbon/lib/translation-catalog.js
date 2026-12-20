@@ -465,4 +465,5 @@ export const catalog = [
   ["导航与账户","Show","显示","Anzeigen","Afficher","Mostrar","Mostra","表示"],
   ["导航与账户","Hide","隐藏","Verbergen","Masquer","Ocultar","Nascondi","非表示"],
   ["导航与账户","Please wait…","请稍候…","Bitte warten…","Veuillez patienter…","Espera un momento…","Attendere prego…","お待ちください…"],
+  ["商品与购物车","This option is currently unavailable.","此规格组合暂不可选。","Diese Option ist derzeit nicht verfügbar.","Cette option n’est actuellement pas disponible.","Esta opción no está disponible actualmente.","Questa opzione non è attualmente disponibile.","この組み合わせは現在お選びいただけません。"],
 ]

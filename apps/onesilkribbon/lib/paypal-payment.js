@@ -101,7 +101,8 @@ export async function recoverPayPalCheckout(orderNumber) {
     throw err
   }
   const captures = (data.purchase_units || []).flatMap(unit => unit.payments?.captures || [])
-  if (SETTLED_CAPTURE_STATUSES.includes(data.status) || captures.length) {
+  const hasActiveOrSettledCapture = captures.some(c => !FAILED_CAPTURE_STATUSES.includes(String(c?.status || '').toUpperCase()))
+  if (SETTLED_CAPTURE_STATUSES.includes(data.status) || hasActiveOrSettledCapture) {
     // Retrieve-only recovery: never capture a second time from this path.
     const outcome = await recoverPayPal(orderNumber, session.paypal_order_id, { capture: false })
     return { status: outcome?.status || 'paid' }
@@ -123,6 +124,7 @@ export async function recoverPayPalCheckout(orderNumber) {
 }
 
 const SETTLED_CAPTURE_STATUSES = ['COMPLETED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'REVERSED']
+const FAILED_CAPTURE_STATUSES = ['DECLINED', 'DENIED', 'FAILED']
 const DECLINED_CAPTURE_ISSUES = ['INSTRUMENT_DECLINED', 'ORDER_NOT_APPROVED', 'PAYER_ACTION_REQUIRED']
 
 async function recordedPayPalRefundPence(orderNumber, captureId) {
@@ -235,7 +237,8 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
   }
   // Always retrieve first: an earlier request may have captured successfully before timing out.
   let data = await readProvider()
-  if (data.status === 'APPROVED' && capture && !data.purchase_units?.some(unit => unit.payments?.captures?.length)) {
+  const existingCaptures = (data.purchase_units || []).flatMap(unit => unit.payments?.captures || [])
+  if (data.status === 'APPROVED' && capture && existingCaptures.length === 0) {
     const units = data.purchase_units
     const amount = units?.[0]?.amount
     const expectedPence = Math.round(Number(saved?.total_gbp ?? sessionTotals()?.total) * 100)
@@ -247,10 +250,11 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
     // Serialize capture eligibility against cancellation before making the external call.
     const { error: captureError } = await supabaseAdmin.rpc('begin_paypal_capture', { p_order_number: orderNumber })
     if (captureError) throw captureError
+    const requestId = 'capture-' + token
     let failureIssue = ''
     try {
       const response = await fetch(PAYPAL_BASE + '/v2/checkout/orders/' + encodeURIComponent(token) + '/capture', {
-        method: 'POST', headers: { ...headers, 'PayPal-Request-Id': 'capture-' + token },
+        method: 'POST', headers: { ...headers, 'PayPal-Request-Id': requestId },
         signal: AbortSignal.timeout(20000),
       })
       if (response.ok) {
@@ -287,12 +291,13 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
   }
   const units = data.purchase_units || []
   const captures = units.flatMap(u => u.payments?.captures || [])
-  if (data.id !== token || units.length !== 1 || units[0].reference_id !== orderNumber || captures.length !== 1) {
+  const settledCaptures = captures.filter(c => SETTLED_CAPTURE_STATUSES.includes(String(c?.status || '')))
+  if (data.id !== token || units.length !== 1 || units[0].reference_id !== orderNumber || captures.length === 0 || settledCaptures.length > 1) {
     throw new Error('PayPal payment not completed or identity mismatch')
   }
-  const payment = captures[0]
+  const payment = settledCaptures.length === 1 ? settledCaptures[0] : captures[captures.length - 1]
   const paymentStatus = String(payment.status || '')
-  if (capture && ['DECLINED', 'DENIED', 'FAILED'].includes(paymentStatus)) {
+  if (capture && FAILED_CAPTURE_STATUSES.includes(paymentStatus)) {
     const { error } = await supabaseAdmin.rpc('release_failed_paypal_capture', { p_paypal_order_id: token })
     if (error) throw error
     const { data: resolved, error: resolutionError } = await supabaseAdmin.from('orders')

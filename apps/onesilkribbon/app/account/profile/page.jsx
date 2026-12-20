@@ -25,7 +25,7 @@ export default function ProfilePage() {
     if (loadedUser.current === user.id) return
     const controller = new AbortController()
     setLoading(true); setError(''); setLoaded(false)
-    accountRequest('/api/user/profile', user, { signal: controller.signal })
+    accountRequest('/api/user/profile', user, { signal: controller.signal, refreshSession })
       .then(data => {
         if (!data.profile) throw new Error('Unable to load profile. Please try again.')
         if (controller.signal.aborted) return
@@ -44,7 +44,7 @@ export default function ProfilePage() {
     savingRef.current = true
     setSaving(true); setError(''); setSuccess(false)
     try {
-      await accountRequest('/api/user/profile', user, { method: 'PATCH', body: form })
+      await accountRequest('/api/user/profile', user, { method: 'PATCH', body: form, refreshSession })
       try { await refreshSession?.() } catch {}
       setSuccess(true)
       clearTimeout(successTimer.current)

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { accountRequest } from '@/lib/account-request'
 
-export function useAccountOrders(user) {
+export function useAccountOrders(user, refreshSession) {
   const [result, setResult] = useState(null)
   const [attempt, setAttempt] = useState(0)
   const userId = user?.id ?? null
@@ -10,7 +10,7 @@ export function useAccountOrders(user) {
   useEffect(() => {
     if (!user || !userId) return
     const controller = new AbortController()
-    accountRequest('/api/user/orders', user, { signal: controller.signal })
+    accountRequest('/api/user/orders', user, { signal: controller.signal, refreshSession })
       .then(({ orders }) => {
         if (!Array.isArray(orders)) throw new Error('Invalid orders response')
         if (!controller.signal.aborted) setResult({ userId, attempt, orders })

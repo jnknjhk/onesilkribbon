@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '@osr/core/lib/supabase'
+import { supabaseAdmin, getUser as getAuthUser } from '@osr/core/lib/supabase'
 import { clientIpKey as sharedClientIpKey } from '@/lib/client-ip'
 import { carrierKey, currentShipment } from '@/lib/tracking-parcels'
 
@@ -68,8 +68,39 @@ const STATUS_STEPS = {
 }
 const KNOWN_STATUS = status => typeof status === 'string' && Object.hasOwn(STATUS_STEPS, status)
 
+const AFTERSHIP_SLUGS = new Map([
+  ['royalmail', 'royal-mail'],
+  ['dhl', 'dhl'],
+  ['evri', 'hermes'],
+  ['dpd', 'dpd-uk'],
+  ['parcelforce', 'parcel-force'],
+  ['ups', 'ups'],
+  ['fedex', 'fedex'],
+  ['chinapost', 'china-post'],
+  ['yunexpress', 'yunexpress'],
+  ['4px', '4px'],
+  ['yanwen', 'yanwen'],
+])
+
+function aftershipSlug(carrier) {
+  if (!carrier || typeof carrier !== 'string') return null
+  const trimmed = carrier.trim()
+  if (!trimmed) return null
+  const key = carrierKey(trimmed)
+  if (key && AFTERSHIP_SLUGS.has(key)) return AFTERSHIP_SLUGS.get(key)
+  const fallback = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  return fallback || null
+}
+
+function safeIsoDate(value) {
+  if (!value) return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+}
+
 function displayDate(value) {
   const date = value ? new Date(value) : new Date()
+  if (Number.isNaN(date.getTime())) return ''
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
@@ -109,7 +140,7 @@ function archivedEvents(rows) {
 
 function carrierEvents(checkpoints, tracking) {
   return (checkpoints || []).map(cp => ({
-    time: cp.checkpoint_time ? new Date(cp.checkpoint_time).toISOString() : null,
+    time: safeIsoDate(cp.checkpoint_time),
     location: cp.location || cp.country_name || '',
     message: cp.message || '',
     status: cp.tag || tracking?.tag || null,
@@ -171,12 +202,23 @@ export async function POST(req) {
       .eq('order_number', orderNumber)
       .maybeSingle()
 
+    if (error) throw error
+
     // 邮箱不符和订单不存在返回完全相同的响应——否则这个接口就变成了
     // "订单号是否存在" 的探测器，仍然能被拿来枚举
     const emailMatches = order &&
       (order.customer_email || '').trim().toLowerCase() === email.trim().toLowerCase()
 
-    if (error || !order || !emailMatches) {
+    let authorized = Boolean(emailMatches)
+    if (!authorized && order?.user_id && typeof getAuthUser === 'function') {
+      const authUser = await getAuthUser(req).catch(() => null)
+      if (authUser?.id && authUser.id === order.user_id &&
+          (authUser.email || '').trim().toLowerCase() === email.trim().toLowerCase()) {
+        authorized = true
+      }
+    }
+
+    if (!order || !authorized) {
       return reply({ error: 'Order not found' }, { status: 404 })
     }
 
@@ -222,7 +264,8 @@ export async function POST(req) {
     let stale = false
     let fromCache = false
     const cacheKey = `${order.id}|${shipmentCarrier || ''}|${shipmentNumber}`
-    if (process.env.AFTERSHIP_API_KEY) {
+    const carrierSlugForApi = aftershipSlug(shipmentCarrier)
+    if (process.env.AFTERSHIP_API_KEY && carrierSlugForApi) {
       carrierChecked = true
       const orderBudget = await consumeBudget([{
         key: `tracking:order:${order.id}:1m`, limit: TRACKING_ORDER_LIMIT_PER_MINUTE, window_seconds: 60,
@@ -239,7 +282,7 @@ export async function POST(req) {
       } else {
         try {
           const aftershipRes = await fetch(
-            `https://api.aftership.com/v4/trackings/${encodeURIComponent(shipmentCarrier)}/${encodeURIComponent(shipmentNumber)}`,
+            `https://api.aftership.com/v4/trackings/${encodeURIComponent(carrierSlugForApi)}/${encodeURIComponent(shipmentNumber)}`,
             { headers: { 'aftership-api-key': process.env.AFTERSHIP_API_KEY }, signal: AbortSignal.timeout(8000) }
           )
           const aftershipData = await aftershipRes.json().catch(() => ({}))
@@ -285,7 +328,7 @@ export async function POST(req) {
             status: cp.tag || tracking.tag || 'InTransit',
             message: cp.message || null,
             location: cp.location || cp.country_name || null,
-            event_time: cp.checkpoint_time ? new Date(cp.checkpoint_time).toISOString() : null,
+            event_time: safeIsoDate(cp.checkpoint_time),
           }))
           .filter(event => event.event_time)
         if (events.length) {
@@ -340,9 +383,7 @@ export async function POST(req) {
     // binds the write to the parcel identity that was queried.
     if (tracking?.tag === 'Delivered' && identityMatches && ['paid', 'shipped'].includes(currentOrder.status)) {
       const deliveredCp = [...(tracking.checkpoints || [])].reverse().find(cp => cp.tag === 'Delivered')
-      const deliveredAt = deliveredCp?.checkpoint_time
-        ? new Date(deliveredCp.checkpoint_time).toISOString()
-        : new Date().toISOString()
+      const deliveredAt = safeIsoDate(deliveredCp?.checkpoint_time) || new Date().toISOString()
       let update = supabaseAdmin.from('orders').update({
         status: 'delivered',
         delivered_at: currentOrder.delivered_at || deliveredAt,
@@ -398,11 +439,13 @@ export async function POST(req) {
       shippingName: maskedName,
       shippingCity: currentOrder.shipping_city,
       shippingCountry: currentOrder.shipping_country,
-      estimatedDelivery: tracking?.expected_delivery
-        ? new Date(tracking.expected_delivery).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-        : delivered ? 'Delivered' : DELIVERY_ESTIMATE,
+      estimatedDelivery: (() => {
+        const expected = safeIsoDate(tracking?.expected_delivery)
+        if (expected) return new Date(expected).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+        return delivered ? 'Delivered' : DELIVERY_ESTIMATE
+      })(),
       ...(stale ? { stale: true } : {}),
-      ...(carrierUnavailable && !merged.length ? { degraded: true } : {}),
+      ...(carrierUnavailable && !closed && !delivered ? { degraded: true } : {}),
       events: events.map(event => ({
         date: displayDate(event.time), location: event.location, message: event.message,
       })),

@@ -6,7 +6,7 @@ export function mergeCheckoutAutofill(previous, defaults, edited) {
   const addressEdited = ADDRESS_FIELDS.some(key => edited.has(key))
   const next = { ...previous }
   for (const key of Object.keys(previous)) {
-    if (edited.has(key) || (addressEdited && (ADDRESS_FIELDS.includes(key) || key === 'dialCode'))) continue
+    if (edited.has(key) || (addressEdited && ADDRESS_FIELDS.includes(key)) || (key === 'dialCode' && (addressEdited || edited.has('phone')))) continue
     if (defaults[key] !== undefined && defaults[key] !== null && defaults[key] !== '') next[key] = defaults[key]
   }
   return next

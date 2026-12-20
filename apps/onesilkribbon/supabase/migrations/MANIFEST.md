@@ -74,6 +74,7 @@
 | 65 | `2026-12-18-orders-shipping-state.sql` | 订单新增 shipping_state 列，保留美国/加拿大/澳大利亚州省；结账写入函数、客户擦除与脱敏同步覆盖 |
 | 66 | `2026-12-18-user-address-state.sql` | 常用地址新增 admin_area1 字段，保存函数透传州/省，结账自动保存与前后端校验共用该字段 |
 | 67 | `2026-12-19-admin-reorder-fabric-types.sql` | 后台布种排序事务函数：校验完整列表并原子更新位置，失败整体回滚 |
+| 68 | `2026-12-20-user-address-dedupe-phone.sql` | 结账地址去重纳入国家/第二行地址（忽略大小写）并在命中已有地址时回填手机号与姓名 |
 
 ## 安全说明
 

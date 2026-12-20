@@ -58,7 +58,12 @@ export function useMarket(destination) {
   const money = !ready ? pendingPrice : rate ? amount => localPrice(amount, currency, rate, locale) : amount => formatGBP(amount, locale)
   const available = CHECKOUT_COUNTRIES.filter(c => data?.rules[c.code]?.mode !== 'closed')
   const shipping = data && deliveryFor(data.base, data.rules, code)
-  return { country: code, currency, money, available, shipping, data, choose, preference, ready }
+  const fallbackName = CHECKOUT_COUNTRIES.find(c => c.code === code)?.name || code
+  let countryName = fallbackName
+  if (lang && lang !== 'en') {
+    try { countryName = new Intl.DisplayNames([lang], { type: 'region' }).of(code) || fallbackName } catch {}
+  }
+  return { country: code, countryName, currency, money, available, shipping, data, choose, preference, ready }
 }
 
 export function MarketPrice({ amount }) {

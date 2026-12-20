@@ -142,7 +142,7 @@ export default function HomeClient({ lang, heroImages, doors = [], ribbonHouses 
                     </div>
                     <h3><ProductName id={product.id} name={product.name} /></h3>
                     <p>
-                      {lang ? <T>{ribbonHouses.find(h => h.slug === product.collection)?.label}</T> : COLLECTION_LABEL[product.collection] || 'Silk ribbon'}
+                      <T>{ribbonHouses.find(h => h.slug === product.collection)?.label || COLLECTION_LABEL[product.collection] || 'Silk ribbon'}</T>
                       {product.minPrice > 0 ? <> · <T>From</T> <MarketPrice amount={product.minPrice} /></> : ''}
                     </p>
                     {product.hexes.length > 0 && (

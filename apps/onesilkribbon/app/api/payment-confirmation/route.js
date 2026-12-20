@@ -107,7 +107,7 @@ export async function GET(req) {
     // positive binding match: either the order's stored session id matches, or
     // the recorded checkout attempt for this order names this exact session.
     // A missing attempt or a lookup failure must never issue a confirmation.
-    if (['paid','shipped','delivered'].includes(saved.status)) {
+    if (['paid','shipped','delivered','refunded'].includes(saved.status)) {
       let bindingMatches = saved.payment_intent_id === sessionId
       if (!bindingMatches) {
         let attempt

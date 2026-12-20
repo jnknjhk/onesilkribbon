@@ -1,7 +1,7 @@
 'use client'
 import { T } from '@/components/Language'
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { sendContactMessage } from '@/lib/contact-request'
 
 const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/
@@ -18,6 +18,15 @@ export default function Contact() {
   const [status, setStatus] = useState('idle') // idle | sending | sent | error
   const [errorMsg, setErrorMsg] = useState('')
   const submitting = useRef(false)
+
+  useEffect(() => {
+    let timer
+    try {
+      const subject = new URLSearchParams(window.location.search).get('subject')?.trim().slice(0, 200)
+      if (subject) timer = window.setTimeout(() => setForm(f => (f.subject ? f : { ...f, subject })), 0)
+    } catch {}
+    return () => window.clearTimeout(timer)
+  }, [])
 
   const handleChange = (e) => {
     setForm(f => ({ ...f, [e.target.name]: e.target.value }))

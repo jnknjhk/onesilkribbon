@@ -63,7 +63,9 @@ export async function POST(req) {
     if (response) return response
     pricingContext = { items, country: form.country, couponCode: totals.couponCode || coupon?.code || '' }
     // Never prepare after losing the claim (another tab/retry may own it now).
-    if (!await assertCheckoutClaim(claimKey, orderNumber)) return checkoutRestarted()
+    if (!await assertCheckoutClaim(claimKey, orderNumber)) {
+      const err = new Error('Checkout restarted'); err.code = 'CHECKOUT_RESTARTED'; throw err
+    }
     // The order, every item, and its recovery snapshot commit BEFORE a payable URL exists.
     // Leave headroom above Stripe's 30-minute minimum for DB/network latency.
     const expiresAt = Math.floor(Date.now() / 1000) + 45 * 60
@@ -75,7 +77,9 @@ export async function POST(req) {
     stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { timeout: 15000, maxNetworkRetries: 0 })
     // Preparation can be slow; re-assert ownership before starting the provider
     // call so a request that lost its claim cannot create a second payable session.
-    if (!await assertCheckoutClaim(claimKey, orderNumber)) return checkoutRestarted()
+    if (!await assertCheckoutClaim(claimKey, orderNumber)) {
+      const err = new Error('Checkout restarted'); err.code = 'CHECKOUT_RESTARTED'; throw err
+    }
     await beginStripeCreation(orderNumber)
     attempted = true
     session = await stripe.checkout.sessions.create({
@@ -83,7 +87,9 @@ export async function POST(req) {
       expires_at: expiresAt,
       line_items: [{ price_data: { currency: 'gbp', unit_amount: gbpToPence(totals.total),
         product_data: { name: 'One Silk Ribbon Order',
-          description: lineItems.map(i => `${i.unit === 'm' && i.skuDesc ? `${i.name} — ${i.skuDesc}` : i.name} ×${i.qty}`).join(', ').slice(0, 500) } }, quantity: 1 }],
+          description: lineItems.map(i => i.unit === 'm' && i.skuDesc
+            ? `${i.name} — ${i.skuDesc}`
+            : `${i.name} ×${i.qty}`).join(', ').slice(0, 500) } }, quantity: 1 }],
       success_url: `${paymentOrigin(req)}/api/payment-confirmation?order=${orderNumber}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${paymentOrigin(req)}/api/stripe/cancel?order=${encodeURIComponent(orderNumber)}&proof=${encodeURIComponent(createCancelProof(orderNumber))}`,
       metadata: { orderNumber, couponCode: totals.couponCode || '' },
@@ -109,6 +115,7 @@ export async function POST(req) {
       try { await releaseFailedStripeCreation({ orderNumber, stripe, session, attempted, error: err }) }
       catch { console.error('Stripe checkout needs safe reconciliation', orderNumber) }
     }
+    if (err?.code === 'CHECKOUT_RESTARTED') return checkoutRestarted()
     if (err?.code === 'INVALID_CHECKOUT_FORM' || err instanceof SyntaxError) return invalidCheckoutDetails()
     if (!prepared && err?.code === 'P0001') preparationStarted = false
     // While recovering, a P0001 means the old checkout cannot be released

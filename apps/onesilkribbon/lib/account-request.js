@@ -1,13 +1,22 @@
 // Only same-site account endpoints may receive an authentication token.
-export async function accountRequest(path, user, { method = 'GET', body, signal } = {}) {
+export async function accountRequest(path, user, { method = 'GET', body, signal, refreshSession } = {}) {
   if (!/^\/api\/user\/[a-z-]+$/.test(path)) throw new Error('Invalid account endpoint')
-  const headers = {}
-  if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const response = await fetch(path, {
-    method, headers, signal, credentials: 'same-origin', cache: 'no-store',
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  })
+  const run = async (token) => {
+    const headers = {}
+    if (token) headers.Authorization = `Bearer ${token}`
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    return fetch(path, {
+      method, headers, signal, credentials: 'same-origin', cache: 'no-store',
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    })
+  }
+  let response = await run(user?.accessToken)
+  if (response.status === 401 && typeof refreshSession === 'function' && !signal?.aborted) {
+    const refreshed = await refreshSession().catch(() => null)
+    if (refreshed?.accessToken && refreshed.accessToken !== user?.accessToken && !signal?.aborted) {
+      response = await run(refreshed.accessToken)
+    }
+  }
   if (!response.ok) {
     let message = response.status === 401
       ? 'Your session has expired. Please sign in again.'

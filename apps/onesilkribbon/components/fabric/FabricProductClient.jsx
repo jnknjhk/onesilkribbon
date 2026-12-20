@@ -196,6 +196,19 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
     }
   }
 
+  useEffect(() => {
+    if (!buyingNow) return
+    const reset = () => {
+      if (window.location.pathname !== '/checkout') setBuyingNow(false)
+    }
+    const timer = setTimeout(reset, 8000)
+    window.addEventListener('pageshow', reset)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pageshow', reset)
+    }
+  }, [buyingNow])
+
   if (!colour) {
     return (
       <div className="fabric-detail fabric-detail--empty">
@@ -250,6 +263,8 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
       return
     }
     setError('')
+    const nextLimit = Math.max(0, Math.round((limit - parsed) * 10) / 10)
+    if (nextLimit >= 1 && parsed > nextLimit) setMetres(String(nextLimit))
     trackProductEvent('add_to_cart', product, analyticsSku, parsed)
     setAdded(true)
     clearTimeout(addedTimer.current)
@@ -394,7 +409,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
         </div>
 
         <button type="button" className="fabric-add" onClick={addCut} disabled={!canBuy}>
-          <T>{added ? '✓ Added to Basket' : !maxCut ? 'Cut length not configured' : limit === 0 ? 'Sold Out' : 'Add to Basket'}</T>
+          <T>{added ? '✓ Added to Basket' : !maxCut ? 'Cut length not configured' : limit === 0 ? (inBasket > 0 ? 'All Available Stock in Basket' : 'Sold Out') : 'Add to Basket'}</T>
         </button>
         <button
           type="button"

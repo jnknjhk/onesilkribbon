@@ -5,11 +5,13 @@ const carrierSlug = value => String(value || '').toLowerCase().replace(/[^a-z0-9
 
 const CARRIER_ALIASES = new Map([
   ['royalmail', 'royalmail'], ['royalmailgroup', 'royalmail'],
-  ['dhl', 'dhl'], ['dhlexpress', 'dhl'], ['dhlecommerce', 'dhl'],
+  ['dhl', 'dhl'], ['dhlexpress', 'dhl'], ['dhlecommerce', 'dhl'], ['dhlglobalmail', 'dhl'],
   ['evri', 'evri'], ['hermes', 'evri'],
-  ['dpd', 'dpd'], ['dpdgroup', 'dpd'],
+  ['dpd', 'dpd'], ['dpdgroup', 'dpd'], ['dpduk', 'dpd'],
   ['parcelforce', 'parcelforce'], ['parcelforceworldwide', 'parcelforce'],
   ['ups', 'ups'], ['fedex', 'fedex'],
+  ['chinapost', 'chinapost'], ['yunexpress', 'yunexpress'],
+  ['4px', '4px'], ['yanwen', 'yanwen'],
 ])
 
 export const carrierKey = value => {

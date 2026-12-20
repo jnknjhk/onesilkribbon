@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { sendContactMessage } from '@/lib/contact-request'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -25,6 +25,22 @@ export default function Bespoke() {
   const [status, setStatus] = useState('idle') // idle | sending | sent | error
   const [errorMsg, setErrorMsg] = useState('')
   const submitting = useRef(false)
+
+  useEffect(() => {
+    let timer
+    try {
+      const params = new URLSearchParams(window.location.search)
+      const subject = params.get('subject')?.trim().slice(0, 200)
+      if (!subject) return
+      const isFabric = /fabric|swatch/i.test(subject)
+      timer = window.setTimeout(() => setForm(f => ({
+        ...f,
+        projectType: isFabric ? 'Silk Fabric & Swatches' : f.projectType,
+        message: f.message ? f.message : `${subject}\n`,
+      })), 0)
+    } catch {}
+    return () => window.clearTimeout(timer)
+  }, [])
 
   const handleChange = e => {
     setForm(f => ({ ...f, [e.target.name]: e.target.value }))
@@ -160,7 +176,7 @@ export default function Bespoke() {
 
               <div style={{ marginBottom: 28 }}>
                 <label className="input-label" htmlFor="bespoke-message">Your Requirements</label>
-                <textarea id="bespoke-message" name="message" required maxLength={5000} value={form.message} onChange={handleChange}
+                <textarea id="bespoke-message" name="message" required maxLength={4500} value={form.message} onChange={handleChange}
                   placeholder="Share preferred ribbon width, colour palette or fabric weight…"
                   className="input" style={{ minHeight: 110, fontFamily: 'var(--font-body)', resize: 'vertical' }} />
               </div>

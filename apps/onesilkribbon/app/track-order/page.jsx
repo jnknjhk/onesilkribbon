@@ -80,9 +80,13 @@ function TrackOrderContent() {
     setLoading(true); setError(''); setResult(null)
     try {
       // 订单号是可猜的，所以查询必须带上下单邮箱——接口那边会两个一起校验
+      const headers = { 'Content-Type': 'application/json' }
+      if (typeof user !== 'undefined' && user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`
       const res = await fetch(
-        '/api/tracking', {method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({order:orderNum.trim(),email:email.trim()}),cache:'no-store'}
+        '/api/tracking', {
+          method:'POST', headers, credentials: 'same-origin',
+          body: JSON.stringify({ order: orderNum.trim(), email: email.trim() }), cache: 'no-store',
+        }
       )
       if (!res.ok) { setError(trackingErrorMessage(res.status, res.headers?.get?.('retry-after'))); setLoading(false); return }
       const data = await res.json()

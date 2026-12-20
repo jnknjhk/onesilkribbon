@@ -12,8 +12,8 @@ import HalloweenArticle from '@/components/journal/HalloweenArticle'
 import { Fragment } from 'react'
 import { formatJournalDate, journalInlineParts, journalTextBlocks, usesAutumnLayout } from '@/lib/journal-text'
 import { buildMetaDescription } from '@/lib/seo-meta'
-import { formatGBP } from '@/lib/pricing'
-import { FABRIC_COLLECTION } from '@/lib/fabric'
+import { MarketPrice } from '@/components/Market'
+import { FABRIC_COLLECTION, sellablePublicProducts } from '@/lib/fabric'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 
 export const revalidate = 300
@@ -137,32 +137,37 @@ export default async function JournalPost({ params }) {
   const sections = Array.isArray(post.sections) ? post.sections : []
   const relatedCollection = Object.entries(COLLECTION_META).find(([, meta]) => meta.journalSlug === slug)
   const isFabricGuide = relatedCollection?.[0] === FABRIC_COLLECTION
-  const [{ data: relatedProducts }, { data: fabrics }, { data: morePosts }] = await Promise.all([
+  const [{ data: rawRelatedProducts }, { data: rawFabrics }, { data: morePosts }] = await Promise.all([
     relatedCollection
-      ? supabaseServer.from('products').select('id, name, slug, collection, images')
+      ? supabaseServer.from('products').select('id, name, slug, collection, images, specifications')
         .eq('collection', relatedCollection[0]).eq('is_active', true)
-        .order('sort_order', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).limit(3)
+        .order('sort_order', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).limit(8)
       : { data: [] },
     isFabricGuide
-      ? supabaseServer.from('products').select('collection, specifications').eq('collection', FABRIC_COLLECTION).eq('is_active', true)
+      ? supabaseServer.from('products').select('id, collection, specifications').eq('collection', FABRIC_COLLECTION).eq('is_active', true)
       : { data: [] },
     supabaseServer.from('journal_posts').select('slug, title, category, published_at, cover_image')
       .eq('is_published', true).neq('slug', slug).order('published_at', { ascending: false }).limit(3),
   ])
-  const relatedIds = (relatedProducts || []).map(p => p.id).filter(Boolean)
+  const skuLookupIds = [...new Set([...(rawRelatedProducts || []), ...(rawFabrics || [])].map(p => p.id).filter(Boolean))]
+  const skusByProduct = new Map()
   const relatedPriceById = new Map()
-  if (relatedIds.length > 0) {
-    const { data: skuPrices } = await supabaseServer.from('product_skus')
-      .select('product_id, price_gbp').in('product_id', relatedIds).eq('is_active', true)
-    for (const row of skuPrices || []) {
+  if (skuLookupIds.length > 0) {
+    const { data: skuRows } = await supabaseServer.from('product_skus')
+      .select('product_id, price_gbp, is_active').in('product_id', skuLookupIds).eq('is_active', true)
+    for (const row of skuRows || []) {
+      if (!skusByProduct.has(row.product_id)) skusByProduct.set(row.product_id, [])
+      skusByProduct.get(row.product_id).push(row)
       const price = Number(row.price_gbp)
       if (!Number.isFinite(price) || price <= 0) continue
       const prev = relatedPriceById.get(row.product_id)
       if (prev == null || price < prev) relatedPriceById.set(row.product_id, price)
     }
   }
+  const relatedProducts = sellablePublicProducts(rawRelatedProducts || [], skusByProduct).slice(0, 3)
+  const fabrics = sellablePublicProducts(rawFabrics || [], skusByProduct)
   const typePages = fabricTypePages.filter(page => fabricGuideTypes.includes(page.id) &&
-    fabrics?.some(product => matchesFabricType(product, page.id)))
+    fabrics.some(product => matchesFabricType(product, page.id)))
 
   // 文章页之前完全没有结构化数据（商品页有，这里一直漏着）。
   // BlogPosting 是 Google 识别"这是一篇文章"的依据，没有它就拿不到搜索结果里的
@@ -352,7 +357,7 @@ export default async function JournalPost({ params }) {
                         )}
                         <span>
                           <span style={{ display: 'block' }}>{storefrontCopy(product.name)}</span>
-                          {minPrice > 0 && <small style={{ color: 'var(--osr-muted)', fontSize: 12 }}>From {formatGBP(minPrice)}</small>}
+                          {minPrice > 0 && <small style={{ color: 'var(--osr-muted)', fontSize: 12 }}>From <MarketPrice amount={minPrice} /></small>}
                         </span>
                       </Link>
                     </li>

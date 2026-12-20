@@ -62,7 +62,7 @@ export default function WelcomePopup() {
       setCouponCode(displayCode)
       setStep('success')
       setShow(true)
-      cleanPopupUrl()
+      cleanPopupUrl({ promo: Boolean(promo) })
     } else if (verified === 'already') {
       setStep('already')
       setShow(true)
@@ -94,6 +94,14 @@ export default function WelcomePopup() {
         if (stored === 'purchased') return
       }
     }
+    try {
+      const nav = typeof performance !== 'undefined' ? performance.getEntriesByType?.('navigation')?.[0] : null
+      if (nav && (nav.type === 'navigate' || nav.type === 'reload')) {
+        const ref = typeof document !== 'undefined' ? document.referrer : ''
+        const isExternal = !ref || new URL(ref).origin !== window.location.origin
+        if (isExternal) sessionStorage.removeItem('osr_internal')
+      }
+    } catch {}
     let fromInternal
     try { fromInternal = sessionStorage.getItem('osr_internal') } catch { return }
     if (fromInternal) return

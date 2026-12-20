@@ -13,12 +13,12 @@ import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP } from '@/lib
 import { fetchShippingSettings } from '@/lib/shipping-settings-request'
 import { accountRequest } from '@/lib/account-request'
 import { mergeCheckoutAutofill } from '@/lib/checkout-autofill'
-import { hasCheckoutTrunkZero, splitCheckoutPhone } from '@/lib/checkout-phone'
+import { formatCheckoutPhone, hasCheckoutTrunkZero, splitCheckoutPhone } from '@/lib/checkout-phone'
 import {
   CHECKOUT_COUNTRIES as COUNTRIES, CONTINENTS, checkoutCountry as getCountry, isCheckoutCountry,
   CHECKOUT_DIAL_CODES as DIAL_CODES, checkoutDialCodes as dialCodes, checkoutPostcodeError, checkoutAdminAreaError,
 } from '@/lib/checkout-countries'
-import { checkoutRequestKey, saveCheckoutDraft, takeCheckoutDraft } from '@/lib/checkout-browser'
+import { checkoutRequestKey, readCheckoutDraft, saveCheckoutDraft } from '@/lib/checkout-browser'
 import { languageTag } from '@/lib/locale-paths'
 
 const PAYMENT_ERROR_MESSAGES = {
@@ -132,22 +132,23 @@ function CheckoutContent() {
     if (!hydrated || !items.length || manualCoupon.current) return
     let code
     try { code = sessionStorage.getItem('osr-welcome-code') } catch { return }
-    if (!code) return
+    if (!code || closed) return
     const controller = new AbortController()
     setCouponCode(code)
     setCouponLoading(true)
     fetch('/api/coupon', { method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({ code, country: form.country, items }), signal: controller.signal })
-      .then(res => res.json())
-      .then(data => {
+      .then(async res => ({ status: res.status, data: await res.json().catch(() => ({})) }))
+      .then(({ status, data }) => {
         if (controller.signal.aborted || manualCoupon.current) return
         if (data.valid) { setCoupon(data); appliedCouponItems.current = items; setCouponError('') }
-        else { clearWelcomeCode(); setCoupon(null); appliedCouponItems.current = null; setCouponError(data.error || 'Invalid promo code') }
+        else if (status === 400) { clearWelcomeCode(); setCoupon(null); appliedCouponItems.current = null; setCouponError(data.error || 'Invalid promo code') }
+        else { setCouponError(data.error || 'Could not verify code') }
       })
       .catch(() => { if (!controller.signal.aborted) setCouponError('Could not verify code') })
       .finally(() => { if (!controller.signal.aborted) setCouponLoading(false) })
     return () => controller.abort()
-  }, [items, form.country, hydrated])
+  }, [items, form.country, hydrated, closed])
 
   // An applied discount belongs to the basket it was calculated for. When the
   // basket changes, drop the stale discount and ask the customer to apply again.
@@ -176,7 +177,7 @@ function CheckoutContent() {
 
   // ── 加载运费设置 ──────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!hydrated || !hasItems) return
+    if (!hydrated || !hasItems || closed) return
     const controller = new AbortController()
     let active = true
     const timeout = setTimeout(() => controller.abort(), 15000)
@@ -186,44 +187,77 @@ function CheckoutContent() {
       .catch(() => { if (active) { setDeliveryQuote(null); setShippingError('We could not load delivery charges. Please check your delivery country or try again before paying.') } })
       .finally(() => clearTimeout(timeout))
     return () => { active = false; clearTimeout(timeout); controller.abort() }
-  }, [form.country, shippingRetry, hydrated, hasItems])
+  }, [form.country, shippingRetry, hydrated, hasItems, closed])
 
+  // Restore saved checkout draft after returning from Stripe/PayPal (including browser Back)
+  // and clear stuck loading state when restored from bfcache.
   useEffect(() => {
-    if (!paymentError) return
+    const onPageShow = event => {
+      if (event?.persisted) {
+        setLoading(false)
+        submittingRef.current = false
+      }
+    }
+    window.addEventListener('pageshow', onPageShow)
     try {
-      const draft = takeCheckoutDraft()
-      if (!draft) return
-      for (const field of Object.keys(draft)) editedFields.current.add(field)
-      setForm(prev => ({ ...prev, ...draft }))
+      const draft = readCheckoutDraft()
+      if (draft) {
+        for (const field of Object.keys(draft)) editedFields.current.add(field)
+        setForm(prev => ({ ...prev, ...draft }))
+      }
     } catch {}
+    return () => window.removeEventListener('pageshow', onPageShow)
   }, [paymentError])
 
-  // ── 登录用户自动预填默认地址 ──────────────────────────────────────────────
+  // ── 登录用户自动预填默认地址与个人资料 ────────────────────────────────────
   useEffect(() => {
     if (!user || prefilledUser.current === user.id) return
     const controller = new AbortController()
+    const marketInfo = typeof market === 'undefined' ? null : market
     setForm(prev => mergeCheckoutAutofill(prev, { email: user.email }, editedFields.current))
     accountRequest('/api/user/addresses', user, { signal: controller.signal })
       .then(data => {
         if (controller.signal.aborted) return
-        const addrs = data.addresses || []
-        const def = addrs.find(a => a.is_default) || addrs[0]
-        // Never prefill a destination that checkout can no longer serve.
-        const savedCountry = def?.country && isCheckoutCountry(String(def.country).toUpperCase())
-          ? String(def.country).toUpperCase() : ''
-        if (!savedCountry) return
-        savedAddress.current = true
-        setForm(prev => mergeCheckoutAutofill(prev, {
-          email: user.email, firstName: def?.first_name, lastName: def?.last_name,
-          line1: def?.line1, line2: def?.line2, city: def?.city,
-          adminArea1: def?.admin_area1 || '', postcode: def?.postcode, country: savedCountry,
-          ...(def?.phone ? splitCheckoutPhone(def.phone, getCountry(savedCountry).dialCode, dialCodes)
-            : { dialCode: getCountry(savedCountry).dialCode }),
-        }, editedFields.current))
+        prefilledUser.current = user.id
+        const def = data.addresses?.find(a => a.is_default) || data.addresses?.[0]
+        const rawCountry = def?.country ? String(def.country).toUpperCase() : ''
+        const savedCountry = rawCountry && isCheckoutCountry(rawCountry) && marketInfo?.data?.rules?.[rawCountry]?.mode !== 'closed'
+          ? rawCountry : ''
+        if (def && savedCountry) {
+          const phone = def.phone
+            ? splitCheckoutPhone(def.phone, getCountry(savedCountry).dialCode, dialCodes)
+            : { dialCode: getCountry(savedCountry).dialCode }
+          savedAddress.current = true
+          setForm(prev => mergeCheckoutAutofill(prev, {
+            email: user.email,
+            firstName: def.first_name, lastName: def.last_name,
+            line1: def.line1, line2: def.line2, city: def.city,
+            adminArea1: def?.admin_area1 || '', postcode: def.postcode, country: savedCountry,
+            ...phone,
+          }, editedFields.current))
+        }
+        if (!def || !def.first_name || !def.last_name || !def.phone) {
+          return accountRequest('/api/user/profile', user, { signal: controller.signal })
+            .then(pData => {
+              if (controller.signal.aborted || !pData?.profile) return
+              const profile = pData.profile
+              const fallbackCountry = savedCountry || marketInfo?.country || 'GB'
+              const phoneParts = !def?.phone && profile.phone
+                ? splitCheckoutPhone(profile.phone, getCountry(fallbackCountry).dialCode, dialCodes)
+                : {}
+              setForm(prev => mergeCheckoutAutofill(prev, {
+                email: user.email,
+                ...(!def?.first_name && profile.first_name ? { firstName: profile.first_name } : {}),
+                ...(!def?.last_name && profile.last_name ? { lastName: profile.last_name } : {}),
+                ...phoneParts,
+              }, editedFields.current))
+            })
+            .catch(() => {})
+        }
       })
-      .catch(() => {}) // Email is already filled; manual details remain usable.
-      .finally(() => { if (!controller.signal.aborted) prefilledUser.current = user.id })
+      .catch(() => {})
     return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
 
   if (items.length === 0) {
@@ -325,13 +359,15 @@ function CheckoutContent() {
     if (coupon) {
       try {
         const res = await fetch('/api/coupon', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ code:coupon.code, country: form.country, items }) })
-        const data = await res.json()
-        if (!data.valid) {
+        const data = await res.json().catch(() => ({}))
+        if (res.status === 400 && !data.valid) {
           clearWelcomeCode()
           setCoupon(null)
           appliedCouponItems.current = null
-          setCouponError('Promo code is no longer valid')
-        } else {
+          const reason = data.error || 'Promo code is no longer valid'
+          setCouponError(reason)
+          setPaymentRequestError(reason)
+        } else if (res.ok && data.valid) {
           setCoupon(data) // 用最新折扣金额更新
           appliedCouponItems.current = items
         }
@@ -404,9 +440,11 @@ function CheckoutContent() {
       const { body, attempt } = await preparePaymentRequest()
       if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`
       const res = await fetch(endpoint, { method: 'POST', headers, body })
-      if (res.status === 400 || res.status === 409) {
-        const data = await res.json()
-        if (!handlePricingConflict(data)) {
+      if (res.status === 400 || res.status === 409 || res.status === 429) {
+        const data = await res.json().catch(() => ({}))
+        if (res.status === 429) {
+          setPaymentRequestError(data.error || 'Too many checkout attempts. Please wait a few minutes and try again.')
+        } else if (!handlePricingConflict(data)) {
           if (res.status === 400 || data.code?.startsWith('checkout_')) setPaymentRequestError(data.error)
           else setStockError(data.error || 'Some items are no longer available.')
         }
@@ -466,9 +504,11 @@ function CheckoutContent() {
                 <div key={item.skuId} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--mist)', fontSize: 12 }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ color: 'var(--ink)' }}><ProductName id={item.productId} name={storefrontCopy(item.name)} /></div>
-                    <div style={{ fontSize: 11, color: 'var(--osr-muted)' }}>{item.skuDesc} × {item.qty}{item.unit === 'm' ? 'm' : ''}</div>
+                    <div style={{ fontSize: 11, color: 'var(--osr-muted)' }}>{fabricCartItemDescription(item)} × {item.qty}{item.unit === 'm' ? 'm' : ''}</div>
                   </div>
-                  <span style={{ color: 'var(--ink)', flexShrink: 0 }}>{gbpMoney(penceToGBP(lineSubtotalPence(item)))}</span>
+                  <span style={{ color: 'var(--ink)', flexShrink: 0 }}>{gbpMoney(penceToGBP(lineSubtotalPence({
+                    price: quote?.lineItems.find(line => line.skuId === item.skuId)?.price ?? item.price, qty: item.qty,
+                  })))}</span>
                 </div>
               ))}
               <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 10, fontSize: 11 }}>
@@ -554,7 +594,7 @@ function CheckoutContent() {
               {shippingFailed && !closed ? (
                 <button className="btn-primary" onClick={retryShipping}><T>Retry delivery charges</T></button>
               ) : (
-                <button className="btn-primary" onClick={handleContinue} disabled={couponLoading || continuing || !shippingSettings} aria-busy={continuing}>{continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : t('Continue to Payment')}</button>
+                <button className="btn-primary" onClick={handleContinue} disabled={closed || couponLoading || continuing || !shippingSettings} aria-busy={continuing}>{closed ? 'Delivery unavailable' : continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : t('Continue to Payment')}</button>
               )}
             </>
           )}
@@ -567,7 +607,7 @@ function CheckoutContent() {
                 <p><strong style={{ fontWeight:400 }}>{form.firstName} {form.lastName}</strong></p>
                 <p>{form.line1}{form.line2 ? `, ${form.line2}` : ''}, {form.city}{form.adminArea1 ? `, ${form.adminArea1}` : ''}{form.postcode ? `, ${form.postcode}` : ''}</p>
                 <p>{country.name}</p>
-                <p>{form.email} · {form.dialCode} {form.phone}</p>
+                <p>{form.email} · {formatCheckoutPhone(splitCheckoutPhone(form.phone, form.dialCode, dialCodes)) || `${form.dialCode} ${form.phone}`}</p>
                 <button className="checkout-edit" onClick={() => setStep('details')} style={{ background:'none', border:'none', fontSize:11, color:'var(--gold)', letterSpacing:'0.12em', marginTop:8, cursor:'pointer' }}>Edit details</button>
               </div>
 

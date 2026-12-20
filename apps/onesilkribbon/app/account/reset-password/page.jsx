@@ -53,7 +53,7 @@ export default function ResetPasswordPage() {
         err.userMessage = true
         throw err
       }
-      const tokenHash = url.searchParams.get('token_hash')
+      const tokenHash = url.searchParams.get('token_hash') || url.searchParams.get('token')
       if (tokenHash) {
         // Verify on the server so the link also works in another browser or on
         // a phone. The PKCE ?code= exchange below only works in the browser
@@ -62,14 +62,14 @@ export default function ResetPasswordPage() {
         window.location.replace(`/api/auth/recovery?token_hash=${encodeURIComponent(tokenHash)}&type=${encodeURIComponent(type)}`)
         return
       }
-      const { data } = await supabase.auth.getSession()
-      if (data.session) { accept(); return }
       const code = url.searchParams.get('code')
       if (code) {
         const { data: exchanged, error } = await supabase.auth.exchangeCodeForSession(code)
         if (error) throw error
-        if (exchanged.session) accept()
+        if (exchanged.session) { accept(); return }
       }
+      const { data } = await supabase.auth.getSession()
+      if (data.session) { accept(); return }
     }
     verify().catch(err => {
       if (active) {

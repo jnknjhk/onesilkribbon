@@ -85,7 +85,14 @@ export async function saveCheckoutDetailsToAccount({ userId, form }) {
     if (!profile?.phone      && phone)          patch.phone      = phone
     if (Object.keys(patch).length > 0) {
       patch.updated_at = new Date().toISOString()
-      await supabaseAdmin.from('user_profiles').update(patch).eq('id', userId)
+      if (profile) {
+        await supabaseAdmin.from('user_profiles').update(patch).eq('id', userId)
+      } else {
+        await supabaseAdmin.from('user_profiles').upsert(
+          { id: userId, email: form.email || '', ...patch },
+          { onConflict: 'id' },
+        )
+      }
     }
 
     if (!form.line1 || !form.city) return

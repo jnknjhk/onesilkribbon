@@ -10,22 +10,22 @@ import { useAccountOrders } from '@/lib/use-account-orders'
 import { accountRequest } from '@/lib/account-request'
 
 export default function AccountPage() {
-  const { user } = useAuth()
-  const { orders, loading, error, retry } = useAccountOrders(user)
+  const { user, refreshSession } = useAuth()
+  const { orders, loading, error, retry } = useAccountOrders(user, refreshSession)
   const [addressCount, setAddressCount] = useState(null)
   const userId = user?.id ?? null
 
   useEffect(() => {
     if (!user || !userId) return
     const controller = new AbortController()
-    accountRequest('/api/user/addresses', user, { signal: controller.signal })
+    accountRequest('/api/user/addresses', user, { signal: controller.signal, refreshSession })
       .then(data => {
         if (!controller.signal.aborted && Array.isArray(data.addresses)) {
           setAddressCount(data.addresses.length)
         }
       })
-      .catch(() => {})
-    return () => controller.abort()
+      .catch(() => { if (!controller.signal.aborted) setAddressCount(null) })
+    return () => { controller.abort(); setAddressCount(null) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId])
 

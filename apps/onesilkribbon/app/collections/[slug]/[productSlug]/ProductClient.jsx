@@ -291,7 +291,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
       const attrs = skuAttributes(product, sku)
       return Object.entries(candidate).every(([k, v]) => !v || attrs[k] === v)
     })
-    if (matching.length === 0) return true
+    if (matching.length === 0) return false
     return matching.some(sku => safeNum(sku.stock_qty) > 0)
   }
 
@@ -504,7 +504,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                   <div><dt><T>Items total</T></dt><dd>{fmt(price * orderQty)}</dd></div>
                 </dl>
                 <p className="selection-summary-note"><T>{ribbonProduct ? 'Check the listed length for your selected option; width and length are different measurements.' : 'Check the dimensions and what is included in the product description.'}</T></p>
-              </> : <p className="selection-summary-note"><T>Choose each option above to confirm your selection.</T></p>}
+              </> : <p className="selection-summary-note"><T>{selectionComplete ? 'This option is currently unavailable.' : 'Choose each option above to confirm your selection.'}</T></p>}
               {ribbonProduct && <nav className="buying-help-links" aria-label={t('Ribbon selection help')}>
                 <Link href="/ribbon-guide#guide-project"><T>Help choosing a width</T></Link>
                 <Link href="/ribbon-guide#guide-length"><T>Estimate your ribbon length</T></Link>
@@ -539,7 +539,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 cursor: canPurchase ? 'pointer' : 'not-allowed',
                 opacity: !canPurchase ? 0.5 : 1,
               }}>
-                <T>{added ? '✓  Added to Basket' : !hasSelected || !selectionComplete ? 'Please Select Options' : !inStock ? 'Sold Out' : !availableQty ? 'All Available Stock in Basket' : 'Add to Basket'}</T>
+                <T>{added ? '✓  Added to Basket' : !selectionComplete ? 'Please Select Options' : !hasSelected || !inStock ? 'Sold Out' : !availableQty ? 'All Available Stock in Basket' : 'Add to Basket'}</T>
               </button>
             </div>
 
@@ -551,7 +551,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
               cursor: canPurchase && !buyingNow ? 'pointer' : 'not-allowed',
               opacity: !canPurchase ? 0.5 : 1,
             }}>
-              <T>{buyingNow ? 'Redirecting…' : !hasSelected || !selectionComplete ? 'Please Select Options' : 'Buy Now'}</T>
+              <T>{buyingNow ? 'Redirecting…' : !selectionComplete ? 'Please Select Options' : !hasSelected || !inStock ? 'Sold Out' : 'Buy Now'}</T>
             </button>
 
             <section className="purchase-delivery" aria-labelledby="purchase-delivery-title">
@@ -725,9 +725,9 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
           </div>
           <button
             type="button"
-            disabled={hasSelected && selectionComplete && !canPurchase}
+            disabled={selectionComplete && !canPurchase}
             onClick={() => {
-              if (!hasSelected || !selectionComplete) {
+              if (!selectionComplete) {
                 document.getElementById('product-options')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                 return
               }
@@ -737,11 +737,11 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
               height: 44, padding: '0 22px', flexShrink: 0,
               background: added ? 'var(--osr-gold)' : 'var(--ink)', color: '#fff', border: 'none',
               fontFamily: 'var(--font-body)', fontSize: 9, letterSpacing: '.24em', textTransform: 'uppercase',
-              cursor: (!hasSelected || !selectionComplete || canPurchase) ? 'pointer' : 'not-allowed',
-              opacity: (hasSelected && selectionComplete && !canPurchase) ? 0.5 : 1,
+              cursor: (!selectionComplete || canPurchase) ? 'pointer' : 'not-allowed',
+              opacity: (selectionComplete && !canPurchase) ? 0.5 : 1,
             }}
           >
-            <T>{added ? '✓ Added' : !hasSelected || !selectionComplete ? 'Select Options' : !inStock ? 'Sold Out' : 'Add to Basket'}</T>
+            <T>{added ? '✓ Added' : !selectionComplete ? 'Select Options' : !hasSelected || !inStock ? 'Sold Out' : !availableQty ? 'All Available Stock in Basket' : 'Add to Basket'}</T>
           </button>
         </div>
       )}

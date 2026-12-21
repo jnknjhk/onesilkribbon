@@ -592,9 +592,9 @@ function CheckoutContent() {
               {closed && <p role="alert">Delivery is unavailable to this address. Please select another country.</p>}
               {shippingFailed && !closed && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'12px 14px', color:'#B91C1C', fontSize:12, lineHeight:1.6, marginBottom:12 }}>{shippingError}</p>}
               {shippingFailed && !closed ? (
-                <button className="btn-primary" onClick={retryShipping}><T>Retry delivery charges</T></button>
+                <button type="button" className="btn-primary" onClick={retryShipping}><T>Retry delivery charges</T></button>
               ) : (
-                <button className="btn-primary" onClick={handleContinue} disabled={closed || couponLoading || continuing || !shippingSettings} aria-busy={continuing}>{closed ? 'Delivery unavailable' : continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : t('Continue to Payment')}</button>
+                <button type="button" className="btn-primary" onClick={handleContinue} disabled={closed || couponLoading || continuing || !shippingSettings} aria-busy={continuing}>{closed ? 'Delivery unavailable' : continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : t('Continue to Payment')}</button>
               )}
             </>
           )}
@@ -608,7 +608,7 @@ function CheckoutContent() {
                 <p>{form.line1}{form.line2 ? `, ${form.line2}` : ''}, {form.city}{form.adminArea1 ? `, ${form.adminArea1}` : ''}{form.postcode ? `, ${form.postcode}` : ''}</p>
                 <p>{country.name}</p>
                 <p>{form.email} · {formatCheckoutPhone(splitCheckoutPhone(form.phone, form.dialCode, dialCodes)) || `${form.dialCode} ${form.phone}`}</p>
-                <button className="checkout-edit" onClick={() => setStep('details')} style={{ background:'none', border:'none', fontSize:11, color:'var(--gold)', letterSpacing:'0.12em', marginTop:8, cursor:'pointer' }}>Edit details</button>
+                <button type="button" className="checkout-edit" onClick={() => setStep('details')} style={{ background:'none', border:'none', fontSize:11, color:'var(--gold)', letterSpacing:'0.12em', marginTop:8, cursor:'pointer' }}>Edit details</button>
               </div>
 
               <div style={{ display:'flex', flexDirection:'column', gap:12, marginBottom:36 }}>
@@ -643,9 +643,9 @@ function CheckoutContent() {
               {shippingSettings && currency !== 'GBP' && <p style={{ marginBottom: 12 }}>{t('Approx. {estimate} · You’ll pay {amount} GBP.',{ estimate:money(totals.total),amount:gbpMoney(totals.total) })}</p>}
               {shippingFailed && !closed && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'12px 14px', color:'#B91C1C', fontSize:12, lineHeight:1.6, marginBottom:12 }}>{shippingError}</p>}
               {shippingFailed && !closed ? (
-                <button className="btn-primary" onClick={retryShipping}><T>Retry delivery charges</T></button>
+                <button type="button" className="btn-primary" onClick={retryShipping}><T>Retry delivery charges</T></button>
               ) : (
-                <button className="btn-primary" onClick={handleSubmit} disabled={couponLoading || loading || !shippingSettings} aria-busy={loading}>
+                <button type="button" className="btn-primary" onClick={handleSubmit} disabled={couponLoading || loading || !shippingSettings} aria-busy={loading}>
                   {loading ? 'Processing…' : !shippingSettings ? 'Loading delivery charges…' : t('Place Order · {amount}',{ amount:gbpMoney(totals.total) })}
                 </button>
               )}
@@ -688,7 +688,7 @@ function CheckoutContent() {
                   onKeyDown={e => e.key === 'Enter' && applyCoupon()}
                   placeholder={t("Promo code")}
                   style={{ flex:1, minWidth:0, minHeight:48, padding:'10px 12px', background:'var(--cream)', border:'1px solid var(--warm)', borderColor: couponError ? '#C0392B' : 'var(--warm)', fontSize:12, fontFamily:'var(--font-body)', color:'var(--ink)' }} />
-                <button onClick={applyCoupon} disabled={couponLoading || continuing || loading} className="checkout-coupon-apply" aria-busy={couponLoading}
+                <button type="button" onClick={applyCoupon} disabled={couponLoading || continuing || loading} className="checkout-coupon-apply" aria-busy={couponLoading}
                   style={{ minHeight:48, minWidth:76, padding:'10px 16px', background:'var(--ink)', border:'none', color:'#fff', fontSize:11, letterSpacing:'.1em', cursor:'pointer', whiteSpace:'nowrap' }}>
                   {couponLoading ? '…' : t('Apply')}
                 </button>

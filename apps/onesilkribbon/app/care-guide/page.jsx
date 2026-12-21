@@ -81,7 +81,7 @@ export default function CareGuide() {
         <div style={{ borderBottom: '1px solid var(--sand)', padding: '80px 60px 72px', maxWidth: 1360, margin: '0 auto' }} className="care-header-pad">
           <p style={{ fontSize: 10, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>Care</p>
           <h1 className="care-h1" style={{ fontFamily: 'var(--font-display)', fontSize: 56, fontWeight: 300, lineHeight: 1.08, color: 'var(--ink)', maxWidth: 560 }}>
-            How to care for<br /><em>your silk ribbon.</em>
+            How to care for{' '}<br /><em>your silk ribbon.</em>
           </h1>
         </div>
 

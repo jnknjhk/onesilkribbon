@@ -36,7 +36,7 @@ export default function FAQContent({ faqs }) {
         <div style={{ borderBottom: '1px solid var(--sand)', padding: '80px 60px 72px', maxWidth: 1360, margin: '0 auto' }} className="faq-header-pad">
           <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}><T>Help</T></p>
           <h1 className="faq-h1" style={{ fontFamily: 'var(--font-display)', fontSize: 56, fontWeight: 300, lineHeight: 1.08, color: 'var(--ink)' }}>
-            <T fallback={<>Frequently Asked<br /><em>Questions</em></>}>FAQ</T>
+            <T fallback={<>Frequently Asked{' '}<br /><em>Questions</em></>}>FAQ</T>
           </h1>
           {ready && shipping && (
             <p style={{ marginTop: 20, fontSize: 13, color: 'var(--osr-muted)', lineHeight: 1.8 }}>

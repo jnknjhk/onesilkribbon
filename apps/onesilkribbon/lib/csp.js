@@ -22,6 +22,7 @@ export function createCspNonce() {
 export function buildContentSecurityPolicy({
   nonce,
   dev = false,
+  reportOnly = true,
   supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
   sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN,
 } = {}) {
@@ -58,7 +59,9 @@ export function buildContentSecurityPolicy({
     "frame-src 'self' https://www.paypal.com https://*.paypal.com",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
-    ...(dev ? [] : ['upgrade-insecure-requests']),
+    // Browsers reject upgrade-insecure-requests inside Report-Only policies and
+    // log a console error on every page; emit it only when enforcing CSP.
+    ...(dev || reportOnly ? [] : ['upgrade-insecure-requests']),
   ].join('; ')
 }
 

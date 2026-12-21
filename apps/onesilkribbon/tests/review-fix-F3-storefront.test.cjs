@@ -131,6 +131,12 @@ test('English-only static pages keep html lang en-GB and ignore saved language w
   assert.equal(home.context.document.documentElement.lang, 'en-GB')
   home.view.choose('de')
   assert.deepEqual(home.replaced, ['/de'])
+  // Switching back to English via a localized layout updates localStorage to 'en';
+  // the root provider must not retain the stale 'de' choice when returning to '/'.
+  home.context.localStorage.setItem('osr-language-v1', 'en')
+  await home.mount()
+  assert.equal(home.view.lang, 'en')
+  assert.deepEqual(Object.keys(home.view.entries), [])
 })
 
 test('checkout loads and switches translations in place without redirecting away', async () => {

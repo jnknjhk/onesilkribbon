@@ -60,6 +60,13 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
       try { localStorage.setItem(key,route) } catch {}
     }
   }, [route, delegatedToLocalizedLayout])
+  // Clear any previous in-place choice once a localized /[lang] layout takes over,
+  // so navigating back from /[lang] to / reads the latest saved localStorage choice.
+  useEffect(() => {
+    if (!delegatedToLocalizedLayout) return
+    const timer = setTimeout(() => setChoice(null), 0)
+    return () => clearTimeout(timer)
+  }, [delegatedToLocalizedLayout])
   useEffect(() => {
     if (admin || delegatedToLocalizedLayout) return
     if (!translatesContent) {
@@ -133,10 +140,10 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
       return
     }
     try { localStorage.setItem(key,code) } catch {}
-    setChoice({ code })
-    if (!hasLocalizedUrl) return
-    const destination = localPath(path,code)
-    if (destination !== pathname) {
+    const destination = hasLocalizedUrl ? localPath(path,code) : null
+    const navigates = Boolean(destination && destination !== pathname)
+    setChoice(navigates ? null : { code })
+    if (navigates) {
       router.replace(destination + window.location.search + window.location.hash, { scroll:false })
     }
   }

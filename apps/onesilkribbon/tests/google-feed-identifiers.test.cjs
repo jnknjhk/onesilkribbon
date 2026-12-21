@@ -123,3 +123,38 @@ test('the feed never publishes duplicate g:id values', async () => {
   assert.equal(ids.length, 2)
   assert.equal(new Set(ids).size, 2)
 })
+
+test('feed declares missing identifiers and Google taxonomy for ribbons, fabric and studio tools', async () => {
+  const ribbonProduct = {
+    id: '80000000-0000-4000-8000-000000000011', name: 'Hand-Frayed Ribbon', slug: 'hand-frayed-ribbon',
+    collection: 'hand-frayed-silk-ribbons', description: 'Silk', images: ['https://cdn.example/ribbon.jpg'],
+    attribute_config: [], specifications: [], is_active: true,
+  }
+  const ribbonSku = { id: uuidA, product_id: ribbonProduct.id, sku_code: 'ribbon-1', colour: 'Pink', price_gbp: 10, stock_qty: 2, images: [], attributes: {}, is_active: true }
+  const ribbonXml = await (await feed({ products: [ribbonProduct], skus: [ribbonSku] })).text()
+  assert.match(ribbonXml, /<g:identifier_exists>false<\/g:identifier_exists>/)
+  assert.match(ribbonXml, /<g:google_product_category>503740<\/g:google_product_category>/)
+  assert.match(ribbonXml, /<g:product_type>Silk Ribbons &gt; Hand-Frayed Silk Ribbons<\/g:product_type>/)
+
+  const fabricProduct = {
+    id: '80000000-0000-4000-8000-000000000012', name: 'Crepe Satin · 19 Momme · 114 cm', slug: 'crepe-satin-19-momme-114-cm',
+    collection: 'silk-fabric', description: 'Silk', images: ['https://cdn.example/fabric.jpg'],
+    attribute_config: [{ name: 'Colour', options: [{ value: '孔雀蓝' }] }],
+    specifications: [{ key: 'Fabric type', value: 'Crêpe Satin' }, { key: 'Weight', value: '19 momme' }, { key: 'Width', value: '114 cm' }],
+    is_active: true,
+  }
+  const fabricSku = { id: uuidB, product_id: fabricProduct.id, sku_code: 'fabric-1', colour: '孔雀蓝', price_gbp: 21.99, stock_qty: 10, images: [], attributes: {}, is_active: true }
+  const fabricXml = await (await feed({ products: [fabricProduct], skus: [fabricSku] })).text()
+  assert.match(fabricXml, /<g:identifier_exists>false<\/g:identifier_exists>/)
+  assert.match(fabricXml, /<g:google_product_category>505776<\/g:google_product_category>/)
+  assert.match(fabricXml, /<g:product_type>Silk Fabric &gt; Crepe Satin<\/g:product_type>/)
+
+  const toolProduct = {
+    ...ribbonProduct, id: '80000000-0000-4000-8000-000000000013', collection: 'studio-tools', slug: 'spool', name: 'Spool',
+  }
+  const toolSku = { ...ribbonSku, id: uuidC, product_id: toolProduct.id, sku_code: 'tool-1' }
+  const toolXml = await (await feed({ products: [toolProduct], skus: [toolSku] })).text()
+  assert.match(toolXml, /<g:identifier_exists>false<\/g:identifier_exists>/)
+  assert.match(toolXml, /<g:product_type>Studio Tools &gt; Wooden Spools &amp; Embroidery Frames<\/g:product_type>/)
+  assert.equal((toolXml.match(/<g:google_product_category>/g) || []).length, 0, 'studio tools stay outside the ribbon/fabric taxonomy')
+})

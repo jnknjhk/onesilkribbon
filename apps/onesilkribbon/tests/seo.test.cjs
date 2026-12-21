@@ -256,7 +256,10 @@ test('utility routes have noindex and remain crawlable to expose that directive'
     assert.equal(metadata.robots.index, false, route)
   }
   const { default: robots } = await load(read('app/robots.js'))
-  assert.deepEqual(robots().rules[0].disallow, ['/api/'])
+  const rules = robots().rules[0]
+  assert.deepEqual(rules.disallow, ['/api/'])
+  assert.ok(rules.allow.includes('/'), 'the storefront stays crawlable')
+  assert.ok(rules.allow.includes('/api/google-feed'), 'the Merchant Center feed is explicitly crawlable')
   assert.doesNotMatch(read('app/collections/[slug]/[productSlug]/page.jsx'), /AggregateOffer/)
 })
 

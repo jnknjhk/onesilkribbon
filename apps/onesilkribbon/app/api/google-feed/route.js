@@ -17,6 +17,51 @@ const SITE_URL = 'https://onesilkribbon.com'
 const BRAND    = 'One Silk Ribbon'
 const CURRENCY = 'GBP'
 
+// Google product taxonomy IDs. Handmade/own-brand pieces have no GTIN, so the
+// feed states identifier_exists=false and supplies the category via taxonomy
+// plus a merchant-defined product_type (collection > fabric type).
+const GOOGLE_CATEGORY_RIBBONS = '503740' // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts > Craft Ribbons
+const GOOGLE_CATEGORY_FABRIC  = '505776' // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts > Fabric
+
+const FEED_TAXONOMY_BY_COLLECTION = {
+  'fine-silk-ribbons': { category: GOOGLE_CATEGORY_RIBBONS, type: 'Silk Ribbons > Fine Silk Ribbons' },
+  'hand-frayed-silk-ribbons': { category: GOOGLE_CATEGORY_RIBBONS, type: 'Silk Ribbons > Hand-Frayed Silk Ribbons' },
+  'vintage-inspired-ribbons': { category: GOOGLE_CATEGORY_RIBBONS, type: 'Silk Ribbons > Vintage-Inspired Ribbons' },
+  'handcrafted-adornments': { category: GOOGLE_CATEGORY_RIBBONS, type: 'Silk Ribbons > Handcrafted Adornments' },
+  'studio-tools': { category: '', type: 'Studio Tools > Wooden Spools & Embroidery Frames' },
+}
+
+function feedSpecification(product, key) {
+  const wanted = String(key || '').trim().toLowerCase()
+  const specs = product?.specifications
+  if (Array.isArray(specs)) {
+    for (const item of specs) {
+      if (item && typeof item === 'object' && String(item.key ?? '').trim().toLowerCase() === wanted) {
+        return feedText(item.value)
+      }
+    }
+    return ''
+  }
+  if (specs && typeof specs === 'object') {
+    for (const [specKey, specValue] of Object.entries(specs)) {
+      if (specKey.trim().toLowerCase() === wanted) return feedText(specValue)
+    }
+  }
+  return ''
+}
+
+function feedTaxonomy(product) {
+  const collection = feedText(product?.collection)
+  if (collection === 'silk-fabric') {
+    const fabricType = storefrontCopy(feedSpecification(product, 'Fabric type'))
+    return {
+      category: GOOGLE_CATEGORY_FABRIC,
+      type: fabricType ? `Silk Fabric > ${fabricType}` : 'Silk Fabric',
+    }
+  }
+  return FEED_TAXONOMY_BY_COLLECTION[collection] || { category: '', type: '' }
+}
+
 // 商品变体（SKU）粒度是 Google Shopping 的最小单位——同一个产品下不同颜色/尺寸，
 // 价格、库存、图片都可能不一样，必须各自作为独立的 <item> 提交，靠 g:item_group_id
 // 把它们重新分组显示成"一个商品、多个规格"。如果只按产品维度提交一条，
@@ -56,6 +101,7 @@ function buildItemXml({ product, sku, family, feedId, colourLabel }) {
   const description = Array.from(storefrontCopy(toPlainParagraphs(product.description).join(' '))).slice(0, 5000).join('')
   const availability = merchantSkuInStock(product, sku) ? 'in_stock' : 'out_of_stock'
   const price = `${Number(sku.price_gbp || 0).toFixed(2)} ${CURRENCY}`
+  const taxonomy = feedTaxonomy(product)
 
   const fields = [
     // Google g:id is limited to 50 ASCII characters. structuredSku keeps any
@@ -70,6 +116,11 @@ function buildItemXml({ product, sku, family, feedId, colourLabel }) {
     ['g:price', price],
     ['g:brand', BRAND],
     ['g:condition', 'new'],
+    // No GTINs exist for these handmade/own-brand products; declare it so
+    // Merchant Center does not flag the catalogue for missing identifiers.
+    ['g:identifier_exists', 'false'],
+    ...(taxonomy.category ? [['g:google_product_category', taxonomy.category]] : []),
+    ...(taxonomy.type ? [['g:product_type', taxonomy.type]] : []),
     // MPN is optional; Merchant Center limits it to 70 characters.
     ...(typeof sku.sku_code === 'string' && sku.sku_code.length <= 70 && /^[\x21-\x7e]+$/.test(sku.sku_code)
       ? [['g:mpn', sku.sku_code]]

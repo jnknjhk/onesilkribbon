@@ -76,7 +76,7 @@ export default function CollectionClient({
       <div className="coll-body">
         {slug === 'silk-fabric' ? (
           <>
-            <FabricCollectionClient key={JSON.stringify(initialFabricFilters)} products={products}
+            <FabricCollectionClient key={JSON.stringify(initialFabricFilters)} products={products} locale={locale}
               initialOptions={fabricFilterOptions} initialFilters={initialFabricFilters} />
             {products.length > 0 && <CollectionGuide meta={meta} relatedArticle={relatedArticle} slug={slug} />}
           </>

@@ -10,7 +10,7 @@ import { LocalizedContent } from '@/components/Language'
 
 export const revalidate = 60
 export function generateStaticParams() {
-  const slugs = ['silk-ribbons', ...RIBBON_HOUSE_SLUGS]
+  const slugs = ['silk-ribbons', ...RIBBON_HOUSE_SLUGS, 'silk-fabric']
   return targets.flatMap(lang => slugs.map(slug => ({ lang, slug })))
 }
 export async function generateMetadata({ params }) {

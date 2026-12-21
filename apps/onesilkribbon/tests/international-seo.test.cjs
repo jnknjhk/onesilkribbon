@@ -4,11 +4,15 @@ const { targets } = require('../lib/languages.js')
 const { catalog } = require('../lib/translation-catalog.js')
 const { COLLECTION_META } = require('../lib/collections.js')
 const { RIBBON_HOUSES } = require('../lib/storefront-nav.js')
+const { fabricTypePages } = require('../lib/fabric-seo.js')
 const { origin, indexedPaths, alternateLinks, localPath, languageTag,
-  homeTitle, homeDescription, hubDescription, ribbonGuides } = require('../lib/locale-paths.js')
+  homeTitle, homeDescription, hubDescription, ribbonGuides,
+  FABRIC_COLLECTION_PATH, FABRIC_TYPE_PATHS } = require('../lib/locale-paths.js')
 
 test('every supported landing page has a self canonical, reciprocal language links and English fallback', () => {
-  assert.equal(indexedPaths.length,5)
+  assert.equal(indexedPaths.length,11)
+  assert.equal(FABRIC_COLLECTION_PATH,'/collections/silk-fabric')
+  assert.deepEqual(FABRIC_TYPE_PATHS,fabricTypePages.map(page => page.path))
   for (const path of indexedPaths) {
     const group = alternateLinks(path).languages
     assert.equal(group['x-default'],group.en)
@@ -20,7 +24,7 @@ test('every supported landing page has a self canonical, reciprocal language lin
       if (code !== 'en') assert.equal(canonical,'/' + code + (path === '/' ? '' : path))
     }
   }
-  for (const path of ['/admin','/checkout','/collections/silk-fabric','/collections/fine-silk-ribbons/black']) {
+  for (const path of ['/admin','/checkout','/collections/fine-silk-ribbons/black','/collections/silk-fabric/types/unknown']) {
     assert.equal(localPath(path,'fr'),path)
     assert.deepEqual(alternateLinks(path),{canonical:path})
   }
@@ -33,5 +37,9 @@ test('localized title, summary and advice are available for every indexed collec
     const { name,seoTitle,desc } = COLLECTION_META[house.slug]
     sources.push(name,seoTitle,desc,house.note,house.blurb,ribbonGuides[house.slug])
   }
+  const fabric = COLLECTION_META['silk-fabric']
+  sources.push(fabric.name,fabric.seoTitle,fabric.desc)
+  for (const page of fabricTypePages) sources.push(page.title,page.description,...page.guidance)
+  sources.push('Choosing your cloth','Compare all fabrics','Browse other silk fabric types','per metre')
   for (const source of sources) assert.ok(keys.has(source),source)
 })

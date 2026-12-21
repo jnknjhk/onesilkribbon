@@ -28,7 +28,7 @@ test('P1-1 public catalog and translation readers are cached with explicit store
   }
   assert.match(read('app/collections/silk-ribbons/page.jsx'), /getHouses = cache\(unstable_cache/)
   assert.match(read('app/collections/silk-ribbons/page.jsx'), /STOREFRONT_CATALOG_CACHE_TAG/)
-  assert.match(read('app/collections/silk-fabric/types/[type]/page.jsx'), /getTypePage = cache\(unstable_cache/)
+  assert.match(read('lib/fabric-type-pages-server.js'), /getTypePage = cache\(unstable_cache/)
   assert.match(read('lib/storefront-availability.js'), /tags: \[STOREFRONT_CATALOG_CACHE_TAG\]/)
   assert.match(read('lib/fabric-types-server.js'), /STOREFRONT_CATALOG_CACHE_TAG/)
   const translations = read('lib/translations-server.js')

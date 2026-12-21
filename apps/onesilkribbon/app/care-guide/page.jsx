@@ -4,7 +4,7 @@ import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 
 export const metadata = pageMetadata({
   title: 'How to Wash, Iron & Store Silk Ribbon',
-  description: 'Step-by-step care guide for 100% mulberry silk ribbon: cool hand washing under 30°C, flat drying, low-heat ironing with a pressing cloth & safe spool storage.',
+  description: 'Step-by-step silk ribbon care for 100% mulberry silk: hand wash cool under 30°C, dry flat, iron low with a pressing cloth & store safely on a spool.',
   path: '/care-guide',
 })
 

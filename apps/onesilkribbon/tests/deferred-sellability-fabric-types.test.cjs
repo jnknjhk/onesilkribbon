@@ -51,8 +51,8 @@ test('fabric type pages only list publicly sellable fabrics and keep catalogue-o
     return query
   } }
 
-  const source = read('app/collections/silk-fabric/types/[type]/page.jsx')
-  const prefix = source.slice(source.indexOf('async function readActiveSkuRows'), source.indexOf('\nexport async function generateMetadata'))
+  const source = read('lib/fabric-type-pages-server.js')
+  const prefix = source.slice(source.indexOf('async function readActiveSkuRows'), source.indexOf('\nexport async function getFabricTypePage'))
   const getTypePage = new Function(
     'cache', 'unstable_cache', 'supabaseAdmin', 'storefrontProduct', 'sellablePublicProducts', 'fabricTypePages',
     'getPublicFabricTypes', 'FABRIC_COLLECTION', 'matchesFabricType', 'displayImageUrl', 'STOREFRONT_CATALOG_CACHE_TAG',

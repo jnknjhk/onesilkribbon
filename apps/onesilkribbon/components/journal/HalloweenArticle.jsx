@@ -9,8 +9,8 @@ const collectionPath = '/collections/hand-frayed-silk-ribbons'
 const broochSlug = 'handcrafted-gold-silk-pumpkin-brooch-with-ribbon-embroidery-coquette-cottagecore-floral-pin'
 const broochFallbackCollection = '/collections/handcrafted-adornments'
 const palette = [
-  { name: 'Burgundy', note: 'A rich, autumn accent', slug: 'burgundy', image: 'burgundy', colour: '#7a2335' },
-  { name: 'Espresso Brown', note: 'Warm, earthy depth', slug: 'espresso', image: 'espresso', colour: '#49372d' },
+  { name: 'Burgundy', note: 'A rich, autumn accent', slug: 'burgundy-hand-frayed-silk-ribbon', image: 'burgundy', colour: '#7a2335' },
+  { name: 'Espresso Brown', note: 'Warm, earthy depth', slug: 'espresso-brown-hand-frayed-silk-ribbon', image: 'espresso', colour: '#49372d' },
   { name: 'Champagne Gold', note: 'A soft touch of light', slug: 'champagne-gold-hand-frayed-silk-ribbon', image: 'champagne', colour: '#c2a36d' },
 ]
 

@@ -62,7 +62,7 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
             { id: 'p-cloud', slug: 'mulberry-silk-ribbon-cloud-white', collection: 'fine-silk-ribbons', updated_at: '2026-10-01' },
             { id: 'p-pearl', slug: 'pearl-white-hand-frayed-silk-ribbon', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-10-01' },
             { id: 'p-lotus', slug: 'lotus-pink-hand-frayed-silk-ribbon', collection: 'hand-frayed-silk-ribbons', updated_at: '2026-11-22' },
-            { id: 'p-burgundy', slug: 'burgundy', collection: 'hand-frayed-silk-ribbons', updated_at: ribbonProductUpdatedAt },
+            { id: 'p-burgundy', slug: 'burgundy-hand-frayed-silk-ribbon', collection: 'hand-frayed-silk-ribbons', updated_at: ribbonProductUpdatedAt },
           ]
           resolve({ data: products.filter(row => cursor == null || row.id > cursor).slice(0, limit || 500), error: null })
           return
@@ -98,7 +98,7 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
     }
     assert.equal(result.find(row => row.url.endsWith('/pearl-white-hand-frayed-silk-ribbon')).lastModified.toISOString().slice(0, 10), '2026-11-21')
     assert.equal(result.find(row => row.url.endsWith('/lotus-pink-hand-frayed-silk-ribbon')).lastModified.toISOString().slice(0, 10), '2026-11-22')
-    assert.equal(result.find(row => row.url.endsWith('/hand-frayed-silk-ribbons/burgundy')).lastModified.toISOString().slice(0, 10), '2026-11-26')
+    assert.equal(result.find(row => row.url.endsWith('/hand-frayed-silk-ribbons/burgundy-hand-frayed-silk-ribbon')).lastModified.toISOString().slice(0, 10), '2026-11-26')
     assert.deepEqual(result.find(row => row.url.endsWith('/silk/ribbon')).images, [
       'https://onesilkribbon.com/images/ribbon.jpg', 'https://cdn.example/ribbon.jpg?width=640&amp;format=webp',
     ])
@@ -112,6 +112,9 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
     assert.equal(halloween.length, 1)
     assert.equal(halloween[0].lastModified.toISOString(), '2026-10-28T04:05:00.000Z')
     assert.equal(result.find(row => row.url.endsWith('/silk-fabric/types/chiffon')).lastModified.toISOString(), '2026-12-01T00:00:00.000Z')
+    // Fabric collection and type pages now carry the same localized alternates as the ribbon houses.
+    assert.equal(result.filter(row => row.url.endsWith('/silk-fabric/types/chiffon')).length, 7)
+    assert.equal(result.filter(row => row.url.endsWith('/collections/silk-fabric')).length, 7)
     assert.ok(!result.some(row => row.url.endsWith('/silk-fabric/types/satin')))
     const ribbonHub = rows => rows.filter(row => new URL(row.url).pathname === '/collections/silk-ribbons')
     const versions = result.filter(row => row.url.endsWith('/collections/silk-ribbons'))
@@ -127,7 +130,7 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
     assert.equal(result.find(row => row.url === 'https://onesilkribbon.com/journal').lastModified.toISOString(), '2026-10-28T04:05:00.000Z')
     ribbonProductUpdatedAt = '2026-12-04T10:00:00.000Z'
     assert.equal(ribbonHub(await sitemap())[0].lastModified.toISOString(), ribbonProductUpdatedAt)
-    assert.equal(result.filter(row => row.lastModified).length, 32)
+    assert.equal(result.filter(row => row.lastModified).length, 44)
     failed = true
     await assert.rejects(sitemap, /Unable to generate sitemap/)
   } finally { delete globalThis.__sitemapDb }

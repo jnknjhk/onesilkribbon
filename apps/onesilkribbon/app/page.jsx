@@ -170,7 +170,7 @@ export default async function HomePage({ params }) {
   const cabinetSlugs = [
     'pearl-white-hand-frayed-silk-ribbon',
     'lotus-pink-hand-frayed-silk-ribbon',
-    'burgundy',
+    'burgundy-hand-frayed-silk-ribbon',
     '10mm-vintage-crinkle-silk-ribbon-on-wooden-spool-100-pure-mulberry-silk',
   ]
   const cabinetProducts = []

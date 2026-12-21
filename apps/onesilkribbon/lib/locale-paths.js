@@ -2,7 +2,24 @@ import { targets } from './languages.js'
 import { RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from './storefront-nav.js'
 
 export const origin = 'https://onesilkribbon.com'
-export const indexedPaths = ['/', RIBBON_HUB_PATH, ...RIBBON_HOUSE_SLUGS.map(slug => '/collections/' + slug)]
+// Kept as literal strings so this client-shared module does not pull the
+// fabric catalogue into the browser bundle; tests assert they match
+// lib/fabric-seo.js fabricTypePages.
+export const FABRIC_COLLECTION_PATH = '/collections/silk-fabric'
+export const FABRIC_TYPE_PATHS = [
+  '/collections/silk-fabric/types/chiffon',
+  '/collections/silk-fabric/types/organza',
+  '/collections/silk-fabric/types/habotai',
+  '/collections/silk-fabric/types/crepe-de-chine',
+  '/collections/silk-fabric/types/georgette',
+]
+export const indexedPaths = [
+  '/',
+  RIBBON_HUB_PATH,
+  ...RIBBON_HOUSE_SLUGS.map(slug => '/collections/' + slug),
+  FABRIC_COLLECTION_PATH,
+  ...FABRIC_TYPE_PATHS,
+]
 export const languageTag = code => code === 'zh' ? 'zh-Hans' : code
 export const ogLocaleByLang = { en: 'en_GB', zh: 'zh_CN', de: 'de_DE', fr: 'fr_FR', es: 'es_ES', it: 'it_IT', ja: 'ja_JP' }
 export function ogAlternateLocales(path, lang = 'en') {

@@ -231,8 +231,8 @@ export default async function JournalPost({ params }) {
   // The CMS owns the content, slug and publication state for this layout too.
   if (usesAutumnLayout(post)) {
     const autumnSlugs = [
-      'burgundy',
-      'espresso',
+      'burgundy-hand-frayed-silk-ribbon',
+      'espresso-brown-hand-frayed-silk-ribbon',
       'champagne-gold-hand-frayed-silk-ribbon',
       'handcrafted-gold-silk-pumpkin-brooch-with-ribbon-embroidery-coquette-cottagecore-floral-pin',
     ]

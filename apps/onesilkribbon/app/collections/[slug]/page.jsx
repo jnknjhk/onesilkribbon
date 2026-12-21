@@ -183,7 +183,7 @@ export async function generateMetadata({ params }) {
     },
     'hand-frayed-silk-ribbons': {
       title: 'Hand-Frayed Silk Ribbon — Bridal Bouquets',
-      desc: 'Buy hand-frayed 100% mulberry silk ribbon on wooden spools for wedding bouquets, invitations & gifts. 5 widths, 3 lengths, tracked UK & international delivery.',
+      desc: 'Hand-frayed 100% mulberry silk ribbon on wooden spools for wedding bouquets, invitations & gifts. 5 widths, 3 lengths, tracked UK & international delivery.',
     },
     'vintage-inspired-ribbons': {
       title: 'Vintage Silk Ribbon — 10mm Crinkle Spools',

@@ -1,17 +1,17 @@
 'use client'
 
-import { ProductName } from '@/components/Language'
+import { ProductName, T, useLanguage } from '@/components/Language'
 import '../../app/fabric.css'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useEffect, useMemo, useState } from 'react'
 import { useMarket } from '@/components/Market'
 import { buildFabricFilters, EMPTY_FABRIC_FILTERS, filterFabricProducts, parseFabricFilters } from '@/lib/fabric'
+import { localPath } from '@/lib/locale-paths'
 import Reveal from '@/components/home/Reveal'
 import { fabricTypePages } from '@/lib/fabric-seo'
 
 const productHref = slug => `/collections/silk-fabric/${slug}`
-const filterHref = (key, value) => `/collections/silk-fabric?${key}=${encodeURIComponent(value)}#fabric-library`
 const LEGACY_FAMILY_LABELS = { satin: 'Satin', twill: 'Twill' }
 
 function FabricMedia({ src, alt, sizes, className = '' }) {
@@ -19,12 +19,17 @@ function FabricMedia({ src, alt, sizes, className = '' }) {
   return <Image src={src} alt={alt} fill sizes={sizes} className={className} style={{ objectFit: 'cover' }} />
 }
 
-export default function FabricCollectionClient({ products = [], initialOptions, initialFilters }) {
+export default function FabricCollectionClient({ products = [], initialOptions, initialFilters, locale = '' }) {
   const { money: formatGBP } = useMarket()
+  const { t } = useLanguage()
   const fabricProducts = useMemo(() => (products || []).filter(product => product.fabric), [products])
   const options = useMemo(() => initialOptions ?? buildFabricFilters(fabricProducts), [initialOptions, fabricProducts])
   const [filters, setFilters] = useState(initialFilters ?? EMPTY_FABRIC_FILTERS)
   const [sort, setSort] = useState('default')
+  const libraryPath = locale ? localPath('/collections/silk-fabric', locale) : '/collections/silk-fabric'
+  const filterHref = (key, value) => `${libraryPath}?${key}=${encodeURIComponent(value)}#fabric-library`
+  const typeHref = path => locale ? localPath(path, locale) : path
+  const plural = (count, one, many) => t(count === 1 ? one : many, { count })
 
   useEffect(() => {
     const read = () => setFilters(parseFabricFilters(new URLSearchParams(window.location.search), options))
@@ -75,10 +80,10 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
     return (
       <div className="fabric-page">
         <section className="fabric-empty-room">
-          <span className="osr-eyebrow">Silk Fabric by the Metre</span>
-          <h2>The fabric room is being prepared.</h2>
-          <p>No cloth has been published yet. The room will appear in the shop navigation when the first fabric is listed.</p>
-          <Link className="osr-textlink" href="/collections">Back to collections</Link>
+          <span className="osr-eyebrow"><T>Silk Fabric by the Metre</T></span>
+          <h2><T>The fabric room is being prepared.</T></h2>
+          <p><T>No cloth has been published yet. The room will appear in the shop navigation when the first fabric is listed.</T></p>
+          <Link className="osr-textlink" href="/collections"><T>Back to collections</T></Link>
         </section>
       </div>
     )
@@ -87,33 +92,33 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
   return (
     <div className="fabric-page">
       {typePages.length > 0 && (
-        <nav className="fabric-type-links" aria-label="Shop silk by fabric type">
-          {typePages.map(page => <Link className="osr-textlink" key={page.id} href={page.path}>{page.title}</Link>)}
+        <nav className="fabric-type-links" aria-label={t('Shop silk by fabric type')}>
+          {typePages.map(page => <Link className="osr-textlink" key={page.id} href={typeHref(page.path)}><T>{page.title}</T></Link>)}
         </nav>
       )}
       <section className="fabric-ways" aria-labelledby="fabric-ways-title">
-          <span className="osr-eyebrow">Three ways in</span>
-          <h2 className="osr-title osr-title--sm" id="fabric-ways-title">Begin with the cloth, the use, or the weight.</h2>
+          <span className="osr-eyebrow"><T>Three ways in</T></span>
+          <h2 className="osr-title osr-title--sm" id="fabric-ways-title"><T>Begin with the cloth, the use, or the weight.</T></h2>
           <div className="fabric-way-grid">
             <a className="fabric-way-card" href="#by-type">
               <span>01</span>
-              <strong>By Fabric Type</strong>
+              <strong><T>By fabric type</T></strong>
               <small>
-                {options.types.length} {options.types.length === 1 ? 'type' : 'types'}
+                {plural(options.types.length, '{count} type', '{count} types')}
                 {options.types.length > 0
-                  ? ` · ${options.types.slice(0, 3).map(type => type.label).join(', ')}${options.types.length > 3 ? ` +${options.types.length - 3}` : ''}`
+                  ? ` · ${options.types.slice(0, 3).map(type => t(type.label)).join(', ')}${options.types.length > 3 ? ` +${options.types.length - 3}` : ''}`
                   : ''}
               </small>
             </a>
             <a className="fabric-way-card" href="#by-use">
               <span>02</span>
-              <strong>By Use</strong>
-              <small>{options.uses.length} {options.uses.length === 1 ? 'way' : 'ways'} to make</small>
+              <strong><T>By use</T></strong>
+              <small>{plural(options.uses.length, '{count} way to make', '{count} ways to make')}</small>
             </a>
             <a className="fabric-way-card" href="#by-weight">
               <span>03</span>
-              <strong>By Weight</strong>
-              <small>{options.weights.length} {options.weights.length === 1 ? 'weight' : 'weights'} in momme</small>
+              <strong><T>By weight</T></strong>
+              <small>{plural(options.weights.length, '{count} weight in momme', '{count} weights in momme')}</small>
             </a>
           </div>
         </section>
@@ -122,10 +127,10 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
           <section className="fabric-section" id="by-type" aria-labelledby="fabric-type-title">
             <Reveal className="fabric-section-head">
               <div>
-                <span className="osr-eyebrow">Way in 01</span>
-                <h2 id="fabric-type-title">By Fabric Type</h2>
+                <span className="osr-eyebrow">{t('Way in {number}', { number: '01' })}</span>
+                <h2 id="fabric-type-title"><T>By fabric type</T></h2>
               </div>
-              <p>Compare weights, widths and colours within each fabric type.</p>
+              <p><T>Compare weights, widths and colours within each fabric type.</T></p>
             </Reveal>
             <div className="fabric-type-grid">
               {options.types.map((type, index) => (
@@ -133,10 +138,10 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
                   <Link href={filterHref('type', type.id)} onClick={event => { event.preventDefault(); choose('type', type.id) }}>
                     <div className="fabric-type-media">
                       <FabricMedia src={type.image} alt={`${type.label} silk fabric`} sizes="(max-width: 700px) 100vw, (max-width: 1100px) 45vw, (max-width: 1440px) 29vw, 414px" />
-                      <span className="osr-badge">{type.count} {type.count === 1 ? 'cloth' : 'cloths'}</span>
+                      <span className="osr-badge">{plural(type.count, '{count} cloth', '{count} cloths')}</span>
                     </div>
-                    <h3>{type.label}</h3>
-                    <span className="osr-textlink">See the {type.label.toLowerCase()}</span>
+                    <h3><T>{type.label}</T></h3>
+                    <span className="osr-textlink">{t('See {type}', { type: t(type.label) })}</span>
                   </Link>
                 </Reveal>
               ))}
@@ -148,10 +153,10 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
           <section className="fabric-section" id="by-use" aria-labelledby="fabric-use-title">
             <Reveal className="fabric-section-head">
               <div>
-                <span className="osr-eyebrow">Way in 02</span>
-                <h2 id="fabric-use-title">By Use</h2>
+                <span className="osr-eyebrow">{t('Way in {number}', { number: '02' })}</span>
+                <h2 id="fabric-use-title"><T>By use</T></h2>
               </div>
-              <p>Start with what you want to make. Each use opens a short list of cloths to compare.</p>
+              <p><T>Start with what you want to make. Each use opens a short list of cloths to compare.</T></p>
             </Reveal>
             <div className="fabric-use-grid">
               {options.uses.map((use, index) => (
@@ -159,8 +164,8 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
                   <Link className="fabric-use-card" href={filterHref('use', use.id)} onClick={event => { event.preventDefault(); choose('use', use.id) }}>
                     <span>{String(index + 1).padStart(2, '0')}</span>
                     <div>
-                      <h3>{use.label}</h3>
-                      <p>{use.count} suitable {use.count === 1 ? 'cloth' : 'cloths'}</p>
+                      <h3><T>{use.label}</T></h3>
+                      <p>{plural(use.count, '{count} suitable cloth', '{count} suitable cloths')}</p>
                     </div>
                   </Link>
                 </Reveal>
@@ -173,10 +178,10 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
           <section className="fabric-section" id="by-weight" aria-labelledby="fabric-weight-title">
             <Reveal className="fabric-section-head">
               <div>
-                <span className="osr-eyebrow">Way in 03</span>
-                <h2 id="fabric-weight-title">By Weight</h2>
+                <span className="osr-eyebrow">{t('Way in {number}', { number: '03' })}</span>
+                <h2 id="fabric-weight-title"><T>By weight</T></h2>
               </div>
-              <p>Momme measures weight per area. The number tells you how much silk is in the cloth; the hand and drape tell you what it will do.</p>
+              <p><T>Momme measures weight per area. The number tells you how much silk is in the cloth; the hand and drape tell you what it will do.</T></p>
             </Reveal>
             <div className="fabric-weight-list">
               {options.weights.map(weight => (
@@ -184,10 +189,10 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
                   <div className="fabric-weight-media">
                     <FabricMedia src={weight.image} alt={`${weight.label} silk fabric`} sizes="86px" />
                   </div>
-                  <h3>{weight.label}</h3>
-                  <strong>{weight.range}</strong>
-                  <p>{weight.note}</p>
-                  <span className="osr-textlink">Browse {weight.count} {weight.count === 1 ? 'cloth' : 'cloths'}</span>
+                  <h3><T>{weight.label}</T></h3>
+                  <strong><T>{weight.range}</T></strong>
+                  <p><T>{weight.note}</T></p>
+                  <span className="osr-textlink">{plural(weight.count, 'Browse {count} cloth', 'Browse {count} cloths')}</span>
                 </Link>
               ))}
             </div>
@@ -195,10 +200,10 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
         )}
 
         <section className="fabric-library" id="fabric-library" aria-labelledby="fabric-library-title">
-          <div className="fabric-filter-panel" role="group" aria-label="Filter fabrics">
+          <div className="fabric-filter-panel" role="group" aria-label={t('Filter fabrics')}>
             <div className="fabric-filter-head">
-              <strong>Refine</strong>
-              {active.length > 0 && <button type="button" onClick={clear}>Clear all</button>}
+              <strong><T>Refine</T></strong>
+              {active.length > 0 && <button type="button" onClick={clear}><T>Clear all</T></button>}
             </div>
             <FilterGroup label="Fabric type" options={options.types} value={filters.type} onToggle={value => update({ ...filters, type: filters.type === value ? '' : value })} />
             <FilterGroup label="Use" options={options.uses} value={filters.use} onToggle={value => update({ ...filters, use: filters.use === value ? '' : value })} />
@@ -210,35 +215,35 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
           <div className="fabric-results">
             <div className="fabric-active-bar">
               {active.length === 0
-                ? <span>Showing all {fabricProducts.length} {fabricProducts.length === 1 ? 'cloth' : 'cloths'}</span>
+                ? <span>{plural(fabricProducts.length, 'Showing all {count} cloth', 'Showing all {count} cloths')}</span>
                 : active.map(item => (
                   <button key={item.key} type="button" className="fabric-active-chip" onClick={() => update({ ...filters, [item.key]: '' })}>
-                    {item.label}<span aria-hidden="true">×</span>
+                    <T>{item.label}</T><span aria-hidden="true">×</span>
                   </button>
                 ))}
-              {active.length > 0 && <button type="button" className="fabric-clear" onClick={clear}>Clear all</button>}
+              {active.length > 0 && <button type="button" className="fabric-clear" onClick={clear}><T>Clear all</T></button>}
             </div>
 
             <div className="fabric-results-head">
               <div>
-                <h2 id="fabric-library-title" aria-live="polite" aria-atomic="true">{filtered.length} {filtered.length === 1 ? 'cloth' : 'cloths'}</h2>
-                <p>{active.length > 0 ? `${active.length} filter${active.length === 1 ? '' : 's'} applied` : 'No filters applied'}</p>
+                <h2 id="fabric-library-title" aria-live="polite" aria-atomic="true">{plural(filtered.length, '{count} cloth', '{count} cloths')}</h2>
+                <p>{active.length > 0 ? plural(active.length, '{count} filter applied', '{count} filters applied') : t('No filters applied')}</p>
               </div>
               <div className="coll-sort">
-                <label htmlFor="fabric-sort">Sort</label>
-                <select id="fabric-sort" aria-label="Sort fabrics" value={sort} onChange={e => setSort(e.target.value)}>
-                  <option value="default">Featured</option>
-                  <option value="price-asc">Price: Low to High</option>
-                  <option value="price-desc">Price: High to Low</option>
-                  <option value="name">Name A–Z</option>
+                <label htmlFor="fabric-sort"><T>Sort</T></label>
+                <select id="fabric-sort" aria-label={t('Sort fabrics')} value={sort} onChange={e => setSort(e.target.value)}>
+                  <option value="default"><T>Featured</T></option>
+                  <option value="price-asc"><T>Price: Low to High</T></option>
+                  <option value="price-desc"><T>Price: High to Low</T></option>
+                  <option value="name"><T>Name A–Z</T></option>
                 </select>
               </div>
             </div>
 
             {filtered.length === 0 ? (
               <div className="fabric-empty">
-                <p>No cloth matches this combination.</p>
-                <button type="button" className="osr-btn osr-btn--outline" onClick={clear}>Clear the filters</button>
+                <p><T>No cloth matches this combination.</T></p>
+                <button type="button" className="osr-btn osr-btn--outline" onClick={clear}><T>Clear the filters</T></button>
               </div>
             ) : (
               <div className="fabric-grid">
@@ -246,25 +251,25 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
                   <Link key={product.slug} className="fabric-card" href={productHref(product.slug)}>
                     <div className="fabric-card-media">
                       <FabricMedia src={product.fabric.image || product.images?.[0]} alt={product.name} sizes="(max-width: 700px) 100vw, (max-width: 960px) 45vw, (max-width: 1100px) 30vw, (max-width: 1440px) 22vw, 312px" />
-                      <span className="osr-badge osr-badge--ink">{product.fabric.catalogueOnly ? 'Catalogue preview' : 'Sold by the metre'}</span>
+                      <span className="osr-badge osr-badge--ink"><T>{product.fabric.catalogueOnly ? 'Catalogue preview' : 'Sold by the metre'}</T></span>
                     </div>
                     <div className="fabric-card-body">
                       <h3><ProductName id={product.id} name={product.name} /></h3>
                       <div className="fabric-card-specs">
-                        <span>{product.fabric.type}</span>
+                        <span><T>{product.fabric.type}</T></span>
                         {product.fabric.weight && <span>{product.fabric.weight}</span>}
-                        {product.fabric.width && <span>{product.fabric.width} wide</span>}
+                        {product.fabric.width && <span>{t('{width} wide', { width: product.fabric.width })}</span>}
                       </div>
                       {product.fabric.uses.length > 0 && (
-                        <p>Good for {product.fabric.uses.slice(0, 3).join(' · ')}{product.fabric.uses.length > 3 ? ` +${product.fabric.uses.length - 3}` : ''}</p>
+                        <p>{t('Good for {uses}', { uses: product.fabric.uses.slice(0, 3).map(use => t(use)).join(' · ') })}{product.fabric.uses.length > 3 ? ` +${product.fabric.uses.length - 3}` : ''}</p>
                       )}
                       <div className="fabric-card-price">
                         {product.fabric.catalogueOnly
                           ? <>
-                            {product.fabric.cataloguePrice > 0 && <strong>{formatGBP(product.fabric.cataloguePrice)} per metre</strong>}
-                            <span>{product.fabric.colours.length} colour options</span>
+                            {product.fabric.cataloguePrice > 0 && <strong>{formatGBP(product.fabric.cataloguePrice)} <T>per metre</T></strong>}
+                            <span>{plural(product.fabric.colours.length, '{count} colour option', '{count} colour options')}</span>
                           </>
-                          : <><strong>{product.fabric.priceFrom > 0 ? formatGBP(product.fabric.priceFrom) : '—'}</strong><span>per metre</span></>}
+                          : <><strong>{product.fabric.priceFrom > 0 ? formatGBP(product.fabric.priceFrom) : '—'}</strong><span><T>per metre</T></span></>}
                       </div>
                     </div>
                   </Link>
@@ -273,8 +278,8 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
             )}
 
             <p className="osr-note fabric-library-note">
-              Fabrics start at 1 m, with additional length in 0.1 m increments. Need a swatch or custom bolt?{' '}
-              <Link href="/bespoke" style={{ color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}>Request a swatch or bespoke quote →</Link>
+              <T>Fabrics start at 1 m, with additional length in 0.1 m increments. Need a swatch or custom bolt?</T>{' '}
+              <Link href="/bespoke" style={{ color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}><T>Request a swatch or bespoke quote →</T></Link>
             </p>
           </div>
       </section>
@@ -283,16 +288,17 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
 }
 
 function FilterGroup({ label, options, value, colour = false, onToggle }) {
+  const { t } = useLanguage()
   if (options.length === 0) return null
   return (
-    <div className="fabric-filter-group" role="group" aria-label={label}>
-      <p>{label}</p>
+    <div className="fabric-filter-group" role="group" aria-label={t(label)}>
+      <p><T>{label}</T></p>
       <div className="fabric-filter-options">
         {options.map(option => (
           <button key={option.id} type="button" className={`fabric-chip ${colour ? 'fabric-chip--colour' : ''}`}
             aria-pressed={value === option.id} onClick={() => onToggle(option.id)}>
             {colour && option.hex && <i aria-hidden="true" style={{ background: option.hex }} />}
-            {option.label}{typeof option.count === 'number' ? <small>{option.count}</small> : null}
+            <T>{option.label}</T>{typeof option.count === 'number' ? <small>{option.count}</small> : null}
           </button>
         ))}
       </div>

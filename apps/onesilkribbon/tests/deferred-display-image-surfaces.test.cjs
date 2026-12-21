@@ -120,7 +120,7 @@ test('storefront surfaces resolve display images on the server before rendering'
     'app/collections/page.jsx',
     'app/collections/[slug]/page.jsx',
     'app/collections/silk-ribbons/page.jsx',
-    'app/collections/silk-fabric/types/[type]/page.jsx',
+    'lib/fabric-type-pages-server.js',
     'app/collections/[slug]/[productSlug]/page.jsx',
     'app/api/search/route.js',
   ]) {
@@ -129,7 +129,7 @@ test('storefront surfaces resolve display images on the server before rendering'
   assert.match(read('app/page.jsx'), /imgMap\[row\.key\] = displayImageUrl\(normalizeMediaUrl\(row\.url\)\)/)
   assert.match(read('app/collections/page.jsx'), /\.map\(row => \[row\.key, displayImageUrl\(row\.url\)\]\)/)
   assert.match(read('app/collections/silk-ribbons/page.jsx'), /imageMap\[`home_col_\$\{house\.slug\}`\] \|\| displayImageUrl\(items\.find\(product => product\.first_image\)\?\.first_image\)/)
-  assert.match(read('app/collections/silk-fabric/types/[type]/page.jsx'), /first_image: displayImageUrl\(product\.first_image\)/)
+  assert.match(read('lib/fabric-type-pages-server.js'), /first_image: displayImageUrl\(product\.first_image\)/)
   assert.match(read('app/api/search/route.js'), /images: Array\.isArray\(images\) \? images\.map\(image => displayImageUrl\(image\)\) : images/)
 })
 

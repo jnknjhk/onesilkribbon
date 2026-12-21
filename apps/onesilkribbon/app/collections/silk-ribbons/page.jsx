@@ -91,7 +91,7 @@ export async function generateMetadata() {
   if (houses.length === 0) notFound()
   const featured = houses.find(house => house.image)
   const meta = pageMetadata({
-    title: '100% Mulberry Silk Ribbons UK & International',
+    title: 'Mulberry Silk Ribbons UK & International',
     description: 'Shop 100% mulberry silk ribbons: fine 2–13mm embroidery ribbon, hand-frayed bridal bouquet ribbon & 10mm vintage crinkle on wooden spools. Tracked delivery.',
     path: RIBBON_HUB_PATH,
     image: featured ? { url: featured.image, alt: featured.label } : undefined,

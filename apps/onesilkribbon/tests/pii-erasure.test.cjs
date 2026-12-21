@@ -248,3 +248,58 @@ test('admin_erase_customer_data removes accounts and subscriptions but keeps ano
   assert.equal(tracked.location, null)
 })
 
+test('anonymize_customer_payment_evidence works when paypal_sessions.form is jsonb (production schema)', async () => {
+  const jsonbDb = new PGlite()
+  try {
+    await jsonbDb.exec(`
+      create role anon;
+      create role authenticated;
+      create role service_role;
+      create schema auth;
+      create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
+      create or replace function auth.jwt() returns jsonb language sql stable as $$ select '{}'::jsonb $$;
+    `)
+    await jsonbDb.exec(read('supabase/schema.sql'))
+    for (const file of [
+      '2026-10-14-payment-reliability.sql',
+      '2026-10-14-inventory-coupons.sql',
+      '2026-11-06-pii-erasure-and-order-closing.sql',
+      '2026-11-08-admin-backoffice.sql',
+      '2026-12-16-pii-erasure-evidence-fixes.sql',
+      '2026-12-18-orders-shipping-state.sql',
+      '2026-12-21-erasure-paypal-form-type.sql',
+    ]) {
+      await jsonbDb.exec(migration(file))
+    }
+    await jsonbDb.exec(`
+      alter table public.paypal_sessions alter column form type jsonb using form::jsonb;
+      insert into products(id,name,slug,collection) values('${product}','Silk','silk','fine-silk-ribbons');
+      insert into product_skus(id,product_id,sku_code,colour,colour_hex,price_gbp,stock_qty,is_active)
+        values('${sku}','${product}','silk-7mm','Ivory','#fff',10,100,true);
+    `)
+    await jsonbDb.query('select prepare_payment_checkout($1::jsonb,$2::jsonb)', [
+      JSON.stringify({ ...order('pp-jsonb'), shipping_state: 'NY', shipping_country: 'US', payment_method: 'paypal' }),
+      JSON.stringify([item(1)]),
+    ])
+    await jsonbDb.query(`insert into paypal_sessions(order_number,paypal_order_id,items,form,totals,user_id,expires_at)
+      values('pp-jsonb','PP-JSONB-1',$1,$2::jsonb,$3,'30000000-0000-4000-8000-000000000002',now()+interval '1 hour')`, [
+      JSON.stringify([item(1)]),
+      JSON.stringify({ email: 'customer@example.com', firstName: 'Test' }),
+      JSON.stringify({ total: '10.00' }),
+    ])
+
+    const { rows: res } = await jsonbDb.query("select anonymize_customer_payment_evidence(array['pp-jsonb']) as n")
+    assert.equal(res[0].n, 1)
+
+    const session = (await jsonbDb.query("select form, user_id from paypal_sessions where order_number='pp-jsonb'")).rows[0]
+    assert.deepEqual(session.form, { anonymized: true, reason: 'customer_erasure' })
+    assert.equal(session.user_id, null)
+
+    const snap = (await jsonbDb.query("select snapshot from payment_checkouts where order_number='pp-jsonb'")).rows[0].snapshot
+    assert.equal(snap.order.shipping_state, undefined)
+    assert.equal(snap.order.customer_email, undefined)
+  } finally {
+    await jsonbDb.close()
+  }
+})
+

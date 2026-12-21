@@ -75,6 +75,7 @@
 | 66 | `2026-12-18-user-address-state.sql` | 常用地址新增 admin_area1 字段，保存函数透传州/省，结账自动保存与前后端校验共用该字段 |
 | 67 | `2026-12-19-admin-reorder-fabric-types.sql` | 后台布种排序事务函数：校验完整列表并原子更新位置，失败整体回滚 |
 | 68 | `2026-12-20-user-address-dedupe-phone.sql` | 结账地址去重纳入国家/第二行地址（忽略大小写）并在命中已有地址时回填手机号与姓名 |
+| 69 | `2026-12-21-erasure-paypal-form-type.sql` | 客户数据擦除脱敏 `paypal_sessions.form` 同时兼容 JSONB（生产库）与 TEXT 列类型 |
 
 ## 安全说明
 

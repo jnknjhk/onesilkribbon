@@ -30,7 +30,7 @@ export default function PrivacyPolicy() {
       <p>When you place an order or create an account, we may collect:</p>
       <ul>
         <li>Name, email address, delivery address and phone number</li>
-        <li>Payment information (processed securely by PayPal / Stripe — we never store card details)</li>
+        <li>Payment information (processed securely by Stripe — we never store card details)</li>
         <li>Order history and preferences</li>
         <li>IP address, browser and device information for fraud prevention and security</li>
         <li>Account details when you sign in with Google, such as your name, email address and profile information that Google shares with us</li>
@@ -55,9 +55,9 @@ export default function PrivacyPolicy() {
       <h2>5. Sharing Your Data</h2>
       <p>We share your data only where necessary, with the following service providers and authorities:</p>
       <ul>
-        <li><strong>Payment processors</strong> — PayPal, Stripe (PCI-DSS compliant)</li>
+        <li><strong>Payment processor</strong> — Stripe (PCI-DSS compliant)</li>
         <li><strong>Delivery couriers</strong> — Royal Mail and international carriers, for delivery purposes only</li>
-        <li><strong>Website hosting and CDN</strong> — Vercel Inc., which hosts our storefront and delivers web requests securely</li>
+        <li><strong>Website hosting</strong> — Contabo GmbH, which provides the virtual private server (VPS) that hosts our storefront and serves web requests securely</li>
         <li><strong>Database and authentication</strong> — Supabase, which hosts our database and provides account authentication services</li>
         <li><strong>Email service provider</strong> — Resend, which delivers transactional and marketing emails on our behalf</li>
         <li><strong>Google</strong> — Google Sign-In when you choose to sign in with Google to access your account; and Google Analytics 4 to understand site usage, which is loaded only after you accept analytics cookies</li>
@@ -67,7 +67,7 @@ export default function PrivacyPolicy() {
       <p>We never sell your personal data to third parties.</p>
 
       <h2>6. International Data Transfers</h2>
-      <p>Our fulfilment studio is located in China, and several of our service providers (including Vercel, Supabase, Stripe, PayPal, Resend, Google and Sentry) process data in jurisdictions outside the United Kingdom and European Economic Area. Where personal data is transferred outside the UK, we rely on UK adequacy regulations, the UK International Data Transfer Agreement (IDTA), Standard Contractual Clauses (SCCs), or contract necessity to fulfil your order, together with technical and organisational safeguards such as TLS encryption and strict access controls.</p>
+      <p>Our fulfilment studio is located in China, and several of our service providers (including Contabo, Supabase, Stripe, Resend, Google and Sentry) process data in jurisdictions outside the United Kingdom, including the European Economic Area and the United States. Where personal data is transferred outside the UK, we rely on UK adequacy regulations, the UK International Data Transfer Agreement (IDTA), Standard Contractual Clauses (SCCs), or contract necessity to fulfil your order, together with technical and organisational safeguards such as TLS encryption and strict access controls.</p>
 
       <h2>7. Data Retention</h2>
       <p>We retain order and payment records for 7 years for tax, accounting and legal compliance. Newsletter subscriptions are held until you unsubscribe. Unsubscribe links carry only a random token; the server-side token-to-email mapping is kept so the link can be honoured and is deleted if you request erasure of your data. You may request deletion of your account at any time.</p>

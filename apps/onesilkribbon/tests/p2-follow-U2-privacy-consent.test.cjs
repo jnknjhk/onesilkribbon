@@ -140,3 +140,17 @@ test('corrupt consent data or denied storage fails closed without throwing', () 
   assert.doesNotThrow(() => denied.setConsent('accepted'))
   assert.deepEqual(denied.events, [denied.CONSENT_EVENT])
 })
+
+test('privacy and cookie policies match the current Stripe-only checkout and VPS hosting', () => {
+  const privacy = read('app/privacy/page.jsx')
+  const cookies = read('app/cookies/page.jsx')
+  for (const page of [privacy, cookies]) {
+    assert.doesNotMatch(page, /PayPal/)
+    assert.doesNotMatch(page, /Vercel/)
+  }
+  assert.match(privacy, /processed securely by Stripe/)
+  assert.match(privacy, /Payment processor<\/strong> — Stripe/)
+  assert.match(privacy, /Contabo GmbH/)
+  assert.ok(privacy.includes('including Contabo, Supabase, Stripe, Resend, Google and Sentry'))
+  assert.match(cookies, /Stripe<\/strong> — fraud prevention and secure card payment processing/)
+})

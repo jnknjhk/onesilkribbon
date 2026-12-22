@@ -73,9 +73,8 @@ export default function CookiePolicy() {
       </div>
 
       <h3>2. Payment Cookies</h3>
-      <p>Set by our payment providers when you proceed to checkout. These are strictly necessary to process your payment securely and prevent fraud.</p>
+      <p>Set by our payment provider when you proceed to checkout. These are strictly necessary to process your payment securely and prevent fraud.</p>
       <ul>
-        <li><strong>PayPal</strong> — fraud prevention and checkout session management</li>
         <li><strong>Stripe</strong> — fraud prevention and secure card payment processing</li>
       </ul>
 

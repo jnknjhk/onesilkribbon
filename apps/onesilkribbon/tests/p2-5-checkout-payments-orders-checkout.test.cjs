@@ -71,3 +71,17 @@ test('failed delivery charge loading offers a visible retry beside both buttons'
   assert.match(page, /if \(submittingRef\.current \|\| loading \|\| couponLoading \|\| !shippingSettings \|\| !validate\(\)\) return/)
   assert.match(page, /disabled=\{couponLoading \|\| loading \|\| !shippingSettings\}/)
 })
+
+test('PayPal is hidden at checkout while the merchant account is unavailable; card payment is the default', () => {
+  const page = read('app/checkout/page.jsx')
+  assert.match(page, /const PAYPAL_ENABLED = false/)
+  assert.match(page, /const PAYMENT_OPTIONS = \[/)
+  assert.match(page, /PAYPAL_ENABLED \? \[\{ id: 'paypal', label: 'PayPal'/)
+  assert.match(page, /\{ id: 'stripe', label: 'Pay by Card'/)
+  assert.match(page, /const DEFAULT_PAYMENT_METHOD = PAYPAL_ENABLED \? 'paypal' : 'stripe'/)
+  assert.match(page, /useState\(DEFAULT_PAYMENT_METHOD\)/)
+  assert.match(page, /PAYMENT_OPTIONS\.map\(opt =>/)
+  assert.doesNotMatch(page, /\{ id:'paypal', label:'PayPal'/)
+  assert.match(page, /\/api\/stripe\/create-checkout-session/)
+  assert.doesNotMatch(read('app/terms/page.jsx'), /We accept payment via PayPal/)
+})

@@ -38,6 +38,15 @@ const PAYMENT_ERROR_MESSAGES = {
   cancel_failed: 'We could not confirm the cancellation. Please do not pay again; contact us if you were charged.',
 }
 
+// The PayPal merchant account is permanently limited, so checkout currently
+// offers card payment (Stripe) only. Set this back to true to restore PayPal.
+const PAYPAL_ENABLED = false
+const PAYMENT_OPTIONS = [
+  ...(PAYPAL_ENABLED ? [{ id: 'paypal', label: 'PayPal', sub: 'Pay with your PayPal account or card', icon: '🅿' }] : []),
+  { id: 'stripe', label: 'Pay by Card', sub: 'Visa, Mastercard, Amex, Apple Pay, Google Pay', icon: '💳' },
+]
+const DEFAULT_PAYMENT_METHOD = PAYPAL_ENABLED ? 'paypal' : 'stripe'
+
 const validEmail = v => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(v.trim())
 
 const deliveryFields = [
@@ -89,7 +98,7 @@ function CheckoutContent() {
   const [errors, setErrors] = useState({})
   const [step, setStep] = useState('details')
   const [loading, setLoading] = useState(false)
-  const [paymentMethod, setPaymentMethod] = useState('paypal')
+  const [paymentMethod, setPaymentMethod] = useState(DEFAULT_PAYMENT_METHOD)
   const [couponCode, setCouponCode] = useState('')
   const [coupon, setCoupon] = useState(null)
   const [couponError, setCouponError] = useState('')
@@ -612,10 +621,7 @@ function CheckoutContent() {
               </div>
 
               <div style={{ display:'flex', flexDirection:'column', gap:12, marginBottom:36 }}>
-                {[
-                  { id:'paypal', label:'PayPal', sub:'Pay with your PayPal account or card', icon:'🅿' },
-                  { id:'stripe', label:'Pay by Card', sub:'Visa, Mastercard, Amex, Apple Pay, Google Pay', icon:'💳' },
-                ].map(opt => (
+                {PAYMENT_OPTIONS.map(opt => (
                   <label key={opt.id} className="checkout-payment-option" style={{ display:'flex', alignItems:'center', gap:16, border:`1px solid ${paymentMethod===opt.id ? 'var(--gold)' : 'var(--warm)'}`, background: paymentMethod===opt.id ? 'var(--mist)' : 'transparent', cursor:'pointer' }}>
                     <input type="radio" name="payment" value={opt.id} checked={paymentMethod===opt.id} onChange={() => setPaymentMethod(opt.id)} style={{ accentColor:'var(--gold)' }} />
                     <span style={{ fontSize:20 }}>{opt.icon}</span>

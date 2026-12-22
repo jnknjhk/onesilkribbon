@@ -30,7 +30,7 @@ export default function Terms() {
       <p>Prices are set and charged in GBP (£). Other currencies are displayed as estimates for convenience. For UK consumer orders with a goods value up to £135, prices include UK VAT at 20% (UK VAT No. GB511227635). Orders exceeding £135 or shipped outside the UK may be subject to local import VAT, customs duties or handling fees payable upon arrival. We reserve the right to update prices at any time prior to order acceptance.</p>
 
       <h2>3. Payment</h2>
-      <p>We accept payment via PayPal and major credit/debit cards via Stripe. All transactions are processed securely. We do not store any card details.</p>
+      <p>We accept payment by debit and credit card via Stripe (including Apple Pay and Google Pay where available). All transactions are processed securely. We do not store any card details.</p>
 
       <h2>4. Delivery</h2>
       <p>Orders are shipped from our studio in China and are usually dispatched within 2 business days of payment being received. Orders are shipped by tracked air delivery and typically arrive within 7–15 days of dispatch. Delivery timescales are estimates and not guaranteed — we are not liable for delays caused by customs clearance, local postal services, or circumstances beyond our control.</p>

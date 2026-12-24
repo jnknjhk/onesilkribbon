@@ -4,6 +4,7 @@ import { T, useLanguage } from '@/components/Language'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { subscribeEmail, isValidEmail } from '@osr/core/lib/client/subscribe'
+import { readAttribution } from '@/lib/attribution'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
 import { loopTabFocus } from '@/lib/loop-tab-focus'
 import { targets } from '@/lib/languages'
@@ -165,7 +166,8 @@ export default function WelcomePopup() {
     submitting.current = true
     setLoading(true); setError('')
     try {
-      const result = await subscribeEmail(email, 'welcome_popup')
+      const attribution = typeof readAttribution === 'function' ? readAttribution() : null
+      const result = await subscribeEmail(email, 'welcome_popup', attribution)
       if (result.ok) setStep('sent')
       else setError('We could not subscribe right now. Please try again.')
     } catch { setError('We could not subscribe right now. Please try again.') }

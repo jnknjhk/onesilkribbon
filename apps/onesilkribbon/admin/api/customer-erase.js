@@ -120,12 +120,17 @@ export async function planErasure(email) {
   const pendingUnpaid = unpaid.filter(o => o.status === 'pending')
   const keep = orders.filter(o => !isUnpaid(o))
 
-  const [sub, legacySub] = await Promise.all([
+  const [sub, legacySub, enquiriesRes] = await Promise.all([
     supabaseAdmin.from('subscribers').select('id').eq('email', normalized),
     supabaseAdmin.from('newsletter_subscribers').select('id').ilike('email', escapeLike(normalized)),
+    supabaseAdmin.from('contact_enquiries').select('id', { count: 'exact', head: true }).eq('email', normalized),
   ])
   if (sub.error) throw sub.error
   if (legacySub.error) throw legacySub.error
+  if (enquiriesRes.error && !isMissingRelation(enquiriesRes.error) &&
+      !/does not exist|relation .*contact_enquiries/i.test(enquiriesRes.error.message || '')) {
+    throw enquiriesRes.error
+  }
   const addresses = accounts.length
     ? await supabaseAdmin.from('user_addresses').select('id', { count: 'exact', head: true }).in('user_id', accounts.map(a => a.id))
     : { count: 0 }
@@ -140,6 +145,7 @@ export async function planErasure(email) {
       keepOrders: keep.length,
       accounts: accounts.length,
       addresses: addresses.count || 0,
+      enquiries: enquiriesRes.count || 0,
       subscribed: (sub.data || []).length > 0 || (legacySub.data || []).length > 0,
       skippedAccounts: skipped.map(s => s.email),
     },
@@ -258,6 +264,16 @@ async function eraseCustomerLegacy(plan) {
   if (tokens.error && !isMissingRelation(tokens.error) &&
       !/does not exist|relation .*unsubscribe_tokens/i.test(tokens.error.message || '')) {
     throw new Error(`删除退订令牌失败：${tokens.error.message}`)
+  }
+  for (const [table, label] of [
+    ['contact_enquiries', '联系留言'],
+    ['customer_acquisitions', '客户来源记录'],
+  ]) {
+    const res = await supabaseAdmin.from(table).delete().eq('email', lower)
+    if (res.error && !isMissingRelation(res.error) &&
+        !new RegExp(`does not exist|relation .*${table}`, 'i').test(res.error.message || '')) {
+      throw new Error(`删除${label}失败：${res.error.message}`)
+    }
   }
 
   // 5. 所有订单保留，只换掉个人信息。付款过的订单是财务记录；未付款订单已经关闭，

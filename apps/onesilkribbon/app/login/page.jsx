@@ -9,6 +9,7 @@ import { safeNextPath } from '@osr/core/lib/safe-next'
 import { createSupabaseBrowserClient } from '@osr/core/lib/supabase-browser'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
 import { loopTabFocus } from '@/lib/loop-tab-focus'
+import { readAttribution, stashAuthAttributionCookie } from '@/lib/attribution'
 
 // Server-resolved display-webp-v1 base for /images/logo.png so the custom image
 // loader can serve width variants without bundling the image manifest.
@@ -119,7 +120,9 @@ function LoginContent() {
         await signInWithEmail(trimmedEmail, password)
         router.replace(next)
       } else {
-        await signUpWithEmail(trimmedEmail, password, trimmedName, next)
+        const attribution = readAttribution()
+        stashAuthAttributionCookie()
+        await signUpWithEmail(trimmedEmail, password, trimmedName, next, attribution ? { signup_attribution: attribution } : null)
         setSuccess('Account created! Please check your email to verify your account.')
       }
     } catch (err) {
@@ -133,6 +136,7 @@ function LoginContent() {
     setGoogleLoading(true)
     setError('')
     try {
+      stashAuthAttributionCookie()
       await signInWithGoogle(next)
     } catch {
       setError('Could not start Google sign-in. Please try again.')

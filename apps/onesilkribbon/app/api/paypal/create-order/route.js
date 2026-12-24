@@ -37,7 +37,7 @@ export async function POST(req) {
   let prepared = false
   let claimKey, preparationStarted = false, boundReply = false, recovering = false, pricingContext = null
   try {
-    const { items, form: rawForm, coupon, totals: reviewedTotals, requestKey } = (await req.json()) || {}
+    const { items, form: rawForm, coupon, totals: reviewedTotals, requestKey, attribution } = (await req.json()) || {}
     const form = checkoutForm(rawForm)
     const adminArea1 = typeof form?.adminArea1 === 'string' ? form.adminArea1.trim() : ''
     // userId 绝不信任客户端传的值，从 token/cookie 里解析出真正登录的用户
@@ -89,6 +89,14 @@ export async function POST(req) {
     await prepareOrder(orderRecord({ orderNumber, form,
       totals: { ...totals, subtotal: itemsTotal.toFixed(2) }, userId, provider: 'paypal' }), orderLineItems)
     prepared = true
+    if (attribution && typeof attribution === 'object') {
+      try {
+        const mod = await import('@/lib/customer-acquisition')
+        if (typeof mod?.recordCustomerAcquisition === 'function') {
+          await mod.recordCustomerAcquisition({ email: form.email, entrySource: 'checkout', attribution })
+        }
+      } catch { /* non-fatal */ }
+    }
     // Preparation can be slow; re-assert ownership before calling PayPal so a
     // request that lost its claim cannot create a new approval link.
     if (!await assertCheckoutClaim(claimKey, orderNumber)) {

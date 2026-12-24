@@ -3,6 +3,7 @@ import { T } from '@/components/Language'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { sendContactMessage } from '@/lib/contact-request'
+import { readAttribution } from '@/lib/attribution'
 
 const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/
 
@@ -54,7 +55,8 @@ export default function Contact() {
     setStatus('sending')
     setErrorMsg('')
     try {
-      const { ok, data } = await sendContactMessage(payload)
+      const attribution = typeof readAttribution === 'function' ? readAttribution() : null
+      const { ok, data } = await sendContactMessage(attribution ? { ...payload, attribution } : payload)
       if (ok && data.success) setStatus('sent')
       else { setStatus('error'); setErrorMsg(data.error || '') }
     } catch {

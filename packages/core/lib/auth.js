@@ -61,14 +61,17 @@ export function AuthProvider({ children }) {
     return data
   }
 
-  async function signUpWithEmail(email, password, name, next = '/account') {
+  async function signUpWithEmail(email, password, name, next = '/account', extraData = null) {
     const supabase = createSupabaseBrowserClient()
     const emailRedirectTo = typeof window !== 'undefined'
       ? `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}`
       : undefined
+    const userData = extraData && typeof extraData === 'object'
+      ? { full_name: name, ...extraData }
+      : { full_name: name }
     const { data, error } = await supabase.auth.signUp({
       email, password,
-      options: { data: { full_name: name }, ...(emailRedirectTo ? { emailRedirectTo } : {}) },
+      options: { data: userData, ...(emailRedirectTo ? { emailRedirectTo } : {}) },
     })
     if (error) throw error
     return data

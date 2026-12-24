@@ -16,8 +16,15 @@ export const NOT_BACKED_UP = new Set([
 ])
 // 后加入的表：较早的 formatVersion 2 备份里没有它们时仍可校验通过；
 // 新备份仍会完整导出/恢复这些表。fabric_types 由迁移 44 加入，
-// email_suppressions 由迁移 56 加入，unsubscribe_tokens 由迁移 64 加入。
-export const OPTIONAL_BACKUP_TABLES = new Set(['fabric_types', 'email_suppressions', 'unsubscribe_tokens'])
+// email_suppressions 由迁移 56 加入，unsubscribe_tokens 由迁移 64 加入，
+// contact_enquiries 与 customer_acquisitions 由迁移 70 加入。
+export const OPTIONAL_BACKUP_TABLES = new Set([
+  'fabric_types',
+  'email_suppressions',
+  'unsubscribe_tokens',
+  'contact_enquiries',
+  'customer_acquisitions',
+])
 export const TABLES = [
   { name: 'products', order: ['id'] },
   { name: 'product_skus', order: ['id'] },
@@ -28,6 +35,8 @@ export const TABLES = [
   { name: 'order_items', order: ['id'] },
   { name: 'tracking_events', order: ['id'] },
   { name: 'customers', order: ['id'] },
+  { name: 'contact_enquiries', order: ['id'] },
+  { name: 'customer_acquisitions', order: ['email'] },
   { name: 'user_profiles', order: ['id'] },
   { name: 'user_addresses', order: ['id'] },
   { name: 'subscribers', order: ['id'] },

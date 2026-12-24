@@ -73,6 +73,27 @@ export async function GET(request) {
     } catch (e) {
       console.error('[auth/callback] 建档失败（不影响登录）:', e.message)
     }
+    try {
+      const mod = await import('@/lib/customer-acquisition')
+      const cookieAttr = typeof mod?.parseAuthAttributionCookie === 'function'
+        ? mod.parseAuthAttributionCookie(request)
+        : null
+      const metaAttr = exchanged.user?.user_metadata?.signup_attribution || null
+      if (typeof mod?.recordCustomerAcquisition === 'function' && exchanged.user?.email) {
+        await mod.recordCustomerAcquisition({
+          email: exchanged.user.email,
+          entrySource: 'register',
+          attribution: cookieAttr || metaAttr,
+          capturedAt: exchanged.user.created_at || undefined,
+        })
+      }
+    } catch { /* non-fatal */ }
+    response.cookies.set('osr_auth_attr', '', {
+      path: '/api/auth/callback',
+      maxAge: 0,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    })
   }
 
   // session 已通过 response.cookies 写入浏览器，直接跳转

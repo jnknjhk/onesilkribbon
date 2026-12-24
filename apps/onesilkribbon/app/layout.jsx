@@ -6,6 +6,7 @@ import './components.css'
 import { Suspense } from 'react'
 import { Playfair_Display, Lora, Jost } from 'next/font/google'
 import Analytics from '@/components/Analytics'
+import AttributionTracker from '@/components/AttributionTracker'
 import { CartProvider } from '@/components/CartProvider'
 import { CartDrawer } from '@/components/CartDrawer'
 import ShellWrapper from '@osr/core/components/ShellWrapper'
@@ -159,6 +160,7 @@ export default function RootLayout({ children }) {
         </MarketProvider>
         </LanguageProvider>
         <Analytics />
+        <AttributionTracker />
       </body>
     </StoreDocument>
   )

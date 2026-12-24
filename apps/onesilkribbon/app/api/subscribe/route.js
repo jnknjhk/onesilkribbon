@@ -179,22 +179,39 @@ async function deliverSubscriptionEmail(request) {
   }
 }
 
-function scheduleSubscriptionDelivery(request) {
+let acquisitionModulePromise = null
+async function saveSubscriptionAcquisition(email, entrySource, attribution) {
+  if (!attribution || typeof attribution !== 'object') return
+  try {
+    if (!acquisitionModulePromise) acquisitionModulePromise = import('@/lib/customer-acquisition')
+    const mod = await acquisitionModulePromise
+    if (typeof mod?.recordCustomerAcquisition === 'function') {
+      await mod.recordCustomerAcquisition({ email, entrySource, attribution })
+    }
+  } catch {
+    acquisitionModulePromise = null
+  }
+}
+
+function scheduleSubscriptionDelivery(request, acquisition) {
   // schedule even a no-op for verified (skip) responses so both branches take
   // the same synchronous path and return identical latency/shape.
+  const recordAttr = () => saveSubscriptionAcquisition(
+    acquisition?.email, acquisition?.entrySource, acquisition?.attribution
+  )
   if (!request || request.skip) {
-    runAfter(() => {})
+    runAfter(async () => { await recordAttr() })
     return
   }
   const key = String(request.id || request.verify_token || '')
   if (key && subscriptionDeliveries.has(key)) {
-    runAfter(() => {})
+    runAfter(async () => { await recordAttr() })
     return
   }
   if (key) subscriptionDeliveries.add(key)
   runAfter(async () => {
     try {
-      await deliverSubscriptionEmail(request)
+      await Promise.all([deliverSubscriptionEmail(request), recordAttr()])
     } finally {
       if (key) subscriptionDeliveries.delete(key)
     }
@@ -211,7 +228,7 @@ export async function POST(req) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   }
   try {
-    const { email: rawEmail, source } = body || {}
+    const { email: rawEmail, source, attribution } = body || {}
     // 统一归一化（trim + 小写），避免同一邮箱因大小写/空格不同被当成两个订阅者
     const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : ''
 
@@ -235,9 +252,10 @@ export async function POST(req) {
     if (await isSuppressed(email)) return NextResponse.json({ ok: true })
 
     if (!process.env.RESEND_API_KEY) throw new Error('Email service unavailable')
+    const entrySource = subscriberSource(source)
     const { data: request, error } = await supabaseAdmin.rpc('prepare_subscription_email', {
       p_email: email,
-      p_source: subscriberSource(source),
+      p_source: entrySource,
       p_token: randomBytes(32).toString('hex'),
     })
     if (error || !request) throw new Error('Subscription preparation unavailable')
@@ -246,7 +264,7 @@ export async function POST(req) {
     // Do not reveal whether an address was already verified: both verified
     // (skip) and pending addresses return immediately after the RPC with the
     // same body, and delivery/sent_at work happens in after() for both.
-    scheduleSubscriptionDelivery(request)
+    scheduleSubscriptionDelivery(request, { email, entrySource, attribution })
     return NextResponse.json({ ok: true })
 
   } catch {

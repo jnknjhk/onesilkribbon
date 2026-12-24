@@ -7,16 +7,17 @@ export function isValidEmail(email) {
 }
 
 // source 标识订阅来自哪个入口，便于后台区分统计
-export async function subscribeEmail(email, source) {
+export async function subscribeEmail(email, source, attribution = null) {
   const trimmed = (email || '').trim()
   if (!isValidEmail(trimmed)) {
     return { ok: false, error: 'Please enter a valid email address' }
   }
   try {
+    const payload = attribution ? { email: trimmed, source, attribution } : { email: trimmed, source }
     const res = await fetch('/api/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: trimmed, source }),
+      body: JSON.stringify(payload),
     })
     const data = await res.json()
     if (!res.ok) return { ok: false, error: data.error || 'Something went wrong' }

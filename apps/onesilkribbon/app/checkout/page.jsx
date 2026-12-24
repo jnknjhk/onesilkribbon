@@ -20,6 +20,7 @@ import {
 } from '@/lib/checkout-countries'
 import { checkoutRequestKey, readCheckoutDraft, saveCheckoutDraft } from '@/lib/checkout-browser'
 import { languageTag } from '@/lib/locale-paths'
+import { readAttribution } from '@/lib/attribution'
 
 const PAYMENT_ERROR_MESSAGES = {
   paypal_declined: 'PayPal declined this payment. You can try again or choose card payment.',
@@ -435,7 +436,9 @@ function CheckoutContent() {
       }
       attempt = { requestKey: fallbackRequest.current.requestKey }
     }
-    return { body: JSON.stringify({ ...data, requestKey: attempt.requestKey }), attempt }
+    const attribution = typeof readAttribution === 'function' ? readAttribution() : null
+    const payload = attribution ? { ...data, requestKey: attempt.requestKey, attribution } : { ...data, requestKey: attempt.requestKey }
+    return { body: JSON.stringify(payload), attempt }
   }
 
   const handlePayment = async () => {

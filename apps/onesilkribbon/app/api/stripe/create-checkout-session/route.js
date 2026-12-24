@@ -26,7 +26,7 @@ export async function POST(req) {
   let prepared = false, attempted = false
   let claimKey, preparationStarted = false, boundReply = false, recovering = false, pricingContext = null
   try {
-    const { items, form: rawForm, coupon, totals: reviewedTotals, requestKey } = (await req.json()) || {}
+    const { items, form: rawForm, coupon, totals: reviewedTotals, requestKey, attribution } = (await req.json()) || {}
     const form = checkoutForm(rawForm)
     const user = await getAuthUser(req)
     const budgetResponse = await consumeCheckoutBudget({ req, form, user })
@@ -106,6 +106,14 @@ export async function POST(req) {
       throw error || new Error('Checkout binding failed')
     }
     await saveCheckoutDetailsToAccount({ userId: user?.id, form })
+    if (attribution && typeof attribution === 'object') {
+      try {
+        const mod = await import('@/lib/customer-acquisition')
+        if (typeof mod?.recordCustomerAcquisition === 'function') {
+          await mod.recordCustomerAcquisition({ email: form.email, entrySource: 'checkout', attribution })
+        }
+      } catch { /* non-fatal */ }
+    }
     const reply = { url: session.url, sessionId: session.id }
     boundReply = true
     await saveCheckoutReply(claimKey, orderNumber, reply, new Date(expiresAt * 1000).toISOString())

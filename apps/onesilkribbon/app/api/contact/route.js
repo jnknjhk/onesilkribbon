@@ -292,6 +292,34 @@ export async function POST(req) {
     // 自动回复失败不影响留言本身已送达，不用打扰客户
     if (!replySent) console.error('[contact] 自动回复发送失败，但留言已送达站主')
 
+    // 把留言同步落库到 contact_enquiries，并记录客户首次录入方式与站外渠道（均非阻断）。
+    try {
+      const table = typeof supabaseAdmin?.from === 'function' ? supabaseAdmin.from('contact_enquiries') : null
+      if (table && typeof table.insert === 'function') {
+        const { error: saveErr } = await table.insert({
+          email,
+          name,
+          subject: subject || null,
+          message,
+        })
+        if (saveErr && saveErr.code !== 'PGRST205' && saveErr.code !== '42P01') {
+          console.error('[contact] 留言落库失败:', saveErr.code || 'unknown')
+        }
+      }
+    } catch {
+      console.error('[contact] 留言落库异常（邮件已送达）')
+    }
+    try {
+      const mod = await import('@/lib/customer-acquisition')
+      if (typeof mod?.recordCustomerAcquisition === 'function') {
+        await mod.recordCustomerAcquisition({
+          email,
+          entrySource: 'contact',
+          attribution: body.attribution,
+        })
+      }
+    } catch { /* non-fatal */ }
+
     return Response.json({ success: true })
   } catch (err) {
     console.error('Contact form error:', err)

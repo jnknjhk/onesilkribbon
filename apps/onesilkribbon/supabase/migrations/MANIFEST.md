@@ -76,6 +76,7 @@
 | 67 | `2026-12-19-admin-reorder-fabric-types.sql` | 后台布种排序事务函数：校验完整列表并原子更新位置，失败整体回滚 |
 | 68 | `2026-12-20-user-address-dedupe-phone.sql` | 结账地址去重纳入国家/第二行地址（忽略大小写）并在命中已有地址时回填手机号与姓名 |
 | 69 | `2026-12-21-erasure-paypal-form-type.sql` | 客户数据擦除脱敏 `paypal_sessions.form` 同时兼容 JSONB（生产库）与 TEXT 列类型 |
+| 70 | `2026-12-24-customer-acquisition-and-enquiries.sql` | 联系留言入库、客户首次录入来源与站外流量渠道记录、扩展客户目录并接入 GDPR 擦除 |
 
 ## 安全说明
 

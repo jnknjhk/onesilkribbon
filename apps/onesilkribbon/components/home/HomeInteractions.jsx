@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { T, useLanguage } from '@/components/Language'
 import { subscribeEmail, isValidEmail } from '@osr/core/lib/client/subscribe'
+import { readAttribution } from '@/lib/attribution'
 import Reveal from './Reveal'
 
 export function WelcomeInvite() {
@@ -29,7 +30,7 @@ export function NewsletterSection() {
       return
     }
     setStatus('loading')
-    const result = await subscribeEmail(email, 'home_newsletter')
+    const result = await subscribeEmail(email, 'home_newsletter', readAttribution())
     if (result.ok) {
       setStatus('success')
       setMsg('Thank you! Please check your inbox to confirm.')

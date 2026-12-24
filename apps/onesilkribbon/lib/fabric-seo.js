@@ -48,6 +48,15 @@ export const fabricTypePages = [
       'Check the composition and stretch of the particular cloth. Test a seam on an offcut and try the sample over your lining to see how the colour and texture read together.',
     ],
   },
+  {
+    id: 'silk-twill',
+    title: 'Silk Twill by the Metre',
+    description: 'Shop silk twill fabric by the metre, cut to order in 0.1m increments. Compare momme weights, widths and colours for scarves, blouses and tailored linings.',
+    guidance: [
+      'Silk twill has a fine diagonal weave with a soft sheen and crisp drape. Try it for square scarves, structured blouses, ties or tailored linings where the cloth needs body without feeling stiff.',
+      'Compare momme weight and usable width across the range before ordering. Lighter 12 to 14 momme twill knots cleanly for scarves, while 16 to 18 momme gives extra structure for garments. Test your needle size and pressing heat on an offcut first.',
+    ],
+  },
 ].map(page => ({ ...page, path: collectionPath + '/types/' + page.id }))
 
 export function matchesFabricType(product, id) {

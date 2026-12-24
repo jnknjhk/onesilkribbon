@@ -12,6 +12,7 @@ export const FABRIC_TYPE_PATHS = [
   '/collections/silk-fabric/types/habotai',
   '/collections/silk-fabric/types/crepe-de-chine',
   '/collections/silk-fabric/types/georgette',
+  '/collections/silk-fabric/types/silk-twill',
 ]
 export const indexedPaths = [
   '/',

@@ -385,7 +385,7 @@ test('CI builds against an isolated Supabase database without production credent
   const ci = read('../../.github/workflows/ci.yml')
   assert.doesNotMatch(ci, /跳过构建/)
   assert.doesNotMatch(ci, /secrets\.(NEXT_PUBLIC_)?SUPABASE_/)
-  assert.match(ci, /SUPABASE_INTERNAL_URL=http:\/\/127\.0\.0\.1:54321/)
+  assert.match(ci, /SUPABASE_INTERNAL_URL=http:\/\/127\.0\.0\.1:15421/)
   assert.match(ci, /migrations\/MANIFEST\.md/)
   assert.match(ci, /run: npm run build -w apps\/onesilkribbon/)
   assert.match(ci, /run: npm run test:coverage/)

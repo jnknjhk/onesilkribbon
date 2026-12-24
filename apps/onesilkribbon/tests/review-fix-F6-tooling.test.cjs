@@ -156,11 +156,11 @@ test('CI e2e-local runs authenticated admin smoke tests with local ephemeral cre
   assert.match(ci, /E2E_BASE_URL: http:\/\/127\.0\.0\.1:3000/)
   assert.match(ci, /E2E_LOCAL_WRITE: '1'/)
   assert.match(ci, /E2E_REQUIRE_AUTH: '1'/)
-  assert.match(ci, /NEXT_PUBLIC_SUPABASE_URL=http:\/\/127\.0\.0\.1:54321/)
+  assert.match(ci, /NEXT_PUBLIC_SUPABASE_URL=http:\/\/127\.0\.0\.1:15421/)
   // CI creates this admin account; admin-smoke's gated local fallback must match it.
   assert.match(ci, /"email":"e2e-admin@example\.test"/)
   assert.match(ci, /"password":"E2E-local-only-password-2026"/)
-  assert.match(ci, /npx playwright test e2e\/storefront\.spec\.js e2e\/admin-smoke\.spec\.js e2e\/admin-write\.spec\.js/)
+  assert.match(ci, /npx playwright test e2e\/storefront\.spec\.js e2e\/admin-smoke\.spec\.js e2e\/admin-write\.spec\.js e2e\/public-redirects\.spec\.js/)
   assert.doesNotMatch(ci, /E2E_ADMIN_(EMAIL|PASSWORD)/)
   assert.match(adminSmoke, /const localEphemeral = process\.env\.E2E_LOCAL_WRITE === '1' && localBase && localSupabase/)
   assert.match(adminSmoke, /'e2e-admin@example\.test'/)

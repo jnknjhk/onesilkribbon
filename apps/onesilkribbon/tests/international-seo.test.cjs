@@ -10,10 +10,12 @@ const { origin, indexedPaths, alternateLinks, localPath, languageTag,
   FABRIC_COLLECTION_PATH, FABRIC_TYPE_PATHS } = require('../lib/locale-paths.js')
 
 test('every supported landing page has a self canonical, reciprocal language links and English fallback', () => {
-  assert.equal(indexedPaths.length,12)
+  assert.equal(indexedPaths.length,14)
   assert.equal(FABRIC_COLLECTION_PATH,'/collections/silk-fabric')
   assert.deepEqual(FABRIC_TYPE_PATHS,fabricTypePages.map(page => page.path))
   assert.ok(FABRIC_TYPE_PATHS.includes('/collections/silk-fabric/types/silk-twill'))
+  assert.ok(FABRIC_TYPE_PATHS.includes('/collections/silk-fabric/types/crepe-satin'))
+  assert.ok(FABRIC_TYPE_PATHS.includes('/collections/silk-fabric/types/stretch-satin'))
   for (const path of indexedPaths) {
     const group = alternateLinks(path).languages
     assert.equal(group['x-default'],group.en)

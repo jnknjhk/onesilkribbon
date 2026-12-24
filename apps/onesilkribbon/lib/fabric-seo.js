@@ -57,6 +57,24 @@ export const fabricTypePages = [
       'Compare momme weight and usable width across the range before ordering. Lighter 12 to 14 momme twill knots cleanly for scarves, while 16 to 18 momme gives extra structure for garments. Test your needle size and pressing heat on an offcut first.',
     ],
   },
+  {
+    id: 'crepe-satin',
+    title: 'Silk Crepe Satin by the Metre',
+    description: 'Shop silk crepe satin fabric by the metre, cut to order in 0.1m increments. Compare 15 to 40 momme weights and widths for dresses, blouses and bridalwear.',
+    guidance: [
+      'Silk crepe satin combines a smooth, lustrous satin face with a matte crepe reverse. Choose 15 to 19 momme for fluid blouses and linings, or 22 to 40 momme for bias-cut gowns and eveningwear.',
+      'Compare usable widths from 114 cm to 280 cm before laying out your pattern. Pin with fine silk pins inside the seam allowance and press on the matte reverse using a cool iron.',
+    ],
+  },
+  {
+    id: 'stretch-satin',
+    title: 'Stretch Silk Satin by the Metre',
+    description: 'Shop stretch silk satin fabric by the metre, cut to order in 0.1m increments. Compare 16 to 22 momme silk-elastane satin for fitted dresses, blouses and skirts.',
+    guidance: [
+      'Woven from 90% mulberry silk and 10% elastane, stretch silk satin pairs a liquid satin sheen with comfortable give and recovery. It suits fitted dresses, bias skirts and tailored blouses that need ease of movement.',
+      'Check the stretch direction and usable width (108 cm or 140 cm) before cutting. Use a fine ballpoint or microtex needle, slightly ease tension, and test seam recovery on an offcut first.',
+    ],
+  },
 ].map(page => ({ ...page, path: collectionPath + '/types/' + page.id }))
 
 export function matchesFabricType(product, id) {

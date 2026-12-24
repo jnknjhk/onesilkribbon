@@ -156,5 +156,5 @@ test('feed declares missing identifiers and Google taxonomy for ribbons, fabric 
   const toolXml = await (await feed({ products: [toolProduct], skus: [toolSku] })).text()
   assert.match(toolXml, /<g:identifier_exists>false<\/g:identifier_exists>/)
   assert.match(toolXml, /<g:product_type>Studio Tools &gt; Wooden Spools &amp; Embroidery Frames<\/g:product_type>/)
-  assert.equal((toolXml.match(/<g:google_product_category>/g) || []).length, 0, 'studio tools stay outside the ribbon/fabric taxonomy')
+  assert.match(toolXml, /<g:google_product_category>500044<\/g:google_product_category>/, 'studio tools use the Arts & Crafts taxonomy category')
 })

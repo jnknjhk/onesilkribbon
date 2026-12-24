@@ -22,13 +22,14 @@ const CURRENCY = 'GBP'
 // plus a merchant-defined product_type (collection > fabric type).
 const GOOGLE_CATEGORY_RIBBONS = '503740' // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts > Craft Ribbons
 const GOOGLE_CATEGORY_FABRIC  = '505776' // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts > Fabric
+const GOOGLE_CATEGORY_CRAFTS  = '500044' // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts
 
 const FEED_TAXONOMY_BY_COLLECTION = {
   'fine-silk-ribbons': { category: GOOGLE_CATEGORY_RIBBONS, type: 'Silk Ribbons > Fine Silk Ribbons' },
   'hand-frayed-silk-ribbons': { category: GOOGLE_CATEGORY_RIBBONS, type: 'Silk Ribbons > Hand-Frayed Silk Ribbons' },
   'vintage-inspired-ribbons': { category: GOOGLE_CATEGORY_RIBBONS, type: 'Silk Ribbons > Vintage-Inspired Ribbons' },
   'handcrafted-adornments': { category: GOOGLE_CATEGORY_RIBBONS, type: 'Silk Ribbons > Handcrafted Adornments' },
-  'studio-tools': { category: '', type: 'Studio Tools > Wooden Spools & Embroidery Frames' },
+  'studio-tools': { category: GOOGLE_CATEGORY_CRAFTS, type: 'Studio Tools > Wooden Spools & Embroidery Frames' },
 }
 
 function feedSpecification(product, key) {

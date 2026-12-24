@@ -100,11 +100,12 @@ export async function generateMetadata({ params }) {
 
   const image = normalizeMediaUrl(post.cover_image) || DEFAULT_OG_IMAGE
   const description = journalDescription(post)
-  const socialTitle = `${post.title} | One Silk Ribbon`
+  const longTitle = post.title.length > 48
+  const socialTitle = longTitle ? post.title : `${post.title} | One Silk Ribbon`
 
   return {
-    // 根布局的 title.template 会自动拼上 "| One Silk Ribbon"，这里不用再带一遍
-    title: post.title,
+    // 根布局的 title.template 会自动拼上 "| One Silk Ribbon"，长标题用 absolute 避免搜索结果被过度截断
+    title: longTitle ? { absolute: post.title } : post.title,
     description,
     alternates: { canonical: `/journal/${slug}` },
     openGraph: {

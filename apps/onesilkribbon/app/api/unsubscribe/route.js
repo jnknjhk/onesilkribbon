@@ -22,7 +22,8 @@ export async function GET(req) {
   // 新链接通常只有 token；旧链接的 email+HMAC 参数原样保留以兼容旧邮件。
   if (email) params.set('email', email)
   if (token) params.set('token', token)
-  return NextResponse.redirect(new URL(`/unsubscribe?${params}`, publicOrigin(req)), 302)
+  const qs = params.toString()
+  return NextResponse.redirect(new URL(qs ? `/unsubscribe?${qs}` : '/unsubscribe', publicOrigin(req)), 302)
 }
 
 // POST 支持两种调用：

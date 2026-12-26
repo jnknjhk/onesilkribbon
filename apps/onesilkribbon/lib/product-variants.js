@@ -89,7 +89,9 @@ export function merchantVariantAttributes(product, sku) {
     : valueFor(['color', 'colour', '颜色']) || (legacyColourIsDimension ? '' : legacyColour)
   const width = valueFor(['width', '宽度']) || (Number(sku.width_mm) > 0 ? `${sku.width_mm}mm` : '')
   const length = valueFor(['length', '长度']) || (Number(sku.length_m) > 0 ? `${sku.length_m}m` : '')
-  const size = valueFor(['size', '尺寸', '尺码']) || [width, length].filter(Boolean).join(' × ')
+  const weight = valueFor(['weight', 'momme', '克重', '姆米'])
+  const dimensions = [width, length].filter(Boolean).join(' × ')
+  const size = valueFor(['size', '尺寸', '尺码']) || [dimensions, weight].filter(Boolean).join(' · ')
   return { ...(color ? { color } : {}), ...(size ? { size } : {}) }
 }
 export function skuLabel(sku, product = {}) {

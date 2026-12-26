@@ -162,7 +162,7 @@ export default async function SilkRibbonHub({ params }) {
             <tbody>
               {[
                 { name: 'Fine Silk Ribbon', href: '/collections/fine-silk-ribbons', spec: '2mm–13mm · 10m spools', edge: 'Woven selvedge · smooth & flat', best: 'Silk ribbon embroidery, miniature trim & delicate bows' },
-                { name: 'Hand-Frayed Silk Ribbon', href: '/collections/hand-frayed-silk-ribbons', spec: '3.5cm–5cm · 1, 3 or 5 yd', edge: 'Hand-torn · soft feathered edge', best: 'Bridal bouquets, wedding invitations & gift wrap' },
+                { name: 'Hand-Frayed Silk Ribbon', href: '/collections/hand-frayed-silk-ribbons', spec: '0.5"–2.5" · 16–30 momme · 114/140 cm', edge: 'Hand-torn · soft feathered edge', best: 'Bridal bouquets, wedding invitations & gift wrap' },
                 { name: 'Vintage Crinkle Ribbon', href: '/collections/vintage-inspired-ribbons', spec: '10mm · wooden spools', edge: 'Heat-set crinkle · organic drape (do not iron)', best: 'Textured bows, stationery suites & heirloom keepsakes' },
               ].map(row => (
                 <tr key={row.href} style={{ borderBottom: '1px solid var(--sand)' }}>

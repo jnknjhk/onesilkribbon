@@ -548,3 +548,47 @@ test('localized silk-fabric breadcrumbs, journal shopping links, and title/descr
   assert.ok(largeGroup.hasVariant[0].description.length < 80)
   assert.deepEqual(largeGroup.hasVariant[0].offers.seller, { '@id': 'https://onesilkribbon.com/#organization' })
 })
+
+test('three-option hand-frayed ribbons expose unique momme sizes in feed/schema and auto-switch incompatible combos', async () => {
+  const { merchantVariantAttributes, productGroupSchema } = await helper
+  const hfProduct = {
+    ...product,
+    collection: 'hand-frayed-silk-ribbons',
+    name: 'Lotus Pink Hand-Frayed Mulberry Silk Ribbon',
+    slug: 'lotus-pink-hand-frayed-silk-ribbon',
+    attribute_config: [
+      { name: 'Weight', options: ['19 Momme', '30 Momme'] },
+      { name: 'Length', options: ['114 cm', '140 cm'] },
+      { name: 'Width', options: ['1"', '1.5"'] },
+    ],
+  }
+  const hfSkus = [
+    { id: 'hf-1', sku_code: 'HF-19-114-1', colour: 'Lotus Pink', price_gbp: 4, stock_qty: 99, attributes: { Weight: '19 Momme', Length: '114 cm', Width: '1"' } },
+    { id: 'hf-2', sku_code: 'HF-19-140-15', colour: 'Lotus Pink', price_gbp: 7, stock_qty: 99, attributes: { Weight: '19 Momme', Length: '140 cm', Width: '1.5"' } },
+    { id: 'hf-3', sku_code: 'HF-30-114-15', colour: 'Lotus Pink', price_gbp: 8.7, stock_qty: 99, attributes: { Weight: '30 Momme', Length: '114 cm', Width: '1.5"' } },
+  ]
+
+  assert.deepEqual(merchantVariantAttributes(hfProduct, hfSkus[1]), { color: 'Lotus Pink', size: '1.5" × 140 cm · 19 Momme' })
+  assert.deepEqual(merchantVariantAttributes(hfProduct, hfSkus[2]), { color: 'Lotus Pink', size: '1.5" × 114 cm · 30 Momme' })
+
+  const group = productGroupSchema(hfProduct, hfSkus, 'https://onesilkribbon.com/collections/hand-frayed-silk-ribbons/lotus-pink-hand-frayed-silk-ribbon')
+  assert.equal(new Set(group.hasVariant.map(v => v.size)).size, 3)
+  assert.match(group.hasVariant[2].name, /30 Momme/)
+
+  const xml = await feedXml(hfProduct, hfSkus)
+  assert.match(xml, /<g:size>1\.5&quot; × 114 cm · 30 Momme<\/g:size>/)
+  assert.match(xml, /<g:size>1\.5&quot; × 140 cm · 19 Momme<\/g:size>/)
+
+  // Test selectNextAttributes fallback when 30 Momme is clicked while 140 cm is selected
+  const selSource = read('lib/product-selection.js').replace("import { matchSku, skuAttributes } from '@/lib/product-variants'", 'const { matchSku, skuAttributes } = globalThis.__selVariants')
+  globalThis.__selVariants = await helper
+  try {
+    const { selectNextAttributes, selectedOptionRows } = await load(selSource)
+    const switched = selectNextAttributes(hfProduct, hfSkus, { Weight: '19 Momme', Length: '140 cm', Width: '1.5"' }, 'Weight', '30 Momme', hfSkus[1])
+    assert.deepEqual(switched, { Weight: '30 Momme', Length: '114 cm', Width: '1.5"' })
+    const rows = selectedOptionRows(hfProduct, hfSkus[2])
+    assert.ok(rows.some(r => r.label === 'Weight' && r.value === '30 Momme'))
+  } finally {
+    delete globalThis.__selVariants
+  }
+})

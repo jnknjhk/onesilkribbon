@@ -12,6 +12,7 @@ import { selectInitialSku, validSkus, productGroupSchema, variantUrl, merchantSk
 import { selectRelatedProducts } from '@/lib/related-products'
 import { displayImageUrl } from '@/lib/display-image'
 import { FINE_SILK_COLLECTION, FINE_SILK_SOURCE_SLUG, readFineSilkFamily, fineSilkLegacyTarget, fineSilkColourChoices } from '@/lib/fine-silk-ribbons'
+import { HAND_FRAYED_COLLECTION, handFrayedColourChoices } from '@/lib/hand-frayed-ribbons'
 import { fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
 import { handFrayedColourNote } from '@/lib/hand-frayed-colour-notes'
 import { WOOD_SPOOL_SPLIT, productRedirectPath, splitLegacyTarget } from '@/lib/product-splits'
@@ -158,6 +159,7 @@ const getRelatedProductPrices = unstable_cache(async (productIds) => {
 const getCachedFineSilkFamily = unstable_cache(() => readFineSilkFamily(supabaseServer), ['product-detail-fine-silk-family'], productCacheOptions)
 const getCachedWoodSpoolFamily = unstable_cache(() => readWoodSpoolFamily(supabaseServer), ['product-detail-wood-spool-family'], productCacheOptions)
 const getCachedFineSilkChoices = unstable_cache(family => fineSilkColourChoices(supabaseServer, family), ['product-detail-fine-silk-choices'], productCacheOptions)
+const getCachedHandFrayedChoices = unstable_cache(() => handFrayedColourChoices(supabaseServer), ['product-detail-hand-frayed-choices'], productCacheOptions)
 const getCachedWoodSpoolChoices = unstable_cache(family => woodSpoolSizeChoices(supabaseServer, family), ['product-detail-wood-spool-choices'], productCacheOptions)
 
 async function getRelatedProducts(product) {
@@ -220,7 +222,7 @@ export async function generateMetadata({ params }) {
   } else if (description.length < 115) {
     const collectionFact = {
       'fine-silk-ribbons': '100% mulberry silk on 10m spools, 2mm–13mm widths. Tracked delivery.',
-      'hand-frayed-silk-ribbons': 'Hand-torn mulberry silk on wooden spools, 5 widths & 3 lengths. Tracked delivery.',
+      'hand-frayed-silk-ribbons': 'Hand-torn mulberry silk on wooden spools, 5 widths, 16–30 momme, 114 & 140 cm. Tracked delivery.',
       'vintage-inspired-ribbons': '10mm crinkle mulberry silk on wooden spools. Tracked delivery & 14-day returns.',
       'handcrafted-adornments': 'Handmade with mulberry silk. Tracked delivery & 14-day returns.',
       'studio-tools': 'Tracked UK & international delivery with 14-day returns.',
@@ -310,6 +312,7 @@ export default async function ProductPage({ params, searchParams }) {
     product.collection === FABRIC_COLLECTION ? getPublicFabricTypes() : [],
   ])
   const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus, fabricTypes) : null
+  const handFrayedColours = slug === HAND_FRAYED_COLLECTION ? await getCachedHandFrayedChoices().catch(() => []) : []
   const fabricColours = fabricProduct?.fabric.colours || []
   const initialSku = fabricProduct
     ? initialFabricSku(fabricProduct, orderedSkus, requestedSkuId)
@@ -317,10 +320,10 @@ export default async function ProductPage({ params, searchParams }) {
   const catalogueOnly = fabricProduct?.fabric.catalogueOnly
   const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug)
   const spoolSize = spoolFamily?.sizes?.[product.id]
-  const group = colours.length ? {
-    id: family?.id,
-    name: family?.name,
-    colour: family?.colours?.[product.id],
+  const group = family?.colours?.[product.id] && colours.length ? {
+    id: family.id,
+    name: family.name,
+    colour: family.colours[product.id],
     siblingUrls: siblingVariantUrls(colours, product.id),
   } : null
   const spoolGroup = spoolSizes.length ? {
@@ -453,6 +456,7 @@ export default async function ProductPage({ params, searchParams }) {
   const clientColours = Array.isArray(colours) ? colours.map(mapChoiceMedia) : colours
   const clientSpoolSizes = Array.isArray(spoolSizes) ? spoolSizes.map(mapChoiceMedia) : spoolSizes
   const clientFabricProduct = fabricProduct ? mapFabricProductMedia(fabricProduct) : null
+  const clientHandFrayedColours = Array.isArray(handFrayedColours) ? handFrayedColours.map(mapChoiceMedia) : []
   const slimFabricProduct = clientFabricProduct ? {
     id: clientFabricProduct.id,
     name: clientFabricProduct.name,
@@ -516,7 +520,7 @@ export default async function ProductPage({ params, searchParams }) {
           originalImages={originalImages}
         />
       ) : (
-        <ProductClient key={product.id} initialProduct={{ ...clientProduct, descriptionHtml: safeProductHtml(product.description), careInstructionsHtml: safeProductHtml(product.care_instructions) }} initialSkus={clientSkus} initialSku={clientInitialSku} initialShippingSettings={settings} slug={productSlug} related={clientRelated} colours={clientColours} colourNote={colourNote} spoolSizes={clientSpoolSizes} originalImages={originalImages} />
+        <ProductClient key={product.id} initialProduct={{ ...clientProduct, descriptionHtml: safeProductHtml(product.description), careInstructionsHtml: safeProductHtml(product.care_instructions) }} initialSkus={clientSkus} initialSku={clientInitialSku} initialShippingSettings={settings} slug={productSlug} related={clientRelated} colours={slug === HAND_FRAYED_COLLECTION ? clientHandFrayedColours : clientColours} colourNote={colourNote} spoolSizes={clientSpoolSizes} originalImages={originalImages} />
       )}
     </>
   )

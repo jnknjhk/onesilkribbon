@@ -73,7 +73,7 @@ export default function RibbonGuide() {
         <h2 id="guide-length">2. Measure a complete sample</h2>
         <p>There is no single ribbon length that suits every bouquet or invitation. Tie one bow or finish one piece in the way you intend to use it, then untie it and measure the ribbon. Include the knot, wrap and tails. For embroidery, measure the length used for one finished motif.</p>
         <p>Multiply that measurement by the number of pieces you are making, then allow extra for test pieces, trimming and mistakes. For example, a sample using 0.4m for each of 25 invitations needs 10m before any allowance. This is a calculation example, not a recommended length for every invitation.</p>
-        <p>Check the length listed for the selected product option. Width and length are different measurements: a 10mm-wide ribbon is not necessarily supplied in a 10m length. Note also that our fine silk embroidery ribbons are supplied in metres (10m spools), whereas hand-frayed silk ribbons are offered in yards (1, 3 or 5 yards — 1 yard is approximately 0.914m).</p>
+        <p>Check the length listed for the selected product option. Width and length are different measurements: a 10mm-wide ribbon is not necessarily supplied in a 10m length. Note also that our fine silk embroidery ribbons are supplied on 10m spools, whereas hand-frayed silk ribbons are hand-torn across the 114 cm or 140 cm silk width in 16–30 momme weights (with natural selvedges at both ends, so the usable length is approximately 2 cm less — around 112 cm or 138 cm) and wound on a vintage wooden spool.</p>
         <RibbonCalculator />
       </section>
 

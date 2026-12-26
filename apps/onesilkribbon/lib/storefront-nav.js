@@ -16,7 +16,7 @@ const RIBBON_HOUSE_COPY = new Map([
     blurb: 'Ultra-fine mulberry silk ribbon for embroidery, miniatures and fine stationery.',
   }],
   ['hand-frayed-silk-ribbons', {
-    note: '5 widths · 3 lengths',
+    note: '5 widths · 16–30 momme',
     blurb: 'Hand-torn crepe satin on reusable wooden spools, with a soft, organic edge.',
   }],
   ['vintage-inspired-ribbons', {

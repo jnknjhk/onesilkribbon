@@ -1,4 +1,4 @@
-import { skuAttributes } from '@/lib/product-variants'
+import { matchSku, skuAttributes } from '@/lib/product-variants'
 
 export function productOptionGroups(product, skus = []) {
   if (Array.isArray(product?.attribute_config) && product.attribute_config.length) {
@@ -29,11 +29,37 @@ export function selectionIsComplete(groups, attributes) {
 }
 
 export function selectedOptionRows(product, sku) {
-  const labels = { color: 'Colour', colour: 'Colour', width: 'Width', length: 'Length', size: 'Size' }
+  const labels = { color: 'Colour', colour: 'Colour', width: 'Width', length: 'Length', size: 'Size', weight: 'Weight', momme: 'Weight' }
   return Object.entries(skuAttributes(product, sku)).flatMap(([name, value]) => {
     if (!['string', 'number'].includes(typeof value)) return []
     const text = String(value).trim()
     if (!text || /^(default|默认)$/i.test(text)) return []
     return [{ label: labels[name.trim().toLowerCase()] || name, value: text }]
   })
+}
+
+// When selecting a value on one option (e.g. 30 Momme) has no SKU for the
+// previously selected secondary option (e.g. 140 cm), smoothly switch to the
+// closest compatible SKU that preserves as many other chosen options as possible.
+export function selectNextAttributes(product, skus, currentAttrs, attrName, value, currentSku = null) {
+  const next = { ...currentAttrs, [attrName]: value }
+  if (!value || matchSku(product, skus, next, currentSku)) return next
+
+  const candidates = (skus || []).filter(sku => skuAttributes(product, sku)[attrName] === value)
+  if (candidates.length === 0) return next
+
+  const otherEntries = Object.entries(currentAttrs || {}).filter(([k, v]) => k !== attrName && v)
+  let best = candidates[0]
+  let bestScore = -1
+  for (const sku of candidates) {
+    const attrs = skuAttributes(product, sku)
+    const preserved = otherEntries.reduce((count, [k, v]) => count + (attrs[k] === v ? 1 : 0), 0)
+    const inStockBonus = Number(sku.stock_qty) > 0 ? 1 : 0
+    const score = preserved * 10 + inStockBonus
+    if (score > bestScore) {
+      bestScore = score
+      best = sku
+    }
+  }
+  return skuAttributes(product, best)
 }

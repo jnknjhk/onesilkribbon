@@ -13,7 +13,7 @@ import { skuAttributes, matchSku, merchantVariantAttributes, variantUrl } from '
 import { shippingDescription, formatGBP } from '@/lib/pricing'
 import { languageTag } from '@/lib/locale-paths'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
-import { productOptionGroups, selectionIsComplete, selectedOptionRows } from '@/lib/product-selection'
+import { productOptionGroups, selectionIsComplete, selectedOptionRows, selectNextAttributes } from '@/lib/product-selection'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
 import { trackProductEvent } from '@/lib/storefront-analytics'
 
@@ -281,7 +281,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
   const handleAttrChange = (attrName, value) => {
     userInteractedRef.current = true
     setGalleryTouched(true)
-    setSelectedAttrs(prev => ({ ...prev, [attrName]: value }))
+    setSelectedAttrs(prev => selectNextAttributes(product, skus, prev, attrName, value, selectedSku))
     setImgIdx(0)  // 切换颜色时重置到第一张图
   }
 
@@ -291,8 +291,11 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
       const attrs = skuAttributes(product, sku)
       return Object.entries(candidate).every(([k, v]) => !v || attrs[k] === v)
     })
-    if (matching.length === 0) return false
-    return matching.some(sku => safeNum(sku.stock_qty) > 0)
+    if (matching.length > 0) return matching.some(sku => safeNum(sku.stock_qty) > 0)
+    // When an option is valid under another secondary combination (e.g. 30 Momme
+    // in 114 cm while 140 cm is selected), clicking it auto-switches to a live
+    // SKU rather than being sold out.
+    return skus.some(sku => skuAttributes(product, sku)[attrName] === val && safeNum(sku.stock_qty) > 0)
   }
 
   const buildCartItem = () => {

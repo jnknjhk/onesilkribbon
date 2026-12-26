@@ -63,7 +63,11 @@ export default function CollectionClient({
         <div className="coll-hero-overlay" />
         <div className="coll-hero-inner">
           <p className="coll-crumb">
-            <Link href={locale ? localPath("/collections/silk-ribbons",locale) : "/collections"}><T>{locale ? "Mulberry Silk Ribbons" : "Collections"}</T></Link>
+            {locale && slug === 'silk-fabric' ? (
+              <Link href={localPath('/', locale)}>One Silk Ribbon</Link>
+            ) : (
+              <Link href={locale ? localPath('/collections/silk-ribbons', locale) : '/collections'}><T>{locale ? 'Mulberry Silk Ribbons' : 'Collections'}</T></Link>
+            )}
             <span style={{ margin: '0 10px', opacity: 0.5 }}>—</span>
             <T>{meta.name}</T>
           </p>
@@ -202,15 +206,15 @@ function CollectionGuide({ meta, relatedArticle, slug }) {
   if (!meta?.guidance?.length) return null
   return (
     <section className="coll-guide" aria-labelledby="collection-guide-title">
-      <h2 id="collection-guide-title">{meta.guideTitle}</h2>
+      <h2 id="collection-guide-title"><T>{meta.guideTitle}</T></h2>
       <div className="coll-guide-cols">
-        {meta.guidance.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+        {meta.guidance.map(paragraph => <p key={paragraph}><T>{paragraph}</T></p>)}
       </div>
       <p className="coll-guide-links">
-        {slug !== 'silk-fabric' && <Link href="/ribbon-guide">Help choosing ribbon</Link>}
+        {slug !== 'silk-fabric' && <Link href="/ribbon-guide"><T>Help choosing ribbon</T></Link>}
         {relatedArticle && <Link href={`/journal/${relatedArticle.slug}`}>{relatedArticle.title}</Link>}
-        <Link href="/care-guide">Silk care guide</Link>
-        <Link href="/shipping-returns">Delivery &amp; returns</Link>
+        <Link href="/care-guide"><T>Silk care guide</T></Link>
+        <Link href="/shipping-returns"><T>Delivery &amp; returns</T></Link>
       </p>
     </section>
   )

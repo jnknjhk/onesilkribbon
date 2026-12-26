@@ -21,7 +21,45 @@ export function generateStaticParams() {
   return []
 }
 
-const fabricGuideTypes = ['chiffon', 'organza', 'habotai']
+const JOURNAL_SHOPPING_BY_SLUG = {
+  'choosing-2mm-4mm-7mm-silk-ribbon-for-embroidery': { collection: 'fine-silk-ribbons' },
+  'silk-ribbon-for-bridal-bouquets-styling-guide': { collection: 'hand-frayed-silk-ribbons' },
+  'how-much-silk-ribbon-for-a-wedding-bouquet': { collection: 'hand-frayed-silk-ribbons' },
+  'how-to-tie-style-hand-frayed-silk-ribbon-invitations-flatlays': { collection: 'hand-frayed-silk-ribbons' },
+  'chiffon-organza-habotai-silk-fabric-guide': {
+    collection: FABRIC_COLLECTION,
+    fabricTypes: ['chiffon', 'organza', 'habotai', 'crepe-de-chine', 'georgette'],
+  },
+  '16-vs-19-vs-22-momme-silk-which-weight-to-choose': {
+    collection: FABRIC_COLLECTION,
+    fabricTypes: ['crepe-satin', 'crepe-de-chine', 'habotai', 'stretch-satin'],
+  },
+  'silk-crepe-satin-vs-charmeuse-vs-crepe-de-chine': {
+    collection: FABRIC_COLLECTION,
+    fabricTypes: ['crepe-satin', 'crepe-de-chine', 'stretch-satin'],
+  },
+  'best-silk-lining-fabric-habotai-guide': {
+    collection: FABRIC_COLLECTION,
+    fabricTypes: ['habotai', 'crepe-de-chine', 'crepe-satin'],
+  },
+  'how-to-cut-and-sew-slippery-silk-fabric': {
+    collection: FABRIC_COLLECTION,
+    fabricTypes: ['chiffon', 'crepe-satin', 'crepe-de-chine', 'georgette'],
+  },
+}
+
+function resolveJournalShopping(slug, category) {
+  if (Object.hasOwn(JOURNAL_SHOPPING_BY_SLUG, slug)) return JOURNAL_SHOPPING_BY_SLUG[slug]
+  const fromMeta = Object.entries(COLLECTION_META).find(([, meta]) => meta.journalSlug === slug)
+  if (fromMeta) return { collection: fromMeta[0] }
+  if (/fabric|sewing/i.test(category || '')) {
+    return { collection: FABRIC_COLLECTION, fabricTypes: fabricTypePages.map(page => page.id) }
+  }
+  if (/wedding|craft|ribbon/i.test(category || '')) {
+    return { collection: 'hand-frayed-silk-ribbons' }
+  }
+  return null
+}
 
 const SITE_ORIGIN = 'https://onesilkribbon.com'
 
@@ -87,7 +125,7 @@ function journalDescription(post) {
   for (const source of [post.excerpt, post.intro, body]) {
     if (!source?.trim()) continue
     const text = journalInlineParts(source).map(part => part.text).join('')
-    const description = buildMetaDescription(text, { max: 160 })
+    const description = buildMetaDescription(text, { max: 155 })
     if (description) return description
   }
   return undefined
@@ -100,7 +138,8 @@ export async function generateMetadata({ params }) {
 
   const image = normalizeMediaUrl(post.cover_image) || DEFAULT_OG_IMAGE
   const description = journalDescription(post)
-  const longTitle = post.title.length > 48
+  // Layout template appends " | One Silk Ribbon" (18 chars), so titles > 42 chars use absolute to stay <= 60 chars.
+  const longTitle = post.title.length > 42
   const socialTitle = longTitle ? post.title : `${post.title} | One Silk Ribbon`
 
   return {
@@ -136,16 +175,22 @@ export default async function JournalPost({ params }) {
   if (!post) notFound()
 
   const sections = Array.isArray(post.sections) ? post.sections : []
-  const relatedCollection = Object.entries(COLLECTION_META).find(([, meta]) => meta.journalSlug === slug)
+  const shopping = resolveJournalShopping(slug, post.category)
+  const relatedCollection = shopping && COLLECTION_META[shopping.collection]
+    ? [shopping.collection, COLLECTION_META[shopping.collection]]
+    : null
   const isFabricGuide = relatedCollection?.[0] === FABRIC_COLLECTION
+  const targetFabricTypes = shopping?.fabricTypes || fabricTypePages.map(page => page.id)
   const [{ data: rawRelatedProducts }, { data: rawFabrics }, { data: morePosts }] = await Promise.all([
-    relatedCollection
-      ? supabaseServer.from('products').select('id, name, slug, collection, images, specifications')
+    relatedCollection && !isFabricGuide
+      ? supabaseServer.from('products').select('id, name, slug, collection, images, specifications, attribute_config')
         .eq('collection', relatedCollection[0]).eq('is_active', true)
         .order('sort_order', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).limit(8)
       : { data: [] },
     isFabricGuide
-      ? supabaseServer.from('products').select('id, collection, specifications').eq('collection', FABRIC_COLLECTION).eq('is_active', true)
+      ? supabaseServer.from('products').select('id, name, slug, collection, images, specifications, attribute_config')
+        .eq('collection', FABRIC_COLLECTION).eq('is_active', true)
+        .order('sort_order', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true })
       : { data: [] },
     supabaseServer.from('journal_posts').select('slug, title, category, published_at, cover_image')
       .eq('is_published', true).neq('slug', slug).order('published_at', { ascending: false }).limit(3),
@@ -154,20 +199,29 @@ export default async function JournalPost({ params }) {
   const skusByProduct = new Map()
   const relatedPriceById = new Map()
   if (skuLookupIds.length > 0) {
-    const { data: skuRows } = await supabaseServer.from('product_skus')
-      .select('product_id, price_gbp, is_active').in('product_id', skuLookupIds).eq('is_active', true)
-    for (const row of skuRows || []) {
-      if (!skusByProduct.has(row.product_id)) skusByProduct.set(row.product_id, [])
-      skusByProduct.get(row.product_id).push(row)
-      const price = Number(row.price_gbp)
-      if (!Number.isFinite(price) || price <= 0) continue
-      const prev = relatedPriceById.get(row.product_id)
-      if (prev == null || price < prev) relatedPriceById.set(row.product_id, price)
+    const batchSize = 200
+    for (let start = 0; start < skuLookupIds.length; start += batchSize) {
+      const { data: skuRows } = await supabaseServer.from('product_skus')
+        .select('product_id, price_gbp, is_active').in('product_id', skuLookupIds.slice(start, start + batchSize)).eq('is_active', true)
+      for (const row of skuRows || []) {
+        if (!skusByProduct.has(row.product_id)) skusByProduct.set(row.product_id, [])
+        skusByProduct.get(row.product_id).push(row)
+        const price = Number(row.price_gbp)
+        if (!Number.isFinite(price) || price <= 0) continue
+        const prev = relatedPriceById.get(row.product_id)
+        if (prev == null || price < prev) relatedPriceById.set(row.product_id, price)
+      }
     }
   }
-  const relatedProducts = sellablePublicProducts(rawRelatedProducts || [], skusByProduct).slice(0, 3)
   const fabrics = sellablePublicProducts(rawFabrics || [], skusByProduct)
-  const typePages = fabricTypePages.filter(page => fabricGuideTypes.includes(page.id) &&
+  const matchedFabrics = isFabricGuide
+    ? targetFabricTypes.flatMap(typeId => fabrics.filter(product => matchesFabricType(product, typeId)))
+    : []
+  const uniqueMatchedFabrics = [...new Map([...matchedFabrics, ...fabrics].map(product => [product.id, product])).values()]
+  const relatedProducts = isFabricGuide
+    ? uniqueMatchedFabrics.slice(0, 3)
+    : sellablePublicProducts(rawRelatedProducts || [], skusByProduct).slice(0, 3)
+  const typePages = fabricTypePages.filter(page => targetFabricTypes.includes(page.id) &&
     fabrics.some(product => matchesFabricType(product, page.id)))
 
   // 文章页之前完全没有结构化数据（商品页有，这里一直漏着）。

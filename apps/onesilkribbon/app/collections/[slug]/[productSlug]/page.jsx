@@ -9,6 +9,7 @@ import { findRenamedProduct } from '@osr/core/lib/product-redirects'
 import { safeProductHtml } from '@/lib/product-content'
 import { FABRIC_COLLECTION, fabricView, initialFabricSku, orderFabricSkus, sellablePublicProducts } from '@/lib/fabric'
 import { selectInitialSku, validSkus, productGroupSchema, variantUrl, merchantSkuInStock } from '@/lib/product-variants'
+import { selectRelatedProducts } from '@/lib/related-products'
 import { displayImageUrl } from '@/lib/display-image'
 import { FINE_SILK_COLLECTION, FINE_SILK_SOURCE_SLUG, readFineSilkFamily, fineSilkLegacyTarget, fineSilkColourChoices } from '@/lib/fine-silk-ribbons'
 import { fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
@@ -105,7 +106,7 @@ async function readRelatedSkuRows(productIds) {
   return byProduct
 }
 
-const getRelatedProductCards = unstable_cache(async (collection, productId) => {
+const getCollectionSellableCards = unstable_cache(async (collection) => {
   const rows = []
   const pageSize = 500
   for (let offset = 0; ; offset += pageSize) {
@@ -114,7 +115,6 @@ const getRelatedProductCards = unstable_cache(async (collection, productId) => {
       .select('id, name, slug, images, collection, specifications, attribute_config')
       .eq('collection', collection)
       .eq('is_active', true)
-      .neq('id', productId)
       .order('sort_order', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: true })
       .order('id', { ascending: true })
@@ -124,8 +124,19 @@ const getRelatedProductCards = unstable_cache(async (collection, productId) => {
     if ((data || []).length < pageSize) break
   }
   const skusByProduct = await readRelatedSkuRows(rows.map(product => product.id).filter(Boolean))
-  return sellablePublicProducts(rows, skusByProduct).slice(0, 4).map(storefrontProduct)
-}, ['product-detail-related-cards'], productCacheOptions)
+  return sellablePublicProducts(rows, skusByProduct).map(product => {
+    const clean = storefrontProduct(product)
+    const firstImg = Array.isArray(clean.images) ? clean.images.find(src => typeof src === 'string' && src.trim()) : null
+    return {
+      id: clean.id,
+      name: clean.name,
+      slug: clean.slug,
+      collection: clean.collection,
+      images: firstImg ? [firstImg] : [],
+      specifications: clean.specifications,
+    }
+  })
+}, ['product-detail-collection-sellable-cards'], productCacheOptions)
 
 const getRelatedProductPrices = unstable_cache(async (productIds) => {
   const { data, error } = await supabaseServer
@@ -150,11 +161,19 @@ const getCachedFineSilkChoices = unstable_cache(family => fineSilkColourChoices(
 const getCachedWoodSpoolChoices = unstable_cache(family => woodSpoolSizeChoices(supabaseServer, family), ['product-detail-wood-spool-choices'], productCacheOptions)
 
 async function getRelatedProducts(product) {
-  const cards = await getRelatedProductCards(product.collection, product.id).catch(() => [])
+  const collectionCards = await getCollectionSellableCards(product.collection).catch(() => [])
+  const cards = selectRelatedProducts(product, collectionCards, 4)
   if (!cards.length) return []
 
   const prices = await getRelatedProductPrices(cards.map(card => card.id).sort()).catch(() => ({}))
-  return cards.map(card => ({ ...card, price: prices[card.id] || 0 }))
+  return cards.map(card => ({
+    id: card.id,
+    name: card.name,
+    slug: card.slug,
+    collection: card.collection,
+    images: card.images,
+    price: prices[card.id] || 0,
+  }))
 }
 
 // ── 动态 Metadata ─────────────────────────────────────────────────────────────
@@ -428,12 +447,35 @@ export default async function ProductPage({ params, searchParams }) {
   }
 
   const clientProduct = mapProductMedia(product)
-  const clientSkus = Array.isArray(orderedSkus) ? orderedSkus.map(mapProductMedia) : orderedSkus
+  let clientSkus = Array.isArray(orderedSkus) ? orderedSkus.map(mapProductMedia) : orderedSkus
   const clientInitialSku = initialSku ? mapProductMedia(initialSku) : initialSku
   const clientRelated = Array.isArray(related) ? related.map(mapProductMedia) : related
   const clientColours = Array.isArray(colours) ? colours.map(mapChoiceMedia) : colours
   const clientSpoolSizes = Array.isArray(spoolSizes) ? spoolSizes.map(mapChoiceMedia) : spoolSizes
   const clientFabricProduct = fabricProduct ? mapFabricProductMedia(fabricProduct) : null
+  const slimFabricProduct = clientFabricProduct ? {
+    id: clientFabricProduct.id,
+    name: clientFabricProduct.name,
+    slug: clientFabricProduct.slug,
+    collection: clientFabricProduct.collection,
+    images: clientFabricProduct.images,
+    specifications: clientFabricProduct.specifications,
+    description: clientFabricProduct.description,
+    descriptionHtml: safeProductHtml(product.description),
+    fabric: clientFabricProduct.fabric,
+  } : null
+  if (fabricProduct && Array.isArray(clientSkus)) {
+    clientSkus = clientSkus.map(sku => ({
+      id: sku.id,
+      sku_code: sku.sku_code,
+      price_gbp: sku.price_gbp,
+      colour: sku.colour,
+      width_mm: sku.width_mm,
+      length_m: sku.length_m,
+      is_active: sku.is_active,
+      attributes: sku.attributes,
+    }))
+  }
 
   return (
     <>
@@ -462,10 +504,10 @@ export default async function ProductPage({ params, searchParams }) {
           ]) }}
         />
       )}
-      {fabricProduct ? (
+      {slimFabricProduct ? (
         <FabricProductClient
           key={product.id}
-          product={{ ...clientFabricProduct, descriptionHtml: safeProductHtml(product.description) }}
+          product={slimFabricProduct}
           typePage={typePage ? { title: typePage.title, path: typePage.path } : undefined}
           initialSkuId={initialSku?.id || ''}
           initialShippingSettings={settings}

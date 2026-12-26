@@ -42,7 +42,7 @@ export const COLLECTIONS = [
     shortName: 'Adornments',
     homeCount: 'Handmade Accessories',
     name: 'Handcrafted Adornments',
-    seoTitle: 'Handcrafted Silk Mini Bows & Embroidered Brooches',
+    seoTitle: 'Silk Mini Bows & Embroidered Brooches',
     desc: 'Explore mulberry silk mini bows and handcrafted brooches with ribbon embroidery. Check each piece’s dimensions, materials and available options.',
     bg: 'linear-gradient(135deg,#B8A898,#4A3A30)',
     homeBg: 'linear-gradient(160deg,#B8A898,#7A6A5A,#4A3A30)',

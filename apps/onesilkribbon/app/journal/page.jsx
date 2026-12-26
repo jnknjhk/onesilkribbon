@@ -70,6 +70,9 @@ export default async function JournalPage() {
           <Link href="/collections/silk-ribbons" style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--osr-gold)', textDecoration: 'none', borderBottom: '1px solid var(--warm)', paddingBottom: 4 }}>
             Shop Silk Ribbons →
           </Link>
+          <Link href="/collections/silk-fabric" style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--osr-gold)', textDecoration: 'none', borderBottom: '1px solid var(--warm)', paddingBottom: 4 }}>
+            Shop Silk Fabric by the Metre →
+          </Link>
           <Link href="/ribbon-guide" style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--osr-muted)', textDecoration: 'none', borderBottom: '1px solid var(--warm)', paddingBottom: 4 }}>
             Ribbon Guide →
           </Link>

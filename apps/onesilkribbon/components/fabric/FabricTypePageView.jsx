@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { ProductName, T } from '@/components/Language'
 import { MarketPrice } from '@/components/Market'
 import { fabricType, fabricWeight, fabricWidth } from '@/lib/fabric'
-import { localPath } from '@/lib/locale-paths'
+import { productTitle } from '@/lib/languages'
+import { languageTag, localPath } from '@/lib/locale-paths'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import '../../app/fabric.css'
 
@@ -12,12 +13,12 @@ const COLLECTIONS = { title: 'Collections', path: '/collections' }
 const FABRIC_LIBRARY = { title: 'Silk Fabric by the Metre', path: '/collections/silk-fabric' }
 const CARD_IMAGE_SIZES = '(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 44vw, (max-width: 1440px) 29vw, 418px'
 
-export default function FabricTypePageView({ page, type, lang = '', t = value => value }) {
+export default function FabricTypePageView({ page, type, lang = '', t = value => value, words = {} }) {
   const locate = path => lang ? localPath(path, lang) : path
   const productPath = product => FABRIC_LIBRARY.path + '/' + product.slug
   const crumbs = lang
     ? [
-        { title: 'Mulberry Silk Ribbons', path: localPath('/collections/silk-ribbons', lang) },
+        { title: 'One Silk Ribbon', path: localPath('/', lang) },
         { title: FABRIC_LIBRARY.title, path: localPath(FABRIC_LIBRARY.path, lang) },
         { title: page.title, path: localPath(page.path, lang) },
       ]
@@ -30,13 +31,15 @@ export default function FabricTypePageView({ page, type, lang = '', t = value =>
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
     name: t(page.title),
+    inLanguage: languageTag(lang || 'en'),
     description: t(page.description),
     url: SITE_ORIGIN + locate(page.path),
     breadcrumb: breadcrumbList(crumbs.map(crumb => ({ title: t(crumb.title), path: crumb.path })), SITE_ORIGIN),
     mainEntity: {
       '@type': 'ItemList',
+      numberOfItems: page.products.length,
       itemListElement: page.products.map((product, index) => ({
-        '@type': 'ListItem', position: index + 1, name: product.name, url: SITE_ORIGIN + productPath(product),
+        '@type': 'ListItem', position: index + 1, name: productTitle(words, product.id, product.name), url: SITE_ORIGIN + productPath(product),
       })),
     },
   }

@@ -1,15 +1,15 @@
 import { notFound } from 'next/navigation'
-import { fabricTypePages } from '@/lib/fabric-seo'
 import { getFabricTypePage } from '@/lib/fabric-type-pages-server'
 import { localizedMetadata, localizedPage } from '@/lib/localized-seo'
-import { targets } from '@/lib/languages'
 import { LocalizedContent } from '@/components/Language'
 import FabricTypePageView from '@/components/fabric/FabricTypePageView'
 
 export const revalidate = 60
 
+// Render localized fabric type pages via on-demand ISR so types with zero
+// active listings return 404 without baking stale empty routes at build time.
 export function generateStaticParams() {
-  return targets.flatMap(lang => fabricTypePages.map(page => ({ lang, type: page.id })))
+  return []
 }
 
 export async function generateMetadata({ params }) {
@@ -27,7 +27,7 @@ export default async function LocalizedSilkFabricTypePage({ params }) {
   const { words, t } = await localizedPage(lang, page.path)
   return (
     <LocalizedContent lang={lang} words={words}>
-      <FabricTypePageView page={page} type={type} lang={lang} t={t} />
+      <FabricTypePageView page={page} type={type} lang={lang} t={t} words={words} />
     </LocalizedContent>
   )
 }

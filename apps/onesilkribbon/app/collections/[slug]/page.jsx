@@ -296,6 +296,11 @@ export default async function CollectionPage({ params }) {
   if (lang && !products.length) notFound()
   const { t, words, tag } = lang ? await localizedPage(lang,path) : { t:value => value, words:{}, tag:'en' }
   const url = 'https://onesilkribbon.com' + localPath(path,lang)
+  const parentCrumb = lang && isFabric
+    ? { name: 'One Silk Ribbon', item: 'https://onesilkribbon.com' + localPath('/', lang) }
+    : lang
+      ? { name: t('Mulberry Silk Ribbons'), item: 'https://onesilkribbon.com' + localPath('/collections/silk-ribbons', lang) }
+      : { name: 'Collections', item: 'https://onesilkribbon.com/collections' }
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -306,7 +311,7 @@ export default async function CollectionPage({ params }) {
     breadcrumb: {
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name:lang ? t('Mulberry Silk Ribbons') : 'Collections', item:'https://onesilkribbon.com' + (lang ? localPath('/collections/silk-ribbons',lang) : '/collections') },
+        { '@type': 'ListItem', position: 1, name: parentCrumb.name, item: parentCrumb.item },
         { '@type': 'ListItem', position: 2, name:t(meta.name), item:url },
       ],
     },

@@ -254,6 +254,7 @@ function SilkNotes({ lang }) {
             <li><Link href={localPath('/collections/fine-silk-ribbons', lang)}><T>Fine silk ribbon, 2mm–13mm</T></Link></li>
             <li><Link href={localPath('/collections/hand-frayed-silk-ribbons', lang)}><T>Hand-frayed silk ribbon</T></Link></li>
             <li><Link href={localPath('/collections/vintage-inspired-ribbons', lang)}><T>Vintage-inspired ribbon</T></Link></li>
+            <li><Link href={localPath('/collections/silk-fabric', lang)}><T>Silk Fabric by the Metre</T></Link></li>
             <li><Link href={localPath('/collections/handcrafted-adornments', lang)}><T>Handcrafted adornments</T></Link></li>
             <li><Link href={localPath('/collections/studio-tools', lang)}><T>Studio tools</T></Link></li>
             <li><Link href="/bespoke"><T>Bespoke &amp; wholesale</T></Link></li>

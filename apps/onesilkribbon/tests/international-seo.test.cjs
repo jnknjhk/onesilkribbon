@@ -41,8 +41,14 @@ test('localized title, summary and advice are available for every indexed collec
     sources.push(name,seoTitle,desc,house.note,house.blurb,ribbonGuides[house.slug])
   }
   const fabric = COLLECTION_META['silk-fabric']
-  sources.push(fabric.name,fabric.seoTitle,fabric.desc)
+  sources.push(fabric.name,fabric.seoTitle,fabric.desc,fabric.guideTitle,...fabric.guidance)
   for (const page of fabricTypePages) sources.push(page.title,page.description,...page.guidance)
-  sources.push('Choosing your cloth','Compare all fabrics','Browse other silk fabric types','per metre')
+  sources.push('Choosing your cloth','Compare all fabrics','Browse other silk fabric types','per metre','Silk care guide','Help choosing ribbon')
   for (const source of sources) assert.ok(keys.has(source),source)
+  for (const [category, source, ...values] of catalog) {
+    if (category !== '国际搜索与选购指南' || !source.startsWith('Shop ')) continue
+    for (const value of values) {
+      assert.ok(value.length <= 155, `Localized description too long (${value.length}): ${value}`)
+    }
+  }
 })

@@ -465,3 +465,86 @@ test('collection page stays free of request-time searchParams and CTR snippets e
   const mpnGroup = productGroupSchema(product, [{ ...skus[0], sku_code: oversized }], 'https://onesilkribbon.com/collections/handcrafted-adornments/brooch')
   assert.equal(mpnGroup.hasVariant[0].mpn, undefined)
 })
+
+test('selectRelatedProducts prioritizes matching fabric types and distributes internal links across the catalogue', async () => {
+  const { selectRelatedProducts } = await import('../lib/related-products.js')
+  const makeFabric = (id, type, momme) => ({
+    id,
+    slug: id,
+    collection: 'silk-fabric',
+    specifications: [
+      { key: 'Fabric type', value: type },
+      { key: 'Weight', value: `${momme} momme` },
+    ],
+  })
+  const fabrics = [
+    makeFabric('cs-1', 'Crêpe Satin', 15),
+    makeFabric('cs-2', 'Crêpe Satin', 16),
+    makeFabric('cs-3', 'Crêpe Satin', 19),
+    makeFabric('cs-4', 'Crêpe Satin', 22),
+    makeFabric('cs-5', 'Crêpe Satin', 30),
+    makeFabric('hab-1', 'Habotai', 8),
+    makeFabric('hab-2', 'Habotai', 12),
+    makeFabric('chif-1', 'Chiffon', 6),
+    makeFabric('org-1', 'Organza', 8),
+  ]
+
+  // Same-type fabrics link to other weights of the same weave, rotated cyclically.
+  assert.deepEqual(
+    selectRelatedProducts(fabrics[0], fabrics, 4).map(p => p.id),
+    ['cs-2', 'cs-3', 'cs-4', 'cs-5'],
+  )
+  assert.deepEqual(
+    selectRelatedProducts(fabrics[4], fabrics, 4).map(p => p.id),
+    ['cs-1', 'cs-2', 'cs-3', 'cs-4'],
+  )
+  // Smaller type group prioritizes sibling of same type first, then same weight group (lightweight < 12 momme).
+  const hab1Related = selectRelatedProducts(fabrics[5], fabrics, 4).map(p => p.id)
+  assert.equal(hab1Related[0], 'hab-2')
+  assert.ok(hab1Related.includes('chif-1'))
+  assert.ok(hab1Related.includes('org-1'))
+  assert.ok(!hab1Related.includes('hab-1'))
+
+  // Non-fabric collections rotate cyclically so every product receives incoming links.
+  const ribbons = Array.from({ length: 10 }, (_, i) => ({ id: `r-${i}`, collection: 'fine-silk-ribbons' }))
+  const incoming = new Map(ribbons.map(r => [r.id, 0]))
+  for (const r of ribbons) {
+    const rel = selectRelatedProducts(r, ribbons, 4)
+    assert.equal(rel.length, 4)
+    assert.ok(!rel.some(x => x.id === r.id))
+    for (const x of rel) incoming.set(x.id, incoming.get(x.id) + 1)
+  }
+  for (const count of incoming.values()) assert.equal(count, 4)
+})
+
+test('localized silk-fabric breadcrumbs, journal shopping links, and title/description budgets stay valid', async () => {
+  const { COLLECTION_META } = await import('../lib/collections.js')
+  assert.ok((COLLECTION_META['handcrafted-adornments'].seoTitle + ' | One Silk Ribbon').length <= 60)
+
+  const fabricTypeView = read('components/fabric/FabricTypePageView.jsx')
+  assert.match(fabricTypeView, /title: 'One Silk Ribbon', path: localPath\('\/', lang\)/)
+  assert.match(fabricTypeView, /inLanguage: languageTag/)
+  assert.match(fabricTypeView, /numberOfItems: page\.products\.length/)
+
+  const collectionPage = read('app/collections/[slug]/page.jsx')
+  assert.match(collectionPage, /lang && isFabric/)
+
+  const journalPost = read('app/journal/[slug]/page.jsx')
+  assert.match(journalPost, /JOURNAL_SHOPPING_BY_SLUG/)
+  assert.match(journalPost, /post\.title\.length > 42/)
+  assert.match(journalPost, /buildMetaDescription\(text, \{ max: 155 \}\)/)
+
+  const journalIndex = read('app/journal/page.jsx')
+  assert.match(journalIndex, /href="\/collections\/silk-fabric"/)
+
+  const homeClient = read('app/HomeClient.jsx')
+  assert.match(homeClient, /localPath\('\/collections\/silk-fabric', lang\)/)
+
+  // Large variant groups (>10) avoid repeating the 240-char parent excerpt on every variant.
+  const { productGroupSchema } = await helper
+  const bigDesc = '<p>' + 'Pure Grade 6A mulberry silk crepe satin woven with a smooth lustrous face. '.repeat(4) + '</p>'
+  const manyVariants = Array.from({ length: 15 }, (_, i) => ({ ...skus[0], id: `v-${i}`, colour: `Shade ${i}` }))
+  const largeGroup = productGroupSchema({ ...product, description: bigDesc }, manyVariants, 'https://onesilkribbon.com/collections/silk-fabric/test')
+  assert.ok(largeGroup.hasVariant[0].description.length < 80)
+  assert.deepEqual(largeGroup.hasVariant[0].offers.seller, { '@id': 'https://onesilkribbon.com/#organization' })
+})

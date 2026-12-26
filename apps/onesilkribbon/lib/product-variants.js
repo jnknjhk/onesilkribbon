@@ -183,9 +183,12 @@ export function productGroupSchema(product, skus, url, shippingDetails, returnPo
         : Object.values(variantAttributes).join(', ')
       const name = [product.name, label].filter(Boolean).join(' — ')
       const mpn = structuredMpn(s)
+      // Large multi-colour variant groups inherit the full description from
+      // ProductGroup; repeating the 240-char excerpt across 50+ variants bloats HTML.
+      const variantDescription = variants.length > 10 ? name : [name, excerpt].filter(Boolean).join('. ')
       return {
         '@type': 'Product', '@id': variantUrl(url, s) + '#product',
-        name, description: [name, excerpt].filter(Boolean).join('. '),
+        name, description: variantDescription,
         sku: structuredSku(s), ...(mpn ? { mpn } : {}),
         ...variantAttributes,
         // A representative variant image is sufficient here. Repeating a
@@ -196,7 +199,7 @@ export function productGroupSchema(product, skus, url, shippingDetails, returnPo
           '@type': 'Offer', url: variantUrl(url, s), priceCurrency: 'GBP', price: Number(s.price_gbp).toFixed(2),
           availability: merchantSkuInStock(product, s) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
           itemCondition: 'https://schema.org/NewCondition',
-          seller: { '@type': 'Organization', '@id': 'https://onesilkribbon.com/#organization', name: 'One Silk Ribbon', url: 'https://onesilkribbon.com' },
+          seller: { '@id': 'https://onesilkribbon.com/#organization' },
           shippingDetails, hasMerchantReturnPolicy: returnPolicy,
           ...(product.collection === 'silk-fabric'
             ? { eligibleQuantity: { '@type': 'QuantitativeValue', unitCode: 'MTR', minValue: 1, stepValue: FABRIC_METRE_STEP } }

@@ -141,6 +141,7 @@ async function feedGet({ products, skus }) {
     merchantSkuInStock: v.merchantSkuInStock,
     readFineSilkFamily: async () => null,
     readWoodSpoolFamily: async () => null,
+    readVintageCrinkleFamily: async () => null,
     toPlainParagraphs: text => [String(text || '')],
     displayImageUrl: src => src,
     sellablePublicProducts: f.sellablePublicProducts,

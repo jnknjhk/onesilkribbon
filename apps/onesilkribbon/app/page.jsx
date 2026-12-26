@@ -171,7 +171,7 @@ export default async function HomePage({ params }) {
     'pearl-white-hand-frayed-silk-ribbon',
     'lotus-pink-hand-frayed-silk-ribbon',
     'burgundy-hand-frayed-silk-ribbon',
-    '10mm-vintage-crinkle-silk-ribbon-on-wooden-spool-100-pure-mulberry-silk',
+    'vintage-crinkle-silk-ribbon-vintage-green',
   ]
   const cabinetProducts = []
   for (const product of featuredRibbons) {

@@ -118,6 +118,8 @@
         .product-colours img { width: 42px; height: 42px; object-fit: cover; }
         .product-colours a:hover, .product-colours .current-colour { border-color: var(--ink); }
         .product-colours a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+        .product-colours--pills li > * { display: inline-flex; align-items: center; width: auto; height: auto; min-height: 36px; padding: 0 11px; border: 1px solid var(--warm); font-size: 12px; }
+        .product-colours--pills [aria-current] { border-color: var(--ink); font-weight: 500; }
         .selection-summary { padding: 20px; margin: 0 0 24px; border: 1px solid var(--sand); background: rgba(255,255,255,.35); overflow-wrap: anywhere; }
         .selection-summary-title { font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 14px; color: var(--ink); }
         .selection-summary dl { margin: 0; }

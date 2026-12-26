@@ -74,6 +74,7 @@ function feed({ products, skus }) {
     merchantSkuInStock: () => true,
     readFineSilkFamily: async () => null,
     readWoodSpoolFamily: async () => null,
+    readVintageCrinkleFamily: async () => null,
     toPlainParagraphs: text => [text],
     sellablePublicProducts: fabric.sellablePublicProducts,
   }, 'GET')

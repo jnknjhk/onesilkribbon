@@ -2,7 +2,7 @@ import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { permanentRedirect, notFound } from 'next/navigation'
 import { findRenamedProduct } from '@osr/core/lib/product-redirects'
 import { FINE_SILK_SOURCE_SLUG, fineSilkLegacyTarget } from '@/lib/fine-silk-ribbons'
-import { WOOD_SPOOL_SPLIT, productRedirectPath, splitLegacyTarget } from '@/lib/product-splits'
+import { VINTAGE_CRINKLE_SPLIT, WOOD_SPOOL_SPLIT, productRedirectPath, splitLegacyTarget } from '@/lib/product-splits'
 
 // 跳转目标会变（商品换系列、改网址），不能按构建时的结果永久缓存
 export const revalidate = 60
@@ -33,6 +33,10 @@ export default async function LegacyProductRedirect({ params, searchParams }) {
     }
     if (candidateSlug === WOOD_SPOOL_SPLIT.sourceSlug && (!product || product.collection === WOOD_SPOOL_SPLIT.collection)) {
       const target = await splitLegacyTarget(supabaseServer, WOOD_SPOOL_SPLIT, query?.sku)
+      if (target) permanentRedirect(target)
+    }
+    if (candidateSlug === VINTAGE_CRINKLE_SPLIT.sourceSlug && (!product || product.collection === VINTAGE_CRINKLE_SPLIT.collection)) {
+      const target = await splitLegacyTarget(supabaseServer, VINTAGE_CRINKLE_SPLIT, query?.sku)
       if (target) permanentRedirect(target)
     }
     if (product) permanentRedirect(await productRedirectPath(supabaseServer, product, query?.sku))

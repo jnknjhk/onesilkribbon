@@ -107,7 +107,7 @@ test('confirmed standard catalogue returns reach every offer with a finite windo
 })
 
 let feedModuleVersion = 0
-async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null) {
+async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null, vintageFamily = null) {
   const variants = await helper
   globalThis.__seoVariants = variants
   globalThis.__seoFabric = {
@@ -118,6 +118,7 @@ async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null)
   globalThis.__storefrontCopy = storefrontCopy
   globalThis.__seoFamily = family
   globalThis.__seoSpoolFamily = spoolFamily
+  globalThis.__seoVintageFamily = vintageFamily
   const byId = feedSkus.map(s => ({ ...s, product_id: feedProduct.id })).sort((a, b) => a.id.localeCompare(b.id))
   globalThis.__seoDb = { from: table => ({ select: () => ({
     eq: async () => ({ data: [feedProduct] }),
@@ -136,11 +137,12 @@ async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null)
       .replace("import { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } from '@/lib/product-variants'", 'const { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } = globalThis.__seoVariants')
       .replace("import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'", 'const readFineSilkFamily = async () => globalThis.__seoFamily')
       .replace("import { readWoodSpoolFamily } from '@/lib/wooden-spools'", 'const readWoodSpoolFamily = async () => globalThis.__seoSpoolFamily')
+      .replace("import { readVintageCrinkleFamily } from '@/lib/vintage-crinkle-ribbons'", 'const readVintageCrinkleFamily = async () => globalThis.__seoVintageFamily')
     const { GET } = await load(`${source}\n// isolated fixture ${++feedModuleVersion}`)
     const response = await GET()
     assert.equal(response.status, 200)
     return await response.text()
-  } finally { delete globalThis.__seoDb; delete globalThis.__seoVariants; delete globalThis.__seoFabric; delete globalThis.__seoMeta; delete globalThis.__seoFamily; delete globalThis.__seoSpoolFamily; delete globalThis.__storefrontCopy }
+  } finally { delete globalThis.__seoDb; delete globalThis.__seoVariants; delete globalThis.__seoFabric; delete globalThis.__seoMeta; delete globalThis.__seoFamily; delete globalThis.__seoSpoolFamily; delete globalThis.__seoVintageFamily; delete globalThis.__storefrontCopy }
 }
 
 test('feed advertises matching variant URLs, sizes and prices', async () => {
@@ -149,6 +151,60 @@ test('feed advertises matching variant URLs, sizes and prices', async () => {
   assert.match(xml, /\?sku=sku-2<\/link>/)
   assert.match(xml, /<g:price>25.00 GBP<\/g:price>/)
   assert.match(xml, /<g:size>5mm × 10m<\/g:size>/)
+})
+
+test('split vintage crinkle colours share one ProductGroup and Google feed item_group_id', async () => {
+  const vintageProduct = {
+    id: 'v-black',
+    name: 'Black 10mm Vintage Crinkle Silk Ribbon',
+    slug: 'vintage-crinkle-silk-ribbon-black',
+    description: '10mm hand-distressed mulberry silk ribbon on a wooden spool.',
+    collection: 'vintage-inspired-ribbons',
+    images: ['https://onesilkribbon.com/storage/v1/object/public/media/product/vintage.jpg'],
+    attribute_config: [],
+    specifications: [],
+  }
+  const vintageSku = {
+    id: '31eb903f-50e2-47de-bd98-3cc477e1f632',
+    sku_code: 'vintage-black-10mm',
+    colour: 'Black',
+    width_mm: null,
+    length_m: null,
+    price_gbp: 19.9,
+    stock_qty: 99,
+    images: [],
+    attributes: {},
+  }
+  const vintageFamily = {
+    id: 'c1dd69fd-2262-4dc3-9fd9-5f25397d228e',
+    name: '10mm Vintage Crinkle Silk Ribbon on Wooden Spool',
+    colours: { 'v-black': 'Black', 'v-berry': 'Berry Red' },
+  }
+  const xml = await feedXml(vintageProduct, [vintageSku], null, null, vintageFamily)
+  assert.ok(xml.includes('<g:item_group_id>c1dd69fd-2262-4dc3-9fd9-5f25397d228e</g:item_group_id>'))
+  assert.ok(xml.includes('<g:color>Black</g:color>'))
+  assert.ok(xml.includes('<title>Black 10mm Vintage Crinkle Silk Ribbon</title>'))
+  assert.ok(xml.includes('vintage-crinkle-silk-ribbon-black?sku=31eb903f-50e2-47de-bd98-3cc477e1f632</link>'))
+
+  const { productGroupSchema } = await helper
+  const group = productGroupSchema(
+    vintageProduct,
+    [vintageSku],
+    'https://onesilkribbon.com/collections/vintage-inspired-ribbons/vintage-crinkle-silk-ribbon-black',
+    undefined,
+    undefined,
+    {
+      id: vintageFamily.id,
+      name: vintageFamily.name,
+      colour: 'Black',
+      siblingUrls: ['https://onesilkribbon.com/collections/vintage-inspired-ribbons/vintage-crinkle-silk-ribbon-berry-red?sku=berry'],
+    },
+  )
+  assert.equal(group.productGroupID, 'c1dd69fd-2262-4dc3-9fd9-5f25397d228e')
+  assert.deepEqual(group.variesBy, ['https://schema.org/color'])
+  assert.equal(group.hasVariant.length, 2)
+  assert.equal(group.hasVariant[0].color, 'Black')
+  assert.equal(group.hasVariant[1].url, 'https://onesilkribbon.com/collections/vintage-inspired-ribbons/vintage-crinkle-silk-ribbon-berry-red?sku=berry')
 })
 
 test('fabric feed items declare a one-metre unit price', async () => {

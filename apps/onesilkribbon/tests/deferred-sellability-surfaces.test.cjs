@@ -409,6 +409,7 @@ async function feedGet({ products, skus }) {
     merchantSkuInStock: variants.merchantSkuInStock,
     readFineSilkFamily: async () => null,
     readWoodSpoolFamily: async () => null,
+    readVintageCrinkleFamily: async () => null,
     toPlainParagraphs: text => [String(text || '')],
     displayImageUrl: src => src,
     fabricSkuColour: fabric.fabricSkuColour,

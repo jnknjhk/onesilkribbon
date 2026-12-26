@@ -14,7 +14,7 @@ export function translate(entries, source, values = {}) {
 export function productTitle(entries, id, name, ignoreOverride = false) {
   const override = entries['name:' + id]
   if (!ignoreOverride && override) return override
-  for (const type of ['Ultra-Fine Mulberry Silk Ribbon','Hand-Frayed Mulberry Silk Ribbon']) {
+  for (const type of ['Ultra-Fine Mulberry Silk Ribbon','Hand-Frayed Mulberry Silk Ribbon','10mm Vintage Crinkle Silk Ribbon']) {
     if (entries[type] && name?.endsWith(' ' + type)) {
       const colour = name.slice(0,-type.length-1)
       return entries[type] + ' · ' + translate(entries, colour)

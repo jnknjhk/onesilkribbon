@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } from '@/lib/product-variants'
 import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'
 import { readWoodSpoolFamily } from '@/lib/wooden-spools'
+import { readVintageCrinkleFamily } from '@/lib/vintage-crinkle-ribbons'
 import { toPlainParagraphs } from '@/lib/seo-meta'
 import { displayImageUrl } from '@/lib/display-image'
 import { fabricSkuColour, sellablePublicProducts } from '@/lib/fabric'
@@ -273,10 +274,11 @@ function fabricColourLabels(product, list) {
 
 export async function GET() {
   try {
-    const [products, family, spoolFamily] = await Promise.all([
+    const [products, family, spoolFamily, vintageFamily] = await Promise.all([
       readActiveProducts(),
       readFineSilkFamily(supabaseAdmin),
       readWoodSpoolFamily(supabaseAdmin),
+      readVintageCrinkleFamily(supabaseAdmin),
     ])
 
     const productIds = (products || []).map(p => p.id)
@@ -301,7 +303,7 @@ export async function GET() {
           .filter(sku => !colours || colours.has(sku.id))
           .map(sku => buildItemXml({
             product, sku, feedId: feedIds.get(sku.id),
-            family: family?.colours[product.id] ? family : (spoolFamily?.sizes[product.id] ? spoolFamily : null),
+            family: family?.colours[product.id] ? family : (spoolFamily?.sizes[product.id] ? spoolFamily : (vintageFamily?.colours[product.id] ? vintageFamily : null)),
             ...(colours ? { colourLabel: colours.get(sku.id) } : {}),
           }))
       })

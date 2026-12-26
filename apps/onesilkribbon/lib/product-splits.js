@@ -7,6 +7,12 @@ export const FINE_SILK_SPLIT = {
 export const WOOD_SPOOL_SPLIT = {
   collection: 'studio-tools', sourceSlug: 'artisan-wooden-spools', settingsKey: 'wooden_spool_sizes', members: 'sizes',
 }
+export const VINTAGE_CRINKLE_SPLIT = {
+  collection: 'vintage-inspired-ribbons',
+  sourceSlug: '10mm-vintage-crinkle-silk-ribbon-on-wooden-spool-100-pure-mulberry-silk',
+  settingsKey: 'vintage_crinkle_ribbon_colours',
+  members: 'colours',
+}
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 function isSkuId(value) {

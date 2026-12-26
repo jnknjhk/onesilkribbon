@@ -21,7 +21,7 @@ export default function RibbonHouseCards({ houses, lang }) {
               <h3 id={'house-title-' + house.slug}><T>{house.label}</T></h3>
               <p><T>{house.blurb}</T></p>
               <div className="osr-house-meta">
-                <span>{house.count} <T>{house.slug === 'vintage-inspired-ribbons' ? (house.count === 1 ? 'ribbon' : 'ribbons') : (house.count === 1 ? 'colourway' : 'colourways')}</T></span>
+                <span>{house.count} <T>{house.slug === 'vintage-inspired-ribbons' && house.count === 1 ? 'ribbon' : (house.count === 1 ? 'colourway' : 'colourways')}</T></span>
                 <span><T>{house.note}</T></span>
               </div>
             </div>

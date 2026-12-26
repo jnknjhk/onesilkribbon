@@ -226,13 +226,13 @@ test('Google feed uses shared fabric colour helper, legacy attributes and filter
   const source = strip(read('app/api/google-feed/route.js'))
   const GET = new Function(
     'storefrontCopy', 'supabaseAdmin', 'variantUrl', 'variantImage', 'merchantVariantAttributes',
-    'merchantFeedIds', 'skuLabel', 'merchantSkuInStock', 'readFineSilkFamily', 'readWoodSpoolFamily',
+    'merchantFeedIds', 'skuLabel', 'merchantSkuInStock', 'readFineSilkFamily', 'readWoodSpoolFamily', 'readVintageCrinkleFamily',
     'toPlainParagraphs', 'displayImageUrl', 'fabricSkuColour', 'sellablePublicProducts',
     `${source};return GET`
   )(
     storefrontCopy, supabase, variants.variantUrl, variants.variantImage, variants.merchantVariantAttributes,
     variants.merchantFeedIds, variants.skuLabel, variants.merchantSkuInStock,
-    async () => null, async () => null, text => [String(text || '')], src => src,
+    async () => null, async () => null, async () => null, text => [String(text || '')], src => src,
     sku => { colourHelperCalls++; return fabric.fabricSkuColour(sku) },
     fabric.sellablePublicProducts
   )

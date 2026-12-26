@@ -59,7 +59,7 @@ function ProductFamilyNav({ active, choices, className, label, heading, attribut
             ? choice.image
               ? <NextImage src={choice.image} alt="" width={42} height={42} loading="lazy" />
               : <span aria-hidden="true">{choice.name.slice(0, 2)}</span>
-            : choice.name
+            : <T>{choice.name}</T>
           return <li key={choice.id}>
             {choice.id === active.id
               ? <span className={swatches ? 'current-colour' : undefined} aria-current="page" {...names}>{content}</span>
@@ -274,6 +274,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
     ['shipping', 'Delivery'],
   ]
   const activeColour = colours.find(colour => colour.id === product.id)
+  const hasDistinctColourImages = colours.length > 0 && new Set(colours.map(colour => colour.image).filter(Boolean)).size >= Math.ceil(colours.length * 0.7)
   const selectedSize = activeColour && selectionComplete && selectedSku ? merchantVariantAttributes(product, selectedSku).size : undefined
   const activeSpoolSize = spoolSizes.find(size => size.id === product.id)
   const selectedFinish = activeSpoolSize && selectionComplete && selectedSku ? merchantVariantAttributes(product, selectedSku).color : undefined
@@ -432,9 +433,9 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
               </p>
             </div>
 
-            <ProductFamilyNav active={activeColour} choices={colours} className="product-colours"
+            <ProductFamilyNav active={activeColour} choices={colours} className={hasDistinctColourImages ? 'product-colours' : 'product-colours product-colours--pills'}
               label="Choose a ribbon colour" heading="Colour" attribute={selectedSize} optionsKey="sizes"
-              navigate={href => router.push(href)} swatches />
+              navigate={href => router.push(href)} swatches={hasDistinctColourImages} />
             <ProductFamilyNav active={activeSpoolSize} choices={spoolSizes} className="spool-sizes"
               label="Choose a wooden spool size" heading="Size" attribute={selectedFinish} optionsKey="finishes"
               navigate={href => router.push(href)} />

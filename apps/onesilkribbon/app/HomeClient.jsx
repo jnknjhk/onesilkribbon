@@ -100,7 +100,7 @@ export default function HomeClient({ lang, heroImages, doors = [], ribbonHouses 
                       <h3 id={`house-title-${house.slug}`}><T>{house.label}</T></h3>
                       <p><T>{house.blurb}</T></p>
                       <div className="osr-house-meta">
-                        {house.slug === 'vintage-inspired-ribbons' ? (
+                        {house.slug === 'vintage-inspired-ribbons' && house.count === 1 ? (
                           <>
                             <span>{house.count} <T>{house.count === 1 ? 'ribbon' : 'ribbons'}</T></span>
                             <span>{house.skuCount} <T>{house.skuCount === 1 ? 'colourway' : 'colourways'}</T></span>

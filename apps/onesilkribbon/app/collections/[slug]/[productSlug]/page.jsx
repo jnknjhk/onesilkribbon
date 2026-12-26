@@ -13,6 +13,7 @@ import { selectRelatedProducts } from '@/lib/related-products'
 import { displayImageUrl } from '@/lib/display-image'
 import { FINE_SILK_COLLECTION, FINE_SILK_SOURCE_SLUG, readFineSilkFamily, fineSilkLegacyTarget, fineSilkColourChoices } from '@/lib/fine-silk-ribbons'
 import { HAND_FRAYED_COLLECTION, handFrayedColourChoices } from '@/lib/hand-frayed-ribbons'
+import { VINTAGE_CRINKLE_COLLECTION, VINTAGE_CRINKLE_SOURCE_SLUG, readVintageCrinkleFamily, vintageCrinkleLegacyTarget, vintageCrinkleColourChoices } from '@/lib/vintage-crinkle-ribbons'
 import { fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
 import { handFrayedColourNote } from '@/lib/hand-frayed-colour-notes'
 import { WOOD_SPOOL_SPLIT, productRedirectPath, splitLegacyTarget } from '@/lib/product-splits'
@@ -160,6 +161,8 @@ const getCachedFineSilkFamily = unstable_cache(() => readFineSilkFamily(supabase
 const getCachedWoodSpoolFamily = unstable_cache(() => readWoodSpoolFamily(supabaseServer), ['product-detail-wood-spool-family'], productCacheOptions)
 const getCachedFineSilkChoices = unstable_cache(family => fineSilkColourChoices(supabaseServer, family), ['product-detail-fine-silk-choices'], productCacheOptions)
 const getCachedHandFrayedChoices = unstable_cache(() => handFrayedColourChoices(supabaseServer), ['product-detail-hand-frayed-choices'], productCacheOptions)
+const getCachedVintageCrinkleFamily = unstable_cache(() => readVintageCrinkleFamily(supabaseServer), ['product-detail-vintage-crinkle-family'], productCacheOptions)
+const getCachedVintageCrinkleChoices = unstable_cache(family => vintageCrinkleColourChoices(supabaseServer, family), ['product-detail-vintage-crinkle-choices'], productCacheOptions)
 const getCachedWoodSpoolChoices = unstable_cache(family => woodSpoolSizeChoices(supabaseServer, family), ['product-detail-wood-spool-choices'], productCacheOptions)
 
 async function getRelatedProducts(product) {
@@ -283,6 +286,10 @@ export default async function ProductPage({ params, searchParams }) {
       const target = await splitLegacyTarget(supabaseServer, WOOD_SPOOL_SPLIT, requestedSkuId)
       if (target) permanentRedirect(target)
     }
+    if (slug === VINTAGE_CRINKLE_COLLECTION && productSlug === VINTAGE_CRINKLE_SOURCE_SLUG) {
+      const target = await vintageCrinkleLegacyTarget(supabaseServer, requestedSkuId)
+      if (target) permanentRedirect(target)
+    }
     // 商品在后台改过网址：旧链接 301 到现在的网址，而不是 404
     const moved = await findRenamedProduct(supabaseServer, productSlug)
     if (moved) permanentRedirect(await productRedirectPath(supabaseServer, moved, requestedSkuId))
@@ -313,6 +320,8 @@ export default async function ProductPage({ params, searchParams }) {
   ])
   const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus, fabricTypes) : null
   const handFrayedColours = slug === HAND_FRAYED_COLLECTION ? await getCachedHandFrayedChoices().catch(() => []) : []
+  const vintageFamily = slug === VINTAGE_CRINKLE_COLLECTION ? await getCachedVintageCrinkleFamily().catch(() => null) : null
+  const vintageColours = vintageFamily?.colours?.[product.id] ? await getCachedVintageCrinkleChoices(vintageFamily).catch(() => []) : []
   const fabricColours = fabricProduct?.fabric.colours || []
   const initialSku = fabricProduct
     ? initialFabricSku(fabricProduct, orderedSkus, requestedSkuId)
@@ -325,6 +334,11 @@ export default async function ProductPage({ params, searchParams }) {
     name: family.name,
     colour: family.colours[product.id],
     siblingUrls: siblingVariantUrls(colours, product.id),
+  } : vintageFamily?.colours?.[product.id] && vintageColours.length ? {
+    id: vintageFamily.id,
+    name: vintageFamily.name,
+    colour: vintageFamily.colours[product.id],
+    siblingUrls: siblingVariantUrls(vintageColours, product.id),
   } : null
   const spoolGroup = spoolSizes.length ? {
     id: spoolFamily?.id,
@@ -457,6 +471,7 @@ export default async function ProductPage({ params, searchParams }) {
   const clientSpoolSizes = Array.isArray(spoolSizes) ? spoolSizes.map(mapChoiceMedia) : spoolSizes
   const clientFabricProduct = fabricProduct ? mapFabricProductMedia(fabricProduct) : null
   const clientHandFrayedColours = Array.isArray(handFrayedColours) ? handFrayedColours.map(mapChoiceMedia) : []
+  const clientVintageColours = Array.isArray(vintageColours) ? vintageColours.map(mapChoiceMedia) : []
   const slimFabricProduct = clientFabricProduct ? {
     id: clientFabricProduct.id,
     name: clientFabricProduct.name,
@@ -520,7 +535,7 @@ export default async function ProductPage({ params, searchParams }) {
           originalImages={originalImages}
         />
       ) : (
-        <ProductClient key={product.id} initialProduct={{ ...clientProduct, descriptionHtml: safeProductHtml(product.description), careInstructionsHtml: safeProductHtml(product.care_instructions) }} initialSkus={clientSkus} initialSku={clientInitialSku} initialShippingSettings={settings} slug={productSlug} related={clientRelated} colours={slug === HAND_FRAYED_COLLECTION ? clientHandFrayedColours : clientColours} colourNote={colourNote} spoolSizes={clientSpoolSizes} originalImages={originalImages} />
+        <ProductClient key={product.id} initialProduct={{ ...clientProduct, descriptionHtml: safeProductHtml(product.description), careInstructionsHtml: safeProductHtml(product.care_instructions) }} initialSkus={clientSkus} initialSku={clientInitialSku} initialShippingSettings={settings} slug={productSlug} related={clientRelated} colours={slug === HAND_FRAYED_COLLECTION ? clientHandFrayedColours : slug === VINTAGE_CRINKLE_COLLECTION ? clientVintageColours : clientColours} colourNote={colourNote} spoolSizes={clientSpoolSizes} originalImages={originalImages} />
       )}
     </>
   )

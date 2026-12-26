@@ -7,6 +7,7 @@ import { Suspense } from 'react'
 import { Playfair_Display, Lora, Jost } from 'next/font/google'
 import Analytics from '@/components/Analytics'
 import AttributionTracker from '@/components/AttributionTracker'
+import NavigationProgress from '@/components/NavigationProgress'
 import { CartProvider } from '@/components/CartProvider'
 import { CartDrawer } from '@/components/CartDrawer'
 import ShellWrapper from '@osr/core/components/ShellWrapper'
@@ -137,6 +138,7 @@ export default function RootLayout({ children }) {
   return (
     <StoreDocument className={`${playfairDisplay.variable} ${lora.variable} ${jost.variable}`}>
       <body>
+        <Suspense fallback={null}><NavigationProgress /></Suspense>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd(organizationSchema) }}

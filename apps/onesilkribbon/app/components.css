@@ -724,3 +724,154 @@ html:has(#admin-main){scroll-padding-bottom:120px}
   color: var(--osr-gold);
   font-weight: 500;
 }
+
+/* ── Top Navigation Progress Bar & Editorial Loading Skeletons ── */
+.osr-nav-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 9999;
+  pointer-events: none;
+  overflow: hidden;
+}
+.osr-nav-progress-bar {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--osr-gold) 0%, #c8a26a 65%, var(--osr-gold) 100%);
+  box-shadow: 0 0 8px rgba(154, 122, 74, 0.45);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+}
+.osr-nav-progress-bar[data-state='reset'] {
+  transition: none;
+  transform: scaleX(0);
+  opacity: 1;
+}
+.osr-nav-progress-bar[data-state='loading'] {
+  opacity: 1;
+  transform: scaleX(0.84);
+  transition: transform 2.4s cubic-bezier(0.12, 0.72, 0.2, 1), opacity 0.12s ease;
+}
+.osr-nav-progress-bar[data-state='finishing'] {
+  opacity: 0;
+  transform: scaleX(1);
+  transition: transform 0.16s ease-out, opacity 0.22s ease 0.06s;
+}
+
+@keyframes osr-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.osr-skel-line,
+.osr-skel-media,
+.osr-skel-product-media,
+.osr-skel-thumb,
+.osr-skel-pill,
+.osr-skel-btn {
+  background: linear-gradient(90deg, var(--sand) 25%, #f4efe8 50%, var(--sand) 75%);
+  background-size: 200% 100%;
+  animation: osr-shimmer 1.6s ease-in-out infinite;
+  border-radius: 2px;
+}
+.osr-skel-hero {
+  background: var(--cream);
+  border-bottom: 1px solid var(--sand);
+  padding: 132px 24px 64px;
+}
+.osr-skel-hero-inner {
+  max-width: 1360px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.osr-skel-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+}
+.osr-skel-card {
+  display: flex;
+  flex-direction: column;
+}
+.osr-skel-media {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+}
+.osr-skel-product {
+  background: var(--cream);
+  min-height: 100vh;
+  padding: 112px 60px 96px;
+}
+.osr-skel-product-grid {
+  max-width: 1360px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 64px;
+  align-items: start;
+}
+.osr-skel-product-media {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+}
+.osr-skel-thumbs {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.osr-skel-thumb {
+  width: 60px;
+  height: 60px;
+}
+.osr-skel-product-info {
+  display: flex;
+  flex-direction: column;
+}
+.osr-skel-divider {
+  height: 1px;
+  background: var(--sand);
+  margin: 24px 0;
+}
+.osr-skel-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.osr-skel-pill {
+  width: 86px;
+  height: 38px;
+}
+.osr-skel-btn {
+  width: 100%;
+  height: 50px;
+  margin-top: 32px;
+}
+@media (max-width: 960px) {
+  .osr-skel-product {
+    padding: 92px 20px 72px;
+  }
+  .osr-skel-product-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .osr-skel-line,
+  .osr-skel-media,
+  .osr-skel-product-media,
+  .osr-skel-thumb,
+  .osr-skel-pill,
+  .osr-skel-btn {
+    animation: none;
+  }
+  .osr-nav-progress-bar[data-state='loading'] {
+    transition: none;
+    transform: scaleX(0.6);
+  }
+}

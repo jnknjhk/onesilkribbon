@@ -340,3 +340,19 @@ test('orderProductSkus breaks price ties by attribute_config option order so han
   assert.deepEqual(ordered.map(s => s.id), ['sku-16', 'sku-19', 'sku-22', 'sku-16-wide'])
   assert.equal(selectInitialSku(ordered).id, 'sku-16')
 })
+
+test('silk fabric PDP enforces cut-to-order non-returnable copy, i18n, lightbox, sticky bar, weave switcher and swatch filtering', () => {
+  const fabricClient = read('components/fabric/FabricProductClient.jsx')
+  assert.match(fabricClient, /Cut-to-order silk fabric is custom cut for your order and is non-returnable for change of mind/)
+  assert.doesNotMatch(fabricClient, /Standard products: request a return within/)
+  assert.match(fabricClient, /translatedDelivery\(t, shippingSettings, formatMoney, formatShip, formatThreshold\)/)
+  assert.match(fabricClient, /className="product-lightbox"/)
+  assert.match(fabricClient, /className="product-sticky-bar"/)
+  assert.match(fabricClient, /function FabricWeaveSiblings\(/)
+  assert.match(fabricClient, /COLLAPSED_SWATCH_LIMIT = 16/)
+  assert.match(fabricClient, /className="fabric-swatch-search"/)
+
+  const page = read('app/collections/[slug]/[productSlug]/page.jsx')
+  assert.match(page, /async function getSameWeaveFabricSiblings\(product\)/)
+  assert.match(page, /weaveSiblings=\{fabricWeaveSiblings\}/)
+})

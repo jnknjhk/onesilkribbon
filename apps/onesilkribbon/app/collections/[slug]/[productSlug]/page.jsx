@@ -7,7 +7,7 @@ import { permanentRedirect, notFound } from 'next/navigation'
 import ProductClient, { FabricProductClient } from './ProductClient'
 import { findRenamedProduct } from '@osr/core/lib/product-redirects'
 import { safeProductHtml } from '@/lib/product-content'
-import { FABRIC_COLLECTION, fabricView, initialFabricSku, orderFabricSkus, sellablePublicProducts } from '@/lib/fabric'
+import { FABRIC_COLLECTION, fabricView, initialFabricSku, orderFabricSkus, sellablePublicProducts, fabricTypeSlug, fabricTypeSpecification, fabricMomme, fabricWidth } from '@/lib/fabric'
 import { selectInitialSku, validSkus, orderProductSkus, productGroupSchema, variantUrl, merchantSkuInStock } from '@/lib/product-variants'
 import { selectRelatedProducts } from '@/lib/related-products'
 import { displayImageUrl } from '@/lib/display-image'
@@ -166,6 +166,30 @@ const getCachedVintageCrinkleFamily = unstable_cache(() => readVintageCrinkleFam
 const getCachedVintageCrinkleChoices = unstable_cache(family => vintageCrinkleColourChoices(supabaseServer, family), ['product-detail-vintage-crinkle-choices'], productCacheOptions)
 const getCachedWoodSpoolChoices = unstable_cache(family => woodSpoolSizeChoices(supabaseServer, family), ['product-detail-wood-spool-choices'], productCacheOptions)
 
+async function getSameWeaveFabricSiblings(product) {
+  if (product?.collection !== FABRIC_COLLECTION) return []
+  const targetType = fabricTypeSlug(fabricTypeSpecification(product))
+  if (!targetType) return []
+  const cards = await getCollectionSellableCards(FABRIC_COLLECTION).catch(() => [])
+  const siblings = cards
+    .filter(card => fabricTypeSlug(fabricTypeSpecification(card)) === targetType)
+    .map(card => {
+      const momme = fabricMomme(card)
+      const width = fabricWidth(card)
+      const parts = [momme ? `${momme} Momme` : '', width].filter(Boolean)
+      return {
+        id: card.id,
+        slug: card.slug,
+        path: `/collections/${FABRIC_COLLECTION}/${card.slug}`,
+        momme: momme || 0,
+        widthNum: parseFloat(width) || 0,
+        label: parts.length ? parts.join(' · ') : card.name,
+      }
+    })
+    .sort((a, b) => a.momme - b.momme || a.widthNum - b.widthNum || a.slug.localeCompare(b.slug))
+  return siblings.length > 1 ? siblings.map(({ id, slug, path, label }) => ({ id, slug, path, label })) : []
+}
+
 async function getRelatedProducts(product) {
   const collectionCards = await getCollectionSellableCards(product.collection).catch(() => [])
   const cards = selectRelatedProducts(product, collectionCards, 4)
@@ -323,7 +347,12 @@ export default async function ProductPage({ params, searchParams }) {
     product.collection === FABRIC_COLLECTION ? getPublicFabricTypes() : [],
   ])
   const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus, fabricTypes) : null
-  const [handFrayedColours, vintageFamily, vintageColours] = await Promise.all([handFrayedRequest, vintageFamilyRequest, vintageColoursRequest])
+  const [handFrayedColours, vintageFamily, vintageColours, fabricWeaveSiblings] = await Promise.all([
+    handFrayedRequest,
+    vintageFamilyRequest,
+    vintageColoursRequest,
+    product.collection === FABRIC_COLLECTION ? getSameWeaveFabricSiblings(product).catch(() => []) : [],
+  ])
   const fabricColours = fabricProduct?.fabric.colours || []
   const initialSku = fabricProduct
     ? initialFabricSku(fabricProduct, orderedSkus, requestedSkuId)
@@ -553,6 +582,7 @@ export default async function ProductPage({ params, searchParams }) {
           initialSkuId={initialSku?.id || ''}
           initialShippingSettings={settings}
           related={clientRelated}
+          weaveSiblings={fabricWeaveSiblings}
           skus={clientSkus}
           originalImages={originalImages}
         />

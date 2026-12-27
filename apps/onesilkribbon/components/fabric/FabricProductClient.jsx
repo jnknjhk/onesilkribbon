@@ -1,10 +1,10 @@
 'use client'
-import { T, ProductName, ProductDescription, useLanguage } from '@/components/Language'
+import { T, ProductName, ProductDescription, useLanguage, translatedDelivery } from '@/components/Language'
 import { useMarket } from '@/components/Market'
 import { languageTag } from '@/lib/locale-paths'
 
 import '../../app/fabric.css'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Image, { getImageProps } from 'next/image'
@@ -12,7 +12,6 @@ import { useCart } from '@/lib/cart'
 import { formatGBP, lineSubtotalPence, penceToGBP, shippingDescription } from '@/lib/pricing'
 import { FABRIC_METRE_STEP, addFabricLengths, fabricGreigeContactRequired, fabricQuantityLimit, fabricSkuDescription, fabricSpecRows, isFabricLength } from '@/lib/fabric'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
-import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
 import { trackProductEvent } from '@/lib/storefront-analytics'
 import FullResolutionImageLink from '@/components/FullResolutionImageLink'
@@ -21,6 +20,8 @@ const COLOUR_THUMBNAIL_SIZE = '30px'
 const MAIN_IMAGE_SIZES = '(max-width: 960px) 100vw, (max-width: 1440px) 47vw, 666px'
 const EMPTY_COLOURS = []
 const EMPTY_SKUS = []
+const EMPTY_SIBLINGS = []
+const COLLAPSED_SWATCH_LIMIT = 16
 
 function preloadColourImage(src) {
   const { props } = getImageProps({ src, alt: '', fill: true, sizes: MAIN_IMAGE_SIZES })
@@ -32,15 +33,40 @@ function preloadColourImage(src) {
 }
 
 function FabricBreadcrumb({ typePage }) {
+  const { t } = useLanguage()
   return (
-    <nav className="fabric-crumb" aria-label="Breadcrumb">
+    <nav className="fabric-crumb" aria-label={t('Breadcrumb')}>
       <Link href="/"><T>Home</T></Link>
       <span aria-hidden="true">—</span>
       <Link href="/collections/silk-fabric"><T>Silk Fabric by the Metre</T></Link>
       {typePage && <>
         <span aria-hidden="true">—</span>
-        <Link href={typePage.path}>{typePage.title}</Link>
+        <Link href={typePage.path}><T>{typePage.title}</T></Link>
       </>}
+    </nav>
+  )
+}
+
+function FabricWeaveSiblings({ productId, siblings }) {
+  const { t } = useLanguage()
+  if (!Array.isArray(siblings) || siblings.length <= 1) return null
+  const autoPrefetch = siblings.length <= 12
+  return (
+    <nav className="fabric-option-group fabric-siblings" aria-label={t('Weight & width')}>
+      <div className="fabric-option-head">
+        <strong><T>Weight &amp; width</T></strong>
+      </div>
+      <ul className="fabric-sibling-list">
+        {siblings.map(item => (
+          <li key={item.id}>
+            {item.id === productId ? (
+              <span className="fabric-sibling-pill is-current" aria-current="page">{item.label}</span>
+            ) : (
+              <Link href={item.path} prefetch={autoPrefetch ? true : false} className="fabric-sibling-pill">{item.label}</Link>
+            )}
+          </li>
+        ))}
+      </ul>
     </nav>
   )
 }
@@ -122,10 +148,10 @@ export default function FabricProductClient(props) {
   return <OrderableFabricProduct {...props} />
 }
 
-function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialShippingSettings, related = [], skus = EMPTY_SKUS, originalImages = {} }) {
+function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialShippingSettings, related = [], weaveSiblings = EMPTY_SIBLINGS, skus = EMPTY_SKUS, originalImages = {} }) {
   const router = useRouter()
   const { money: marketMoney, shippingMoney: marketShipMoney, thresholdMoney: marketThresholdMoney, shipping: marketShipping, currency, ready } = useMarket()
-  const { lang } = useLanguage()
+  const { t, lang } = useLanguage()
   const formatMoney = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
   const formatShip = !ready ? marketShipMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketShipMoney
   const formatThreshold = !ready ? marketThresholdMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketThresholdMoney
@@ -140,9 +166,14 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
   const [added, setAdded] = useState(false)
   const [buyingNow, setBuyingNow] = useState(false)
   const [error, setError] = useState('')
+  const [colourQuery, setColourQuery] = useState('')
+  const [swatchesExpanded, setSwatchesExpanded] = useState(false)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [showStickyBar, setShowStickyBar] = useState(false)
   const addedTimer = useRef(null)
   const preloadIntentTimer = useRef(null)
   const lastWarmedColour = useRef(null)
+  const buyControlsRef = useRef(null)
   const addItem = useCart(state => state.addItem)
   const items = useCart(state => state.items)
   const { settings: baseShipping, error: shippingError } = useShippingSettings(initialShippingSettings)
@@ -155,11 +186,50 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
   const mainImageSettled = imageResult !== null
   const imageLoading = Boolean(image && imageResult?.src !== image && (mainImageSettled || colourId !== initialColour?.skuId))
   const imageFailed = imageResult?.src === image && imageResult?.failed
+  const canZoom = Boolean(!greigeContact && image && !imageFailed)
+
+  const trimmedQuery = colourQuery.trim().toLowerCase()
+  const filteredColours = useMemo(() => {
+    if (!trimmedQuery) return colours
+    return colours.filter(item =>
+      String(item.name || '').toLowerCase().includes(trimmedQuery) ||
+      String(item.rawName || '').toLowerCase().includes(trimmedQuery)
+    )
+  }, [colours, trimmedQuery])
+  const shouldCollapseSwatches = !trimmedQuery && !swatchesExpanded && filteredColours.length > COLLAPSED_SWATCH_LIMIT
+  const visibleColours = useMemo(() => {
+    if (!shouldCollapseSwatches) return filteredColours
+    const slice = filteredColours.slice(0, COLLAPSED_SWATCH_LIMIT)
+    if (colour && !slice.some(item => item.skuId === colour.skuId)) {
+      return [...slice.slice(0, COLLAPSED_SWATCH_LIMIT - 1), colour]
+    }
+    return slice
+  }, [shouldCollapseSwatches, filteredColours, colour])
 
   useEffect(() => () => {
     clearTimeout(addedTimer.current)
     clearTimeout(preloadIntentTimer.current)
   }, [])
+
+  useEffect(() => {
+    if (!lightboxOpen) return
+    const onKey = event => {
+      if (event.key === 'Escape') setLightboxOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lightboxOpen])
+
+  useEffect(() => {
+    const el = buyControlsRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      ([entry]) => setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+      { threshold: 0 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [product?.id])
 
   // Apply a shared ?sku= link after mount without making the page dynamic.
   useEffect(() => {
@@ -290,9 +360,22 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
   }
 
   return (
+    <>
     <div className="fabric-detail">
       <div className="fabric-detail-media">
-        <div className="fabric-detail-media-frame">
+        <div
+          className={canZoom ? 'fabric-detail-media-frame is-zoomable' : 'fabric-detail-media-frame'}
+          onClick={() => { if (canZoom) setLightboxOpen(true) }}
+          role={canZoom ? 'button' : undefined}
+          tabIndex={canZoom ? 0 : undefined}
+          aria-label={canZoom ? t('Product photo viewer') : undefined}
+          onKeyDown={event => {
+            if (canZoom && (event.key === 'Enter' || event.key === ' ')) {
+              event.preventDefault()
+              setLightboxOpen(true)
+            }
+          }}
+        >
           {greigeContact ? (
             <Link className="fabric-greige-contact" href="/contact" aria-label="Contact us about Natural Greige">
               <Image src="/images/fabric/greige-contact.webp" alt="Please contact us"
@@ -314,16 +397,26 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           )}
           {!greigeContact && (imageLoading || imageFailed) && (
             <div className={imageLoading ? "fabric-detail-image-status fabric-detail-image-status--loading" : "fabric-detail-image-status"} role="status">
-              {imageLoading ? 'Loading image…' : 'Image unavailable'}
+              <T>{imageLoading ? 'Loading image…' : 'Image unavailable'}</T>
             </div>
           )}
           {!greigeContact && !image && hasColourPhotos && (
-            <div className="fabric-detail-image-status" role="status">Photo unavailable for this colour</div>
+            <div className="fabric-detail-image-status" role="status"><T>Photo unavailable for this colour</T></div>
           )}
-          <span className="osr-badge osr-badge--ink">Sold by the metre</span>
+          <span className="osr-badge osr-badge--ink"><T>Sold by the metre</T></span>
+          {canZoom && (
+            <span className="fabric-zoom-hint" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="7" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                <line x1="11" y1="8" x2="11" y2="14" />
+                <line x1="8" y1="11" x2="14" y2="11" />
+              </svg>
+            </span>
+          )}
         </div>
         <div className="fabric-detail-media-note">
-          <span>{colour.name}{product.fabric.width ? ` · ${product.fabric.width} wide` : ''}</span>
+          <span>{colour.name}{product.fabric.width ? ` · ${product.fabric.width}` : ''}</span>
           <span className="fabric-colour-dot" style={{ background: colour.hex }} aria-hidden="true" />
         </div>
         {!greigeContact && <FullResolutionImageLink src={image} originalSrc={originalImages[image]} />}
@@ -341,24 +434,43 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
 
         <div className="fabric-detail-price">
           <strong>{formatMoney(colour.price)}</strong>
-          <span>per metre{product.fabric.width ? ` · ${product.fabric.width} wide` : ''} · cut to order</span>
+          <span><T>per metre</T>{product.fabric.width ? ` · ${product.fabric.width}` : ''} · <T>cut to order</T></span>
         </div>
 
         <p className={`fabric-stock-note ${limit === 0 ? 'is-empty' : ''}`}>
           {!maxCut
-            ? 'The maximum continuous cut is not configured for this fabric, so it cannot be ordered yet.'
+            ? <T>The maximum continuous cut is not configured for this fabric, so it cannot be ordered yet.</T>
             : limit === 0
-              ? `No further continuous cut is available${availableStock > 0 ? ` (${availableStock} m in stock, ${cutRemaining} m left in the cut limit)` : ''}.`
-              : `One continuous cut up to ${cutRemaining} m · ${availableStock} m available in ${colour.name}.`}
+              ? <T>No further continuous cut is available.</T>
+              : t('One continuous cut up to {cut} m · {stock} m available in {colour}.', { cut: cutRemaining, stock: availableStock, colour: colour.name })}
         </p>
+
+        <FabricWeaveSiblings productId={product.id} siblings={weaveSiblings} />
 
         <div className="fabric-option-group">
           <div className="fabric-option-head">
             <strong><T>Colour</T></strong>
             <span>{colour.name}</span>
           </div>
+          {colours.length > COLLAPSED_SWATCH_LIMIT && (
+            <div className="fabric-swatch-tools">
+              <input
+                type="search"
+                className="fabric-swatch-search"
+                value={colourQuery}
+                onChange={event => setColourQuery(event.target.value)}
+                placeholder={t('Search colour…')}
+                aria-label={t('Search colour…')}
+              />
+              {trimmedQuery && (
+                <button type="button" className="fabric-swatch-clear" onClick={() => setColourQuery('')}>
+                  <T>Clear</T>
+                </button>
+              )}
+            </div>
+          )}
           <div className="fabric-swatches">
-            {colours.map(item => (
+            {visibleColours.map(item => (
               <button key={item.skuId} type="button" className="fabric-swatch" aria-pressed={item.skuId === colour.skuId}
                 onPointerEnter={event => {
                   if (event.pointerType !== 'touch') queueColourPreload(item.image)
@@ -371,22 +483,37 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
                 {item.name}
               </button>
             ))}
+            {visibleColours.length === 0 && (
+              <p className="fabric-metres-note"><T>No matching colour</T></p>
+            )}
+          </div>
+          {!trimmedQuery && filteredColours.length > COLLAPSED_SWATCH_LIMIT && (
+            <button type="button" className="fabric-swatch-more" onClick={() => setSwatchesExpanded(value => !value)}>
+              {swatchesExpanded
+                ? <T>Show fewer colours</T>
+                : t('Show all {count} colours', { count: filteredColours.length })}
+            </button>
+          )}
+          <div className="fabric-shade-link">
+            <Link href={`/contact?subject=${encodeURIComponent(`Shade check: ${product.name} (${colour.name})`)}`} className="osr-textlink">
+              <T>Need a shade check before cutting? Contact us</T>
+            </Link>
           </div>
         </div>
 
         <div className="fabric-option-group">
           <div className="fabric-option-head">
-            <strong>Metres</strong>
-          <span>1 m minimum · 0.1 m increments</span>
+            <strong><T>Metres</T></strong>
+            <span><T>1 m minimum · 0.1 m increments</T></span>
           </div>
           <div className="fabric-metres">
-            <button type="button" onClick={() => step(-FABRIC_METRE_STEP)} aria-label="Decrease metres" disabled={!limit || parsed <= minimum}>−</button>
+            <button type="button" onClick={() => step(-FABRIC_METRE_STEP)} aria-label={t('Decrease metres')} disabled={!limit || parsed <= minimum}>−</button>
             <input type="number" inputMode="decimal" min={minimum} max={limit || minimum} step={FABRIC_METRE_STEP}
               value={metres} onChange={event => setMetres(event.target.value)}
               onBlur={() => { if (!valid && limit) setMetres(String(Math.min(Math.max(minimum, Math.round((parsed || minimum) * 10) / 10), limit))) }}
-              aria-label="Metres of fabric" aria-invalid={!valid} aria-describedby="fabric-metres-note" disabled={!limit} />
-            <span>metres</span>
-            <button type="button" onClick={() => step(FABRIC_METRE_STEP)} aria-label="Increase metres" disabled={!limit || parsed >= limit}>+</button>
+              aria-label={t('Metres of fabric')} aria-invalid={!valid} aria-describedby="fabric-metres-note" disabled={!limit} />
+            <span><T>metres</T></span>
+            <button type="button" onClick={() => step(FABRIC_METRE_STEP)} aria-label={t('Increase metres')} disabled={!limit || parsed >= limit}>+</button>
           </div>
           {limit > 0 && (
             <div className="fabric-quick-metres">
@@ -398,7 +525,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
             </div>
           )}
           <p className="fabric-metres-note" id="fabric-metres-note">
-            {limit > 0 ? `Choose ${minimum}–${limit} m for one continuous cut.` : 'No additional length is available.'}
+            {limit > 0 ? t('Choose {min}–{max} m for one continuous cut.', { min: minimum, max: limit }) : <T>No additional length is available.</T>}
           </p>
         </div>
 
@@ -406,22 +533,24 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           <span><T>Total</T></span>
           <div>
             <strong>{valid ? formatMoney(total) : '—'}</strong>
-            <small>{valid ? `${parsed} m × ${formatMoney(colour.price)} per metre` : 'Choose a length in 0.1 m increments'}</small>
+            <small>{valid ? t('{qty} m × {price} per metre', { qty: parsed, price: formatMoney(colour.price) }) : <T>Choose a length in 0.1 m increments</T>}</small>
           </div>
         </div>
 
-        <button type="button" className="fabric-add" onClick={addCut} disabled={!canBuy}>
-          <T>{added ? '✓ Added to Basket' : !maxCut ? 'Cut length not configured' : limit === 0 ? (inBasket > 0 ? 'All Available Stock in Basket' : 'Sold Out') : 'Add to Basket'}</T>
-        </button>
-        <button
-          type="button"
-          className="fabric-add"
-          style={{ marginTop: 10, background: 'var(--osr-gold)' }}
-          onClick={buyNowCut}
-          disabled={!canBuy || buyingNow}
-        >
-          <T>{buyingNow ? 'Redirecting…' : 'Buy Now'}</T>
-        </button>
+        <div ref={buyControlsRef}>
+          <button type="button" className="fabric-add" onClick={addCut} disabled={!canBuy}>
+            <T>{added ? '✓ Added to Basket' : !maxCut ? 'Cut length not configured' : limit === 0 ? (inBasket > 0 ? 'All Available Stock in Basket' : 'Sold Out') : 'Add to Basket'}</T>
+          </button>
+          <button
+            type="button"
+            className="fabric-add"
+            style={{ marginTop: 10, background: 'var(--osr-gold)' }}
+            onClick={buyNowCut}
+            disabled={!canBuy || buyingNow}
+          >
+            <T>{buyingNow ? 'Redirecting…' : 'Buy Now'}</T>
+          </button>
+        </div>
         {error && <p className="fabric-error" role="alert">{error}</p>}
 
         <details style={{ marginTop: 20, borderTop: '1px solid var(--sand)', borderBottom: '1px solid var(--sand)', padding: '14px 0' }}>
@@ -429,17 +558,27 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
             <T>Silk Care &amp; Yardage Reference</T>
           </summary>
           <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.9, color: 'var(--osr-muted)' }}>
-            <p style={{ margin: '0 0 8px' }}>1 metre ≈ 1.09 yards (39.37 inches). Typical estimates: scarf or pillowcase 1–1.5 m; camisole or blouse 1.5–2 m; bias dress 2.5–3.5 m.</p>
-            <p style={{ margin: 0 }}>Hand wash gently in cool water with pH-neutral silk detergent or dry clean. Press on reverse at low silk temperature using a pressing cloth. <Link href="/care-guide" style={{ color: 'var(--osr-gold)', textDecoration: 'underline' }}>Read full care guide →</Link></p>
+            <p style={{ margin: '0 0 8px' }}><T>1 metre ≈ 1.09 yards (39.37 inches). Typical estimates: scarf or pillowcase 1–1.5 m; camisole or blouse 1.5–2 m; bias dress 2.5–3.5 m.</T></p>
+            <p style={{ margin: 0 }}>
+              <T>Hand wash gently in cool water with pH-neutral silk detergent or dry clean. Press on reverse at low silk temperature using a pressing cloth.</T>{' '}
+              <Link href="/care-guide" style={{ color: 'var(--osr-gold)', textDecoration: 'underline' }}><T>Read full care guide →</T></Link>
+            </p>
           </div>
         </details>
 
-        <section className="fabric-delivery" aria-label="Delivery and cutting">
+        <section className="fabric-delivery" aria-label={t('Delivery before you order')}>
           <h2><T>Delivery before you order</T></h2>
-          <p>{shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, formatShip, formatThreshold)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
-          <p>Ships from our workshop in China. Usually dispatched within 2 business days after payment; estimated transit 7–15 days after dispatch.</p>
-          <p>Multiple metres of the same fabric and colour are cut in one continuous length, up to the maximum shown. Standard products: request a return within {STANDARD_RETURN_DAYS} days of delivery. Faulty-item rights are unaffected.</p>
-          <Link className="osr-textlink" href="/shipping-returns">Delivery, customs &amp; returns</Link>
+          <p>{shippingSettings && lang !== 'en'
+            ? translatedDelivery(t, shippingSettings, formatMoney, formatShip, formatThreshold)
+            : shippingSettings
+              ? t('Shipping is {description}.', { description: shippingDescription(shippingSettings, formatShip, formatThreshold) })
+              : shippingError
+                ? <T>Delivery charges are currently unavailable.</T>
+                : <T>Loading delivery charges…</T>}</p>
+          <p><T>Ships from our workshop in China. Usually dispatched within 2 business days after payment; estimated transit 7–15 days after dispatch.</T></p>
+          <p><T>Multiple metres of the same fabric and colour are cut in one continuous length, up to the maximum shown.</T></p>
+          <p><T>Cut-to-order silk fabric is custom cut for your order and is non-returnable for change of mind. Faulty or incorrect items are always refunded or replaced.</T></p>
+          <Link className="osr-textlink" href="/shipping-returns"><T>Delivery, customs &amp; returns</T></Link>
         </section>
 
         <dl className="fabric-spec-table">
@@ -450,11 +589,11 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
             </div>
           ))}
           <div className="fabric-spec-row">
-            <dt>Price</dt>
-            <dd>{formatMoney(colour.price)} per metre</dd>
+            <dt><T>Price</T></dt>
+            <dd>{t('{price} per metre', { price: formatMoney(colour.price) })}</dd>
           </div>
           <div className="fabric-spec-row">
-            <dt>Colours</dt>
+            <dt><T>Colours</T></dt>
             <dd>{colours.map(item => item.name).join(' · ')}</dd>
           </div>
         </dl>
@@ -462,8 +601,8 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
         {related.length > 0 && (
           <section className="fabric-related" aria-labelledby="fabric-related-title">
             <div className="fabric-related-head">
-              <h2 id="fabric-related-title">Other cloths to compare</h2>
-              <Link className="osr-textlink" href="/collections/silk-fabric">All fabric</Link>
+              <h2 id="fabric-related-title"><T>Other cloths to compare</T></h2>
+              <Link className="osr-textlink" href="/collections/silk-fabric"><T>All fabric</T></Link>
             </div>
             <div className="fabric-related-grid">
               {related.map(item => (
@@ -475,7 +614,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
                   </div>
                   <div>
                     <h3><ProductName id={item.id} name={item.name} /></h3>
-                    <p>{item.price > 0 ? `From ${formatMoney(item.price)} per metre` : 'View the cloth'}</p>
+                    <p>{item.price > 0 ? t('From {price} per metre', { price: formatMoney(item.price) }) : <T>View the cloth</T>}</p>
                   </div>
                 </Link>
               ))}
@@ -484,5 +623,55 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
         )}
       </div>
     </div>
+
+    {showStickyBar && (
+      <div className="product-sticky-bar" aria-label={t('Quick add to basket')}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {colour.name} · {parsed} m
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--osr-muted)' }}>
+            {valid ? formatMoney(total) : formatMoney(colour.price)}
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={!canBuy}
+          onClick={addCut}
+          style={{
+            height: 44, padding: '0 22px', flexShrink: 0,
+            background: added ? 'var(--osr-gold)' : 'var(--ink)', color: '#fff', border: 'none',
+            fontFamily: 'var(--font-body)', fontSize: 9, letterSpacing: '.24em', textTransform: 'uppercase',
+            cursor: canBuy ? 'pointer' : 'not-allowed',
+            opacity: canBuy ? 1 : 0.5,
+          }}
+        >
+          <T>{added ? '✓ Added to Basket' : limit === 0 ? (inBasket > 0 ? 'All Available Stock in Basket' : 'Sold Out') : 'Add to Basket'}</T>
+        </button>
+      </div>
+    )}
+
+    {lightboxOpen && canZoom && (
+      <div
+        className="product-lightbox"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('Product photo viewer')}
+        onClick={event => { if (event.target === event.currentTarget) setLightboxOpen(false) }}
+      >
+        <button type="button" className="product-lightbox-close" aria-label={t('Close')} onClick={() => setLightboxOpen(false)}>×</button>
+        <div className="product-lightbox-stage">
+          <Image
+            src={originalImages[image] || image}
+            alt={colour.image ? `${product.name} — ${colour.name}` : product.name}
+            fill
+            sizes="95vw"
+            style={{ objectFit: 'contain' }}
+          />
+        </div>
+        <div className="product-lightbox-count">{colour.name}</div>
+      </div>
+    )}
+    </>
   )
 }

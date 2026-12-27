@@ -26,6 +26,7 @@ import { buildMetaDescription, fabricProductMetaDescription } from '@/lib/seo-me
 import { formatGBP, shippingSettingsFromApi } from '@/lib/pricing'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
 import { productReturnPolicy } from '@/lib/merchant-return-policy'
+import { readApprovedProductReviews } from '@/lib/reviews'
 import { PRODUCT_DETAIL_CACHE_TAG } from '@/lib/product-detail-cache'
 import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 
@@ -165,6 +166,7 @@ const getCachedHandFrayedChoices = unstable_cache(() => handFrayedColourChoices(
 const getCachedVintageCrinkleFamily = unstable_cache(() => readVintageCrinkleFamily(supabaseServer), ['product-detail-vintage-crinkle-family'], productCacheOptions)
 const getCachedVintageCrinkleChoices = unstable_cache(family => vintageCrinkleColourChoices(supabaseServer, family), ['product-detail-vintage-crinkle-choices'], productCacheOptions)
 const getCachedWoodSpoolChoices = unstable_cache(family => woodSpoolSizeChoices(supabaseServer, family), ['product-detail-wood-spool-choices'], productCacheOptions)
+const getCachedProductReviews = unstable_cache(productId => readApprovedProductReviews(productId, supabaseServer), ['product-detail-reviews'], productCacheOptions)
 
 async function getSameWeaveFabricSiblings(product) {
   if (product?.collection !== FABRIC_COLLECTION) return []
@@ -347,11 +349,12 @@ export default async function ProductPage({ params, searchParams }) {
     product.collection === FABRIC_COLLECTION ? getPublicFabricTypes() : [],
   ])
   const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus, fabricTypes) : null
-  const [handFrayedColours, vintageFamily, vintageColours, fabricWeaveSiblings] = await Promise.all([
+  const [handFrayedColours, vintageFamily, vintageColours, fabricWeaveSiblings, reviewSummary] = await Promise.all([
     handFrayedRequest,
     vintageFamilyRequest,
     vintageColoursRequest,
     product.collection === FABRIC_COLLECTION ? getSameWeaveFabricSiblings(product).catch(() => []) : [],
+    getCachedProductReviews(product.id).catch(() => ({ reviews: [], reviewCount: 0, averageRating: 0 })),
   ])
   const fabricColours = fabricProduct?.fabric.colours || []
   const initialSku = fabricProduct
@@ -424,10 +427,10 @@ export default async function ProductPage({ params, searchParams }) {
     } : {}),
   } : undefined
 
-  // Do not invent exclusions or a price-expiry date. The owner confirmed a
-  // 14-day window for current fixed catalogue goods, including standard ribbon
-  // options. Bespoke enquiries are separate from these catalogue offers.
-  const returnPolicy = productReturnPolicy()
+  // Do not invent exclusions or a price-expiry date. Standard fixed catalogue
+  // options use the 14-day return window; cut-to-order silk fabric uses
+  // MerchantReturnNotPermitted (faulty/incorrect always covered).
+  const returnPolicy = productReturnPolicy(product)
   const typePage = fabricProduct && fabricTypePages.find(page => matchesFabricType(product, page.id))
   const isRibbonHouse = RIBBON_HOUSE_SLUGS.includes(product.collection)
   const breadcrumb = breadcrumbList([
@@ -547,6 +550,19 @@ export default async function ProductPage({ params, searchParams }) {
     }))
   }
 
+  const productJsonLd = !catalogueOnly && schemaSkus.length
+    ? productGroupSchema(product, schemaSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup, displayImageUrl)
+    : null
+  if (productJsonLd && reviewSummary?.reviewCount > 0 && reviewSummary?.averageRating > 0) {
+    productJsonLd.aggregateRating = {
+      '@type': 'AggregateRating',
+      ratingValue: Number(reviewSummary.averageRating).toFixed(1),
+      reviewCount: reviewSummary.reviewCount,
+      bestRating: 5,
+      worstRating: 1,
+    }
+  }
+
   return (
     <>
       {!catalogueOnly && (
@@ -569,7 +585,7 @@ export default async function ProductPage({ params, searchParams }) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd([
-            ...(!catalogueOnly && schemaSkus.length ? [productGroupSchema(product, schemaSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup, displayImageUrl)] : []),
+            ...(productJsonLd ? [productJsonLd] : []),
             { '@context': 'https://schema.org', ...breadcrumb },
           ]) }}
         />
@@ -583,11 +599,12 @@ export default async function ProductPage({ params, searchParams }) {
           initialShippingSettings={settings}
           related={clientRelated}
           weaveSiblings={fabricWeaveSiblings}
+          initialReviews={reviewSummary}
           skus={clientSkus}
           originalImages={originalImages}
         />
       ) : (
-        <ProductClient key={product.id} initialProduct={{ ...clientProduct, descriptionHtml: safeProductHtml(product.description), careInstructionsHtml: safeProductHtml(product.care_instructions) }} initialSkus={clientSkus} initialSku={clientInitialSku} initialShippingSettings={settings} slug={productSlug} related={clientRelated} colours={slug === HAND_FRAYED_COLLECTION ? clientHandFrayedColours : slug === VINTAGE_CRINKLE_COLLECTION ? clientVintageColours : clientColours} colourNote={colourNote} spoolSizes={clientSpoolSizes} originalImages={originalImages} />
+        <ProductClient key={product.id} initialProduct={{ ...clientProduct, descriptionHtml: safeProductHtml(product.description), careInstructionsHtml: safeProductHtml(product.care_instructions) }} initialSkus={clientSkus} initialSku={clientInitialSku} initialShippingSettings={settings} slug={productSlug} related={clientRelated} colours={slug === HAND_FRAYED_COLLECTION ? clientHandFrayedColours : slug === VINTAGE_CRINKLE_COLLECTION ? clientVintageColours : clientColours} colourNote={colourNote} spoolSizes={clientSpoolSizes} initialReviews={reviewSummary} originalImages={originalImages} />
       )}
     </>
   )

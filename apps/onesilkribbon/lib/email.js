@@ -327,3 +327,64 @@ export async function sendShippingNotification({ order, trackingNumber, carrier,
     orderNumber: order.order_number,
   })
 }
+
+// ─── 3. Abandoned Checkout Reminder ───────────────────────────────────────────
+export async function sendAbandonedCheckoutEmail({ order, items = [], unsubscribeUrl, headers, resumeHref = '/collections' }) {
+  const firstName = String(order?.shipping_name || '').trim().split(/\s+/)[0] || 'there'
+  const settleCurr = String(order?.settlement_currency || 'GBP').toUpperCase()
+  const hasForeign = settleCurr !== 'GBP' && order?.settlement_total != null && Number.isFinite(Number(order.settlement_total))
+  const fxRate = Number(order?.fx_rate_snapshot) || 1
+  const totalDisplay = hasForeign
+    ? formatEmailCurrency(order.settlement_total, settleCurr)
+    : `£${money(order?.total_gbp)}`
+  const base = siteBase()
+  const ctaUrl = /^https?:\/\//i.test(resumeHref) ? resumeHref : `${base}${resumeHref.startsWith('/') ? resumeHref : '/collections'}`
+
+  const itemsRows = (items || []).map(item => `
+    <div class="item-row">
+      <span>
+        <strong>${escapeHtml(storefrontCopy(item.product_name || 'Silk piece'))}</strong>
+        ${item.sku_description ? `<br><span style="color:#9A8878;font-size:12px;">${escapeHtml(storefrontCopy(item.sku_description))}</span>` : ''}
+        <span style="color:#9A8878;font-size:12px;"> × ${escapeHtml(item.quantity)}</span>
+      </span>
+      <span style="white-space:nowrap;padding-left:16px;">${escapeHtml(orderLineAmount({ price: item.unit_price_gbp, qty: item.quantity }, hasForeign ? settleCurr : 'GBP', fxRate))}</span>
+    </div>
+  `).join('')
+
+  const html = layout(`
+    <p class="greeting">Your silk selection is waiting</p>
+    <p class="text">
+      Dear ${escapeHtml(firstName)},<br><br>
+      It looks like you paused before completing your One Silk Ribbon order.
+      We have kept a note of the pieces you selected — if you had any questions about silk shades, momme weight, or delivery, simply reply to this email and our studio will be happy to help.
+    </p>
+
+    <div class="order-box">
+      <h3>Your Saved Selection</h3>
+      ${itemsRows || '<p style="font-size:13px;color:#4a4039;margin:8px 0;">Your selected silk pieces</p>'}
+      <div class="totals">
+        <div class="total-row grand"><span>Estimated Total</span><span>${escapeHtml(totalDisplay)}</span></div>
+      </div>
+    </div>
+
+    <a href="${escapeHtml(ctaUrl)}" class="btn">Return to One Silk Ribbon</a>
+
+    <hr class="divider">
+    <p class="text" style="font-size:13px;">
+      Need assistance with payment or choosing a shade? Reply directly to this email or write to
+      <a href="mailto:${escapeHtml(OWNER)}" class="gold">${escapeHtml(OWNER)}</a>.
+    </p>
+    ${unsubscribeUrl ? unsubscribeFooter(unsubscribeUrl) : ''}
+  `)
+
+  await sendEmail({
+    to: order.customer_email,
+    subject: 'Your silk selection is still waiting — One Silk Ribbon',
+    html,
+    kind: 'abandoned_checkout',
+    orderNumber: order.order_number,
+    deliveryKey: `abandoned-checkout:${order.order_number}`,
+    replyTo: OWNER,
+    headers,
+  })
+}

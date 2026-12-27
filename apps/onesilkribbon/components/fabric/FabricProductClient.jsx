@@ -16,6 +16,7 @@ import { estimatedDeliveryRange } from '@/lib/delivery-estimate'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
 import { trackProductEvent } from '@/lib/storefront-analytics'
 import FullResolutionImageLink from '@/components/FullResolutionImageLink'
+import ProductReviews from '@/components/ProductReviews'
 
 const COLOUR_THUMBNAIL_SIZE = '30px'
 const MAIN_IMAGE_SIZES = '(max-width: 960px) 100vw, (max-width: 1440px) 47vw, 666px'
@@ -150,7 +151,7 @@ export default function FabricProductClient(props) {
   return <OrderableFabricProduct {...props} />
 }
 
-function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialShippingSettings, related = [], weaveSiblings = EMPTY_SIBLINGS, skus = EMPTY_SKUS, originalImages = {} }) {
+function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialShippingSettings, related = [], weaveSiblings = EMPTY_SIBLINGS, initialReviews = null, skus = EMPTY_SKUS, originalImages = {} }) {
   const router = useRouter()
   const { money: marketMoney, shippingMoney: marketShipMoney, thresholdMoney: marketThresholdMoney, shipping: marketShipping, currency, ready } = useMarket()
   const { t, lang } = useLanguage()
@@ -625,6 +626,12 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
             <dd>{colours.map(item => item.name).join(' · ')}</dd>
           </div>
         </dl>
+
+        <ProductReviews
+          productId={product.id}
+          defaultVariant={colour?.name || ''}
+          initialSummary={initialReviews}
+        />
 
         {related.length > 0 && (
           <section className="fabric-related" aria-labelledby="fabric-related-title">

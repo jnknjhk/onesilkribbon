@@ -24,10 +24,12 @@ export const OPTIONAL_BACKUP_TABLES = new Set([
   'unsubscribe_tokens',
   'contact_enquiries',
   'customer_acquisitions',
+  'product_reviews',
 ])
 export const TABLES = [
   { name: 'products', order: ['id'] },
   { name: 'product_skus', order: ['id'] },
+  { name: 'product_reviews', order: ['id'] },
   { name: 'product_internal_names', order: ['product_id'] },
   { name: 'product_internal_name_access', order: ['id'] },
   { name: 'fabric_types', order: ['id'] },

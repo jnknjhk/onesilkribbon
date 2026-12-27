@@ -17,7 +17,7 @@ export const groups = [
     ['全球市场', '/admin/markets', 'globe'], ['翻译管理', '/admin/translations', 'languages'],
   ]],
   ['内容与设置', [
-    ['内容', '/admin/content', 'file'], ['营销', '/admin/marketing', 'megaphone'],
+    ['内容', '/admin/content', 'file'], ['商品评价', '/admin/reviews', 'star'], ['营销', '/admin/marketing', 'megaphone'],
     ['设置', '/admin/settings', 'settings'],
   ]],
 ]

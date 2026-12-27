@@ -7,6 +7,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import NextImage from 'next/image'
 import FullResolutionImageLink from '@/components/FullResolutionImageLink'
+import ProductReviews from '@/components/ProductReviews'
 import { useRouter } from 'next/navigation'
 import { useCart } from '@/lib/cart'
 import { skuAttributes, matchSku, merchantVariantAttributes, variantUrl } from '@/lib/product-variants'
@@ -158,7 +159,7 @@ function ProductFamilyNav({ active, choices, className, label, heading, attribut
   )
 }
 
-export default function ProductClient({ initialProduct, initialSkus, initialSku, initialShippingSettings, slug, related, colours = EMPTY_LIST, colourNote, spoolSizes = EMPTY_LIST, originalImages = {} }) {
+export default function ProductClient({ initialProduct, initialSkus, initialSku, initialShippingSettings, slug, related, colours = EMPTY_LIST, colourNote, spoolSizes = EMPTY_LIST, initialReviews = null, originalImages = {} }) {
   const { t, lang } = useLanguage()
   const { money: marketMoney, shippingMoney: marketShipMoney, thresholdMoney: marketThresholdMoney, shipping: marketShipping, currency, ready } = useMarket()
   const fmt = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
@@ -831,6 +832,12 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
           <Link href={`/collections/${collectionSlug}`}><T>Browse</T> <T>{collectionName}</T></Link>
           <Link href="/shipping-returns"><T>Delivery &amp; returns</T></Link>
         </nav>
+
+        <ProductReviews
+          productId={product.id}
+          defaultVariant={optionRows.map(row => row.value).join(' · ')}
+          initialSummary={initialReviews}
+        />
 
         {/* More from this collection — 只在同系列真的还有别的商品时才渲染，避免空占位 */}
         {relatedProducts.length > 0 && (

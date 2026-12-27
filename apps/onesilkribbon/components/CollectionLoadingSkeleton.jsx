@@ -1,4 +1,4 @@
-export default function CollectionLoading() {
+export default function CollectionLoadingSkeleton() {
   return (
     <div className="coll-page osr-skeleton-page" aria-busy="true" aria-label="Loading collection">
       <div className="osr-skel-hero">

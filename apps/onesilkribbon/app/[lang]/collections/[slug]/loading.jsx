@@ -1,1 +1,1 @@
-export { default } from '../../../collections/[slug]/loading'
+export { default } from '@/components/CollectionLoadingSkeleton'

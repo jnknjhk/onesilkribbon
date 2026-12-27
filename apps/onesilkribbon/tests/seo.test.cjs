@@ -650,8 +650,10 @@ test('three-option hand-frayed ribbons expose unique momme sizes in feed/schema 
 })
 
 test('site architecture preserves HTTP 308/404 status codes, localized 404 noindex, unified breadcrumbs, and sitemap lastmod', async () => {
-  // Product detail segment must not ship loading.jsx, which streams HTTP 200 before permanentRedirect/notFound.
+  // Product detail segment and its parent [slug] segment must not ship loading.jsx,
+  // which wraps [productSlug]/page.jsx in Suspense and streams HTTP 200 before permanentRedirect/notFound.
   assert.equal(fs.existsSync(path.join(root, 'app/collections/[slug]/[productSlug]/loading.jsx')), false)
+  assert.equal(fs.existsSync(path.join(root, 'app/collections/[slug]/loading.jsx')), false)
 
   // Localized not-found exports noindex/nofollow metadata as a Server Component.
   const { metadata: localizedNotFoundMeta } = await load(

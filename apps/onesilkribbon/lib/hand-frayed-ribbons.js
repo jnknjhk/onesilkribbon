@@ -1,5 +1,5 @@
 import { normalizeProductMedia } from './media-url.mjs'
-import { merchantVariantAttributes, validSkus } from './product-variants.js'
+import { merchantVariantAttributes, orderProductSkus, validSkus } from './product-variants.js'
 import { storefrontProduct } from './storefront-copy.js'
 
 export const HAND_FRAYED_COLLECTION = 'hand-frayed-silk-ribbons'
@@ -27,8 +27,7 @@ export async function handFrayedColourChoices(db) {
   const choices = []
   for (const row of data || []) {
     const product = storefrontProduct(normalizeProductMedia(row))
-    const skus = validSkus(product.product_skus || [])
-      .sort((a, b) => Number(a.price_gbp) - Number(b.price_gbp) || String(a.id).localeCompare(String(b.id)))
+    const skus = orderProductSkus(product, validSkus(product.product_skus || []))
     if (!skus.length) continue
     const sizes = {}
     for (const sku of skus) {

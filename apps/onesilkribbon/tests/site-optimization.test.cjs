@@ -317,4 +317,26 @@ test('ribbon colour switching prefetches small families, warms large families on
   const page = read('app/collections/[slug]/[productSlug]/page.jsx')
   assert.match(page, /slug === HAND_FRAYED_COLLECTION \? getCachedHandFrayedChoices\(\)/)
   assert.match(page, /else if \(Array\.isArray\(clientSkus\)\)/)
+  assert.match(page, /orderProductSkus\(product, skus\)/)
+})
+
+test('orderProductSkus breaks price ties by attribute_config option order so hand-frayed colours always default to 16 Momme', async () => {
+  const { orderProductSkus, selectInitialSku } = await import('../lib/product-variants.js')
+  const product = {
+    slug: 'burgundy-hand-frayed-silk-ribbon',
+    attribute_config: [
+      { name: 'Weight', options: [{ value: '16 Momme' }, { value: '19 Momme' }, { value: '22 Momme' }, { value: '30 Momme' }] },
+      { name: 'Length', options: [{ value: '114 cm' }, { value: '140 cm' }] },
+      { name: 'Width', options: [{ value: '0.5"' }, { value: '1"' }] },
+    ],
+  }
+  const scrambled = [
+    { id: 'sku-22', price_gbp: 3.0, is_active: true, attributes: { Weight: '22 Momme', Length: '114 cm', Width: '0.5"' } },
+    { id: 'sku-19', price_gbp: 3.0, is_active: true, attributes: { Weight: '19 Momme', Length: '114 cm', Width: '0.5"' } },
+    { id: 'sku-16-wide', price_gbp: 4.0, is_active: true, attributes: { Weight: '16 Momme', Length: '114 cm', Width: '1"' } },
+    { id: 'sku-16', price_gbp: 3.0, is_active: true, attributes: { Weight: '16 Momme', Length: '114 cm', Width: '0.5"' } },
+  ]
+  const ordered = orderProductSkus(product, scrambled)
+  assert.deepEqual(ordered.map(s => s.id), ['sku-16', 'sku-19', 'sku-22', 'sku-16-wide'])
+  assert.equal(selectInitialSku(ordered).id, 'sku-16')
 })

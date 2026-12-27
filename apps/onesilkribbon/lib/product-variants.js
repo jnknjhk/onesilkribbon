@@ -6,6 +6,45 @@ export const validSkus = skus => (skus || []).filter(s => s.is_active !== false 
 export function selectInitialSku(skus, requested) {
   return skus.find(s => s.id === requested) || skus[0] || null
 }
+
+// Deterministic SKU ordering for non-fabric products: lowest price first, then
+// tie-break strictly by the product's attribute_config option order (e.g.
+// 16 Momme -> 19 Momme -> 22 Momme -> 30 Momme, 114 cm -> 140 cm, 0.5" -> 2.5")
+// so equal-priced variants never depend on Postgres physical row order.
+export function orderProductSkus(product, skus) {
+  const list = Array.isArray(skus) ? [...skus] : []
+  if (list.length <= 1) return list
+  const attrOrders = (Array.isArray(product?.attribute_config) ? product.attribute_config : [])
+    .filter(attr => attr?.name && Array.isArray(attr.options))
+    .map(attr => {
+      const order = new Map()
+      attr.options.forEach((opt, index) => {
+        const value = opt && typeof opt === 'object' ? opt.value : opt
+        const key = value == null ? '' : String(value).trim()
+        if (key && !order.has(key)) order.set(key, index)
+      })
+      return { name: attr.name, order }
+    })
+  const attrMap = new Map(list.map(sku => [sku, skuAttributes(product, sku)]))
+  const rank = (sku, { name, order }) => {
+    const raw = attrMap.get(sku)?.[name]
+    const key = raw == null ? '' : String(raw).trim()
+    return order.has(key) ? order.get(key) : Number.POSITIVE_INFINITY
+  }
+  return list.sort((a, b) => {
+    const priceDiff = Number(a.price_gbp) - Number(b.price_gbp)
+    if (priceDiff !== 0) return priceDiff
+    for (const group of attrOrders) {
+      const diff = rank(a, group) - rank(b, group)
+      if (diff !== 0) return diff
+    }
+    const widthDiff = (Number(a.width_mm) || 0) - (Number(b.width_mm) || 0)
+    if (widthDiff !== 0) return widthDiff
+    const lengthDiff = (Number(a.length_m) || 0) - (Number(b.length_m) || 0)
+    if (lengthDiff !== 0) return lengthDiff
+    return String(a.id || '').localeCompare(String(b.id || ''))
+  })
+}
 export function skuAttributes(product, sku) {
   if (!sku) return {}
   if (Array.isArray(product?.attribute_config) && product.attribute_config.length) {

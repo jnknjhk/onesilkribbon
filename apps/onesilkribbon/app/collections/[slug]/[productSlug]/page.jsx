@@ -8,7 +8,7 @@ import ProductClient, { FabricProductClient } from './ProductClient'
 import { findRenamedProduct } from '@osr/core/lib/product-redirects'
 import { safeProductHtml } from '@/lib/product-content'
 import { FABRIC_COLLECTION, fabricView, initialFabricSku, orderFabricSkus, sellablePublicProducts } from '@/lib/fabric'
-import { selectInitialSku, validSkus, productGroupSchema, variantUrl, merchantSkuInStock } from '@/lib/product-variants'
+import { selectInitialSku, validSkus, orderProductSkus, productGroupSchema, variantUrl, merchantSkuInStock } from '@/lib/product-variants'
 import { selectRelatedProducts } from '@/lib/related-products'
 import { displayImageUrl } from '@/lib/display-image'
 import { FINE_SILK_COLLECTION, FINE_SILK_SOURCE_SLUG, readFineSilkFamily, fineSilkLegacyTarget, fineSilkColourChoices } from '@/lib/fine-silk-ribbons'
@@ -77,7 +77,7 @@ const getCachedProductSkus = unstable_cache(async (productId) => {
 
 const getProductSkus = cache(async (product) => {
   const skus = validSkus(await getCachedProductSkus(product.id)).map(normalizeProductMedia)
-  return product.collection === FABRIC_COLLECTION ? orderFabricSkus(product, skus) : skus
+  return product.collection === FABRIC_COLLECTION ? orderFabricSkus(product, skus) : orderProductSkus(product, skus)
 })
 
 async function readRelatedSkuRows(productIds) {

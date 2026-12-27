@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
 import { isErased } from '../../lib/erasure'
 import { api } from '../../lib/api'
-import { money, ago, daysSince, date } from '../../lib/format'
+import { money, ago, daysSince, date, orderCurrency, hasForeignSettlement, orderSettledMoney, orderDualMoney, fxRateLabel } from '../../lib/format'
 import { ORDER_STATUS, ORDER_TABS, DEFAULT_ORDER_TAB } from '../../lib/status'
 import { useDebouncedQuery, useUrlState } from '../../lib/url-state'
 import { useListRequest } from '../../lib/use-list-request'
@@ -68,12 +68,25 @@ export default function OrdersList() {
       if (toDate) exportParams.set('to', toDate)
       if (q) exportParams.set('q', q)
       const { orders: rows = [], truncated } = await api(`/api/admin/orders?${exportParams}`)
-      const header = ['Order Number', 'Created At', 'Status', 'Payment', 'Customer', 'Email', 'Country', 'Items', 'Subtotal GBP', 'Discount GBP', 'Shipping GBP', 'Total GBP', 'Carrier', 'Tracking Number']
+      const header = [
+        'Order Number', 'Created At', 'Status', 'Payment', 'Customer', 'Email', 'Country', 'Items',
+        'Subtotal GBP', 'Discount GBP', 'Shipping GBP', 'Total GBP',
+        'Settlement Currency', 'Settlement Subtotal', 'Settlement Discount', 'Settlement Shipping', 'Settlement Total', 'FX Rate',
+        'Carrier', 'Tracking Number',
+      ]
       const lines = [header.map(csvField).join(',')]
       for (const o of rows) {
+        const foreign = hasForeignSettlement(o)
+        const curr = orderCurrency(o)
         lines.push([
           o.order_number, o.created_at, o.status, o.payment_method, o.shipping_name, o.customer_email,
           o.shipping_country, o.item_summary, o.subtotal_gbp, o.discount_gbp, o.shipping_gbp, o.total_gbp,
+          curr,
+          foreign ? o.settlement_subtotal : o.subtotal_gbp,
+          foreign ? o.settlement_discount : o.discount_gbp,
+          foreign ? o.settlement_shipping : o.shipping_gbp,
+          foreign ? o.settlement_total : o.total_gbp,
+          foreign && o.fx_rate_snapshot != null ? o.fx_rate_snapshot : (curr === 'GBP' ? 1 : ''),
           o.tracking_carrier, o.tracking_number,
         ].map(csvField).join(','))
       }
@@ -111,7 +124,12 @@ export default function OrdersList() {
     ) },
     { key: 'items', header: '商品', render: o => <span style={{ color: 'var(--text-2)' }}>{o.item_summary || <span className={s.muted}>无明细</span>}</span> },
     { key: 'country', header: '寄往', render: o => [o.shipping_city, o.shipping_state, o.shipping_country].filter(Boolean).join(', ') || '—' },
-    { key: 'total', header: '金额', align: 'right', render: o => <span className={s.num}>{money(o.total_gbp)}</span> },
+    { key: 'total', header: '金额', align: 'right', render: o => hasForeignSettlement(o) ? (
+      <>
+        <div className={s.num}>{orderSettledMoney(o, 'total')}</div>
+        <div className={s.cellSub}>≈ {money(o.total_gbp)}</div>
+      </>
+    ) : <span className={s.num}>{money(o.total_gbp)}</span> },
     { key: 'status', header: '状态', render: o => <Badge tone={ORDER_STATUS[o.status]?.tone}>{ORDER_STATUS[o.status]?.label || o.status}</Badge> },
     tab === 'to_ship'
       ? { key: 'wait', header: '已等待', align: 'right', render: o => {
@@ -287,10 +305,12 @@ function Preview({ order, close }) {
       toast.success('已复制')
     } catch { toast.error('无法访问剪贴板，请长按或选中文字复制') }
   }
+  const rateText = fxRateLabel(order)
   return <Modal drawer open title={order.order_number} onClose={close} footer={
     <ButtonLink variant="primary" href={'/admin/orders/' + encodeURIComponent(order.order_number)}>查看完整订单</ButtonLink>}>
     <div className={s.stack}>
-      <div><Badge tone={ORDER_STATUS[order.status]?.tone}>{ORDER_STATUS[order.status]?.label || order.status}</Badge>　{money(order.total_gbp)} · {order.payment_method || '—'}</div>
+      <div><Badge tone={ORDER_STATUS[order.status]?.tone}>{ORDER_STATUS[order.status]?.label || order.status}</Badge>　{orderDualMoney(order, 'total')} · {order.payment_method || '—'}</div>
+      {rateText && <div className={s.cellSub}>结算汇率：{rateText}</div>}
       <div>{date(order.created_at)} 下单</div>
       <Card title="商品">{order.item_summary || '无商品明细'}</Card>
       {erased ? <Notice>客户资料已删除</Notice> : <>

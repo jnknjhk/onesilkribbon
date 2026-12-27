@@ -1,7 +1,58 @@
+import { formatMajorCurrency, formatMinorCurrency } from '../../lib/markets.js'
+
 // 后台通用的金额 / 日期格式化
 export function money(n) {
   const v = Number(n)
   return `£${(Number.isFinite(v) ? v : 0).toFixed(2)}`
+}
+
+export function orderCurrency(order) {
+  const code = String(order?.settlement_currency || 'GBP').trim().toUpperCase()
+  return code || 'GBP'
+}
+
+export function hasForeignSettlement(order) {
+  return orderCurrency(order) !== 'GBP'
+    && order?.settlement_total != null
+    && Number.isFinite(Number(order.settlement_total))
+}
+
+export function currencyMoney(amount, currency = 'GBP') {
+  const code = String(currency || 'GBP').trim().toUpperCase() || 'GBP'
+  if (code === 'GBP') return money(amount)
+  return formatMajorCurrency(amount, code)
+}
+
+export function minorCurrencyMoney(minor, currency = 'GBP') {
+  const code = String(currency || 'GBP').trim().toUpperCase() || 'GBP'
+  return formatMinorCurrency(minor, code)
+}
+
+export function orderSettledMoney(order, field = 'total') {
+  if (!order) return money(0)
+  const settlementKey = `settlement_${field}`
+  const gbpKey = `${field}_gbp`
+  if (hasForeignSettlement(order) && order[settlementKey] != null && Number.isFinite(Number(order[settlementKey]))) {
+    return currencyMoney(order[settlementKey], orderCurrency(order))
+  }
+  return money(order[gbpKey])
+}
+
+export function orderDualMoney(order, field = 'total') {
+  if (!order) return money(0)
+  const gbp = money(order[`${field}_gbp`])
+  if (!hasForeignSettlement(order)) return gbp
+  const settlementKey = `settlement_${field}`
+  if (order[settlementKey] == null || !Number.isFinite(Number(order[settlementKey]))) return gbp
+  return `${currencyMoney(order[settlementKey], orderCurrency(order))} (${gbp})`
+}
+
+export function fxRateLabel(order) {
+  if (!hasForeignSettlement(order)) return ''
+  const rate = Number(order?.fx_rate_snapshot)
+  if (!Number.isFinite(rate) || rate <= 0) return ''
+  const formatted = rate.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')
+  return `1 GBP = ${formatted} ${orderCurrency(order)}`
 }
 
 export function date(s) {

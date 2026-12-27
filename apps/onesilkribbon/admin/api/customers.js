@@ -306,7 +306,7 @@ async function customerDetail(email) {
   if (email === ERASED_EMAIL) return Response.json({ error: '这位客户已经删除，个人信息已抹去' }, { status: 404 })
   const normalized = String(email || '').trim().toLowerCase()
   const { data: orders, error } = await supabaseAdmin.from('orders')
-    .select('id, order_number, status, total_gbp, created_at, paid_at, shipping_name, shipping_line1, shipping_line2, shipping_city, shipping_state, shipping_postcode, shipping_country, phone, user_id')
+    .select('id, order_number, status, total_gbp, settlement_currency, settlement_total, created_at, paid_at, shipping_name, shipping_line1, shipping_line2, shipping_city, shipping_state, shipping_postcode, shipping_country, phone, user_id')
     .ilike('customer_email', escapeLike(normalized))
     .order('created_at', { ascending: false })
   if (error) return errorResponse(error, { tag: 'admin-customer-orders' })

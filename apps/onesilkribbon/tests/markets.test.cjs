@@ -128,3 +128,56 @@ test('multi-currency settlement rounds shipping up to .90, free thresholds up to
     { currency: 'USD', amountMinor: 5904, total: '59.04' },
   )
 })
+
+test('admin order formatters and order/slip/recovery screens display multi-currency settlement cleanly', async () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const fmt = await import('../admin/lib/format.js')
+
+  const gbpOrder = { total_gbp: 45.9, subtotal_gbp: 40, shipping_gbp: 5.9, discount_gbp: 0, settlement_currency: 'GBP' }
+  assert.equal(fmt.orderCurrency(gbpOrder), 'GBP')
+  assert.equal(fmt.hasForeignSettlement(gbpOrder), false)
+  assert.equal(fmt.orderSettledMoney(gbpOrder, 'total'), '£45.90')
+  assert.equal(fmt.orderDualMoney(gbpOrder, 'total'), '£45.90')
+  assert.equal(fmt.fxRateLabel(gbpOrder), '')
+
+  const usdOrder = {
+    subtotal_gbp: 40, discount_gbp: 4, shipping_gbp: 5.9, total_gbp: 41.9,
+    settlement_currency: 'USD', settlement_subtotal: 51.14, settlement_discount: 5.11,
+    settlement_shipping: 7.9, settlement_total: 53.93, fx_rate_snapshot: 1.2786,
+  }
+  assert.equal(fmt.orderCurrency(usdOrder), 'USD')
+  assert.equal(fmt.hasForeignSettlement(usdOrder), true)
+  assert.equal(fmt.orderSettledMoney(usdOrder, 'total'), 'USD\u00a053.93')
+  assert.equal(fmt.orderDualMoney(usdOrder, 'total'), 'USD\u00a053.93 (£41.90)')
+  assert.equal(fmt.fxRateLabel(usdOrder), '1 GBP = 1.2786 USD')
+
+  const jpyOrder = {
+    subtotal_gbp: 40, discount_gbp: 0, shipping_gbp: 5.9, total_gbp: 45.9,
+    settlement_currency: 'JPY', settlement_subtotal: 8283, settlement_discount: 0,
+    settlement_shipping: 1290, settlement_total: 9573, fx_rate_snapshot: 207.08,
+  }
+  assert.equal(fmt.orderSettledMoney(jpyOrder, 'total'), 'JPY\u00a09,573')
+  assert.equal(fmt.minorCurrencyMoney(9573, 'JPY'), 'JPY\u00a09,573')
+  assert.equal(fmt.minorCurrencyMoney(5393, 'USD'), 'USD\u00a053.93')
+
+  const read = rel => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8')
+  const listSrc = read('admin/pages/orders/OrdersList.jsx')
+  assert.match(listSrc, /Settlement Currency/)
+  assert.match(listSrc, /orderSettledMoney\(o, 'total'\)/)
+  assert.match(listSrc, /orderDualMoney\(order, 'total'\)/)
+
+  const detailSrc = read('admin/pages/orders/OrderDetail.jsx')
+  assert.match(detailSrc, /结算币种/)
+  assert.match(detailSrc, /下单汇率/)
+  assert.match(detailSrc, /const refundAmountLabel = orderDualMoney\(order, 'total'\)/)
+
+  const slipsSrc = read('admin/pages/orders/PrintSlips.jsx')
+  assert.match(slipsSrc, /隐藏金额（礼品单）/)
+  assert.match(slipsSrc, /Total Paid \(\{settledCurr\}\)/)
+  assert.match(slipsSrc, /orderSettledMoney\(o, 'total'\)/)
+
+  const recoverySrc = read('admin/pages/settings/PaymentRecovery.jsx')
+  assert.match(recoverySrc, /minorCurrencyMoney\(row\.amount_pence, row\.currency \|\| 'GBP'\)/)
+  assert.match(recoverySrc, /orderDualMoney\(row\.orders, 'total'\)/)
+})

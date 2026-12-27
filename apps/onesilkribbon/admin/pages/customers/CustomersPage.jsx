@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation'
 import { ENTRY_SOURCES, TRAFFIC_CHANNELS, entrySourceMeta, trafficChannelLabel } from '@/lib/attribution'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
-import { money, date, dateTime, ago } from '../../lib/format'
+import { money, date, dateTime, ago, hasForeignSettlement, orderSettledMoney } from '../../lib/format'
 import { ORDER_STATUS } from '../../lib/status'
 import { EMAIL_KIND } from '../../lib/email-kinds'
 import { useDebouncedQuery, useUrlState } from '../../lib/url-state'
@@ -329,7 +329,12 @@ function CustomerDetail({ email, onBack }) {
                 { key: 'n', header: '订单号', primary: true, render: o => <span className={s.mono}>{o.order_number}</span> },
                 { key: 'd', header: '日期', render: o => dateTime(o.created_at) },
                 { key: 's', header: '状态', render: o => <Badge tone={ORDER_STATUS[o.status]?.tone}>{ORDER_STATUS[o.status]?.label || o.status}</Badge> },
-                { key: 't', header: '金额', align: 'right', render: o => <span className={s.num}>{money(o.total_gbp)}</span> },
+                { key: 't', header: '金额', align: 'right', render: o => hasForeignSettlement(o) ? (
+                  <>
+                    <div className={s.num}>{orderSettledMoney(o, 'total')}</div>
+                    <div className={s.cellSub}>≈ {money(o.total_gbp)}</div>
+                  </>
+                ) : <span className={s.num}>{money(o.total_gbp)}</span> },
               ]} />
           </Card>
         </div>

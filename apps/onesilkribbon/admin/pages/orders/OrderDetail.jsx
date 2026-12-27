@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import EmailDeliveryStatus from '../EmailDeliveryStatus'
 import { orderCostReport } from '../../lib/profit'
 import { api } from '../../lib/api'
-import { money, dateTime } from '../../lib/format'
+import { money, dateTime, orderCurrency, hasForeignSettlement, orderSettledMoney, orderDualMoney, fxRateLabel } from '../../lib/format'
 import { ORDER_STATUS, ORDER_TABS, CAN } from '../../lib/status'
 import { isErased } from '../../lib/erasure'
 import { useAdminCounts } from '../../shell/AdminCounts'
@@ -55,6 +55,13 @@ export default function OrderDetail({ number }) {
   const st = ORDER_STATUS[order.status] || { label: order.status, tone: 'neutral' }
   const done = () => { setModal(null); load(); refreshCounts() }
   const erased = isErased(order) // 客户已删除：没有联系方式了，不显示发邮件这类操作
+  const foreign = hasForeignSettlement(order)
+  const settledCurr = orderCurrency(order)
+  const rateText = fxRateLabel(order)
+  const hasDiscount = parseFloat(order.discount_gbp) > 0 || parseFloat(order.settlement_discount) > 0
+  const isFreeShipping = foreign
+    ? parseFloat(order.settlement_shipping || 0) === 0
+    : parseFloat(order.shipping_gbp || 0) === 0
 
   return (
     <div>
@@ -63,6 +70,7 @@ export default function OrderDetail({ number }) {
         title={<span className={s.mono} style={{ fontSize: 20 }}>{order.order_number}</span>}
         subtitle={<span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <Badge tone={st.tone}>{st.label}</Badge>
+          {foreign && <Badge tone="info">{settledCurr}</Badge>}
           <span>{dateTime(order.created_at)} 下单</span>
           <span>· {String(order.payment_method || '').toUpperCase() || '—'}</span>
         </span>}
@@ -120,10 +128,16 @@ export default function OrderDetail({ number }) {
                 </div>
               ))}
             <div className={s.totals} style={{ marginTop: 10 }}>
-              <div><span className={s.muted}>小计</span><span className={s.num}>{money(order.subtotal_gbp)}</span></div>
-              {parseFloat(order.discount_gbp) > 0 && <div><span className={s.muted}>折扣</span><span className={cx(s.num, s.textSuccess)}>−{money(order.discount_gbp)}</span></div>}
-              <div><span className={s.muted}>运费</span><span className={s.num}>{parseFloat(order.shipping_gbp || 0) === 0 ? '免运费' : money(order.shipping_gbp)}</span></div>
-              <div className={s.totalGrand}><span>合计</span><span className={s.num}>{money(order.total_gbp)}</span></div>
+              <div><span className={s.muted}>小计</span><span className={s.num}>{foreign ? orderDualMoney(order, 'subtotal') : money(order.subtotal_gbp)}</span></div>
+              {hasDiscount && <div><span className={s.muted}>折扣</span><span className={cx(s.num, s.textSuccess)}>−{foreign ? orderDualMoney(order, 'discount') : money(order.discount_gbp)}</span></div>}
+              <div><span className={s.muted}>运费</span><span className={s.num}>{isFreeShipping ? '免运费' : (foreign ? orderDualMoney(order, 'shipping') : money(order.shipping_gbp))}</span></div>
+              <div className={s.totalGrand}><span>合计</span><span className={s.num}>{foreign ? orderSettledMoney(order, 'total') : money(order.total_gbp)}</span></div>
+              {foreign && (
+                <div>
+                  <span className={s.muted}>英镑记账基准{rateText ? `（${rateText}）` : ''}</span>
+                  <span className={cx(s.num, s.muted)}>{money(order.total_gbp)}</span>
+                </div>
+              )}
             </div>
           </Card>
 
@@ -171,6 +185,9 @@ export default function OrderDetail({ number }) {
           )}>
             <dl className={s.kv}>
               <dt>方式</dt><dd>{order.payment_method || '—'}</dd>
+              <dt>结算币种</dt><dd>{settledCurr}</dd>
+              <dt>实付金额</dt><dd className={s.num}>{orderDualMoney(order, 'total')}</dd>
+              {rateText && <><dt>下单汇率</dt><dd className={s.mono} style={{ fontSize: 12 }}>{rateText}</dd></>}
               <dt>付款编号</dt><dd className={s.mono} style={{ fontSize: 12, overflowWrap: 'anywhere' }}>{order.payment_intent_id || '—'}</dd>
               {order.cancel_reason && <><dt>取消原因</dt><dd>{order.cancel_reason}</dd></>}
               {order.refund_reason && <><dt>退款原因</dt><dd>{order.refund_reason}</dd></>}
@@ -341,6 +358,7 @@ function RefundModal({ order, items = [], onClose, onDone }) {
   const [restock, setRestock] = useState(order.status === 'paid')
   const [confirmedAuto, setConfirmedAuto] = useState(false)
   const [saving, setSaving] = useState(false)
+  const refundAmountLabel = orderDualMoney(order, 'total')
   return (
     <Modal open title="退款" onClose={saving ? undefined : onClose}
       footer={<>
@@ -360,7 +378,7 @@ function RefundModal({ order, items = [], onClose, onDone }) {
             if (res.restocked?.failed) toast.error(`有 ${res.restocked.failed} 个 SKU 的库存没能加回，请到商品里手动调整`)
             onDone()
           } catch (e) { toast.error('退款失败：' + e.message); setSaving(false) }
-        }}>{mode === 'auto' ? `确认退款 ${money(order.total_gbp)}` : '标记为已退款'}</Button>
+        }}>{mode === 'auto' ? `确认退款 ${refundAmountLabel}` : '标记为已退款'}</Button>
       </>}>
       <div className={s.stack}>
         <Field label="退款方式" group>
@@ -370,7 +388,7 @@ function RefundModal({ order, items = [], onClose, onDone }) {
           ]} />
         </Field>
         {mode === 'auto'
-          ? <Notice tone="warning">会立即通过 Stripe 把 {money(order.total_gbp)} 全额退给顾客，不能撤销。</Notice>
+          ? <Notice tone="warning">会立即通过 Stripe 把 {refundAmountLabel} 全额退给顾客，不能撤销。</Notice>
           : <Notice tone="info">
               {order.payment_method === 'paypal' ? 'PayPal 订单需要先在 PayPal 后台退款。' : '请先在支付后台完成退款。'}
               这里只把订单记录为“已退款”，不会再动钱。
@@ -381,7 +399,7 @@ function RefundModal({ order, items = [], onClose, onDone }) {
         <Checkbox checked={restock} onChange={setRestock}>把这单的商品数量加回库存（货没寄出或已退回时勾选）</Checkbox>
         {mode === 'auto' && (
           <Checkbox checked={confirmedAuto} onChange={setConfirmedAuto}>
-            我已核对订单 {order.order_number} 与金额 {money(order.total_gbp)}，确认立即通过 Stripe 全额退款
+            我已核对订单 {order.order_number} 与金额 {refundAmountLabel}，确认立即通过 Stripe 全额退款
           </Checkbox>
         )}
       </div>

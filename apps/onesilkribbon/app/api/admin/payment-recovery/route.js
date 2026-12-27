@@ -21,7 +21,7 @@ export async function GET() {
       .eq('payment_method', 'stripe').eq('status', 'pending').order('created_at').limit(100),
     // 后台发起、但还没完成的退款（自动退款待确认 / 手动退款待补记）
     supabaseAdmin.from('refund_requests')
-      .select('order_id, manual, restock, reason, provider_id, provider_status, created_at, orders(order_number, status, total_gbp, payment_method)')
+      .select('order_id, manual, restock, reason, provider_id, provider_status, created_at, orders(order_number, status, total_gbp, settlement_currency, settlement_total, payment_method)')
       .is('completed_at', null).order('created_at').limit(100),
     // 支付平台已经回传退款、但本地还没确认处理的记录
     supabaseAdmin.from('payment_refunds')
@@ -29,7 +29,7 @@ export async function GET() {
       .is('processed_at', null).order('created_at').limit(100),
     // 已退款订单与退款记录对账：找出状态是 refunded、但没有任何退款记录的订单
     fetchAll(() => supabaseAdmin.from('orders')
-      .select('id, order_number, total_gbp, payment_method, refund_reason, created_at')
+      .select('id, order_number, total_gbp, settlement_currency, settlement_total, payment_method, refund_reason, created_at')
       .eq('status', 'refunded').order('created_at', { ascending: false }).order('id')),
     fetchAll(() => supabaseAdmin.from('refund_requests').select('order_id').order('order_id')),
     fetchAll(() => supabaseAdmin.from('payment_refunds').select('order_number').order('order_number')),

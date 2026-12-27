@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
-import { date } from '../../lib/format'
+import { date, orderCurrency, hasForeignSettlement, orderSettledMoney } from '../../lib/format'
 import { ORDER_STATUS } from '../../lib/status'
 import { Button, ButtonLink, Notice, SkeletonRows, styles as s } from '../../ui'
 
@@ -16,6 +16,7 @@ export default function PrintSlips() {
   const [orders, setOrders] = useState(null)
   const [shippableOnly, setShippableOnly] = useState(false)
   const [showPickingList, setShowPickingList] = useState(false)
+  const [showAmounts, setShowAmounts] = useState(true)
   const [error, setError] = useState('')
 
   const requestedNumbers = useMemo(
@@ -60,6 +61,9 @@ export default function PrintSlips() {
           <span className={s.muted}>{visibleOrders.length} 张装箱单</span>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Button size="sm" onClick={() => setShowAmounts(v => !v)}>
+            {showAmounts ? '隐藏金额（礼品单）' : '显示订单金额'}
+          </Button>
           {visibleOrders.length > 1 && (
             <Button size="sm" onClick={() => setShowPickingList(v => !v)}>
               {showPickingList ? '隐藏汇总拣货单' : '附带汇总拣货单'}
@@ -118,7 +122,16 @@ export default function PrintSlips() {
           </table>
         </div>
       )}
-      {visibleOrders.map(o => (
+      {visibleOrders.map(o => {
+        const foreign = hasForeignSettlement(o)
+        const settledCurr = orderCurrency(o)
+        const hasDiscount = foreign
+          ? parseFloat(o.settlement_discount || 0) > 0
+          : parseFloat(o.discount_gbp || 0) > 0
+        const freeShip = foreign
+          ? parseFloat(o.settlement_shipping || 0) === 0
+          : parseFloat(o.shipping_gbp || 0) === 0
+        return (
         <div key={o.order_number} className={s.slip}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start' }}>
             <div>
@@ -128,7 +141,7 @@ export default function PrintSlips() {
             <div style={{ textAlign: 'right', fontSize: 13 }}>
               <div style={{ fontWeight: 600 }}>装箱单 / Packing Slip</div>
               <div className={s.mono}>{o.order_number}</div>
-              <div>{date(o.created_at)}</div>
+              <div>{date(o.created_at)}{showAmounts ? ` · ${settledCurr}` : ''}</div>
             </div>
           </div>
 
@@ -157,10 +170,34 @@ export default function PrintSlips() {
             </tbody>
           </table>
 
+          {showAmounts && (
+            <div style={{ marginTop: 18, marginLeft: 'auto', maxWidth: 260, fontSize: 13, lineHeight: 1.8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#555' }}>
+                <span>Subtotal</span>
+                <span className={s.num}>{orderSettledMoney(o, 'subtotal')}</span>
+              </div>
+              {hasDiscount && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#555' }}>
+                  <span>Discount</span>
+                  <span className={s.num}>−{orderSettledMoney(o, 'discount')}</span>
+                </div>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#555' }}>
+                <span>Shipping</span>
+                <span className={s.num}>{freeShip ? 'Free' : orderSettledMoney(o, 'shipping')}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, borderTop: '1px solid #ddd', marginTop: 4, paddingTop: 4 }}>
+                <span>Total Paid ({settledCurr})</span>
+                <span className={s.num}>{orderSettledMoney(o, 'total')}</span>
+              </div>
+            </div>
+          )}
+
           {/* 不打印内部备注：装箱单是放进包裹给顾客看的 */}
           <div style={{ marginTop: 32, fontSize: 13, color: '#555' }}>Thank you for your order — {cfg.brand}</div>
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 }

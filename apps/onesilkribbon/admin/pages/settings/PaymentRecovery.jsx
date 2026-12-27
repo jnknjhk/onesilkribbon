@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { api } from '../../lib/api'
-import { money, date } from '../../lib/format'
+import { date, minorCurrencyMoney, orderDualMoney } from '../../lib/format'
 import { Card, Button, ButtonLink, Checkbox, ConfirmDialog, EmptyState, Notice, SkeletonRows, styles as s } from '../../ui'
 
 const ROW = {
@@ -143,7 +143,7 @@ export default function PaymentRecovery() {
             : <span className={s.mono}>{row.order_id}</span>}
           <div style={{ color: 'var(--text-2)', fontSize: 13, marginTop: 4 }}>
             {row.manual ? '手动退款' : '自动退款'} · {row.provider_status || '处理中'}
-            {row.orders?.total_gbp != null && ` · ${money(row.orders.total_gbp)}`}
+            {row.orders?.total_gbp != null && ` · ${orderDualMoney(row.orders, 'total')}`}
             {` · ${date(row.created_at)}`}
           </div>
           {row.reason && <div style={{ color: 'var(--text-3)', fontSize: 12, marginTop: 2 }}>{row.reason}</div>}
@@ -161,7 +161,7 @@ export default function PaymentRecovery() {
         <div style={{ minWidth: 0 }}>
           <Link className={s.mono} href={`/admin/orders/${encodeURIComponent(row.order_number)}`}>{row.order_number}</Link>
           <div style={{ color: 'var(--text-2)', fontSize: 13, marginTop: 4 }}>
-            {row.provider} · {money((Number(row.amount_pence) || 0) / 100)} {row.currency}
+            {row.provider} · {minorCurrencyMoney(row.amount_pence, row.currency || 'GBP')}
             {row.full_refund ? ' · 全额' : ' · 部分'} · {date(row.created_at)}
           </div>
         </div>
@@ -179,7 +179,7 @@ export default function PaymentRecovery() {
         <div style={{ minWidth: 0 }}>
           <Link className={s.mono} href={`/admin/orders/${encodeURIComponent(row.order_number)}`}>{row.order_number}</Link>
           <div style={{ color: 'var(--text-2)', fontSize: 13, marginTop: 4 }}>
-            {money(row.total_gbp)} · {row.payment_method || '未知支付方式'}
+            {orderDualMoney(row, 'total')} · {row.payment_method || '未知支付方式'}
             {row.refund_reason ? ` · ${row.refund_reason}` : ''} · {date(row.created_at)}
           </div>
         </div>
@@ -194,8 +194,8 @@ export default function PaymentRecovery() {
         <div style={{ minWidth: 0 }}>
           <Link className={s.mono} href={`/admin/orders/${encodeURIComponent(row.order_number)}`}>{row.order_number}</Link>
           <div style={{ color: 'var(--text-2)', fontSize: 13, marginTop: 4 }}>
-            {money(row.total_gbp)} · {row.payment_method}
-            {` · 已记录退款 ${money((Number(row.effective_refund_pence) || 0) / 100)}`}
+            {orderDualMoney(row, 'total')} · {row.payment_method}
+            {` · 已记录退款 ${minorCurrencyMoney(row.effective_refund_pence, row.settlement_currency || 'GBP')}`}
             {row.refund_reason ? ` · ${row.refund_reason}` : ''} · {date(row.created_at)}
           </div>
         </div>
@@ -213,7 +213,7 @@ export default function PaymentRecovery() {
             : <span className={s.mono}>{row.dispute_id}</span>}
           <div style={{ color: 'var(--text-2)', fontSize: 13, marginTop: 4 }}>
             {row.provider} · {row.status}
-            {row.amount_pence != null && ` · ${money(Number(row.amount_pence) / 100)} ${row.currency || ''}`}
+            {row.amount_pence != null && ` · ${minorCurrencyMoney(row.amount_pence, row.currency || 'GBP')}`}
             {row.evidence_due_by && ` · 举证截止 ${date(row.evidence_due_by)}`}
             {row.resolved_at && ` · 已结案 ${date(row.resolved_at)}`}
           </div>
@@ -243,8 +243,8 @@ export default function PaymentRecovery() {
       title={confirmRefund?.manual ? '确认补记退款' : '确认重试退款'}
       danger confirmLabel={confirmRefund?.manual ? '补记退款' : '重试退款'} loading={busy}
       message={confirmRefund?.manual
-        ? `仅在你已确认支付平台完成退款后使用：这里只会把订单 ${confirmRefund.orders?.order_number || confirmRefund.order_id}${confirmRefund.orders?.total_gbp != null ? `（${money(confirmRefund.orders.total_gbp)}）` : ''} 标记为已退款${confirmRefund.restock ? '，并把商品数量加回库存' : '，不会回补库存'}，不会向支付平台发起退款。`
-        : `将通过 Stripe 再次尝试自动退款订单 ${confirmRefund?.orders?.order_number || confirmRefund?.order_id || ''}${confirmRefund?.orders?.total_gbp != null ? `（${money(confirmRefund.orders.total_gbp)}）` : ''}${confirmRefund?.restock ? '，成功后回补库存' : ''}。如果上次退款其实已成功，只会核对记录，不会重复退款。`}
+        ? `仅在你已确认支付平台完成退款后使用：这里只会把订单 ${confirmRefund.orders?.order_number || confirmRefund.order_id}${confirmRefund.orders?.total_gbp != null ? `（${orderDualMoney(confirmRefund.orders, 'total')}）` : ''} 标记为已退款${confirmRefund.restock ? '，并把商品数量加回库存' : '，不会回补库存'}，不会向支付平台发起退款。`
+        : `将通过 Stripe 再次尝试自动退款订单 ${confirmRefund?.orders?.order_number || confirmRefund?.order_id || ''}${confirmRefund?.orders?.total_gbp != null ? `（${orderDualMoney(confirmRefund.orders, 'total')}）` : ''}${confirmRefund?.restock ? '，成功后回补库存' : ''}。如果上次退款其实已成功，只会核对记录，不会重复退款。`}
       onCancel={() => { if (!busy) setConfirmRefund(null) }}
       onConfirm={() => retryRefund(confirmRefund)} />
   </div>

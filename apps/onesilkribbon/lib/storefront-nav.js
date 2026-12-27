@@ -97,9 +97,10 @@ const FABRIC_GROUP = {
   note: 'Cut to order by the metre',
   links: [
     { label: 'Fabric Library', href: '/collections/silk-fabric', note: 'All cloths by the metre' },
-    { label: 'By Fabric Type', href: '/collections/silk-fabric#by-type', note: 'Filter by type' },
-    { label: 'By Use', href: '/collections/silk-fabric#by-use', note: 'Filter by use' },
-    { label: 'By Weight', href: '/collections/silk-fabric#by-weight', note: 'Filter by weight' },
+    { label: 'Silk Crepe Satin', href: '/collections/silk-fabric/types/crepe-satin', note: '15–40 momme · bridal & gowns' },
+    { label: 'Silk Crepe de Chine', href: '/collections/silk-fabric/types/crepe-de-chine', note: 'Soft drape · blouses & dresses' },
+    { label: 'Silk Habotai', href: '/collections/silk-fabric/types/habotai', note: 'Smooth weave · linings & scarves' },
+    { label: 'Silk Chiffon', href: '/collections/silk-fabric/types/chiffon', note: 'Sheer & airy · overlays & veils' },
   ],
 }
 

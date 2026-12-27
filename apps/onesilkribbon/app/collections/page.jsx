@@ -6,6 +6,7 @@ import Image from 'next/image'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { COLLECTION_META } from '@/lib/collections'
 import { sellablePublicProducts } from '@/lib/fabric'
+import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { displayImageUrl } from '@/lib/display-image'
 import { RIBBON_HOUSES, RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import Reveal from '@/components/home/Reveal'
@@ -92,6 +93,10 @@ export default async function CollectionsPage() {
     !RIBBON_HOUSE_SLUGS.includes(collection.slug) && collection.slug !== 'silk-fabric'
   )
   const fabricItem = available.find(collection => collection.slug === 'silk-fabric') || null
+  const fabricProducts = products.filter(product => product.collection === 'silk-fabric')
+  const activeFabricTypes = typeof fabricTypePages !== 'undefined' && typeof matchesFabricType === 'function'
+    ? fabricTypePages.filter(page => fabricProducts.some(product => matchesFabricType(product, page.id)))
+    : []
 
   return (
     <div className="collections-page">
@@ -137,9 +142,15 @@ export default async function CollectionsPage() {
               <h2>Cloth, cut to order.</h2>
               <p><T>{fabricItem.desc}</T></p>
               <div className="osr-fabric-entry-links">
-                <Link href="/collections/silk-fabric#by-type"><T>By fabric type</T></Link>
-                <Link href="/collections/silk-fabric#by-use"><T>By use</T></Link>
-                <Link href="/collections/silk-fabric#by-weight"><T>By weight</T></Link>
+                {activeFabricTypes.length > 0 ? activeFabricTypes.map(typePage => (
+                  <Link key={typePage.id} href={typePage.path}><T>{typePage.title.replace(/ by the Metre$/i, '')}</T></Link>
+                )) : (
+                  <>
+                    <Link href="/collections/silk-fabric#by-type"><T>By fabric type</T></Link>
+                    <Link href="/collections/silk-fabric#by-use"><T>By use</T></Link>
+                    <Link href="/collections/silk-fabric#by-weight"><T>By weight</T></Link>
+                  </>
+                )}
               </div>
               <Link className="osr-textlink" href="/collections/silk-fabric">Browse the fabric library</Link>
             </div>

@@ -20,6 +20,7 @@ import { WOOD_SPOOL_SPLIT, productRedirectPath, splitLegacyTarget } from '@/lib/
 import { readWoodSpoolFamily, woodSpoolSizeChoices } from '@/lib/wooden-spools'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import { COLLECTION_META } from '@/lib/collections'
+import { RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { buildMetaDescription, fabricProductMetaDescription } from '@/lib/seo-meta'
 import { formatGBP, shippingSettingsFromApi } from '@/lib/pricing'
@@ -398,8 +399,14 @@ export default async function ProductPage({ params, searchParams }) {
   // options. Bespoke enquiries are separate from these catalogue offers.
   const returnPolicy = productReturnPolicy()
   const typePage = fabricProduct && fabricTypePages.find(page => matchesFabricType(product, page.id))
+  const isRibbonHouse = RIBBON_HOUSE_SLUGS.includes(product.collection)
   const breadcrumb = breadcrumbList([
-    { title: 'Collections', path: '/collections' },
+    { title: 'One Silk Ribbon', path: '/' },
+    ...(isRibbonHouse
+      ? [{ title: 'Silk Ribbons', path: RIBBON_HUB_PATH }]
+      : fabricProduct
+        ? []
+        : [{ title: 'Collections', path: '/collections' }]),
     { title: COLLECTION_META[product.collection]?.name || 'Products', path: '/collections/' + product.collection },
     ...(typePage ? [typePage] : []),
     { title: product.name, path: productUrl },

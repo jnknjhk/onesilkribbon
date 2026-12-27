@@ -98,21 +98,18 @@ async function readActiveSkuRows(productIds) {
   return byProduct
 }
 
+const STATIC_PAGE_UPDATED_AT = {
+  '/about': '2026-12-18T00:00:00Z',
+  '/contact': '2026-12-18T00:00:00Z',
+  '/faq': '2026-12-26T00:00:00Z',
+  '/shipping-returns': '2026-12-18T00:00:00Z',
+  '/bespoke': '2026-12-18T00:00:00Z',
+  '/care-guide': '2026-12-26T00:00:00Z',
+  '/ribbon-guide': '2026-12-26T00:00:00Z',
+}
+
 export default async function sitemap() {
   const baseUrl = origin
-
-  // Static pages
-  const staticPages = [
-    { url: baseUrl, changeFrequency: 'weekly', priority: 1 },
-    { url: `${baseUrl}/collections`, changeFrequency: 'weekly', priority: 0.9 },
-    { url: `${baseUrl}/about`, changeFrequency: 'monthly', priority: 0.7 },
-    { url: `${baseUrl}/contact`, changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${baseUrl}/faq`, changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${baseUrl}/shipping-returns`, changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${baseUrl}/bespoke`, changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${baseUrl}/care-guide`, changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${baseUrl}/ribbon-guide`, changeFrequency: 'monthly', priority: 0.6 },
-  ]
 
   // Product pages
   const [activeProducts, posts] = await Promise.all([
@@ -121,6 +118,25 @@ export default async function sitemap() {
   ])
   const skusByProduct = await readActiveSkuRows((activeProducts || []).map(product => product.id).filter(Boolean))
   const products = sellablePublicProducts(activeProducts, skusByProduct)
+
+  const catalogUpdatedAt = modified(
+    RIBBON_HUB_CONTENT_UPDATED_AT,
+    ...(products || []).map(product => product.updated_at),
+    ...(posts || []).map(post => post.updated_at),
+  )
+
+  // Static pages
+  const staticPages = [
+    { url: baseUrl, ...catalogUpdatedAt, changeFrequency: 'weekly', priority: 1 },
+    { url: `${baseUrl}/collections`, ...catalogUpdatedAt, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${baseUrl}/about`, ...modified(STATIC_PAGE_UPDATED_AT['/about']), changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${baseUrl}/contact`, ...modified(STATIC_PAGE_UPDATED_AT['/contact']), changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${baseUrl}/faq`, ...modified(STATIC_PAGE_UPDATED_AT['/faq']), changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${baseUrl}/shipping-returns`, ...modified(STATIC_PAGE_UPDATED_AT['/shipping-returns']), changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/bespoke`, ...modified(STATIC_PAGE_UPDATED_AT['/bespoke']), changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${baseUrl}/care-guide`, ...modified(STATIC_PAGE_UPDATED_AT['/care-guide']), changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/ribbon-guide`, ...modified(STATIC_PAGE_UPDATED_AT['/ribbon-guide']), changeFrequency: 'monthly', priority: 0.6 },
+  ]
 
   const productPages = (products || []).map(p => ({
     url: `${baseUrl}/collections/${encodeSegment(p.collection)}/${encodeSegment(p.slug)}`,

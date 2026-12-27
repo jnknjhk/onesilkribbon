@@ -353,7 +353,13 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
         {/* Breadcrumb */}
         <nav aria-label={t('Breadcrumb')} style={{ padding: '16px 60px', borderBottom: '1px solid var(--sand)', fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--taupe)' }} className="bc-pad">
-          <Link href="/collections" style={{ color: 'inherit', textDecoration: 'none' }}><T>Collections</T></Link>
+          <Link href="/" style={{ color: 'inherit', textDecoration: 'none' }}><T>Home</T></Link>
+          <span aria-hidden="true" style={{ margin: '0 10px', opacity: 0.3 }}>·</span>
+          {ribbonProduct ? (
+            <Link href="/collections/silk-ribbons" style={{ color: 'inherit', textDecoration: 'none' }}><T>Silk Ribbons</T></Link>
+          ) : (
+            <Link href="/collections" style={{ color: 'inherit', textDecoration: 'none' }}><T>Collections</T></Link>
+          )}
           <span aria-hidden="true" style={{ margin: '0 10px', opacity: 0.3 }}>·</span>
           <Link href={`/collections/${collectionSlug}`} style={{ color: 'inherit', textDecoration: 'none' }}><T>{collectionName}</T></Link>
           <span aria-hidden="true" style={{ margin: '0 10px', opacity: 0.3 }}>·</span>

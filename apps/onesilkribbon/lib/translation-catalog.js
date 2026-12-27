@@ -624,4 +624,12 @@ export const catalog = [
   ["商品与购物车","Whisper Pink","微光粉","Zartrosa","Rose poudré","Rosa sutil","Rosa cipria","ウィスパーピンク"],
   ["商品与购物车","Creamy Beige","奶油米白","Cremebeige","Beige crème","Beige crema","Beige crema","クリーミーベージュ"],
   ["商品与购物车","Cloud White","云朵白","Wolkenweiß","Blanc nuage","Blanco nube","Bianco nuvola","クラウドホワイト"],
+  ["导航与账户","Silk Crepe Satin","素绉缎","Seiden-Crêpe-Satin","Crêpe satin de soie","Satén crepé de seda","Crêpe satin di seta","シルククレープサテン"],
+  ["导航与账户","Silk Crepe de Chine","真丝双绉","Seiden-Crêpe de Chine","Crêpe de Chine en soie","Crepé de China de seda","Crêpe de Chine di seta","シルククレープデシン"],
+  ["导航与账户","Silk Habotai","真丝电力纺","Seiden-Habotai","Habotai de soie","Habotai de seda","Habotai di seta","シルク羽二重"],
+  ["导航与账户","Silk Chiffon","真丝雪纺","Seidenchiffon","Mousseline de soie","Gasa de seda","Chiffon di seta","シルクシフォン"],
+  ["导航与账户","15–40 momme · bridal & gowns","15–40 姆米 · 婚纱礼服","15–40 Momme · Braut & Roben","15–40 mommes · robes de mariée","15–40 mommes · novia y gala","15–40 momme · sposa e sera","15〜40匁・ブライダル・ドレス"],
+  ["导航与账户","Soft drape · blouses & dresses","柔滑垂坠 · 衬衫连衣裙","Weicher Fall · Blusen & Kleider","Tombé souple · blouses et robes","Caída suave · blusas y vestidos","Caduta morbida · bluse e abiti","柔らかな落ち感・ブラウス・ワンピース"],
+  ["导航与账户","Smooth weave · linings & scarves","细腻平纹 · 里布丝巾","Glatte Webart · Futter & Tücher","Tissage lisse · doublures et foulards","Tejido liso · forros y pañuelos","Trama liscia · fodere e foulard","滑らかな平織り・裏地・スカーフ"],
+  ["导航与账户","Sheer & airy · overlays & veils","轻盈通透 · 罩衫头纱","Zart & transparent · Überwürfe & Schleier","Aérien et diaphane · voiles et superpositions","Ligera y translúcida · velos y capas","Leggero e velato · veli e strati","透け感と軽さ・オーバードレス・ベール"],
 ]

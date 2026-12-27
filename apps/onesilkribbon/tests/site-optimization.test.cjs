@@ -130,7 +130,8 @@ test('sitemap keeps real dates and rejects a database outage instead of silently
     assert.equal(result.find(row => row.url === 'https://onesilkribbon.com/journal').lastModified.toISOString(), '2026-10-28T04:05:00.000Z')
     ribbonProductUpdatedAt = '2026-12-04T10:00:00.000Z'
     assert.equal(ribbonHub(await sitemap())[0].lastModified.toISOString(), ribbonProductUpdatedAt)
-    assert.equal(result.filter(row => row.lastModified).length, 44)
+    assert.equal(result.filter(row => row.lastModified).length, 59)
+    assert.equal(result.find(row => row.url === 'https://onesilkribbon.com/').lastModified.toISOString(), '2026-12-03T03:06:24.000Z')
     failed = true
     await assert.rejects(sitemap, /Unable to generate sitemap/)
   } finally { delete globalThis.__sitemapDb }

@@ -9,6 +9,7 @@ import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { notFound } from 'next/navigation'
 import CollectionClient from './CollectionClient'
 import { COLLECTION_META } from '@/lib/collections'
+import { RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import { FABRIC_COLLECTION, buildFabricFilters, fabricCollectionCard, sellablePublicProducts } from '@/lib/fabric'
 import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 import { displayImageUrl } from '@/lib/display-image'
@@ -296,11 +297,14 @@ export default async function CollectionPage({ params }) {
   if (lang && !products.length) notFound()
   const { t, words, tag } = lang ? await localizedPage(lang,path) : { t:value => value, words:{}, tag:'en' }
   const url = 'https://onesilkribbon.com' + localPath(path,lang)
-  const parentCrumb = lang && isFabric
-    ? { name: 'One Silk Ribbon', item: 'https://onesilkribbon.com' + localPath('/', lang) }
-    : lang
-      ? { name: t('Mulberry Silk Ribbons'), item: 'https://onesilkribbon.com' + localPath('/collections/silk-ribbons', lang) }
-      : { name: 'Collections', item: 'https://onesilkribbon.com/collections' }
+  const isRibbonHouse = typeof RIBBON_HOUSE_SLUGS !== 'undefined' && RIBBON_HOUSE_SLUGS.includes(slug)
+  const ribbonHubPath = typeof RIBBON_HUB_PATH !== 'undefined' ? RIBBON_HUB_PATH : '/collections/silk-ribbons'
+  const homeCrumb = { name: 'One Silk Ribbon', item: 'https://onesilkribbon.com' + localPath('/', lang) }
+  const crumbChain = lang && isFabric
+    ? [homeCrumb, { name: t(meta.name), item: url }]
+    : isRibbonHouse
+      ? [homeCrumb, { name: t('Mulberry Silk Ribbons'), item: 'https://onesilkribbon.com' + localPath(ribbonHubPath, lang) }, { name: t(meta.name), item: url }]
+      : [homeCrumb, { name: 'Collections', item: 'https://onesilkribbon.com/collections' }, { name: t(meta.name), item: url }]
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -310,10 +314,9 @@ export default async function CollectionPage({ params }) {
     url,
     breadcrumb: {
       '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: parentCrumb.name, item: parentCrumb.item },
-        { '@type': 'ListItem', position: 2, name:t(meta.name), item:url },
-      ],
+      itemListElement: crumbChain.map((crumb, index) => ({
+        '@type': 'ListItem', position: index + 1, name: crumb.name, item: crumb.item,
+      })),
     },
     // 列出这个系列里实际有哪些商品。少了它，Google 只知道"这是一个系列页"，
     // 不知道页面上陈列着什么，也就无从把系列页和具体商品关联起来。

@@ -9,7 +9,6 @@ import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import '../../app/fabric.css'
 
 const SITE_ORIGIN = 'https://onesilkribbon.com'
-const COLLECTIONS = { title: 'Collections', path: '/collections' }
 const FABRIC_LIBRARY = { title: 'Silk Fabric by the Metre', path: '/collections/silk-fabric' }
 const CARD_IMAGE_SIZES = '(max-width: 700px) calc(100vw - 40px), (max-width: 1100px) 44vw, (max-width: 1440px) 29vw, 418px'
 
@@ -23,7 +22,7 @@ export default function FabricTypePageView({ page, type, lang = '', t = value =>
         { title: page.title, path: localPath(page.path, lang) },
       ]
     : [
-        { title: COLLECTIONS.title, path: COLLECTIONS.path },
+        { title: 'One Silk Ribbon', path: '/' },
         { title: FABRIC_LIBRARY.title, path: FABRIC_LIBRARY.path },
         { title: page.title, path: page.path },
       ]

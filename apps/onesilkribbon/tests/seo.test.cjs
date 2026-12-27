@@ -648,3 +648,35 @@ test('three-option hand-frayed ribbons expose unique momme sizes in feed/schema 
     delete globalThis.__selVariants
   }
 })
+
+test('site architecture preserves HTTP 308/404 status codes, localized 404 noindex, unified breadcrumbs, and sitemap lastmod', async () => {
+  // Product detail segment must not ship loading.jsx, which streams HTTP 200 before permanentRedirect/notFound.
+  assert.equal(fs.existsSync(path.join(root, 'app/collections/[slug]/[productSlug]/loading.jsx')), false)
+
+  // Localized not-found exports noindex/nofollow metadata as a Server Component.
+  const { metadata: localizedNotFoundMeta } = await load(
+    read('app/[lang]/not-found.jsx').replace(/^import .*$/gm, '').replace(/export default[\s\S]*/, ''),
+  )
+  assert.deepEqual(localizedNotFoundMeta.robots, { index: false, follow: false })
+  assert.equal(localizedNotFoundMeta.title, 'Page Not Found')
+
+  // Product, collection, and fabric type breadcrumbs start at Home and nest ribbon houses under /collections/silk-ribbons.
+  const productPage = read('app/collections/[slug]/[productSlug]/page.jsx')
+  assert.match(productPage, /title: 'One Silk Ribbon', path: '\/'/)
+  assert.match(productPage, /RIBBON_HUB_PATH/)
+
+  const collectionPage = read('app/collections/[slug]/page.jsx')
+  assert.match(collectionPage, /homeCrumb/)
+  assert.match(collectionPage, /RIBBON_HUB_PATH/)
+
+  // Sitemap attaches lastModified to static and homepage URLs.
+  const sitemapSource = read('app/sitemap.js')
+  assert.match(sitemapSource, /STATIC_PAGE_UPDATED_AT/)
+  assert.match(sitemapSource, /catalogUpdatedAt/)
+
+  // Every active non-empty collection links to a related journal guide.
+  const { COLLECTION_META } = await import('../lib/collections.js')
+  for (const slug of ['fine-silk-ribbons', 'hand-frayed-silk-ribbons', 'vintage-inspired-ribbons', 'silk-fabric', 'handcrafted-adornments', 'studio-tools']) {
+    assert.ok(COLLECTION_META[slug].journalSlug, `missing journalSlug for ${slug}`)
+  }
+})

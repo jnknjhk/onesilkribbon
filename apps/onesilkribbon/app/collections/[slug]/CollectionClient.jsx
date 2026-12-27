@@ -63,12 +63,19 @@ export default function CollectionClient({
         <div className="coll-hero-overlay" />
         <div className="coll-hero-inner">
           <p className="coll-crumb">
-            {locale && slug === 'silk-fabric' ? (
-              <Link href={localPath('/', locale)}>One Silk Ribbon</Link>
-            ) : (
-              <Link href={locale ? localPath('/collections/silk-ribbons', locale) : '/collections'}><T>{locale ? 'Mulberry Silk Ribbons' : 'Collections'}</T></Link>
-            )}
+            <Link href={localPath('/', locale)}>One Silk Ribbon</Link>
             <span style={{ margin: '0 10px', opacity: 0.5 }}>—</span>
+            {RIBBON_HOUSE_SLUGS.includes(slug) ? (
+              <>
+                <Link href={localPath('/collections/silk-ribbons', locale)}><T>Mulberry Silk Ribbons</T></Link>
+                <span style={{ margin: '0 10px', opacity: 0.5 }}>—</span>
+              </>
+            ) : !locale && slug !== 'silk-fabric' ? (
+              <>
+                <Link href="/collections"><T>Collections</T></Link>
+                <span style={{ margin: '0 10px', opacity: 0.5 }}>—</span>
+              </>
+            ) : null}
             <T>{meta.name}</T>
           </p>
           <h1><T>{meta.name}</T></h1>

@@ -34,7 +34,7 @@ function preloadColourImage(src) {
 function FabricBreadcrumb({ typePage }) {
   return (
     <nav className="fabric-crumb" aria-label="Breadcrumb">
-      <Link href="/collections"><T>Collections</T></Link>
+      <Link href="/"><T>Home</T></Link>
       <span aria-hidden="true">—</span>
       <Link href="/collections/silk-fabric"><T>Silk Fabric by the Metre</T></Link>
       {typePage && <>

@@ -5,6 +5,13 @@ import { recordPayment, completeOrder, deliverNotifications } from '@/lib/paymen
 import { checkoutClaimActive } from '@/lib/checkout-requests'
 
 const client = () => new Stripe(process.env.STRIPE_SECRET_KEY, { timeout: 15000, maxNetworkRetries: 1 })
+function expectedStripeSettlement(order) {
+  const currency = String(order?.settlement_currency || 'GBP').toUpperCase()
+  const amountMinor = order?.settlement_amount_minor != null && Number.isSafeInteger(Number(order.settlement_amount_minor)) && Number(order.settlement_amount_minor) > 0
+    ? Number(order.settlement_amount_minor)
+    : Math.round(Number(order?.total_gbp) * 100)
+  return { currency, amountMinor }
+}
 export function stripeProviderScope() {
   if (!process.env.STRIPE_SECRET_KEY) throw new Error('Stripe configuration unavailable')
   // Conservative: key rotation requires explicit reconciliation even for the same
@@ -116,8 +123,9 @@ export async function recoverStripeCheckout(orderNumber, { stripe = client() } =
     await release(orderNumber, 'Stripe 创建截止时间已过，平台完整查询确认无付款链接')
     return { status: 'restart' }
   }
-  if (session.metadata?.orderNumber !== orderNumber || session.currency !== 'gbp' ||
-    session.amount_total !== Math.round(Number(order.total_gbp) * 100)) {
+  const expected = expectedStripeSettlement(order)
+  if (session.metadata?.orderNumber !== orderNumber || String(session.currency || '').toUpperCase() !== expected.currency ||
+    session.amount_total !== expected.amountMinor) {
     throw new Error('Stripe checkout identity/amount mismatch')
   }
   if (session.payment_status === 'paid') {
@@ -175,8 +183,9 @@ export async function reconcileStripeReservation(orderNumber, { cancel = false, 
     await release(orderNumber, 'Stripe 创建截止时间已过，平台完整查询确认无付款链接')
     return { status: 'cancelled' }
   }
-  if (session.metadata?.orderNumber !== orderNumber || session.currency !== 'gbp' ||
-    session.amount_total !== Math.round(Number(order.total_gbp)*100)) throw new Error('Stripe checkout identity/amount mismatch')
+  const expected = expectedStripeSettlement(order)
+  if (session.metadata?.orderNumber !== orderNumber || String(session.currency || '').toUpperCase() !== expected.currency ||
+    session.amount_total !== expected.amountMinor) throw new Error('Stripe checkout identity/amount mismatch')
   if (session.payment_status === 'paid') {
     const paymentId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id
     if (!paymentId) throw new Error('Stripe payment identity missing')
@@ -186,7 +195,7 @@ export async function reconcileStripeReservation(orderNumber, { cancel = false, 
       if (bindError) throw bindError
     } else if (![session.id,paymentId].includes(order.payment_intent_id)) throw new Error('Stripe binding conflict')
     await recordPayment({ provider: 'stripe', paymentId, orderNumber, amountPence: session.amount_total,
-      currency: 'GBP', evidence: { recovered_session: session } })
+      currency: expected.currency, evidence: { recovered_session: session } })
     await completeOrder('stripe', paymentId)
     await deliverNotifications(orderNumber)
     return { status: 'paid' }

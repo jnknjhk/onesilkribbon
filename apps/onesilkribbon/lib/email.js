@@ -4,8 +4,23 @@ import { logEmail } from '@/lib/email-log'
 import { escapeHtml } from '@osr/core/lib/escape-html'
 import { gbpToPence, lineSubtotalPence, penceToGBP } from '@/lib/pricing'
 
-function orderLineAmount(item) {
-  try { return `£${penceToGBP(lineSubtotalPence(item))}` } catch { return '—' }
+function formatEmailCurrency(value, currency = 'GBP') {
+  const code = String(currency || 'GBP').toUpperCase()
+  const decimals = code === 'JPY' ? 0 : 2
+  const num = Number(value)
+  const formatted = Number.isFinite(num) ? num.toFixed(decimals) : (decimals === 0 ? '0' : '0.00')
+  return code === 'GBP' ? `£${formatted}` : `${code} ${formatted}`
+}
+
+function orderLineAmount(item, currency = 'GBP', fxRate = 1) {
+  try {
+    const gbpPence = lineSubtotalPence(item)
+    const code = String(currency || 'GBP').toUpperCase()
+    if (code === 'GBP' || !(Number(fxRate) > 0)) return `£${penceToGBP(gbpPence)}`
+    const scale = code === 'JPY' ? 1 : 100
+    const minor = Math.round((gbpPence / 100) * Number(fxRate) * scale)
+    return formatEmailCurrency(minor / scale, code)
+  } catch { return '—' }
 }
 
 // Format order amounts (numbers or strings from jsonb/numeric columns) with two decimals.
@@ -161,16 +176,24 @@ const layout = (content) => {
 // ─── 1. Order Confirmation ────────────────────────────────────────────────────
 export async function sendOrderConfirmation({ order, items, form, totals, deliveryKey }) {
   const state = deliveryAdminArea(form, order)
+  const currency = String(totals?.settlementCurrency || order?.settlement_currency || 'GBP').toUpperCase()
+  const fxRate = Number(totals?.fxRate || order?.fx_rate_snapshot || 1)
+  const useSettled = currency !== 'GBP' && (totals?.settlementTotal != null || order?.settlement_total != null)
+  const dispSubtotal = useSettled ? formatEmailCurrency(totals.settlementSubtotal ?? order.settlement_subtotal ?? totals.subtotal, currency) : `£${money(totals.subtotal ?? totals.subtotalExVat)}`
+  const rawDiscount = useSettled ? (totals.settlementDiscount ?? order.settlement_discount ?? 0) : totals.discount
+  const dispDiscount = Number(rawDiscount) > 0 ? formatEmailCurrency(rawDiscount, currency) : ''
+  const dispShipping = totals.freeShipping ? 'Free' : (useSettled ? formatEmailCurrency(totals.settlementShipping ?? order.settlement_shipping ?? 0, currency) : `£${money(totals.shipping)}`)
+  const dispTotal = useSettled ? formatEmailCurrency(totals.settlementTotal ?? order.settlement_total ?? totals.total, currency) : `£${money(totals.total)}`
+
   const itemsHtml = items.map(i => `
     <div class="item-row">
       <span class="item-name">${escapeHtml(storefrontCopy(i.name))} <span style="color:#9A8878;font-size:12px;">× ${escapeHtml(i.qty)}</span><br>
         <span style="font-size:11px;color:#9A8878;">${escapeHtml(i.skuDesc || '')}</span>
       </span>
-      <span class="item-price">${escapeHtml(orderLineAmount(i))}</span>
+      <span class="item-price">${escapeHtml(orderLineAmount(i, useSettled ? currency : 'GBP', fxRate))}</span>
     </div>
   `).join('')
 
-  const discount = discountAmount(totals.discount)
   const html = layout(`
     <p class="greeting">Thank you for your order</p>
     <p class="text">
@@ -185,10 +208,10 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
       <p style="font-size:12px;color:#9A8878;margin:0 0 16px;">Placed on ${escapeHtml(new Date(order.created_at || Date.now()).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' }))}</p>
       ${itemsHtml}
       <div class="totals">
-        <div class="total-row"><span>Subtotal (tax included)</span><span>£${escapeHtml(money(totals.subtotal ?? totals.subtotalExVat))}</span></div>
-        ${discount ? `<div class="total-row"><span>Discount</span><span>−£${escapeHtml(discount)}</span></div>` : ''}
-        <div class="total-row"><span>Shipping</span><span>${totals.freeShipping ? 'Free' : '£' + escapeHtml(money(totals.shipping))}</span></div>
-        <div class="total-row grand"><span>Total</span><span>£${escapeHtml(money(totals.total))}</span></div>
+        <div class="total-row"><span>Subtotal (tax included)</span><span>${escapeHtml(dispSubtotal)}</span></div>
+        ${dispDiscount ? `<div class="total-row"><span>Discount</span><span>−${escapeHtml(dispDiscount)}</span></div>` : ''}
+        <div class="total-row"><span>Shipping</span><span>${escapeHtml(dispShipping)}</span></div>
+        <div class="total-row grand"><span>Total</span><span>${escapeHtml(dispTotal)}</span></div>
       </div>
     </div>
 
@@ -226,6 +249,11 @@ export async function sendOwnerNotification({ order, items, form, totals, delive
   const itemsText = items.map(i => `${escapeHtml(storefrontCopy(i.name))}${i.skuDesc ? ' · ' + escapeHtml(i.skuDesc) : ''} × ${escapeHtml(i.qty)} · £${escapeHtml(Number(i.price).toFixed(2))} — ${escapeHtml(orderLineAmount(i))}`).join('<br>')
   const discount = discountAmount(totals.discount)
   const state = deliveryAdminArea(form, order)
+  const currency = String(totals?.settlementCurrency || order?.settlement_currency || 'GBP').toUpperCase()
+  const settledTotal = currency !== 'GBP' && (totals?.settlementTotal != null || order?.settlement_total != null)
+    ? formatEmailCurrency(totals?.settlementTotal ?? order?.settlement_total, currency)
+    : ''
+  const ownerTotalDisplay = settledTotal ? `${settledTotal} (£${money(totals.total)})` : `£${money(totals.total)}`
 
   const html = layout(`
     <p class="greeting">New Order Received 🎉</p>
@@ -235,7 +263,7 @@ export async function sendOwnerNotification({ order, items, form, totals, delive
       <p style="font-size:13px;color:#4a4039;margin:8px 0;">${itemsText}</p>
       <div class="totals">
         ${discount ? `<div class="total-row"><span>Discount</span><span>−£${escapeHtml(discount)}</span></div>` : ''}
-        <div class="total-row grand"><span>Total</span><span>£${escapeHtml(money(totals.total))}</span></div>
+        <div class="total-row grand"><span>Total</span><span>${escapeHtml(ownerTotalDisplay)}</span></div>
       </div>
     </div>
     <div class="address-box">
@@ -252,7 +280,7 @@ export async function sendOwnerNotification({ order, items, form, totals, delive
 
   await sendEmail({
     to: OWNER,
-    subject: `New Order £${money(totals.total)} — ${order.order_number}`,
+    subject: `New Order ${ownerTotalDisplay} — ${order.order_number}`,
     html,
     kind: 'owner_notification',
     deliveryKey,

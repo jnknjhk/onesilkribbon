@@ -74,7 +74,7 @@ export async function POST(req) {
       recovering = false
     }
 
-    const { response, lineItems: orderLineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals, country: form.country })
+    const { response, lineItems: orderLineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals, country: form.country, provider: 'paypal' })
     if (response) return response
     pricingContext = { items, country: form.country, couponCode: totals.couponCode || coupon?.code || '' }
 
@@ -82,6 +82,14 @@ export async function POST(req) {
     const discountAmount = parseFloat(totals.discount) || 0
     const shippingAmount = parseFloat(totals.shipping) || 0
     const grandTotal     = parseFloat(totals.total)
+    const ppCurrency     = String(totals.settlementCurrency || 'GBP').toUpperCase()
+    const ppDecimals     = ppCurrency === 'JPY' ? 0 : 2
+    const ppFormat       = value => Number(value).toFixed(ppDecimals)
+    const ppMinorToStr   = minor => ppDecimals === 0 ? String(minor) : `${Math.floor(minor / 100)}.${String(minor % 100).padStart(2, '0')}`
+    const ppItemsTotal   = totals.settlementSubtotal ?? itemsTotal.toFixed(ppDecimals)
+    const ppShipping     = totals.settlementShipping ?? shippingAmount.toFixed(ppDecimals)
+    const ppDiscount     = totals.settlementDiscount ?? discountAmount.toFixed(ppDecimals)
+    const ppGrandTotal   = totals.settlementTotal ?? grandTotal.toFixed(ppDecimals)
 
     if (!await assertCheckoutClaim(claimKey, orderNumber)) return checkoutRestarted()
     // Persist the complete order before creating a payable provider order.
@@ -118,22 +126,31 @@ export async function POST(req) {
           reference_id: orderNumber,
           description: 'One Silk Ribbon order',
           amount: {
-            currency_code: 'GBP',
-            value: grandTotal.toFixed(2),
+            currency_code: ppCurrency,
+            value: ppFormat(ppGrandTotal),
             breakdown: {
-              item_total: { currency_code: 'GBP', value: itemsTotal.toFixed(2) },
-              shipping:   { currency_code: 'GBP', value: shippingAmount.toFixed(2) },
-              discount:   { currency_code: 'GBP', value: discountAmount.toFixed(2) },
+              item_total: { currency_code: ppCurrency, value: ppFormat(ppItemsTotal) },
+              shipping:   { currency_code: ppCurrency, value: ppFormat(ppShipping) },
+              discount:   { currency_code: ppCurrency, value: ppFormat(ppDiscount) },
             },
           },
-          items: orderLineItems.map(i => ({
-            name: String(i.name || '').slice(0, 127),
-            description: (i.skuDesc || '').slice(0, 127),
-            quantity: i.unit === 'm' ? '1' : String(i.qty),
-            unit_amount: { currency_code: 'GBP', value: i.unit === 'm'
-              ? penceToGBP(lineSubtotalPence(i)) : parseFloat(i.price).toFixed(2) },
-            category: 'PHYSICAL_GOODS',
-          })),
+          items: orderLineItems.map(i => {
+            const useLineTotal = i.unit === 'm' || ppCurrency !== 'GBP'
+            const unitVal = ppCurrency !== 'GBP' && Number.isSafeInteger(i.settlementLineMinor)
+              ? ppMinorToStr(i.settlementLineMinor)
+              : (i.unit === 'm' ? penceToGBP(lineSubtotalPence(i)) : parseFloat(i.price).toFixed(2))
+            const descBase = i.skuDesc || ''
+            const desc = useLineTotal && i.unit !== 'm' && Number(i.qty) > 1
+              ? `${descBase ? descBase + ' · ' : ''}×${i.qty}`
+              : descBase
+            return {
+              name: String(i.name || '').slice(0, 127),
+              description: desc.slice(0, 127),
+              quantity: useLineTotal ? '1' : String(i.qty),
+              unit_amount: { currency_code: ppCurrency, value: unitVal },
+              category: 'PHYSICAL_GOODS',
+            }
+          }),
           shipping: {
             name: { full_name: `${form.firstName} ${form.lastName}` },
             address: {
@@ -181,6 +198,13 @@ export async function POST(req) {
         shipping:    shippingAmount.toFixed(2),
         discount:    discountAmount.toFixed(2),
         total:       grandTotal.toFixed(2),
+        settlementCurrency: ppCurrency,
+        settlementSubtotal: ppFormat(ppItemsTotal),
+        settlementShipping: ppFormat(ppShipping),
+        settlementDiscount: ppFormat(ppDiscount),
+        settlementTotal:    ppFormat(ppGrandTotal),
+        settlementAmountMinor: totals.settlementAmountMinor ?? Math.round(grandTotal * 100),
+        fxRate:      totals.fxRate ?? 1,
         couponCode:  totals.couponCode || '',
       }),
       user_id:         userId || null,

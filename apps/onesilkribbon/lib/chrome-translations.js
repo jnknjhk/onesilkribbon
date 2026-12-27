@@ -26,6 +26,7 @@ export const CHROME_EXTRA_SOURCES = [
   'Free',
   'Total',
   'Estimate only · Charged in GBP ({amount})',
+  'All prices include tax · Charged in {currency}',
   'All prices include tax',
   'Proceed to Checkout',
   'Close basket',

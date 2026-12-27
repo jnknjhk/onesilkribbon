@@ -5,7 +5,9 @@ import { storefrontCopy } from '@/lib/storefront-copy'
 import React from 'react'
 import { useCart, basketItemCount, basketQuantityLimit } from '@/lib/cart'
 import { FABRIC_METRE_STEP, addFabricLengths, fabricCartItemDescription } from '@/lib/fabric'
-import { formatGBP as pounds, calculateTotals, lineSubtotalPence, penceToGBP } from '@/lib/pricing'
+import { lineSubtotalPence } from '@/lib/pricing'
+import { calculateSettlementTotals, formatMinorCurrency } from '@/lib/markets'
+import { languageTag } from '@/lib/locale-paths'
 import { fetchShippingSettings } from '@/lib/shipping-settings-request'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -21,7 +23,9 @@ export function CartDrawer() {
     const subtotal = useCart(state => state.getSubtotal())
     const drawerRef = React.useRef(null)
     const { t, lang } = useLanguage()
-    const { country, money: formatGBP, currency, shipping: marketShipping } = useMarket()
+    const { country, currency, rate, shipping: marketShipping, ready } = useMarket()
+    const locale = languageTag(lang)
+    const fmtMinor = minor => !ready ? '…' : formatMinorCurrency(minor, currency, locale)
     const [delivery, setDelivery] = React.useState(null)
     const [deliveryFailedCountry, setDeliveryFailedCountry] = React.useState(null)
     const shippingSettings = delivery?.country === country ? delivery.settings : marketShipping || null
@@ -64,7 +68,13 @@ export function CartDrawer() {
       }
     }, [isOpen, closeCart])
 
-    const totals = calculateTotals(subtotal, shippingSettings)
+    const settlement = calculateSettlementTotals({
+      linePenceList: items.map(lineSubtotalPence),
+      subtotalGbp: subtotal,
+      shippingSettings,
+      currency,
+      rate,
+    })
 
   return (
     <>
@@ -127,7 +137,7 @@ export function CartDrawer() {
         {items.length > 0 && (
           <div className="cart-actions" style={{ padding: '20px 24px 32px', borderTop: '1px solid var(--sand)', flexShrink: 0 }}>
             {shippingSettings?.freeShippingEnabled && (
-              totals.freeShipping ? (
+              settlement.freeShipping ? (
                 <div style={{ marginBottom: 16 }}>
                   <p style={{ fontSize: 11, color: '#1B5E20', marginBottom: 8, letterSpacing: '0.05em' }}>
                     ✓ <T>Free shipping unlocked</T>
@@ -137,12 +147,12 @@ export function CartDrawer() {
               ) : (
                 <div style={{ marginBottom: 16 }}>
                   <p style={{ fontSize: 11, color: 'var(--osr-muted)', marginBottom: 8, letterSpacing: '0.05em' }}>
-                    {t('Add {amount} more for free shipping',{ amount:formatGBP(totals.amountToFreeShipping) })}
+                    {t('Add {amount} more for free shipping',{ amount:fmtMinor(settlement.amountToFreeShippingMinor) })}
                   </p>
                   <div style={{ height: 2, background: 'var(--sand)', borderRadius: 1 }}>
                     <div style={{
                       height: '100%', background: 'var(--osr-gold)', borderRadius: 1,
-                      width: `${Math.min(100, (parseFloat(totals.subtotal) / (shippingSettings?.freeShippingThreshold || 45)) * 100)}%`,
+                      width: `${Math.min(100, settlement.thresholdMinor > 0 ? (settlement.subtotalMinor / settlement.thresholdMinor) * 100 : 100)}%`,
                       transition: 'width 0.5s ease',
                     }} />
                   </div>
@@ -151,11 +161,11 @@ export function CartDrawer() {
             )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
-              <Row label="Subtotal" value={formatGBP(totals.subtotal)} />
-              <Row label={t('Shipping') + ' · ' + country} value={!shippingSettings ? t('Calculated at checkout') : totals.freeShipping ? t('Free') : formatGBP(totals.shipping)} />
+              <Row label="Subtotal" value={fmtMinor(settlement.subtotalMinor)} />
+              <Row label={t('Shipping') + ' · ' + country} value={!shippingSettings ? t('Calculated at checkout') : settlement.freeShipping ? t('Free') : fmtMinor(settlement.shippingMinor)} />
               <div style={{ height: 1, background: 'var(--sand)', margin: '4px 0' }} />
-              <Row label="Total" value={!shippingSettings ? (deliveryFailed ? t('Calculated at checkout') : t('Calculating…')) : formatGBP(totals.total)} bold />
-              <p style={{ fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.04em' }}>{currency !== 'GBP' && shippingSettings ? t('Estimate only · Charged in GBP ({amount})',{ amount:pounds(totals.total) }) : t('All prices include tax')}</p>
+              <Row label="Total" value={!shippingSettings ? (deliveryFailed ? t('Calculated at checkout') : t('Calculating…')) : fmtMinor(settlement.totalMinor)} bold />
+              <p style={{ fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.04em' }}>{currency !== 'GBP' && shippingSettings ? t('All prices include tax · Charged in {currency}', { currency }) : t('All prices include tax')}</p>
             </div>
 
             <Link href="/checkout" onClick={closeCart} className="btn-primary" style={{ marginBottom: 10 }}><T>Proceed to Checkout</T></Link>
@@ -170,8 +180,11 @@ export function CartDrawer() {
 }
 
 function CartItem({ item, onRemove, onQtyChange, onNavigate, showImage }) {
-  const { money: formatGBP } = useMarket()
-  const { t } = useLanguage()
+  const { currency, rate, ready } = useMarket()
+  const { t, lang } = useLanguage()
+  const locale = languageTag(lang)
+  const lineMinor = calculateSettlementTotals({ linePenceList: [lineSubtotalPence(item)], currency, rate }).subtotalMinor
+  const formattedLine = !ready ? '…' : formatMinorCurrency(lineMinor, currency, locale)
   const metres = item.unit === 'm'
   const decRef = React.useRef(null)
   const incRef = React.useRef(null)
@@ -216,7 +229,7 @@ function CartItem({ item, onRemove, onQtyChange, onNavigate, showImage }) {
             <button ref={incRef} aria-label={t('Increase quantity of {name}', { name: storefrontCopy(item.name) })} disabled={item.qty >= basketQuantityLimit(item.stockQty, item.unit)} onClick={() => change(1)} style={{ width: 36, height: 36, background: 'none', border: 'none', color: 'var(--deep)', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <p style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--ink)' }}>{formatGBP(penceToGBP(lineSubtotalPence(item)))}</p>
+            <p style={{ fontFamily: 'var(--font-display)', fontSize: 16, color: 'var(--ink)' }}>{formattedLine}</p>
             <button ref={removeRef} aria-label={t('Remove {name} from basket', { name: storefrontCopy(item.name) })} onClick={onRemove} style={{ background: 'none', border: 'none', color: 'var(--taupe)', fontSize: 14, padding: 4, minWidth: 44, minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
           </div>
         </div>

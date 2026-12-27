@@ -143,7 +143,7 @@ test('account order detail renders a discount line for discounted orders', () =>
   const page = read('app/account/orders/[id]/page.jsx')
   assert.match(page, /parseFloat\(order\.discount_gbp\) > 0/)
   assert.match(page, />Discount<\/p>/)
-  assert.match(page, /−\{fmtGBP\(order\.discount_gbp\)\}/)
+  assert.match(page, /−\{fmt(?:GBP|Order)\([^)]*order\.discount_gbp\)\}/)
 })
 
 test('shipping fields regenerate auto tracking links but keep custom URLs', () => {

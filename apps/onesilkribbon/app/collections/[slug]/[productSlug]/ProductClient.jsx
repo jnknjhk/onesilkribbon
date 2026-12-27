@@ -76,8 +76,10 @@ function ProductFamilyNav({ active, choices, className, label, heading, attribut
 
 export default function ProductClient({ initialProduct, initialSkus, initialSku, initialShippingSettings, slug, related, colours = EMPTY_LIST, colourNote, spoolSizes = EMPTY_LIST, originalImages = {} }) {
   const { t, lang } = useLanguage()
-  const { money: marketMoney, shipping: marketShipping, currency, ready } = useMarket()
+  const { money: marketMoney, shippingMoney: marketShipMoney, thresholdMoney: marketThresholdMoney, shipping: marketShipping, currency, ready } = useMarket()
   const fmt = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
+  const fmtShip = !ready ? marketShipMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketShipMoney
+  const fmtThreshold = !ready ? marketThresholdMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketThresholdMoney
   const router = useRouter()
   const product = initialProduct || null
   const skus = initialSkus || EMPTY_LIST
@@ -568,7 +570,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
               <h2 id="purchase-delivery-title"><T>Delivery before you order</T></h2>
               <p><T>Ships from our workshop in China. Usually dispatched within 2 business days after payment.</T></p>
               <p><T>Estimated transit: 7–15 days after dispatch. Delivery times are estimates.</T></p>
-              <p>{shippingSettings && lang !== "en" ? translatedDelivery(t,shippingSettings,fmt) : shippingSettings ? t('Shipping is {description}.', { description: shippingDescription(shippingSettings, fmt) }) : shippingError ? <T>Delivery charges are currently unavailable.</T> : <T>Loading delivery charges…</T>}</p>
+              <p>{shippingSettings && lang !== "en" ? translatedDelivery(t,shippingSettings,fmt,fmtShip,fmtThreshold) : shippingSettings ? t('Shipping is {description}.', { description: shippingDescription(shippingSettings, fmtShip, fmtThreshold) }) : shippingError ? <T>Delivery charges are currently unavailable.</T> : <T>Loading delivery charges…</T>}</p>
               {shippingError && <button type="button" onClick={retryShipping}><T>Retry delivery charges</T></button>}
               <p>{t('Standard products, including fixed ribbon options: request a return within {days} days of delivery. Faulty-item rights are unaffected.',{ days:STANDARD_RETURN_DAYS })}</p>
               <Link href="/shipping-returns"><T>Delivery, customs &amp; returns details</T></Link>
@@ -646,7 +648,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                   <button type="button" onClick={retryShipping} style={{ minHeight: 44, padding: '10px 16px', marginTop: 8, cursor: 'pointer' }}><T>Retry delivery charges</T></button>
                 </div>}
                 {[
-                  { title: 'Delivery', items: [shippingSettings ? (lang !== 'en' ? translatedDelivery(t, shippingSettings, fmt) : `Shipping is ${shippingDescription(shippingSettings, fmt)}.`) : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…', 'Shipped by air, typically arriving within 7–15 days of dispatch'] },
+                  { title: 'Delivery', items: [shippingSettings ? (lang !== 'en' ? translatedDelivery(t, shippingSettings, fmt, fmtShip, fmtThreshold) : `Shipping is ${shippingDescription(shippingSettings, fmtShip, fmtThreshold)}.`) : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…', 'Shipped by air, typically arriving within 7–15 days of dispatch'] },
                   { title: 'Packaging & Dispatch', items: ['All orders are carefully wrapped in tissue paper and sealed with our wax stamp. Dispatched within 2 business days of payment being received.'] },
                 ].map(({ title, items }) => (
                   <div key={title}>

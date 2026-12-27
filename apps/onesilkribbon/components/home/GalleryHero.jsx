@@ -26,8 +26,8 @@ export default function GalleryHero({ heroImages = null, freeThreshold = 45, fre
       ? clientDisplayImageUrl(customDesktop, 1600)
       : DEFAULT_HERO.mobile
   const { lang } = useLanguage()
-  const { shipping, money: marketMoney, available, currency, ready } = useMarket()
-  const money = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
+  const { shipping, thresholdMoney, available, currency, ready } = useMarket()
+  const thresholdDisplay = !ready ? thresholdMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : thresholdMoney
   const sectionRef = useRef(null)
 
   useEffect(() => {
@@ -136,7 +136,7 @@ export default function GalleryHero({ heroImages = null, freeThreshold = 45, fre
           <strong><T>Hand-torn silk crepe satin, 19 momme</T></strong>
           <small>
             {(shipping?.freeShippingEnabled ?? freeEnabled)
-              ? <T values={{ amount:money(shipping?.freeShippingThreshold ?? freeThreshold) }}>{"Free shipping on orders of {amount} or more"}</T>
+              ? <T values={{ amount:thresholdDisplay(shipping?.freeShippingThreshold ?? freeThreshold) }}>{"Free shipping on orders of {amount} or more"}</T>
               : <T values={{ count: available.length }}>{'International shipping to {count} destinations'}</T>}
           </small>
         </div>

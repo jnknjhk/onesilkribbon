@@ -3,11 +3,12 @@ import { skuAttributes } from '@/lib/product-variants'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
 import { calculateTotals, gbpToPence, penceToGBP, cartSubtotalPence, couponDiscountPence, SHIPPING_RATE, FREE_SHIPPING_THRESHOLD } from '@/lib/pricing'
+import { calculateSettlementTotals } from '@/lib/markets'
 import { FABRIC_COLLECTION, addFabricLengths, fabricQuantityError, fabricSkuDescription, isFabricLength } from './fabric'
 
 // 服务端权威计价：绝不信任客户端传来的 price / totals，一切以数据库为准。
 // 返回 { ok:true, lineItems, totals } 或 { ok:false, error, unavailable }
-export async function computeAuthoritativeOrder({ items, couponCode, shippingSettings, country, displayCurrency } = {}) {
+export async function computeAuthoritativeOrder({ items, couponCode, shippingSettings, country, displayCurrency, provider = 'stripe' } = {}) {
   if (couponCode !== undefined && (typeof couponCode !== 'string' || couponCode.length > 100)) return { ok: false, error: 'Invalid promo code' }
   if (!Array.isArray(items) || items.length === 0) {
     return { ok: false, error: 'Your basket is empty' }
@@ -106,17 +107,61 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
 
   // 运费设置：调用方可以传入已查好的 shippingSettings，否则这里自己查
   let resolvedShippingSettings = shippingSettings
+  let resolvedQuote = null
   if (!resolvedShippingSettings) {
     const { settings: map, error: settingsError, blocked, quote } = await readShippingSettings(supabaseAdmin, undefined, country, displayCurrency)
     if (blocked) return { ok: false, error: 'Delivery to this country is unavailable. Please choose another destination.' }
-    // Retained in payment_checkouts.snapshot.items, never used for GBP payment arithmetic.
-    if (quote) lineItems[0].displayQuote = quote
+    if (quote) {
+      resolvedQuote = quote
+      lineItems[0].displayQuote = quote
+    }
     if (settingsError) return { ok: false, error: 'Could not verify shipping, please try again' }
     resolvedShippingSettings = {
       shippingRate: map.shipping_rate ?? SHIPPING_RATE,
       freeShippingThreshold: map.free_shipping_threshold ?? FREE_SHIPPING_THRESHOLD,
       freeShippingEnabled: map.free_shipping_enabled !== 'false',
     }
+  }
+
+  const attachSettlement = (baseTotals, discountStr) => {
+    baseTotals.discount = discountStr
+    if (typeof calculateSettlementTotals !== 'function') {
+      baseTotals.settlementCurrency = 'GBP'
+      baseTotals.fxRate = 1
+      baseTotals.settlementSubtotal = baseTotals.subtotal
+      baseTotals.settlementDiscount = discountStr
+      baseTotals.settlementShipping = baseTotals.shipping
+      baseTotals.settlementTotal = baseTotals.total
+      baseTotals.settlementAmountMinor = gbpToPence(baseTotals.total)
+      baseTotals.settlementAmountToFreeShipping = baseTotals.amountToFreeShipping
+      return baseTotals
+    }
+    const linePenceList = lineItems.map(item => cartSubtotalPence([item]))
+    const settlement = calculateSettlementTotals({
+      linePenceList,
+      subtotalGbp: subtotal,
+      discountGbp: discountStr,
+      shippingSettings: resolvedShippingSettings,
+      currency: resolvedQuote?.currency || 'GBP',
+      rate: resolvedQuote?.rate || 1,
+      provider,
+    })
+    lineItems.forEach((item, idx) => { item.settlementLineMinor = settlement.lineSettlementMinors[idx] })
+    // Align GBP shipping/total free-shipping status with the authoritative settlement threshold.
+    const gbpNet = Math.max(0, subtotalPence - gbpToPence(discountStr))
+    const gbpShipping = settlement.freeShipping ? 0 : gbpToPence(resolvedShippingSettings.shippingRate ?? SHIPPING_RATE)
+    baseTotals.freeShipping = settlement.freeShipping
+    baseTotals.shipping = penceToGBP(gbpShipping)
+    baseTotals.total = penceToGBP(gbpNet + gbpShipping)
+    baseTotals.settlementCurrency = settlement.settlementCurrency
+    baseTotals.fxRate = settlement.fxRate
+    baseTotals.settlementSubtotal = settlement.settlementSubtotal
+    baseTotals.settlementDiscount = settlement.settlementDiscount
+    baseTotals.settlementShipping = settlement.settlementShipping
+    baseTotals.settlementTotal = settlement.settlementTotal
+    baseTotals.settlementAmountMinor = settlement.totalMinor
+    baseTotals.settlementAmountToFreeShipping = settlement.settlementAmountToFreeShipping
+    return baseTotals
   }
 
   // 优惠券：服务端重新校验有效期 / 使用次数 / 最低订单额，绝不信任客户端算好的折扣金额
@@ -168,7 +213,7 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
       let baseTotals
       try { baseTotals = calculateTotals(subtotal, resolvedShippingSettings, 0) }
       catch { return { ok: false, error: 'Could not verify shipping, please try again' } }
-      baseTotals.discount = penceToGBP(0)
+      attachSettlement(baseTotals, penceToGBP(0))
       baseTotals.couponCode = ''
       return {
         ok: false,
@@ -183,7 +228,7 @@ export async function computeAuthoritativeOrder({ items, couponCode, shippingSet
   let totals
   try { totals = calculateTotals(subtotal, resolvedShippingSettings, penceToGBP(discountAmount)) }
   catch { return { ok: false, error: 'Could not verify shipping, please try again' } }
-  totals.discount = penceToGBP(discountAmount)
+  attachSettlement(totals, penceToGBP(discountAmount))
   totals.couponCode = appliedCouponCode
 
   return { ok: true, lineItems, totals }
@@ -202,7 +247,12 @@ export function checkoutPricingFailure(priced) {
 
 export function checkoutPriceChange(reviewed, { totals, lineItems }) {
   const fields = ['subtotal', 'discount', 'shipping', 'total']
-  if (fields.every(field => reviewed?.[field] === totals[field])) return null
+  const gbpMatches = fields.every(field => reviewed?.[field] === totals[field])
+  const settlementMatches = !reviewed?.settlementCurrency || (
+    reviewed.settlementCurrency === totals.settlementCurrency &&
+    reviewed.settlementTotal === totals.settlementTotal
+  )
+  if (gbpMatches && settlementMatches) return null
   return Response.json({
     code: 'checkout_price_changed',
     error: 'Your prices or delivery charges changed. Review the updated total, then place your order again.',

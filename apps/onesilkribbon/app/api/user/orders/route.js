@@ -5,7 +5,7 @@ import { claimGuestOrders } from '@/lib/user-records'
 import { currentShipment } from '@/lib/tracking-parcels'
 
 // Customer responses must never include internal notes or payment provider IDs.
-const ORDER_FIELDS = 'id,order_number,status,subtotal_gbp,vat_amount_gbp,shipping_gbp,discount_gbp,total_gbp,created_at,shipping_name,shipping_line1,shipping_line2,shipping_city,shipping_state,shipping_postcode,shipping_country,payment_method,tracking_number,tracking_carrier,tracking_url,shipped_at,delivered_at'
+const ORDER_FIELDS = 'id,order_number,status,subtotal_gbp,vat_amount_gbp,shipping_gbp,discount_gbp,total_gbp,settlement_currency,settlement_subtotal,settlement_shipping,settlement_discount,settlement_total,settlement_amount_minor,created_at,shipping_name,shipping_line1,shipping_line2,shipping_city,shipping_state,shipping_postcode,shipping_country,payment_method,tracking_number,tracking_carrier,tracking_url,shipped_at,delivered_at'
 const reply = (data, options = {}) => Response.json(data, {
   ...options,
   headers: {
@@ -70,7 +70,7 @@ export async function GET(request) {
 
   const { data: orders, error } = await supabaseAdmin
     .from('orders')
-    .select('id, order_number, status, discount_gbp, total_gbp, created_at, shipping_name, shipping_country, tracking_number, tracking_carrier, tracking_url')
+    .select('id, order_number, status, discount_gbp, total_gbp, settlement_currency, settlement_total, settlement_amount_minor, created_at, shipping_name, shipping_country, tracking_number, tracking_carrier, tracking_url')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
 

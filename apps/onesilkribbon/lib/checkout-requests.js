@@ -86,8 +86,12 @@ export async function discardUnusedCheckoutClaim(key, orderNumber) {
   }
 }
 
-export async function priceCheckout({ items, coupon, reviewedTotals, country }) {
-  const priced = await computeAuthoritativeOrder({ items, couponCode: coupon?.code, country, displayCurrency: reviewedTotals?.displayCurrency })
+export async function priceCheckout({ items, coupon, reviewedTotals, country, provider = 'stripe' }) {
+  const priced = await computeAuthoritativeOrder({
+    items, couponCode: coupon?.code, country,
+    displayCurrency: reviewedTotals?.settlementCurrency || reviewedTotals?.displayCurrency,
+    provider,
+  })
   if (!priced.ok) return { response: checkoutPricingFailure(priced) }
   const change = reviewedTotals !== undefined && checkoutPriceChange(reviewedTotals, priced)
   return change ? { response: change } : priced

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
-import { currencies, foreignCurrencies, templates, deliveryFor, rateFor, localPrice, validMarkets } from '@/lib/markets'
+import { currencies, foreignCurrencies, templates, deliveryFor, rateFor, validMarkets, calculateSettlementTotals, formatMinorCurrency } from '@/lib/markets'
 import { calculateTotals, formatGBP } from '@/lib/pricing'
 import { api } from '../lib/api'
 import {
@@ -29,7 +29,7 @@ export default function MarketsPage() {
     return () => controller.abort()
   }, [])
   return <>
-    <PageHeader title="全球市场" subtitle="按收货国家计算配送费用，所有订单仍按英镑收款"
+    <PageHeader title="全球市场" subtitle="按收货国家计算配送费用，支持顾客按本地货币直接结算（邮费向上取整至 .9，免邮门槛向上取整至 9）"
       actions={<ButtonLink href="/admin/settings">店铺基础运费</ButtonLink>} />
     {error ? <Notice tone="danger">{error} <Button onClick={() => window.location.reload()}>重试</Button></Notice>
       : data ? <Editor data={data} onSaved={setData} /> : <SkeletonRows rows={6} />}
@@ -65,6 +65,9 @@ function Editor({ data, onSaved }) {
   const rate = rateFor(model, fx, currency)
   const delivery = deliveryFor(base, rules, selected)
   const totals = delivery && valid && validAmount(subtotal) ? calculateTotals(subtotal, delivery) : null
+  const settledPreview = delivery && valid && validAmount(subtotal) && rate
+    ? calculateSettlementTotals({ subtotalGbp: subtotal, shippingSettings: delivery, currency, rate })
+    : null
   const invalidParts = [
     invalidCountries.length ? `配送参数异常：${invalidCountries.map(c => title(c)).join('、')}` : '',
     invalidRates.length ? `手动汇率异常：${invalidRates.join('、')}` : '',
@@ -120,15 +123,17 @@ function Editor({ data, onSaved }) {
         sub="每日首次访问时刷新 · Frankfurter" />
     </div>
     {data.stale && <Notice tone="warning">自动汇率暂未更新。沿用上次有效值，缺少汇率的货币以英镑展示。</Notice>}
-    <Card title="订单试算" subtitle="使用当前编辑值预览，保存后生效。商品按原英镑价格直接换算，不加价。">
+    <Card title="订单试算" subtitle="使用当前编辑值预览，保存后生效。邮费自动向上取整至 .90，满免门槛向上取整至个位 9。">
       <div className={s.grid3}>
         <Field label="收货国家或地区"><Select value={selected} onChange={e => setSelected(e.target.value)}>
           {countries.map(c => <option key={c} value={c}>{title(c)} · {currencies[c]}</option>)}
         </Select></Field>
         <Field label="折后商品金额（£）"><Input value={subtotal} inputMode="decimal" onChange={e => setSubtotal(e.target.value)} /></Field>
         <div aria-live="polite">
-          {totals ? <><div className={s.cellMain}>实收 {formatGBP(totals.total)} · {totals.freeShipping ? '免邮' : '运费 ' + formatGBP(totals.shipping)}</div>
-            <div className={s.cellSub}>{rate ? localPrice(totals.total, currency, rate) : '缺少参考汇率，显示 GBP'}</div></>
+          {totals ? <><div className={s.cellMain}>英镑基准 {formatGBP(totals.total)} · {totals.freeShipping ? '免邮' : '运费 ' + formatGBP(totals.shipping)}</div>
+            <div className={s.cellSub}>{settledPreview
+              ? `顾客实付 ${formatMinorCurrency(settledPreview.totalMinor, currency)} · ${settledPreview.freeShipping ? '免邮' : '运费 ' + formatMinorCurrency(settledPreview.shippingMinor, currency)}${delivery?.freeShippingEnabled ? '（满 ' + formatMinorCurrency(settledPreview.thresholdMinor, currency) + ' 免邮）' : ''}`
+              : '缺少参考汇率，按 GBP 结算'}</div></>
             : <Badge tone="warning">{delivery ? '请检查金额和参数' : '该市场暂停配送'}</Badge>}
         </div>
       </div>

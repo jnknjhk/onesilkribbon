@@ -207,7 +207,7 @@ test('market prices wait for confirmed currency, localize amounts and pass marke
   assert.match(market, /!ready \? pendingPrice : rate \? amount => localPrice\(amount, currency, rate, locale\) : amount => formatGBP\(amount, locale\)/)
   assert.match(market, /if \(!ready\) return <span aria-hidden="true"/)
   assert.match(market, /minWidth: '3\.5em'/)
-  assert.match(market, /translatedDelivery\(t, delivery, quoteMoney\)/)
+  assert.match(market, /translatedDelivery\(t, delivery, quoteMoney/)
   assert.match(market, /localPrice\(1, local, rate, locale\)/)
   assert.match(market, /t\('£1 ≈ \{rate\}\.'/)
   assert.match(market, /t\('Local rate unavailable\. Showing GBP\.'\)/)

@@ -141,21 +141,36 @@ async function recordedPayPalRefundPence(orderNumber, captureId) {
 // yet. The checkpoint stores the running total, not a delta: the database takes
 // the larger of per-refund callbacks and cumulative checkpoints per charge, so
 // the same refund seen by both paths is counted once.
-async function recordRecoveredPayPalRefund({ orderNumber, capture, expectedPence }) {
+function paypalAmountMinor(value, currency) {
+  const scale = String(currency || 'GBP').toUpperCase() === 'JPY' ? 1 : 100
+  return Math.round(Number(value) * scale)
+}
+
+function expectedPayPalSettlement(saved, sessionTot) {
+  const currency = String(saved?.settlement_currency || sessionTot?.settlementCurrency || 'GBP').toUpperCase()
+  const rawMinor = saved?.settlement_amount_minor ?? sessionTot?.settlementAmountMinor
+  const expectedPence = rawMinor != null && Number.isSafeInteger(Number(rawMinor)) && Number(rawMinor) > 0
+    ? Number(rawMinor)
+    : paypalAmountMinor(saved?.total_gbp ?? sessionTot?.total, currency)
+  return { currency, expectedPence }
+}
+
+async function recordRecoveredPayPalRefund({ orderNumber, capture, expectedPence, expectedCurrency = 'GBP' }) {
   const status = String(capture.status || '')
   if (!['REFUNDED', 'PARTIALLY_REFUNDED', 'REVERSED'].includes(status)) return
 
-  const capturePence = Math.round(Number(capture.amount?.value) * 100)
+  const captureCurrency = String(capture.amount?.currency_code || '').toUpperCase()
+  const capturePence = paypalAmountMinor(capture.amount?.value, captureCurrency)
   if (!capture.id ||
-      String(capture.amount?.currency_code || '').toUpperCase() !== 'GBP' ||
+      captureCurrency !== expectedCurrency ||
       !Number.isSafeInteger(capturePence) || capturePence !== expectedPence) {
     throw new Error('PayPal refund capture identity or amount mismatch')
   }
 
   const total = capture.seller_receivable_breakdown?.total_refunded_amount
   let cumulative = null
-  if (total && String(total.currency_code || '').toUpperCase() === 'GBP') {
-    const pence = Math.round(Number(total.value) * 100)
+  if (total && String(total.currency_code || '').toUpperCase() === expectedCurrency) {
+    const pence = paypalAmountMinor(total.value, expectedCurrency)
     if (Number.isSafeInteger(pence) && pence > 0) cumulative = pence
   }
   // A REFUNDED or REVERSED capture was refunded in full even if the running
@@ -177,7 +192,7 @@ async function recordRecoveredPayPalRefund({ orderNumber, capture, expectedPence
     orderNumber,
     paymentId: capture.id,
     amountPence: cumulative,
-    currency: 'GBP',
+    currency: expectedCurrency,
     full: status === 'REFUNDED' || status === 'REVERSED' || cumulative >= expectedPence,
     evidence: {
       recovered_from: 'capture',
@@ -241,10 +256,10 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
   if (data.status === 'APPROVED' && capture && existingCaptures.length === 0) {
     const units = data.purchase_units
     const amount = units?.[0]?.amount
-    const expectedPence = Math.round(Number(saved?.total_gbp ?? sessionTotals()?.total) * 100)
+    const { currency: expectedCurrency, expectedPence } = expectedPayPalSettlement(saved, sessionTotals())
     if (data.id !== token || units?.length !== 1 || units[0].reference_id !== orderNumber ||
-        amount?.currency_code !== 'GBP' || !(expectedPence > 0) ||
-        Math.round(Number(amount.value) * 100) !== expectedPence) {
+        String(amount?.currency_code || '').toUpperCase() !== expectedCurrency || !(expectedPence > 0) ||
+        paypalAmountMinor(amount.value, expectedCurrency) !== expectedPence) {
       throw new Error('Approved PayPal order identity or amount mismatch')
     }
     // Serialize capture eligibility against cancellation before making the external call.
@@ -312,18 +327,19 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
   }
   // Bind the settlement to the original charge: same capture, order reference,
   // currency and amount. A provider lookup for another order must never settle this one.
-  const amountPence = Math.round(Number(payment.amount?.value) * 100)
-  const expectedPence = Math.round(Number(saved?.total_gbp ?? sessionTotals()?.total) * 100)
-  if (String(payment.amount?.currency_code || '').toUpperCase() !== 'GBP' ||
+  const { currency: expectedCurrency, expectedPence } = expectedPayPalSettlement(saved, sessionTotals())
+  const captureCurrency = String(payment.amount?.currency_code || '').toUpperCase()
+  const amountPence = paypalAmountMinor(payment.amount?.value, captureCurrency)
+  if (captureCurrency !== expectedCurrency ||
       !Number.isSafeInteger(amountPence) || amountPence <= 0 ||
       !Number.isSafeInteger(expectedPence) || expectedPence <= 0 || amountPence !== expectedPence) {
     throw new Error('PayPal capture amount or currency mismatch')
   }
   await recordPayment({ provider: 'paypal', paymentId: payment.id, orderNumber,
-    amountPence, currency: 'GBP', evidence: data })
+    amountPence, currency: expectedCurrency, evidence: data })
   // Refund evidence must exist before the order is finalized so a fully
   // refunded capture cannot enter fulfilment or send a confirmation email.
-  await recordRecoveredPayPalRefund({ orderNumber, capture: payment, expectedPence })
+  await recordRecoveredPayPalRefund({ orderNumber, capture: payment, expectedPence, expectedCurrency })
   const completed = await completeOrder('paypal', payment.id)
   if (notify) await deliverNotifications(orderNumber)
   // Keep the session and evidence for reconciliation; never delete after partial failure.

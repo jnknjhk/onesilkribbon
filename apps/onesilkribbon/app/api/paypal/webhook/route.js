@@ -15,19 +15,34 @@ async function sessionForPayPalOrder(paypalOrderId) {
   return data || null
 }
 
+function paypalAmountMinor(value, currency) {
+  const scale = String(currency || 'GBP').toUpperCase() === 'JPY' ? 1 : 100
+  return Math.round(Number(value) * scale)
+}
+
+function expectedPayPalOrderSettlement(order) {
+  const currency = String(order?.settlement_currency || 'GBP').toUpperCase()
+  const rawMinor = order?.settlement_amount_minor
+  const amountMinor = rawMinor != null && Number.isSafeInteger(Number(rawMinor)) && Number(rawMinor) > 0
+    ? Number(rawMinor)
+    : paypalAmountMinor(order?.total_gbp, currency)
+  return { currency, amountMinor }
+}
+
 async function orderForCapture(captureId) {
   if (!captureId) return null
+  const cols = 'order_number,total_gbp,settlement_currency,settlement_amount_minor,status,payment_method'
   const { data: receipt, error } = await supabaseAdmin.from('payment_receipts')
     .select('order_number').eq('provider', 'paypal').eq('payment_id', captureId).maybeSingle()
   if (error) throw error
   if (receipt?.order_number) {
     const { data, error: orderError } = await supabaseAdmin.from('orders')
-      .select('order_number,total_gbp,status,payment_method').eq('order_number', receipt.order_number).maybeSingle()
+      .select(cols).eq('order_number', receipt.order_number).maybeSingle()
     if (orderError) throw orderError
     return data?.payment_method === 'paypal' ? data : null
   }
   const { data, error: orderError } = await supabaseAdmin.from('orders')
-    .select('order_number,total_gbp,status,payment_method').eq('payment_intent_id', captureId).maybeSingle()
+    .select(cols).eq('payment_intent_id', captureId).maybeSingle()
   if (orderError) throw orderError
   return data?.payment_method === 'paypal' ? data : null
 }
@@ -123,9 +138,9 @@ export async function POST(req) {
         return received()
       }
 
-      const amountPence = Math.round(Number(resource.amount?.value) * 100)
       const currency = String(resource.amount?.currency_code || '').toUpperCase()
-      if (!Number.isSafeInteger(amountPence) || amountPence <= 0 || currency !== 'GBP') {
+      const amountPence = paypalAmountMinor(resource.amount?.value, currency)
+      if (!Number.isSafeInteger(amountPence) || amountPence <= 0 || !/^[A-Z]{3}$/.test(currency)) {
         return received()
       }
       let captureLookup = null
@@ -179,7 +194,7 @@ export async function POST(req) {
         const session = await sessionForPayPalOrder(paypalOrderId)
         if (session?.order_number) {
           const { data, error } = await supabaseAdmin.from('orders')
-            .select('order_number,total_gbp,status,payment_method')
+            .select('order_number,total_gbp,settlement_currency,settlement_amount_minor,status,payment_method')
             .eq('order_number', session.order_number).maybeSingle()
           if (error) throw error
           if (data?.payment_method === 'paypal') order = data
@@ -191,11 +206,15 @@ export async function POST(req) {
         console.warn('[paypal-webhook] refund for an unrelated PayPal order ignored', captureId)
         return received()
       }
-      const orderTotal = Math.round(Number(order.total_gbp) * 100)
+      const expected = expectedPayPalOrderSettlement(order)
+      if (currency !== expected.currency) {
+        return received()
+      }
+      const orderTotal = expected.amountMinor
       const totalRefunded = resource.seller_payable_breakdown?.total_refunded_amount
       let cumulativePence = null
       if (totalRefunded && String(totalRefunded.currency_code || '').toUpperCase() === currency) {
-        const pence = Math.round(Number(totalRefunded.value) * 100)
+        const pence = paypalAmountMinor(totalRefunded.value, currency)
         if (Number.isSafeInteger(pence) && pence >= amountPence) cumulativePence = pence
       }
       let capture = captureLookup
@@ -209,14 +228,14 @@ export async function POST(req) {
       }
       if (capture) {
         if (String(capture.amount?.currency_code || '').toUpperCase() !== currency ||
-            Math.round(Number(capture.amount?.value) * 100) !== orderTotal ||
+            paypalAmountMinor(capture.amount?.value, currency) !== orderTotal ||
             !['COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED', 'REVERSED'].includes(capture.status)) {
           throw new Error('PayPal refund capture identity or status mismatch')
         }
         if (cumulativePence == null) {
           const captureTotal = capture.seller_receivable_breakdown?.total_refunded_amount
           if (captureTotal && String(captureTotal.currency_code || '').toUpperCase() === currency) {
-            const pence = Math.round(Number(captureTotal.value) * 100)
+            const pence = paypalAmountMinor(captureTotal.value, currency)
             if (Number.isSafeInteger(pence) && pence >= amountPence) cumulativePence = pence
           }
         }

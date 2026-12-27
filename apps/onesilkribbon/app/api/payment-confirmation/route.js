@@ -98,7 +98,7 @@ export async function GET(req) {
   try {
     // Check local state BEFORE calling Stripe so unknown orders, wrong payment
     // methods and mismatched session bindings never reach the provider API.
-    const {data:saved,error} = await supabaseAdmin.from('orders').select('payment_method,payment_intent_id,total_gbp,status')
+    const {data:saved,error} = await supabaseAdmin.from('orders').select('payment_method,payment_intent_id,total_gbp,settlement_currency,settlement_amount_minor,status')
       .eq('order_number',order).maybeSingle()
     if (error) return pending()
     if (!saved || saved.payment_method!=='stripe') return failure()
@@ -133,15 +133,19 @@ export async function GET(req) {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY,{timeout:15000,maxNetworkRetries:1})
     const session = await stripe.checkout.sessions.retrieve(sessionId)
     const paymentId = typeof session.payment_intent==='string' ? session.payment_intent : session.payment_intent?.id
+    const expectedCurrency = String(saved?.settlement_currency || 'GBP').toUpperCase()
+    const expectedMinor = saved?.settlement_amount_minor != null && Number.isSafeInteger(Number(saved.settlement_amount_minor)) && Number(saved.settlement_amount_minor) > 0
+      ? Number(saved.settlement_amount_minor)
+      : Math.round(Number(saved?.total_gbp) * 100)
     if (!saved || !paymentId || session.metadata?.orderNumber!==order ||
-      session.payment_status!=='paid' || session.currency!=='gbp' || session.amount_total!==Math.round(Number(saved.total_gbp)*100) ||
+      session.payment_status!=='paid' || String(session.currency||'').toUpperCase()!==expectedCurrency || session.amount_total!==expectedMinor ||
       (saved.payment_intent_id && ![session.id,paymentId].includes(saved.payment_intent_id))) {
       rememberFailure(attemptKey)
       return failure()
     }
     if (saved.status === 'pending') {
       await recordPayment({ provider: 'stripe', paymentId, orderNumber: order,
-        amountPence: session.amount_total, currency: 'GBP', evidence: { recovered_session: session } })
+        amountPence: session.amount_total, currency: expectedCurrency, evidence: { recovered_session: session } })
       await completeOrder('stripe', paymentId)
     }
     after(() => deliverNotifications(order))

@@ -5,8 +5,11 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
 import { languageTag } from '@/lib/locale-paths'
-import { currencies, foreignCurrencies, deliveryFor, guessCountry, localPrice } from '@/lib/markets'
-import { formatGBP, shippingDescription } from '@/lib/pricing'
+import {
+  currencies, foreignCurrencies, deliveryFor, guessCountry, localPrice,
+  convertShippingRateMinor, convertFreeThresholdMinor, formatMinorCurrency, localizedShippingDescription,
+} from '@/lib/markets'
+import { formatGBP } from '@/lib/pricing'
 import styles from './market.module.css'
 
 const Context = createContext(null)
@@ -55,7 +58,11 @@ export function useMarket(destination) {
   // Keep prices hidden behind a neutral placeholder until the first market
   // response arrives, so non-GBP visitors never see a page of GBP followed by
   // a currency swap. If the request fails, fall back to GBP as before.
+  const effectiveRate = rate || 1
   const money = !ready ? pendingPrice : rate ? amount => localPrice(amount, currency, rate, locale) : amount => formatGBP(amount, locale)
+  const shippingMoney = !ready ? pendingPrice : amount => formatMinorCurrency(convertShippingRateMinor(amount, currency, effectiveRate), currency, locale)
+  const thresholdMoney = !ready ? pendingPrice : amount => formatMinorCurrency(convertFreeThresholdMinor(amount, currency, effectiveRate), currency, locale)
+  const formatSettled = minor => !ready ? pendingPrice() : formatMinorCurrency(minor, currency, locale)
   const available = CHECKOUT_COUNTRIES.filter(c => data?.rules[c.code]?.mode !== 'closed')
   const shipping = data && deliveryFor(data.base, data.rules, code)
   const fallbackName = CHECKOUT_COUNTRIES.find(c => c.code === code)?.name || code
@@ -63,7 +70,7 @@ export function useMarket(destination) {
   if (lang && lang !== 'en') {
     try { countryName = new Intl.DisplayNames([lang], { type: 'region' }).of(code) || fallbackName } catch {}
   }
-  return { country: code, countryName, currency, money, available, shipping, data, choose, preference, ready }
+  return { country: code, countryName, currency, rate: effectiveRate, money, shippingMoney, thresholdMoney, formatSettled, available, shipping, data, choose, preference, ready }
 }
 
 export function MarketPrice({ amount }) {
@@ -73,11 +80,13 @@ export function MarketPrice({ amount }) {
 }
 
 export function MarketDelivery({ fallback, destinations }) {
-  const { data, shipping, available, country, money } = useMarket()
+  const { data, shipping, available, country, currency, rate } = useMarket()
+  const { lang } = useLanguage()
   const name = CHECKOUT_COUNTRIES.find(c => c.code === country)?.name
+  const locale = languageTag(lang)
   return <>We ship from our workshop in China to {data ? available.map(c => c.name).join(', ') : destinations}.
-    {' '}Shipping to {name} is {shipping ? shippingDescription(shipping, money) : fallback}.
-    {' '}Final delivery charges depend on your shipping address and are billed in GBP.</>
+    {' '}Shipping to {name} is {shipping ? localizedShippingDescription(shipping, currency, rate, locale) : fallback}.
+    {' '}Final delivery charges depend on your shipping address and are billed in {currency}.</>
 }
 
 export function MarketSelector() {
@@ -92,7 +101,11 @@ export function MarketSelector() {
   const local = unit || currencies[target]
   const rate = data?.rates[local]
   const locale = languageTag(lang)
-  const quoteMoney = rate && local !== 'GBP' ? amount => localPrice(amount, local, rate, locale) : amount => formatGBP(amount, locale)
+  const quoteCurrency = rate && local !== 'GBP' ? local : 'GBP'
+  const quoteRate = quoteCurrency === 'GBP' ? 1 : rate
+  const quoteMoney = quoteCurrency !== 'GBP' ? amount => localPrice(amount, quoteCurrency, quoteRate, locale) : amount => formatGBP(amount, locale)
+  const quoteShippingMoney = amount => formatMinorCurrency(convertShippingRateMinor(amount, quoteCurrency, quoteRate), quoteCurrency, locale)
+  const quoteThresholdMoney = amount => formatMinorCurrency(convertFreeThresholdMinor(amount, quoteCurrency, quoteRate), quoteCurrency, locale)
   return <>
     <button type="button" className={styles.trigger} aria-haspopup="dialog" title={t('Language / Delivery / Currency')} aria-label={t('Delivery country and currency: {value}', { value: country + ' / ' + currency })}
       onClick={() => { setTarget(country); setUnit(preference); dialog.current.showModal() }}>
@@ -119,8 +132,8 @@ export function MarketSelector() {
           <p className={styles.quote}>
             {delivery
               ? lang === 'en'
-                ? 'Delivery is ' + shippingDescription(delivery, quoteMoney) + '.'
-                : translatedDelivery(t, delivery, quoteMoney)
+                ? 'Delivery is ' + localizedShippingDescription(delivery, quoteCurrency, quoteRate, locale) + '.'
+                : translatedDelivery(t, delivery, quoteMoney, quoteShippingMoney, quoteThresholdMoney)
               : <T>Please choose another destination.</T>}
             {rate
               ? ' ' + t('£1 ≈ {rate}.', { rate: localPrice(1, local, rate, locale) })
@@ -128,7 +141,7 @@ export function MarketSelector() {
                 ? ' ' + t('Local rate unavailable. Showing GBP.')
                 : ''}
           </p>
-          <p><T>Converted prices are estimates. You’ll pay in British pounds (GBP) at checkout.</T></p>
+          <p><T>Prices are charged in your selected currency at checkout (shipping rounds up to .90, free-shipping thresholds round up to 9).</T></p>
           <button type="submit" disabled={!delivery} className="btn-primary"><T>Apply preferences</T></button>
         </> : <p><T>Currency options are unavailable. You can still shop in GBP and select a destination at checkout.</T></p>}
       </form>

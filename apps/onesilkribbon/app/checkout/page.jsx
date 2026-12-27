@@ -9,7 +9,8 @@ import Image from 'next/image'
 import { useCart } from '@/lib/cart'
 import { fabricCartItemDescription } from '@/lib/fabric'
 import { useAuth } from '@osr/core/lib/auth'
-import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP } from '@/lib/pricing'
+import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP, gbpToPence } from '@/lib/pricing'
+import { calculateSettlementTotals, formatMinorCurrency } from '@/lib/markets'
 import { fetchShippingSettings } from '@/lib/shipping-settings-request'
 import { accountRequest } from '@/lib/account-request'
 import { mergeCheckoutAutofill } from '@/lib/checkout-autofill'
@@ -105,7 +106,8 @@ function CheckoutContent() {
   const [couponError, setCouponError] = useState('')
   const [couponLoading, setCouponLoading] = useState(false)
   const [deliveryQuote, setDeliveryQuote] = useState(null)
-  const { currency, money } = useMarket(form.country)
+  const { currency, rate } = useMarket(form.country)
+  const locale = languageTag(lang)
   const closed = market.data?.rules[form.country]?.mode === 'closed'
   const shippingSettings = !closed && deliveryQuote?.country === form.country ? deliveryQuote.settings : null
   const savedAddress = useRef(false)
@@ -354,11 +356,41 @@ function CheckoutContent() {
 
   const discountAmount = coupon ? coupon.discountAmount : 0
   const quote = updatedQuote?.country === form.country && updatedQuote.basket === items && updatedQuote.couponCode === (coupon?.code || '') ? updatedQuote : null
-  const totals = quote?.totals || {
+  const baseTotals = quote?.totals || {
     ...calculateTotals(subtotalValue, shippingSettings, discountAmount),
     discount: discountAmount.toFixed(2),
     couponCode: coupon?.code || '',
   }
+  const checkoutLinePences = items.map(item => lineSubtotalPence({
+    price: quote?.lineItems.find(line => line.skuId === item.skuId)?.price ?? item.price, qty: item.qty,
+  }))
+  const settlement = calculateSettlementTotals({
+    linePenceList: checkoutLinePences,
+    subtotalGbp: baseTotals.subtotal,
+    discountGbp: baseTotals.discount,
+    shippingSettings,
+    currency: quote?.totals?.settlementCurrency || currency,
+    rate: quote?.totals?.fxRate || rate,
+    provider: paymentMethod,
+  })
+  const settledCurrency = settlement.settlementCurrency
+  const fmtSettled = minor => formatMinorCurrency(minor, settledCurrency, locale)
+  const alignedGbpShippingPence = settlement.freeShipping ? 0 : gbpToPence(shippingSettings?.shippingRate ?? 3.95)
+  const alignedGbpNetPence = Math.max(0, gbpToPence(baseTotals.subtotal) - gbpToPence(baseTotals.discount || 0))
+  const totals = {
+    ...baseTotals,
+    freeShipping: settlement.freeShipping,
+    shipping: quote?.totals ? baseTotals.shipping : penceToGBP(alignedGbpShippingPence),
+    total: quote?.totals ? baseTotals.total : penceToGBP(alignedGbpNetPence + alignedGbpShippingPence),
+    settlementCurrency: settledCurrency,
+    settlementSubtotal: quote?.totals?.settlementSubtotal ?? settlement.settlementSubtotal,
+    settlementDiscount: quote?.totals?.settlementDiscount ?? settlement.settlementDiscount,
+    settlementShipping: quote?.totals?.settlementShipping ?? settlement.settlementShipping,
+    settlementTotal: quote?.totals?.settlementTotal ?? settlement.settlementTotal,
+  }
+  const displayTotal = settledCurrency === 'GBP'
+    ? gbpMoney(totals.total)
+    : fmtSettled(settlement.totalMinor)
   const shippingFailed = !shippingSettings && !!shippingError
 
   const handleContinue = async () => {
@@ -426,7 +458,18 @@ function CheckoutContent() {
 
   const preparePaymentRequest = async () => {
     const contact = splitCheckoutPhone(form.phone, form.dialCode, dialCodes)
-    const data = { items, form: { ...form, ...contact }, totals: { ...totals, displayCurrency: currency }, coupon }
+    const reqCurrency = totals.settlementCurrency || currency
+    const data = {
+      items,
+      form: { ...form, ...contact },
+      totals: {
+        ...totals,
+        displayCurrency: reqCurrency,
+        settlementCurrency: reqCurrency,
+        ...(totals.settlementTotal != null ? { settlementTotal: totals.settlementTotal } : {}),
+      },
+      coupon,
+    }
     const material = JSON.stringify([paymentMethod, user?.id, data])
     let attempt
     try { attempt = await checkoutRequestKey(material) }
@@ -509,18 +552,16 @@ function CheckoutContent() {
           <details className="checkout-mobile-summary">
             <summary style={{ padding: '14px 16px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: 'var(--ink)' }}>
               <span><T>Order Summary</T> ({items.length})</span>
-              <strong style={{ fontWeight: 500 }}>{shippingSettings ? gbpMoney(totals.total) : t('Calculating…')}</strong>
+              <strong style={{ fontWeight: 500 }}>{shippingSettings ? displayTotal : t('Calculating…')}</strong>
             </summary>
             <div style={{ padding: '0 16px 16px', borderTop: '1px solid var(--sand)' }}>
-              {items.map(item => (
+              {items.map((item, idx) => (
                 <div key={item.skuId} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--mist)', fontSize: 12 }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ color: 'var(--ink)' }}><ProductName id={item.productId} name={storefrontCopy(item.name)} /></div>
                     <div style={{ fontSize: 11, color: 'var(--osr-muted)' }}>{fabricCartItemDescription(item)} × {item.qty}{item.unit === 'm' ? 'm' : ''}</div>
                   </div>
-                  <span style={{ color: 'var(--ink)', flexShrink: 0 }}>{gbpMoney(penceToGBP(lineSubtotalPence({
-                    price: quote?.lineItems.find(line => line.skuId === item.skuId)?.price ?? item.price, qty: item.qty,
-                  })))}</span>
+                  <span style={{ color: 'var(--ink)', flexShrink: 0 }}>{fmtSettled(settlement.lineSettlementMinors[idx])}</span>
                 </div>
               ))}
               <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 10, fontSize: 11 }}>
@@ -649,13 +690,13 @@ function CheckoutContent() {
                 </div>
               )}
               {paymentRequestError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:13, lineHeight:1.6, marginBottom:16 }}>{paymentRequestError}</p>}
-              {shippingSettings && currency !== 'GBP' && <p style={{ marginBottom: 12 }}>{t('Approx. {estimate} · You’ll pay {amount} GBP.',{ estimate:money(totals.total),amount:gbpMoney(totals.total) })}</p>}
+              {shippingSettings && settledCurrency !== 'GBP' && <p style={{ marginBottom: 12 }}>{t('You’ll be charged {amount} at checkout.', { amount: displayTotal })}</p>}
               {shippingFailed && !closed && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'12px 14px', color:'#B91C1C', fontSize:12, lineHeight:1.6, marginBottom:12 }}>{shippingError}</p>}
               {shippingFailed && !closed ? (
                 <button type="button" className="btn-primary" onClick={retryShipping}><T>Retry delivery charges</T></button>
               ) : (
                 <button type="button" className="btn-primary" onClick={handleSubmit} disabled={couponLoading || loading || !shippingSettings} aria-busy={loading}>
-                  {loading ? 'Processing…' : !shippingSettings ? 'Loading delivery charges…' : t('Place Order · {amount}',{ amount:gbpMoney(totals.total) })}
+                  {loading ? 'Processing…' : !shippingSettings ? 'Loading delivery charges…' : t('Place Order · {amount}',{ amount:displayTotal })}
                 </button>
               )}
               <p style={{ fontSize:11, color:'var(--taupe)', textAlign:'center', marginTop:16, lineHeight:1.8 }}>
@@ -672,7 +713,7 @@ function CheckoutContent() {
           <div style={{ background:'var(--sand)', padding:28, borderRadius:0, boxShadow:'none' }}>
             <h3 style={{ fontFamily:'var(--font-display)', fontSize:22, fontWeight:300, marginBottom:24, color:'var(--ink)' }}><T>Order Summary</T></h3>
             <div style={{ display:'flex', flexDirection:'column', gap:16, marginBottom:24, paddingBottom:24, borderBottom:'1px solid var(--warm)' }}>
-              {items.map(item => (
+              {items.map((item, idx) => (
                 <div key={item.skuId} style={{ display:'flex', gap:14 }}>
                   <div className="cart-item-img" style={{ width:52, height:52, background: item.colourHex || 'var(--warm)', position: 'relative' }}>
                     {item.image && <Image src={item.image} alt={storefrontCopy(item.name) || ''} fill sizes="52px" style={{ objectFit:'cover' }} />}
@@ -682,9 +723,7 @@ function CheckoutContent() {
                     <p style={{ fontSize:13, color:'var(--ink)', marginBottom:4, fontFamily:'var(--font-display)', fontWeight:400 }}><ProductName id={item.productId} name={storefrontCopy(item.name)} /></p>
                     <p style={{ fontSize:11, color:'var(--deep)' }}>{fabricCartItemDescription(item)}</p>
                   </div>
-                  <p style={{ fontFamily:'var(--font-display)', fontSize:16, color:'var(--deep)', flexShrink:0, whiteSpace:'nowrap' }}>{gbpMoney(penceToGBP(lineSubtotalPence({
-                    price: quote?.lineItems.find(line => line.skuId === item.skuId)?.price ?? item.price, qty: item.qty,
-                  })))}</p>
+                  <p style={{ fontFamily:'var(--font-display)', fontSize:16, color:'var(--deep)', flexShrink:0, whiteSpace:'nowrap' }}>{fmtSettled(settlement.lineSettlementMinors[idx])}</p>
                 </div>
               ))}
             </div>
@@ -715,21 +754,21 @@ function CheckoutContent() {
             </div>
 
             <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
-              <SummaryRow label="Subtotal (tax included)" value={gbpMoney(totals.subtotal)} />
-              {coupon && <SummaryRow label={<span translate="no" className="notranslate" style={{overflowWrap:"anywhere"}}>Promo: {coupon.code}</span>} value={`-${gbpMoney(totals.discount)}`} highlight />}
+              <SummaryRow label="Subtotal (tax included)" value={fmtSettled(settlement.subtotalMinor)} />
+              {coupon && <SummaryRow label={<span translate="no" className="notranslate" style={{overflowWrap:"anywhere"}}>Promo: {coupon.code}</span>} value={`-${fmtSettled(settlement.discountMinor)}`} highlight />}
               <SummaryRow
                 label="Shipping"
-                value={!shippingSettings ? '—' : totals.freeShipping ? t('Free') : gbpMoney(totals.shipping)}
+                value={!shippingSettings ? '—' : settlement.freeShipping ? t('Free') : fmtSettled(settlement.shippingMinor)}
               />
               <div style={{ height:1, background:'var(--warm)', margin:'8px 0' }} />
-              <SummaryRow label="Total" value={!shippingSettings ? 'Calculating…' : gbpMoney(totals.total)} bold />
-              {shippingSettings && currency !== 'GBP' && <p style={{ fontSize: 13, lineHeight: 1.6 }}>{t('Approximately {amount}. Payment will be taken in GBP. Your provider’s exchange rate may differ.',{ amount:money(totals.total) })}</p>}
+              <SummaryRow label="Total" value={!shippingSettings ? 'Calculating…' : displayTotal} bold />
+              {shippingSettings && settledCurrency !== 'GBP' && <p style={{ fontSize: 12, color: 'var(--osr-muted)', lineHeight: 1.6 }}>{t('All prices include tax · Charged in {currency}', { currency: settledCurrency })}</p>}
               {shippingError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:12, lineHeight:1.6 }}>{shippingError}</p>}
             </div>
 
-            {!totals.freeShipping && shippingSettings?.freeShippingEnabled && (
+            {!settlement.freeShipping && shippingSettings?.freeShippingEnabled && (
               <div style={{ marginTop:20, padding:'12px 16px', background:'var(--cream)', fontSize:11, color:'var(--deep)' }}>
-                {t('Add {amount} more for free shipping',{ amount:gbpMoney(totals.amountToFreeShipping) })}
+                {t('Add {amount} more for free shipping',{ amount:fmtSettled(settlement.amountToFreeShippingMinor) })}
               </div>
             )}
           </div>

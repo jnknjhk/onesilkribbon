@@ -191,9 +191,9 @@ export function LanguageSelect() {
   </label>
 }
 
-export function translatedDelivery(t,settings,money) {
+export function translatedDelivery(t,settings,money,shippingMoney = money,thresholdMoney = money) {
   const { shippingRate,freeShippingEnabled,freeShippingThreshold } = settings
   if (Number(shippingRate) === 0 || (freeShippingEnabled && Number(freeShippingThreshold) === 0)) return t('Free delivery')
   return t(freeShippingEnabled ? 'Free delivery from {threshold}, otherwise {amount} per order.' : 'Delivery costs {amount} per order.',
-    { threshold:money(freeShippingThreshold), amount:money(shippingRate) })
+    { threshold:thresholdMoney(freeShippingThreshold), amount:shippingMoney(shippingRate) })
 }

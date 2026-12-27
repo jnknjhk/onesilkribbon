@@ -124,9 +124,11 @@ export default function FabricProductClient(props) {
 
 function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialShippingSettings, related = [], skus = EMPTY_SKUS, originalImages = {} }) {
   const router = useRouter()
-  const { money: marketMoney, shipping: marketShipping, currency, ready } = useMarket()
+  const { money: marketMoney, shippingMoney: marketShipMoney, thresholdMoney: marketThresholdMoney, shipping: marketShipping, currency, ready } = useMarket()
   const { lang } = useLanguage()
   const formatMoney = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
+  const formatShip = !ready ? marketShipMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketShipMoney
+  const formatThreshold = !ready ? marketThresholdMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketThresholdMoney
   const colours = product.fabric?.colours || EMPTY_COLOURS
   const initialColour = colours.find(item => item.skuId === initialSkuId) || colours[0]
   const hasColourPhotos = colours.some(item => item.image)
@@ -434,7 +436,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
 
         <section className="fabric-delivery" aria-label="Delivery and cutting">
           <h2><T>Delivery before you order</T></h2>
-          <p>{shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, formatMoney)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
+          <p>{shippingSettings ? `Shipping is ${shippingDescription(shippingSettings, formatShip, formatThreshold)}.` : shippingError ? 'Delivery charges are currently unavailable.' : 'Loading delivery charges…'}</p>
           <p>Ships from our workshop in China. Usually dispatched within 2 business days after payment; estimated transit 7–15 days after dispatch.</p>
           <p>Multiple metres of the same fabric and colour are cut in one continuous length, up to the maximum shown. Standard products: request a return within {STANDARD_RETURN_DAYS} days of delivery. Faulty-item rights are unaffected.</p>
           <Link className="osr-textlink" href="/shipping-returns">Delivery, customs &amp; returns</Link>

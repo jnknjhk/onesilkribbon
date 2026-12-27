@@ -8,6 +8,7 @@ import { useAuth } from '@osr/core/lib/auth'
 import AccountOrdersError from '@/components/AccountOrdersError'
 import OrderStatusBadge from '@/components/OrderStatusBadge'
 import { TRACKABLE_ORDER_STATUSES } from '@/lib/order-status'
+import { formatMajorCurrency } from '@/lib/markets'
 
 // 订单状态进度条步骤（覆盖系统全部可追踪状态：pending/paid/shipped/delivered）
 const STEPS = ['pending', 'paid', 'shipped', 'delivered']
@@ -117,6 +118,9 @@ export default function OrderDetailPage() {
   const fmtDate = s => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
   const fmtTime = s => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const fmtGBP = n => `£${Number(n).toFixed(2)}`
+  const orderCurrency = String(order?.settlement_currency || 'GBP').toUpperCase()
+  const useSettled = orderCurrency !== 'GBP' && order?.settlement_total != null
+  const fmtOrder = (settledVal, gbpVal) => useSettled && settledVal != null ? formatMajorCurrency(settledVal, orderCurrency) : fmtGBP(gbpVal)
 
   return (
     <AccountLayout>
@@ -237,23 +241,23 @@ export default function OrderDetailPage() {
             <div style={{ padding: '16px 24px', borderTop: '1px solid var(--sand)', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
               <div style={{ display: 'flex', gap: 40 }}>
                 <p style={{ fontSize: 12, color: 'var(--taupe)' }}>Subtotal</p>
-                <p style={{ fontSize: 12, color: 'var(--deep)', minWidth: 70, textAlign: 'right' }}>{fmtGBP(order.subtotal_gbp)}</p>
+                <p style={{ fontSize: 12, color: 'var(--deep)', minWidth: 70, textAlign: 'right' }}>{fmtOrder(order.settlement_subtotal, order.subtotal_gbp)}</p>
               </div>
               {parseFloat(order.discount_gbp) > 0 && (
                 <div style={{ display: 'flex', gap: 40 }}>
                   <p style={{ fontSize: 12, color: 'var(--taupe)' }}>Discount</p>
-                  <p style={{ fontSize: 12, color: 'var(--deep)', minWidth: 70, textAlign: 'right' }}>−{fmtGBP(order.discount_gbp)}</p>
+                  <p style={{ fontSize: 12, color: 'var(--deep)', minWidth: 70, textAlign: 'right' }}>−{fmtOrder(order.settlement_discount, order.discount_gbp)}</p>
                 </div>
               )}
               <div style={{ display: 'flex', gap: 40 }}>
                 <p style={{ fontSize: 12, color: 'var(--taupe)' }}>Shipping</p>
                 <p style={{ fontSize: 12, color: 'var(--deep)', minWidth: 70, textAlign: 'right' }}>
-                  {parseFloat(order.shipping_gbp) === 0 ? 'Free' : fmtGBP(order.shipping_gbp)}
+                  {parseFloat(order.shipping_gbp) === 0 ? 'Free' : fmtOrder(order.settlement_shipping, order.shipping_gbp)}
                 </p>
               </div>
               <div style={{ display: 'flex', gap: 40, paddingTop: 8, borderTop: '1px solid var(--mist)' }}>
                 <p style={{ fontSize: 13, color: 'var(--ink)', fontWeight: 400 }}>Total</p>
-                <p style={{ fontSize: 13, color: 'var(--ink)', fontWeight: 400, minWidth: 70, textAlign: 'right' }}>{fmtGBP(order.total_gbp)}</p>
+                <p style={{ fontSize: 13, color: 'var(--ink)', fontWeight: 400, minWidth: 70, textAlign: 'right' }}>{fmtOrder(order.settlement_total, order.total_gbp)}</p>
               </div>
             </div>
           </div>

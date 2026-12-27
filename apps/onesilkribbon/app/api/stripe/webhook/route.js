@@ -5,10 +5,19 @@ import { recordPayment, recordExternalRefund, prepareOrder, completeOrder, deliv
 import { stripeProviderScope } from '@/lib/stripe-reservations'
 import { mapStripeDispute, recordAndNotifyDispute } from '@/lib/payment-disputes'
 
+function expectedStripeSettlement(order) {
+  const currency = String(order?.settlement_currency || 'GBP').toUpperCase()
+  const minor = order?.settlement_amount_minor != null && Number.isSafeInteger(Number(order.settlement_amount_minor)) && Number(order.settlement_amount_minor) > 0
+    ? Number(order.settlement_amount_minor)
+    : Math.round(Number(order?.total_gbp) * 100)
+  return { currency, amountMinor: minor }
+}
+
 async function stripeOrderForPayment(paymentIntent, orderNumberHint) {
+  const cols = 'order_number,total_gbp,settlement_currency,settlement_amount_minor,status,payment_method'
   if (orderNumberHint) {
     const { data, error } = await supabaseAdmin.from('orders')
-      .select('order_number,total_gbp,status,payment_method').eq('order_number', orderNumberHint).maybeSingle()
+      .select(cols).eq('order_number', orderNumberHint).maybeSingle()
     if (error) throw error
     if (data?.payment_method === 'stripe') return data
   }
@@ -18,12 +27,12 @@ async function stripeOrderForPayment(paymentIntent, orderNumberHint) {
   if (error) throw error
   if (receipt?.order_number) {
     const { data, error: orderError } = await supabaseAdmin.from('orders')
-      .select('order_number,total_gbp,status,payment_method').eq('order_number', receipt.order_number).maybeSingle()
+      .select(cols).eq('order_number', receipt.order_number).maybeSingle()
     if (orderError) throw orderError
     return data?.payment_method === 'stripe' ? data : null
   }
   const { data, error: orderError } = await supabaseAdmin.from('orders')
-    .select('order_number,total_gbp,status,payment_method').eq('payment_intent_id', paymentIntent).maybeSingle()
+    .select(cols).eq('payment_intent_id', paymentIntent).maybeSingle()
   if (orderError) throw orderError
   return data?.payment_method === 'stripe' ? data : null
 }
@@ -37,12 +46,13 @@ export async function POST(req) {
   if (event.type === 'checkout.session.expired') {
     try {
       const session = event.data.object
-      const { data: order, error } = await supabaseAdmin.from('orders').select('order_number,payment_intent_id,status,payment_method,total_gbp')
+      const { data: order, error } = await supabaseAdmin.from('orders').select('order_number,payment_intent_id,status,payment_method,total_gbp,settlement_currency,settlement_amount_minor')
         .eq('order_number', session.metadata?.orderNumber || '').maybeSingle()
       if (error) throw error
       if (!order || order.status !== 'pending') return Response.json({ received: true })
       if (order.payment_method !== 'stripe') throw new Error('Expired checkout identity mismatch')
-      if (session.currency !== 'gbp' || session.amount_total !== Math.round(Number(order.total_gbp)*100)) throw new Error('Expired checkout amount mismatch')
+      const expected = expectedStripeSettlement(order)
+      if (String(session.currency || '').toUpperCase() !== expected.currency || session.amount_total !== expected.amountMinor) throw new Error('Expired checkout amount mismatch')
       if (order.payment_intent_id !== session.id) {
         // A provider session can expire even if the response/binding write was lost.
         const { data: attempt, error: attemptError } = await supabaseAdmin.from('stripe_checkout_attempts')
@@ -66,12 +76,13 @@ export async function POST(req) {
       const orderNumber = session.metadata?.orderNumber
       if (!orderNumber) return Response.json({ received: true })
       const { data: order, error } = await supabaseAdmin.from('orders')
-        .select('order_number,status,payment_method,total_gbp').eq('order_number', orderNumber).maybeSingle()
+        .select('order_number,status,payment_method,total_gbp,settlement_currency,settlement_amount_minor').eq('order_number', orderNumber).maybeSingle()
       if (error) throw error
       if (!order || order.status !== 'pending') return Response.json({ received: true })
+      const expected = expectedStripeSettlement(order)
       if (order.payment_method !== 'stripe' ||
           (session.amount_total != null &&
-            (session.currency !== 'gbp' || session.amount_total !== Math.round(Number(order.total_gbp) * 100)))) {
+            (String(session.currency || '').toUpperCase() !== expected.currency || session.amount_total !== expected.amountMinor))) {
         throw new Error('Async payment identity/amount mismatch')
       }
       const { error: releaseError } = await supabaseAdmin.rpc('release_checkout_reservation', {
@@ -118,7 +129,8 @@ export async function POST(req) {
         const amountPence = Number(refund.amount)
         if (!Number.isSafeInteger(amountPence) || amountPence <= 0) continue
         const currency = String(refund.currency || object.currency || 'gbp').toUpperCase()
-        const full = amountPence >= Math.round(Number(order.total_gbp) * 100)
+        const expected = expectedStripeSettlement(order)
+        const full = currency === expected.currency && amountPence >= expected.amountMinor
         await recordExternalRefund({
           provider: 'stripe',
           refundId: refund.id,
@@ -172,8 +184,9 @@ export async function POST(req) {
       amountPence: session.amount_total, currency: String(session.currency).toUpperCase(), evidence: event })
     const { data: order, error } = await supabaseAdmin.from('orders').select('*').eq('order_number', orderNumber).single()
     if (error) throw error
-    if (order.payment_method !== 'stripe' || Math.round(Number(order.total_gbp) * 100) !== session.amount_total ||
-        session.currency !== 'gbp' ||
+    const expected = expectedStripeSettlement(order)
+    if (order.payment_method !== 'stripe' || expected.amountMinor !== session.amount_total ||
+        String(session.currency || '').toUpperCase() !== expected.currency ||
         ![session.id, paymentId].includes(order.payment_intent_id)) throw new Error('Stripe order/payment mismatch')
     const { data: snapshot, error: snapshotError } = await supabaseAdmin.from('payment_checkouts')
       .select('order_number').eq('order_number', orderNumber).maybeSingle()

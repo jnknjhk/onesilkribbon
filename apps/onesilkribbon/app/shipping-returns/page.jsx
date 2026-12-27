@@ -72,7 +72,7 @@ export default async function ShippingReturns() {
           </tbody>
         </table>
       </div>
-      <p><strong>Currency note:</strong> All orders and delivery charges are settled in British pounds (GBP). Prices shown in other currencies on the storefront are estimates converted using live exchange rates for your convenience.</p>
+      <p><strong>Currency &amp; local pricing:</strong> Orders are charged directly in your selected currency at checkout (GBP, USD, EUR, CAD, AUD, JPY, CHF, SEK, DKK, SGD, HKD, CNY, or AED). Foreign-currency shipping rates are converted from our GBP base rate and rounded up to .90 (or nearest 90 for JPY), and free-shipping thresholds round up to end in 9 (e.g. USD 69 / EUR 59). If a live rate is unavailable, checkout falls back to GBP.</p>
 
       <h2 id="shipping-timeline">Step-by-Step Shipping Timeline</h2>
       <p>All orders are prepared and dispatched by tracked air mail from our workshop in China. From payment confirmation to doorstep delivery, your parcel follows six stages:</p>

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import AccountLayout from '@osr/core/components/AccountLayout'
 import { useAuth } from '@osr/core/lib/auth'
 import AccountOrdersError from '@/components/AccountOrdersError'
+import { formatMajorCurrency } from '@/lib/markets'
 import OrderStatusBadge from '@/components/OrderStatusBadge'
 import { useAccountOrders } from '@/lib/use-account-orders'
 
@@ -97,7 +98,11 @@ export default function OrdersPage() {
                 </div>
                 <p style={{ fontSize: 12, color: 'var(--deep)' }}>{fmtDate(order.created_at)}</p>
                 <div><OrderStatusBadge status={order.status} /></div>
-                <p style={{ fontSize: 13, color: 'var(--ink)', fontWeight: 400 }}>{fmtGBP(order.total_gbp)}</p>
+                <p style={{ fontSize: 13, color: 'var(--ink)', fontWeight: 400 }}>
+                  {order.settlement_currency && order.settlement_currency !== 'GBP' && order.settlement_total != null
+                    ? formatMajorCurrency(order.settlement_total, order.settlement_currency)
+                    : fmtGBP(order.total_gbp)}
+                </p>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--warm)" strokeWidth="1.5">
                   <polyline points="9 18 15 12 9 6"/>
                 </svg>

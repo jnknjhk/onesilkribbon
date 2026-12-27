@@ -8,6 +8,12 @@ export function orderMailDetails(order, { discount, freeShipping }) {
     },
     totals: {
       subtotal: order.subtotal_gbp, shipping: order.shipping_gbp, total: order.total_gbp,
+      settlementCurrency: order.settlement_currency || 'GBP',
+      settlementSubtotal: order.settlement_subtotal ?? null,
+      settlementShipping: order.settlement_shipping ?? null,
+      settlementDiscount: order.settlement_discount ?? null,
+      settlementTotal: order.settlement_total ?? null,
+      fxRate: order.fx_rate_snapshot ?? null,
       discount, freeShipping,
     },
   }

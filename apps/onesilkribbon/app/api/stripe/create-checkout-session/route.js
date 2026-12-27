@@ -59,7 +59,7 @@ export async function POST(req) {
       recovering = false
     }
 
-    const { response, lineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals, country: form.country })
+    const { response, lineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals, country: form.country, provider: 'stripe' })
     if (response) return response
     pricingContext = { items, country: form.country, couponCode: totals.couponCode || coupon?.code || '' }
     // Never prepare after losing the claim (another tab/retry may own it now).
@@ -82,17 +82,21 @@ export async function POST(req) {
     }
     await beginStripeCreation(orderNumber)
     attempted = true
+    const stripeCurrency = String(totals.settlementCurrency || 'GBP').toLowerCase()
+    const stripeAmount = Number.isSafeInteger(totals.settlementAmountMinor) && totals.settlementAmountMinor > 0
+      ? totals.settlementAmountMinor
+      : gbpToPence(totals.total)
     session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'], mode: 'payment', customer_email: form.email,
       expires_at: expiresAt,
-      line_items: [{ price_data: { currency: 'gbp', unit_amount: gbpToPence(totals.total),
+      line_items: [{ price_data: { currency: stripeCurrency, unit_amount: stripeAmount,
         product_data: { name: 'One Silk Ribbon Order',
           description: lineItems.map(i => i.unit === 'm' && i.skuDesc
             ? `${i.name} — ${i.skuDesc}`
             : `${i.name} ×${i.qty}`).join(', ').slice(0, 500) } }, quantity: 1 }],
       success_url: `${paymentOrigin(req)}/api/payment-confirmation?order=${orderNumber}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${paymentOrigin(req)}/api/stripe/cancel?order=${encodeURIComponent(orderNumber)}&proof=${encodeURIComponent(createCancelProof(orderNumber))}`,
-      metadata: { orderNumber, couponCode: totals.couponCode || '' },
+      metadata: { orderNumber, couponCode: totals.couponCode || '', settlementCurrency: stripeCurrency.toUpperCase() },
       payment_intent_data: { metadata: { orderNumber } },
     }, { idempotencyKey: `checkout/${orderNumber}` })
     const { error: identityError } = await supabaseAdmin.from('stripe_checkout_attempts')

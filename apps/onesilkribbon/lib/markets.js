@@ -68,6 +68,187 @@ export function localPrice(pounds, currency, rate, locale = 'en-GB') {
     .format(Number(pounds) * rate)
 }
 
+export const ZERO_DECIMAL_CURRENCIES = new Set(['JPY'])
+export const PAYPAL_SETTLEMENT_CURRENCIES = new Set([
+  'GBP', 'USD', 'CAD', 'AUD', 'EUR', 'SEK', 'DKK', 'CHF', 'HKD', 'JPY', 'SGD',
+])
+
+export function currencyMinorUnits(currency) {
+  return ZERO_DECIMAL_CURRENCIES.has(String(currency || 'GBP').toUpperCase()) ? 0 : 2
+}
+
+export function currencyScale(currency) {
+  return currencyMinorUnits(currency) === 0 ? 1 : 100
+}
+
+export function isPayPalCurrency(currency) {
+  return PAYPAL_SETTLEMENT_CURRENCIES.has(String(currency || 'GBP').toUpperCase())
+}
+
+export function settlementCurrencyFor(requestedCurrency, rate, provider = 'stripe') {
+  const code = String(requestedCurrency || 'GBP').toUpperCase()
+  if (code === 'GBP' || !Object.values(currencies).includes(code)) return 'GBP'
+  if (!(Number(rate) > 0 && Number.isFinite(Number(rate)))) return 'GBP'
+  if (provider === 'paypal' && !isPayPalCurrency(code)) return 'GBP'
+  return code
+}
+
+export function minorToDecimalString(minor, currency = 'GBP') {
+  if (!Number.isSafeInteger(minor)) throw new TypeError('Invalid minor amount')
+  const units = currencyMinorUnits(currency)
+  if (units === 0) return String(minor)
+  const sign = minor < 0 ? '-' : ''
+  const abs = Math.abs(minor)
+  return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`
+}
+
+export function decimalToMinor(value, currency = 'GBP') {
+  const num = Number(value)
+  if (!Number.isFinite(num)) throw new TypeError('Invalid currency amount')
+  return Math.round(num * currencyScale(currency))
+}
+
+export function formatMinorCurrency(minor, currency = 'GBP', locale = 'en-GB') {
+  const code = String(currency || 'GBP').toUpperCase()
+  const units = currencyMinorUnits(code)
+  const major = Number(minor) / currencyScale(code)
+  return new Intl.NumberFormat(locale || 'en-GB', {
+    style: 'currency',
+    currency: code,
+    currencyDisplay: code === 'GBP' ? 'symbol' : 'code',
+    minimumFractionDigits: units,
+    maximumFractionDigits: units,
+  }).format(major)
+}
+
+export function formatMajorCurrency(amount, currency = 'GBP', locale = 'en-GB') {
+  const code = String(currency || 'GBP').toUpperCase()
+  return formatMinorCurrency(decimalToMinor(amount, code), code, locale)
+}
+
+export function convertGbpMinorToCurrencyMinor(gbpPence, currency, rate) {
+  const code = String(currency || 'GBP').toUpperCase()
+  if (code === 'GBP') return Math.round(Number(gbpPence))
+  return Math.round((Number(gbpPence) / 100) * Number(rate) * currencyScale(code))
+}
+
+// Shipping rates in foreign currencies round UP to .90 (or nearest ...90 for JPY).
+export function convertShippingRateMinor(gbpShipping, currency, rate) {
+  const gbpPence = Math.round(Number(gbpShipping) * 100)
+  if (!(gbpPence > 0)) return 0
+  const code = String(currency || 'GBP').toUpperCase()
+  if (code === 'GBP') return gbpPence
+  if (ZERO_DECIMAL_CURRENCIES.has(code)) {
+    const raw = Math.round((gbpPence / 100) * Number(rate))
+    return Math.max(0, Math.ceil((raw - 90) / 100)) * 100 + 90
+  }
+  const rawCents = Math.round((gbpPence / 100) * Number(rate) * 100)
+  return Math.max(0, Math.ceil((rawCents - 90) / 100)) * 100 + 90
+}
+
+// Free-shipping thresholds in foreign currencies round UP to end in 9 (e.g. 69.00, 59.00; or ...900 for JPY).
+export function convertFreeThresholdMinor(gbpThreshold, currency, rate) {
+  const gbpPence = Math.round(Number(gbpThreshold) * 100)
+  if (!(gbpPence > 0)) return 0
+  const code = String(currency || 'GBP').toUpperCase()
+  if (code === 'GBP') return gbpPence
+  if (ZERO_DECIMAL_CURRENCIES.has(code)) {
+    const raw = Math.round((gbpPence / 100) * Number(rate))
+    return Math.max(0, Math.ceil((raw - 900) / 1000)) * 1000 + 900
+  }
+  const rawCents = Math.round((gbpPence / 100) * Number(rate) * 100)
+  return (Math.max(0, Math.ceil((rawCents - 900) / 1000)) * 10 + 9) * 100
+}
+
+export function localizedShippingDescription(settings, currency = 'GBP', rate = 1, locale = 'en-GB') {
+  const code = settlementCurrencyFor(currency, rate, 'stripe')
+  const fx = code === 'GBP' ? 1 : Number(rate)
+  const shipMinor = convertShippingRateMinor(settings?.shippingRate ?? 0, code, fx)
+  const freeEnabled = settings?.freeShippingEnabled !== false && settings?.freeShippingEnabled !== 'false'
+  const thresholdMinor = convertFreeThresholdMinor(settings?.freeShippingThreshold ?? 0, code, fx)
+  if (shipMinor === 0 || (freeEnabled && thresholdMinor === 0)) return 'free'
+  const standard = `${formatMinorCurrency(shipMinor, code, locale)} per order`
+  return freeEnabled
+    ? `free on orders of ${formatMinorCurrency(thresholdMinor, code, locale)} or more, otherwise ${standard}`
+    : standard
+}
+
+export function calculateSettlementTotals({
+  linePenceList = null,
+  subtotalGbp = 0,
+  discountGbp = 0,
+  shippingSettings = null,
+  currency = 'GBP',
+  rate = 1,
+  provider = 'stripe',
+} = {}) {
+  const settlementCurrency = settlementCurrencyFor(currency, rate, provider)
+  const fxRate = settlementCurrency === 'GBP' ? 1 : Number(rate)
+
+  let lineSettlementMinors = []
+  let subtotalMinor
+  if (Array.isArray(linePenceList)) {
+    lineSettlementMinors = linePenceList.map(pence => convertGbpMinorToCurrencyMinor(pence, settlementCurrency, fxRate))
+    subtotalMinor = lineSettlementMinors.reduce((sum, n) => sum + n, 0)
+  } else {
+    subtotalMinor = convertGbpMinorToCurrencyMinor(Math.round(Number(subtotalGbp) * 100), settlementCurrency, fxRate)
+  }
+
+  const minChargeMinor = settlementCurrency === 'GBP'
+    ? 30
+    : ZERO_DECIMAL_CURRENCIES.has(settlementCurrency)
+      ? 50
+      : Math.max(50, convertGbpMinorToCurrencyMinor(50, settlementCurrency, fxRate))
+
+  const rawDiscountMinor = Number(discountGbp) > 0
+    ? convertGbpMinorToCurrencyMinor(Math.round(Number(discountGbp) * 100), settlementCurrency, fxRate)
+    : 0
+  const discountMinor = rawDiscountMinor > 0
+    ? Math.max(0, Math.min(rawDiscountMinor, Math.max(0, subtotalMinor - minChargeMinor)))
+    : 0
+
+  const netMinor = Math.max(0, subtotalMinor - discountMinor)
+  const freeEnabled = shippingSettings?.freeShippingEnabled ?? true
+  const shippingRateMinor = convertShippingRateMinor(shippingSettings?.shippingRate ?? 3.95, settlementCurrency, fxRate)
+  const thresholdMinor = convertFreeThresholdMinor(shippingSettings?.freeShippingThreshold ?? 45, settlementCurrency, fxRate)
+  const freeShipping = shippingRateMinor === 0 || (freeEnabled && netMinor >= thresholdMinor)
+  const shippingMinor = freeShipping ? 0 : shippingRateMinor
+  const totalMinor = netMinor + shippingMinor
+  const amountToFreeShippingMinor = Math.max(0, thresholdMinor - netMinor)
+
+  return {
+    settlementCurrency,
+    fxRate,
+    minorUnits: currencyMinorUnits(settlementCurrency),
+    subtotalMinor,
+    discountMinor,
+    shippingMinor,
+    totalMinor,
+    shippingRateMinor,
+    thresholdMinor,
+    amountToFreeShippingMinor,
+    freeShipping,
+    settlementSubtotal: minorToDecimalString(subtotalMinor, settlementCurrency),
+    settlementDiscount: minorToDecimalString(discountMinor, settlementCurrency),
+    settlementShipping: minorToDecimalString(shippingMinor, settlementCurrency),
+    settlementTotal: minorToDecimalString(totalMinor, settlementCurrency),
+    settlementAmountToFreeShipping: minorToDecimalString(amountToFreeShippingMinor, settlementCurrency),
+    lineSettlementMinors,
+  }
+}
+
+export function orderExpectedSettlement(order) {
+  const currency = String(order?.settlement_currency || 'GBP').toUpperCase()
+  const rawMinor = order?.settlement_amount_minor
+  const amountMinor = rawMinor != null && Number.isSafeInteger(Number(rawMinor)) && Number(rawMinor) > 0
+    ? Number(rawMinor)
+    : Math.round(Number(order?.total_gbp) * 100)
+  const total = order?.settlement_total != null
+    ? minorToDecimalString(amountMinor, currency)
+    : Number(order?.total_gbp || 0).toFixed(2)
+  return { currency, amountMinor, total }
+}
+
 export function guessCountry(saved, hinted, zone, locale, rules) {
   const zones = { 'Asia/Shanghai':'CN','Asia/Hong_Kong':'HK','Asia/Tokyo':'JP','Asia/Singapore':'SG',
     'Asia/Dubai':'AE','Europe/London':'GB','Europe/Paris':'FR','Europe/Berlin':'DE','Europe/Amsterdam':'NL',

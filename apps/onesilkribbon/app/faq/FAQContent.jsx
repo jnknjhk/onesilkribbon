@@ -27,7 +27,7 @@ function FAQItem({ q, a, template, values }) {
 
 export default function FAQContent({ faqs }) {
   const { t, lang } = useLanguage()
-  const { shipping, money, countryName, ready } = useMarket()
+  const { shipping, money, shippingMoney, thresholdMoney, countryName, ready } = useMarket()
 
   return (
     <>
@@ -40,7 +40,7 @@ export default function FAQContent({ faqs }) {
           </h1>
           {ready && shipping && (
             <p style={{ marginTop: 20, fontSize: 13, color: 'var(--osr-muted)', lineHeight: 1.8 }}>
-              <T>Current shipping estimate for</T> <strong style={{ color: 'var(--ink)', fontWeight: 500 }}>{countryName || 'your selected region'}</strong>: {lang !== 'en' ? translatedDelivery(t, shipping, money) : shippingDescription(shipping, money)}.{' '}
+              <T>Current shipping estimate for</T> <strong style={{ color: 'var(--ink)', fontWeight: 500 }}>{countryName || 'your selected region'}</strong>: {lang !== 'en' ? translatedDelivery(t, shipping, money, shippingMoney, thresholdMoney) : shippingDescription(shipping, shippingMoney, thresholdMoney)}.{' '}
               <Link href="/shipping-returns" style={{ color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}><T>Full delivery &amp; returns policy</T></Link>
             </p>
           )}

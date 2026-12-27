@@ -7,10 +7,18 @@ import { orderMailDetails } from '@/lib/order-mail-details'
 export const newOrderNumber = () => `OSR-${new Date().getFullYear()}-${randomUUID()}`
 
 export function orderRecord({ orderNumber, form, totals, userId, provider }) {
+  const settlementCurrency = String(totals.settlementCurrency || 'GBP').toUpperCase()
   return {
     order_number: orderNumber, customer_email: form.email, user_id: userId || null,
     subtotal_gbp: totals.subtotal, shipping_gbp: totals.shipping,
     discount_gbp: totals.discount || '0.00', total_gbp: totals.total,
+    settlement_currency: settlementCurrency,
+    settlement_subtotal: totals.settlementSubtotal ?? totals.subtotal,
+    settlement_shipping: totals.settlementShipping ?? totals.shipping,
+    settlement_discount: totals.settlementDiscount ?? totals.discount ?? '0.00',
+    settlement_total: totals.settlementTotal ?? totals.total,
+    settlement_amount_minor: totals.settlementAmountMinor ?? Math.round(Number(totals.total) * 100),
+    fx_rate_snapshot: totals.fxRate ?? 1,
     shipping_name: `${form.firstName} ${form.lastName}`, shipping_line1: form.line1,
     shipping_line2: form.line2 || null, shipping_city: form.city,
     shipping_postcode: form.postcode || '', shipping_country: form.country,

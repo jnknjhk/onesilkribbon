@@ -304,3 +304,17 @@ test('checkout cannot show a payable fallback total before delivery settings loa
   assert.doesNotMatch(checkout, /30-day returns/)
   assert.match(read('components/CartDrawer.jsx'), /label="Total" value=\{!shippingSettings \? .*'Calculating…'/)
 })
+
+test('ribbon colour switching prefetches small families, warms large families on intent, shows optimistic preview and slims SKU payload', () => {
+  const client = read('app/collections/[slug]/[productSlug]/ProductClient.jsx')
+  assert.match(client, /SMALL_FAMILY_PREFETCH_LIMIT = 12/)
+  assert.match(client, /prefetch=\{shouldPrefetch \? true : false\}/)
+  assert.match(client, /scroll=\{false\}/)
+  assert.match(client, /onTouchStart=\{\(\) => warmChoice\(choice, href\)\}/)
+  assert.match(client, /const displayMainImage = pendingColour\?\.image \|\| images\[imgIdx\] \|\| null/)
+  assert.match(client, /const recentFamilySwitch = familySwitchTimestamp > 0/)
+
+  const page = read('app/collections/[slug]/[productSlug]/page.jsx')
+  assert.match(page, /slug === HAND_FRAYED_COLLECTION \? getCachedHandFrayedChoices\(\)/)
+  assert.match(page, /else if \(Array\.isArray\(clientSkus\)\)/)
+})

@@ -307,6 +307,9 @@ export default async function ProductPage({ params, searchParams }) {
   // 客户能选中、能加进购物车，一路到结账才被服务端拒绝
   // Optional family navigation must never take the whole product page down;
   // redirect targets above keep throwing so database errors stay visible there.
+  const handFrayedRequest = slug === HAND_FRAYED_COLLECTION ? getCachedHandFrayedChoices().catch(() => []) : Promise.resolve([])
+  const vintageFamilyRequest = slug === VINTAGE_CRINKLE_COLLECTION ? getCachedVintageCrinkleFamily().catch(() => null) : Promise.resolve(null)
+  const vintageColoursRequest = vintageFamilyRequest.then(vf => vf?.colours?.[product.id] ? getCachedVintageCrinkleChoices(vf).catch(() => []) : [])
   const familyRequest = slug === FINE_SILK_COLLECTION ? getCachedFineSilkFamily().catch(() => null) : Promise.resolve(null)
   const spoolFamilyRequest = slug === WOOD_SPOOL_SPLIT.collection ? getCachedWoodSpoolFamily().catch(() => null) : Promise.resolve(null)
   const [orderedSkus, settings, related, family, colours, spoolFamily, spoolSizes, fabricTypes] = await Promise.all([
@@ -320,9 +323,7 @@ export default async function ProductPage({ params, searchParams }) {
     product.collection === FABRIC_COLLECTION ? getPublicFabricTypes() : [],
   ])
   const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus, fabricTypes) : null
-  const handFrayedColours = slug === HAND_FRAYED_COLLECTION ? await getCachedHandFrayedChoices().catch(() => []) : []
-  const vintageFamily = slug === VINTAGE_CRINKLE_COLLECTION ? await getCachedVintageCrinkleFamily().catch(() => null) : null
-  const vintageColours = vintageFamily?.colours?.[product.id] ? await getCachedVintageCrinkleChoices(vintageFamily).catch(() => []) : []
+  const [handFrayedColours, vintageFamily, vintageColours] = await Promise.all([handFrayedRequest, vintageFamilyRequest, vintageColoursRequest])
   const fabricColours = fabricProduct?.fabric.colours || []
   const initialSku = fabricProduct
     ? initialFabricSku(fabricProduct, orderedSkus, requestedSkuId)
@@ -500,6 +501,20 @@ export default async function ProductPage({ params, searchParams }) {
       length_m: sku.length_m,
       is_active: sku.is_active,
       attributes: sku.attributes,
+    }))
+  } else if (Array.isArray(clientSkus)) {
+    clientSkus = clientSkus.map(sku => ({
+      id: sku.id,
+      sku_code: sku.sku_code,
+      price_gbp: sku.price_gbp,
+      stock_qty: sku.stock_qty,
+      colour: sku.colour,
+      ...(sku.colour_hex ? { colour_hex: sku.colour_hex } : {}),
+      ...(sku.width_mm != null ? { width_mm: sku.width_mm } : {}),
+      ...(sku.length_m != null ? { length_m: sku.length_m } : {}),
+      is_active: sku.is_active,
+      ...(sku.attributes ? { attributes: sku.attributes } : {}),
+      ...(Array.isArray(sku.images) && sku.images.length ? { images: sku.images } : {}),
     }))
   }
 

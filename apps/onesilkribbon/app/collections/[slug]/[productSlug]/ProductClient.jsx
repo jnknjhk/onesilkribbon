@@ -16,10 +16,28 @@ import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { productOptionGroups, selectionIsComplete, selectedOptionRows, selectNextAttributes } from '@/lib/product-selection'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
 import { trackProductEvent } from '@/lib/storefront-analytics'
+import { clientDisplayImageUrl } from '@/lib/display-image-client.mjs'
 
 export const FabricProductClient = dynamic(() => import('@/components/fabric/FabricProductClient'))
 
 const EMPTY_LIST = []
+const SMALL_FAMILY_PREFETCH_LIMIT = 12
+const PRELOADED_IMAGES = new Set()
+let familySwitchTimestamp = 0
+
+function preloadFamilyImage(src) {
+  if (typeof window === 'undefined' || !src) return
+  const resolved = clientDisplayImageUrl(src, 960) || src
+  if (PRELOADED_IMAGES.has(resolved)) return
+  PRELOADED_IMAGES.add(resolved)
+  const img = new window.Image()
+  img.decoding = 'async'
+  img.src = resolved
+}
+
+function isPlainLeftClick(event) {
+  return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+}
 
 function safe(val) {
   if (val === null || val === undefined) return ''
@@ -45,15 +63,67 @@ function imageAlt(product, i = 0, total = 1) {
   return total > 1 ? `${base}, photo ${i + 1} of ${total}` : base
 }
 
-function ProductFamilyNav({ active, choices, className, label, heading, attribute, optionsKey, navigate, swatches }) {
+function ProductFamilyNav({ active, choices, className, label, heading, attribute, optionsKey, preserveAttribute, swatches, router, pendingChoice, onSelectChoice }) {
   const { t } = useLanguage()
+  const [warmedIds, setWarmedIds] = useState(() => new Set())
+  const autoPrefetch = choices.length > 1 && choices.length <= SMALL_FAMILY_PREFETCH_LIMIT
+  const choiceHref = choice => {
+    const targetSku = preserveAttribute && attribute ? choice[optionsKey]?.[attribute] : null
+    return targetSku && targetSku !== choice.firstSkuId ? variantUrl(choice.path, { id: targetSku }) : choice.path
+  }
+
+  // Small families (e.g. the 7 hand-torn silk ribbon colours or wooden spools)
+  // pre-warm sibling hero photos while idle; <Link prefetch={true}> already
+  // caches full sibling RSC payloads for 5 minutes in Next.js Router Cache.
+  useEffect(() => {
+    if (!active || !autoPrefetch || typeof window === 'undefined') return
+    if (navigator.connection?.saveData) return
+    let cancelled = false
+    const siblings = choices.filter(choice => choice.id !== active.id)
+    const run = () => {
+      if (cancelled) return
+      for (const choice of siblings) {
+        if (choice.image) preloadFamilyImage(choice.image)
+      }
+    }
+    const idleId = typeof window.requestIdleCallback === 'function'
+      ? window.requestIdleCallback(run, { timeout: 1200 })
+      : window.setTimeout(run, 250)
+    return () => {
+      cancelled = true
+      if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId)
+      else window.clearTimeout(idleId)
+    }
+  }, [active, autoPrefetch, choices])
+
   if (!active) return null
+  const displayActive = pendingChoice || active
+
+  const warmChoice = (choice, href) => {
+    if (!autoPrefetch) {
+      setWarmedIds(prev => {
+        if (prev.has(choice.id)) return prev
+        const next = new Set(prev)
+        next.add(choice.id)
+        return next
+      })
+      try { router?.prefetch?.(href) } catch {}
+    }
+    if (choice.image) preloadFamilyImage(choice.image)
+  }
+
   return (
     <nav className={className} aria-label={t(label)}>
-      <p><T>{heading}</T> · <T>{active.name}</T></p>
+      <p>
+        <T>{heading}</T> · <T>{displayActive.name}</T>
+        {pendingChoice && <span className="family-switching-dot" aria-live="polite"> …</span>}
+      </p>
       <ul>
         {choices.map(choice => {
-          const targetSku = attribute ? choice[optionsKey][attribute] : null
+          const href = choiceHref(choice)
+          const isCurrent = choice.id === active.id
+          const isPending = pendingChoice?.id === choice.id
+          const shouldPrefetch = autoPrefetch || warmedIds.has(choice.id)
           const names = swatches ? { 'aria-label': choice.name, title: choice.name } : {}
           const content = swatches
             ? choice.image
@@ -61,12 +131,24 @@ function ProductFamilyNav({ active, choices, className, label, heading, attribut
               : <span aria-hidden="true">{choice.name.slice(0, 2)}</span>
             : <T>{choice.name}</T>
           return <li key={choice.id}>
-            {choice.id === active.id
+            {isCurrent
               ? <span className={swatches ? 'current-colour' : undefined} aria-current="page" {...names}>{content}</span>
-              : <Link href={choice.path} prefetch={false} {...names} onNavigate={targetSku ? event => {
-                event.preventDefault()
-                navigate(variantUrl(choice.path, { id: targetSku }))
-              } : undefined}>{content}</Link>}
+              : <Link
+                  href={href}
+                  prefetch={shouldPrefetch ? true : false}
+                  scroll={false}
+                  className={isPending ? 'is-pending' : undefined}
+                  aria-busy={isPending || undefined}
+                  onMouseEnter={() => warmChoice(choice, href)}
+                  onFocus={() => warmChoice(choice, href)}
+                  onTouchStart={() => warmChoice(choice, href)}
+                  onClick={event => {
+                    if (!isPlainLeftClick(event)) return
+                    familySwitchTimestamp = Date.now()
+                    onSelectChoice?.(choice)
+                  }}
+                  {...names}
+                >{content}</Link>}
           </li>
         })}
       </ul>
@@ -104,9 +186,20 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
   const userInteractedRef = useRef(false)
   const touchStartX = useRef(null)
   const [galleryTouched, setGalleryTouched] = useState(false)
+  const [userInteracted, setUserInteracted] = useState(false)
+  const [pendingColour, setPendingColour] = useState(null)
+  const [pendingSpool, setPendingSpool] = useState(null)
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [showStickyBar, setShowStickyBar] = useState(false)
   useEffect(() => () => clearTimeout(addedTimer.current), [])
+  useEffect(() => {
+    if (!pendingColour && !pendingSpool) return
+    const timer = window.setTimeout(() => {
+      setPendingColour(null)
+      setPendingSpool(null)
+    }, 8000)
+    return () => window.clearTimeout(timer)
+  }, [pendingColour, pendingSpool])
   useEffect(() => {
     if (!userInteractedRef.current || !selectedSku?.id || typeof window === 'undefined') return
     const url = new URL(window.location.href)
@@ -184,10 +277,15 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
     setSelectedAttrs(skuAttributes(product, initialSku))
     setImgIdx(0)
     setQty(1)
-    // 从系列页往下滑很多之后点进商品，Next.js 的默认滚动还原有时候不会把新页面滚回顶部
-    // （尤其是从系列页跳到商品详情页这种嵌套路由场景），手动强制归零，
-    // 用 'instant' 而不是默认的 smooth，避免落地后又能看到一段"慢慢滚上去"的动画
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    setPendingColour(null)
+    setPendingSpool(null)
+    // 同系列内切换颜色或木轴尺寸时保留当前滚动位置，避免手机端画面突然跳回顶部；
+    // 从首页或系列页点进新商品时仍强制归零，避免嵌套路由残留上次滚动位置。
+    const recentFamilySwitch = familySwitchTimestamp > 0 && (Date.now() - familySwitchTimestamp) < 10000
+    familySwitchTimestamp = 0
+    if (!recentFamilySwitch) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    }
   }, [slug, product, initialSku])
 
   // Apply a shared ?sku= link after mount so the page stays statically
@@ -283,6 +381,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
   const handleAttrChange = (attrName, value) => {
     userInteractedRef.current = true
+    setUserInteracted(true)
     setGalleryTouched(true)
     setSelectedAttrs(prev => selectNextAttributes(product, skus, prev, attrName, value, selectedSku))
     setImgIdx(0)  // 切换颜色时重置到第一张图
@@ -349,6 +448,9 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
     setImgIdx(i => (i + d + images.length) % images.length)
   }
 
+  const displayMainImage = pendingColour?.image || images[imgIdx] || null
+  const isSwitchingFamily = Boolean(pendingColour || pendingSpool)
+
   return (
     <>
       <div className="product-page-root" style={{ paddingTop: 'calc(68px + env(safe-area-inset-top, 0px))', background: 'var(--cream)', minHeight: '100vh' }}>
@@ -379,7 +481,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
           <div>
             <div
               style={{ position: 'relative', width: '100%', aspectRatio: '1/1', overflow: 'hidden', background: 'var(--sand)', cursor: images.length > 0 ? 'zoom-in' : 'default' }}
-              className="main-wrap"
+              className={isSwitchingFamily ? 'main-wrap is-switching' : 'main-wrap'}
               onClick={e => { if (images.length > 0 && !e.target.closest('button')) setLightboxOpen(true) }}
               onTouchStart={e => { touchStartX.current = e.touches?.[0]?.clientX ?? null }}
               onTouchEnd={e => {
@@ -389,14 +491,15 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 if (Math.abs(dx) > 40) navImg(dx < 0 ? 1 : -1)
               }}
             >
-              {(images.length > 0) ? (
+              {isSwitchingFamily && <div className="main-wrap-loading" aria-hidden="true" />}
+              {displayMainImage ? (
                 <NextImage
-                  src={images[imgIdx]} alt={imageAlt(product, imgIdx, images.length)} fill
+                  src={displayMainImage} alt={pendingColour ? `${pendingColour.name} — ${collectionName}` : imageAlt(product, imgIdx, images.length)} fill
                   sizes="(max-width: 960px) 100vw, (max-width: 1360px) 44vw, 588px"
                   style={{ objectFit: 'cover', transition: 'transform .8s cubic-bezier(.25,.46,.45,.94)' }}
                   className="main-img-hover"
-                  preload={!galleryTouched}
-                  fetchPriority={!galleryTouched ? 'high' : 'auto'}
+                  preload={!galleryTouched && !pendingColour}
+                  fetchPriority={!galleryTouched && !pendingColour ? 'high' : 'auto'}
                 />
               ) : (
                 <div style={{ width: '100%', height: '100%', background: 'linear-gradient(160deg,#E8DDD0,#C4A882)' }} />
@@ -442,11 +545,11 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             </div>
 
             <ProductFamilyNav active={activeColour} choices={colours} className={hasDistinctColourImages ? 'product-colours' : 'product-colours product-colours--pills'}
-              label="Choose a ribbon colour" heading="Colour" attribute={selectedSize} optionsKey="sizes"
-              navigate={href => router.push(href)} swatches={hasDistinctColourImages} />
+              label="Choose a ribbon colour" heading="Colour" attribute={selectedSize} optionsKey="sizes" preserveAttribute={userInteracted}
+              router={router} swatches={hasDistinctColourImages} pendingChoice={pendingColour} onSelectChoice={setPendingColour} />
             <ProductFamilyNav active={activeSpoolSize} choices={spoolSizes} className="spool-sizes"
-              label="Choose a wooden spool size" heading="Size" attribute={selectedFinish} optionsKey="finishes"
-              navigate={href => router.push(href)} />
+              label="Choose a wooden spool size" heading="Size" attribute={selectedFinish} optionsKey="finishes" preserveAttribute={userInteracted}
+              router={router} pendingChoice={pendingSpool} onSelectChoice={setPendingSpool} />
 
             {/* 属性选择：≤12 项用可视胶囊按钮并标明售罄，超过 12 项保留下拉选择 */}
             {attributeOptions.map((attr, attrIndex) => (

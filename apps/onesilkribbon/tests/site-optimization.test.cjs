@@ -356,3 +356,36 @@ test('silk fabric PDP enforces cut-to-order non-returnable copy, i18n, lightbox,
   assert.match(page, /async function getSameWeaveFabricSiblings\(product\)/)
   assert.match(page, /weaveSiblings=\{fabricWeaveSiblings\}/)
 })
+
+test('PDP polish: dynamic business-day delivery range, normalized labels, duties copy, trust SVGs, and silk shade notes', async () => {
+  const { addBusinessDays, estimatedDeliveryRange } = await import('../lib/delivery-estimate.js')
+  // Friday 2026-12-25 + 1 business day = Monday 2026-12-28
+  const friday = new Date(Date.UTC(2026, 11, 25))
+  assert.equal(addBusinessDays(friday, 1).toISOString().slice(0, 10), '2026-12-28')
+  // 9 business days from Fri Dec 25 -> Thu Jan 7; 17 business days -> Tue Jan 19
+  assert.equal(addBusinessDays(friday, 9).toISOString().slice(0, 10), '2027-01-07')
+  assert.equal(addBusinessDays(friday, 17).toISOString().slice(0, 10), '2027-01-19')
+  const enRange = estimatedDeliveryRange(friday, 'en-GB')
+  assert.match(enRange, /7 Jan.*19 Jan|Jan 7.*Jan 19/)
+  const zhRange = estimatedDeliveryRange(friday, 'zh-CN')
+  assert.match(zhRange, /1月7日.*1月19日/)
+
+  const selectionSrc = read('lib/product-selection.js')
+  assert.match(selectionSrc, /export function displayAttributeLabel\(name\)/)
+
+  const productClient = read('app/collections/[slug]/[productSlug]/ProductClient.jsx')
+  assert.match(productClient, /Shipping calculated at checkout · Import duties depend on destination\./)
+  assert.match(productClient, /displayAttributeLabel\(attr\.name\)/)
+  assert.match(productClient, /16 Momme: light &amp; airy/)
+  assert.match(productClient, /Approx\. 5 yards · Wooden spool/)
+  assert.match(productClient, /Order today — estimated delivery: \{window\}/)
+  assert.match(productClient, /Natural mulberry silk may vary slightly in tone under different lighting\./)
+  assert.match(productClient, /className="product-trust-bar"/)
+  assert.doesNotMatch(productClient, /🔒 Secure Checkout/)
+
+  const fabricClient = read('components/fabric/FabricProductClient.jsx')
+  assert.match(fabricClient, /Shipping calculated at checkout · Import duties depend on destination\./)
+  assert.match(fabricClient, /Order today — estimated delivery: \{window\}/)
+  assert.match(fabricClient, /Natural mulberry silk may vary slightly in tone under different lighting\./)
+  assert.match(fabricClient, /className="product-trust-bar"/)
+})

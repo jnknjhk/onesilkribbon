@@ -2,7 +2,7 @@
 import { T, ProductName, ProductDescription, useLanguage, translatedDelivery } from '@/components/Language'
 import { useMarket } from '@/components/Market'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import NextImage from 'next/image'
@@ -13,7 +13,8 @@ import { skuAttributes, matchSku, merchantVariantAttributes, variantUrl } from '
 import { shippingDescription, formatGBP } from '@/lib/pricing'
 import { languageTag } from '@/lib/locale-paths'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
-import { productOptionGroups, selectionIsComplete, selectedOptionRows, selectNextAttributes } from '@/lib/product-selection'
+import { productOptionGroups, selectionIsComplete, selectedOptionRows, selectNextAttributes, displayAttributeLabel } from '@/lib/product-selection'
+import { estimatedDeliveryRange } from '@/lib/delivery-estimate'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
 import { trackProductEvent } from '@/lib/storefront-analytics'
 import { clientDisplayImageUrl } from '@/lib/display-image-client.mjs'
@@ -21,6 +22,7 @@ import { clientDisplayImageUrl } from '@/lib/display-image-client.mjs'
 export const FabricProductClient = dynamic(() => import('@/components/fabric/FabricProductClient'))
 
 const EMPTY_LIST = []
+const NOOP_SUBSCRIBE = () => () => {}
 const SMALL_FAMILY_PREFETCH_LIMIT = 12
 const PRELOADED_IMAGES = new Set()
 let familySwitchTimestamp = 0
@@ -191,6 +193,8 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
   const [pendingSpool, setPendingSpool] = useState(null)
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [showStickyBar, setShowStickyBar] = useState(false)
+  const hydrated = useSyncExternalStore(NOOP_SUBSCRIBE, () => true, () => false)
+  const deliveryWindow = hydrated ? estimatedDeliveryRange(new Date(), languageTag(lang)) : ''
   useEffect(() => () => clearTimeout(addedTimer.current), [])
   useEffect(() => {
     if (!pendingColour && !pendingSpool) return
@@ -534,36 +538,41 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--gold)', marginBottom: 14 }}><T>{collectionName}</T></p>
             <h1 className="product-title" style={{ fontFamily: 'var(--font-display)', fontSize: 36, fontWeight: 300, lineHeight: 1.12, color: 'var(--ink)', marginBottom: 28 }}><ProductName id={product.id} name={safe(product.name)} /></h1>
 
-            {/* Price — 改为含税说明 + 运费提示 */}
+            {/* Price — 运费与关税说明 */}
             <div style={{ padding: '20px 0', borderTop: '1px solid var(--sand)', borderBottom: '1px solid var(--sand)', marginBottom: 30 }}>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 38, fontWeight: 300, color: 'var(--ink)', lineHeight: 1 }}>
                 {hasSelected && price > 0 ? fmt(price) : minPrice > 0 ? <span style={{ fontSize: 24 }}><T>From</T> {fmt(minPrice)}</span> : '—'}
               </div>
               <p style={{ fontSize: 10, color: 'var(--taupe)', letterSpacing: '.06em', marginTop: 6, lineHeight: 1.6 }}>
-                <T>Tax included. Shipping calculated at checkout.</T>
+                <T>Shipping calculated at checkout · Import duties depend on destination.</T>
               </p>
             </div>
 
             <ProductFamilyNav active={activeColour} choices={colours} className={hasDistinctColourImages ? 'product-colours' : 'product-colours product-colours--pills'}
               label="Choose a ribbon colour" heading="Colour" attribute={selectedSize} optionsKey="sizes" preserveAttribute={userInteracted}
               router={router} swatches={hasDistinctColourImages} pendingChoice={pendingColour} onSelectChoice={setPendingColour} />
+            {ribbonProduct && activeColour && (
+              <p className="silk-shade-note"><T>Natural mulberry silk may vary slightly in tone under different lighting.</T></p>
+            )}
             <ProductFamilyNav active={activeSpoolSize} choices={spoolSizes} className="spool-sizes"
               label="Choose a wooden spool size" heading="Size" attribute={selectedFinish} optionsKey="finishes" preserveAttribute={userInteracted}
               router={router} pendingChoice={pendingSpool} onSelectChoice={setPendingSpool} />
 
             {/* 属性选择：≤12 项用可视胶囊按钮并标明售罄，超过 12 项保留下拉选择 */}
-            {attributeOptions.map((attr, attrIndex) => (
+            {attributeOptions.map((attr, attrIndex) => {
+              const attrLabel = displayAttributeLabel(attr.name)
+              return (
               <div key={attr.name} style={{ marginBottom: 24 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
                   <label htmlFor={attr.options.length > 12 ? `product-option-${attrIndex}` : undefined} style={{ display: 'block', fontSize: 9, letterSpacing: '.3em', textTransform: 'uppercase', color: 'var(--osr-muted)' }}>
-                    <T>{attr.name}</T>
+                    <T>{attrLabel}</T>
                   </label>
                   {selectedAttrs[attr.name] && (
                     <span style={{ fontSize: 12, color: 'var(--ink)' }}>{selectedAttrs[attr.name]}</span>
                   )}
                 </div>
                 {attr.options.length <= 12 ? (
-                  <div id={`product-option-${attrIndex}`} className="product-option-pills" role="group" aria-label={t(attr.name)}>
+                  <div id={`product-option-${attrIndex}`} className="product-option-pills" role="group" aria-label={t(attrLabel)}>
                     {attr.options.map(opt => {
                       const val = typeof opt === 'object' ? opt.value : opt
                       const active = selectedAttrs[attr.name] === val
@@ -605,14 +614,24 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                     <div style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--taupe)', fontSize: 10 }}>▼</div>
                   </div>
                 )}
+                {collectionSlug === 'hand-frayed-silk-ribbons' && attrLabel === 'Weight' && (
+                  <p className="option-guide-note"><T>16 Momme: light &amp; airy · 19 Momme: classic satin drape · 22–30 Momme: rich &amp; structured</T></p>
+                )}
               </div>
-            ))}
+              )
+            })}
 
             <section className="selection-summary" aria-label={t('Selected product option')} aria-live="polite" aria-atomic="true">
               <p className="selection-summary-title"><T>Your selection</T></p>
               {hasSelected && selectionComplete ? <>
                 <dl>
                   {optionRows.map(row => <div key={row.label}><dt><T>{row.label}</T></dt><dd>{row.value}</dd></div>)}
+                  {collectionSlug === 'vintage-inspired-ribbons' && optionRows.length === 0 && (
+                    <>
+                      <div><dt><T>Width</T></dt><dd>10mm</dd></div>
+                      <div><dt><T>Length</T></dt><dd><T>Approx. 5 yards · Wooden spool</T></dd></div>
+                    </>
+                  )}
                   {activeColour && selectedSku.length_m && !optionRows.some(row => row.label === 'Length') &&
                     <div><dt><T>Length</T></dt><dd>{t('{length}m per spool',{ length:selectedSku.length_m })}</dd></div>}
                   <div><dt><T>Quantity</T></dt><dd>{orderQty}</dd></div>
@@ -671,6 +690,9 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
             <section className="purchase-delivery" aria-labelledby="purchase-delivery-title">
               <h2 id="purchase-delivery-title"><T>Delivery before you order</T></h2>
+              {deliveryWindow && (
+                <p className="delivery-window-line">{t('Order today — estimated delivery: {window}', { window: deliveryWindow })}</p>
+              )}
               <p><T>Ships from our workshop in China. Usually dispatched within 2 business days after payment.</T></p>
               <p><T>Estimated transit: 7–15 days after dispatch. Delivery times are estimates.</T></p>
               <p>{shippingSettings && lang !== "en" ? translatedDelivery(t,shippingSettings,fmt,fmtShip,fmtThreshold) : shippingSettings ? t('Shipping is {description}.', { description: shippingDescription(shippingSettings, fmtShip, fmtThreshold) }) : shippingError ? <T>Delivery charges are currently unavailable.</T> : <T>Loading delivery charges…</T>}</p>
@@ -679,11 +701,22 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
               <Link href="/shipping-returns"><T>Delivery, customs &amp; returns details</T></Link>
             </section>
 
-            {/* Trust badges */}
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 28, marginTop: 24, flexWrap: 'wrap' }}>
-              {['🔒 Secure Checkout', '📦 Tracked Delivery'].map(t => (
-                <span key={t} style={{ fontSize: 10, color: 'var(--taupe)', letterSpacing: '0.06em' }}><T>{t}</T></span>
-              ))}
+            {/* Trust badges — fine-line icons */}
+            <div className="product-trust-bar">
+              <span className="product-trust-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                <T>Secure Checkout</T>
+              </span>
+              <span className="product-trust-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>
+                <T>Tracked Delivery</T>
+              </span>
+              {ribbonProduct && (
+                <span className="product-trust-item">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 14.8 9.2 21 12l-6.2 2.8L12 21l-2.8-6.2L3 12l6.2-2.8Z" /></svg>
+                  <T>Grade 6A Mulberry Silk</T>
+                </span>
+              )}
             </div>
           </div>
         </div>

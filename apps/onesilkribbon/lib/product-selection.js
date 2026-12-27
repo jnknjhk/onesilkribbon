@@ -28,13 +28,27 @@ export function selectionIsComplete(groups, attributes) {
   })
 }
 
+const ATTRIBUTE_LABELS = {
+  color: 'Colour',
+  colour: 'Colour',
+  width: 'Width',
+  length: 'Length',
+  size: 'Size',
+  weight: 'Weight',
+  momme: 'Weight',
+}
+
+export function displayAttributeLabel(name) {
+  const text = String(name || '').trim()
+  return ATTRIBUTE_LABELS[text.toLowerCase()] || text
+}
+
 export function selectedOptionRows(product, sku) {
-  const labels = { color: 'Colour', colour: 'Colour', width: 'Width', length: 'Length', size: 'Size', weight: 'Weight', momme: 'Weight' }
   return Object.entries(skuAttributes(product, sku)).flatMap(([name, value]) => {
     if (!['string', 'number'].includes(typeof value)) return []
     const text = String(value).trim()
     if (!text || /^(default|默认)$/i.test(text)) return []
-    return [{ label: labels[name.trim().toLowerCase()] || name, value: text }]
+    return [{ label: displayAttributeLabel(name), value: text }]
   })
 }
 

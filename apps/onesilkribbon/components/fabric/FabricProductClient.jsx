@@ -4,7 +4,7 @@ import { useMarket } from '@/components/Market'
 import { languageTag } from '@/lib/locale-paths'
 
 import '../../app/fabric.css'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Image, { getImageProps } from 'next/image'
@@ -12,6 +12,7 @@ import { useCart } from '@/lib/cart'
 import { formatGBP, lineSubtotalPence, penceToGBP, shippingDescription } from '@/lib/pricing'
 import { FABRIC_METRE_STEP, addFabricLengths, fabricGreigeContactRequired, fabricQuantityLimit, fabricSkuDescription, fabricSpecRows, isFabricLength } from '@/lib/fabric'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
+import { estimatedDeliveryRange } from '@/lib/delivery-estimate'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
 import { trackProductEvent } from '@/lib/storefront-analytics'
 import FullResolutionImageLink from '@/components/FullResolutionImageLink'
@@ -21,6 +22,7 @@ const MAIN_IMAGE_SIZES = '(max-width: 960px) 100vw, (max-width: 1440px) 47vw, 66
 const EMPTY_COLOURS = []
 const EMPTY_SKUS = []
 const EMPTY_SIBLINGS = []
+const NOOP_SUBSCRIBE = () => () => {}
 const COLLAPSED_SWATCH_LIMIT = 16
 
 function preloadColourImage(src) {
@@ -170,6 +172,8 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
   const [swatchesExpanded, setSwatchesExpanded] = useState(false)
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [showStickyBar, setShowStickyBar] = useState(false)
+  const hydrated = useSyncExternalStore(NOOP_SUBSCRIBE, () => true, () => false)
+  const deliveryWindow = hydrated ? estimatedDeliveryRange(new Date(), languageTag(lang)) : ''
   const addedTimer = useRef(null)
   const preloadIntentTimer = useRef(null)
   const lastWarmedColour = useRef(null)
@@ -436,6 +440,9 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           <strong>{formatMoney(colour.price)}</strong>
           <span><T>per metre</T>{product.fabric.width ? ` · ${product.fabric.width}` : ''} · <T>cut to order</T></span>
         </div>
+        <p className="fabric-stock-note" style={{ marginTop: 6 }}>
+          <T>Shipping calculated at checkout · Import duties depend on destination.</T>
+        </p>
 
         <p className={`fabric-stock-note ${limit === 0 ? 'is-empty' : ''}`}>
           {!maxCut
@@ -494,6 +501,9 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
                 : t('Show all {count} colours', { count: filteredColours.length })}
             </button>
           )}
+          <p className="silk-shade-note" style={{ marginTop: 10, marginBottom: 0 }}>
+            <T>Natural mulberry silk may vary slightly in tone under different lighting.</T>
+          </p>
           <div className="fabric-shade-link">
             <Link href={`/contact?subject=${encodeURIComponent(`Shade check: ${product.name} (${colour.name})`)}`} className="osr-textlink">
               <T>Need a shade check before cutting? Contact us</T>
@@ -553,6 +563,21 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
         </div>
         {error && <p className="fabric-error" role="alert">{error}</p>}
 
+        <div className="product-trust-bar">
+          <span className="product-trust-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+            <T>Secure Checkout</T>
+          </span>
+          <span className="product-trust-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>
+            <T>Tracked Delivery</T>
+          </span>
+          <span className="product-trust-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 14.8 9.2 21 12l-6.2 2.8L12 21l-2.8-6.2L3 12l6.2-2.8Z" /></svg>
+            <T>Grade 6A Mulberry Silk</T>
+          </span>
+        </div>
+
         <details style={{ marginTop: 20, borderTop: '1px solid var(--sand)', borderBottom: '1px solid var(--sand)', padding: '14px 0' }}>
           <summary style={{ cursor: 'pointer', fontSize: 11, letterSpacing: '.18em', textTransform: 'uppercase', color: 'var(--ink)' }}>
             <T>Silk Care &amp; Yardage Reference</T>
@@ -568,6 +593,9 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
 
         <section className="fabric-delivery" aria-label={t('Delivery before you order')}>
           <h2><T>Delivery before you order</T></h2>
+          {deliveryWindow && (
+            <p className="delivery-window-line">{t('Order today — estimated delivery: {window}', { window: deliveryWindow })}</p>
+          )}
           <p>{shippingSettings && lang !== 'en'
             ? translatedDelivery(t, shippingSettings, formatMoney, formatShip, formatThreshold)
             : shippingSettings

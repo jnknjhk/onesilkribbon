@@ -5,9 +5,17 @@ const path = require('node:path')
 const { loadPaymentModule } = require('./helpers/load-payment-module.cjs')
 const { storefrontCopy } = require('../lib/storefront-copy.js')
 const markets = require('../lib/markets.js')
+const { catalog } = require('../lib/translation-catalog.js')
+const { targets } = require('../lib/languages.js')
+const feedLocPromise = import('../lib/feed-localization.js')
 const variantsPromise = import('../lib/product-variants.js')
 const fabricPromise = import('../lib/fabric.js')
 const returnPolicyPromise = import('../lib/merchant-return-policy.js')
+
+function entriesFor(lang) {
+  const index = targets.indexOf(lang)
+  return Object.fromEntries(catalog.map(([, source, ...values]) => [source, values[index]]))
+}
 
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n')
@@ -73,14 +81,15 @@ test('market helpers convert prices consistently with checkout and validate ?mar
 test('multi-country Google feed route converts prices, tags ?market= links, and fails closed on invalid or missing FX', async () => {
   const variants = await variantsPromise
   const fabric = await fabricPromise
+  const feedLoc = await feedLocPromise
   const product = {
     id: 'p-1',
-    name: 'Black Hand-Frayed Silk Ribbon',
+    name: 'Black Hand-Frayed Mulberry Silk Ribbon',
     slug: 'black-hand-frayed-silk-ribbon',
     description: 'Hand-torn mulberry silk ribbon on a wooden spool.',
     collection: 'hand-frayed-silk-ribbons',
     images: ['https://onesilkribbon.com/storage/v1/object/public/media/product/black.jpg'],
-    attribute_config: [],
+    attribute_config: [{ name: 'Width' }, { name: 'Momme' }, { name: 'Length' }],
     specifications: [],
     is_active: true,
   }
@@ -100,7 +109,7 @@ test('multi-country Google feed route converts prices, tags ?market= links, and 
 
   const snapshot = {
     model: { rules: { AE: { mode: 'closed' } } },
-    rates: { USD: 1.2784, CAD: 1.8355, AUD: 1.9636, EUR: 1.1954 },
+    rates: { USD: 1.2784, CAD: 1.8355, AUD: 1.9636, EUR: 1.1954, JPY: 207.09 },
     base: { shippingRate: '5.90', freeShippingThreshold: '49.00', freeShippingEnabled: true },
   }
 
@@ -123,6 +132,13 @@ test('multi-country Google feed route converts prices, tags ?market= links, and 
     currencies: markets.currencies,
     convertGbpAmountString: markets.convertGbpAmountString,
     markets: async () => snapshot,
+    dictionary: async lang => ({ entries: entriesFor(lang) }),
+    feedLanguageForCountry: feedLoc.feedLanguageForCountry,
+    localizeFeedColour: feedLoc.localizeFeedColour,
+    localizeFeedDescription: feedLoc.localizeFeedDescription,
+    localizeFeedProductType: feedLoc.localizeFeedProductType,
+    localizeFeedSize: feedLoc.localizeFeedSize,
+    localizeProductName: feedLoc.localizeProductName,
   }, '{ GET }')
 
   // US feed (.xml suffix also accepted)
@@ -157,6 +173,55 @@ test('multi-country Google feed route converts prices, tags ?market= links, and 
 
   // Missing FX rate fails closed with 503 rather than emitting GBP prices for SG
   assert.equal((await GET(null, { params: Promise.resolve({ country: 'sg' }) })).status, 503)
+
+  // Non-English DE / FR / IT / ES / JP feeds emit native language titles, descriptions & currencies
+  const deXml = await (await GET(null, { params: Promise.resolve({ country: 'de' }) })).text()
+  assert.match(deXml, /<g:price>3\.59 EUR<\/g:price>/)
+  assert.match(deXml, /&amp;market=DE<\/link>/)
+  assert.match(deXml, /Maulbeerseide/)
+  assert.match(deXml, /14 Tagen Rückgaberecht/)
+
+  const frXml = await (await GET(null, { params: Promise.resolve({ country: 'fr' }) })).text()
+  assert.match(frXml, /<g:price>3\.59 EUR<\/g:price>/)
+  assert.match(frXml, /&amp;market=FR<\/link>/)
+  assert.match(frXml, /soie de mûrier/)
+
+  const itXml = await (await GET(null, { params: Promise.resolve({ country: 'it' }) })).text()
+  assert.match(itXml, /<g:price>3\.59 EUR<\/g:price>/)
+  assert.match(itXml, /&amp;market=IT<\/link>/)
+  assert.match(itXml, /seta di gelso/)
+
+  const esXml = await (await GET(null, { params: Promise.resolve({ country: 'es' }) })).text()
+  assert.match(esXml, /<g:price>3\.59 EUR<\/g:price>/)
+  assert.match(esXml, /&amp;market=ES<\/link>/)
+  assert.match(esXml, /seda de morera/)
+
+  const jpXml = await (await GET(null, { params: Promise.resolve({ country: 'jp' }) })).text()
+  assert.match(jpXml, /<g:price>621 JPY<\/g:price>/)
+  assert.match(jpXml, /&amp;market=JP<\/link>/)
+  assert.match(jpXml, /マルベリーシルク/)
+  assert.match(jpXml, /16 匁/)
+})
+
+test('all fabric weaves, wooden spools, and standalone products localize cleanly in DE/FR/IT/ES/JA', async () => {
+  const { localizeProductName } = await feedLocPromise
+  const samples = [
+    'Crepe Satin · 19 Momme · 114 cm',
+    'Crepe de Chine · 16 Momme · 140 cm',
+    'Chiffon · 8 Momme · 140 cm',
+    'Artisan Wooden Ribbon Spool – 3 × 5 cm',
+    'Adjustable Beechwood Embroidery Hoop',
+    'Gold Silk Pumpkin Brooch with Ribbon Embroidery',
+  ]
+  for (const lang of ['de', 'fr', 'it', 'es', 'ja']) {
+    const entries = entriesFor(lang)
+    for (const sample of samples) {
+      const out = localizeProductName(entries, { id: 'x' }, sample)
+      assert.notEqual(out, sample, `${lang} should localize "${sample}"`)
+    }
+  }
+  const langJsx = read('components/Language.jsx')
+  assert.match(langJsx, /marketLangMap\[marketCode\]/)
 })
 
 test('ProductGroup JSON-LD and return policy localize cleanly for ?market= landing URLs', async () => {

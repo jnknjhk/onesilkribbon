@@ -20,6 +20,24 @@ export function productTitle(entries, id, name, ignoreOverride = false) {
       return entries[type] + ' · ' + translate(entries, colour)
     }
   }
+  if (typeof name === 'string') {
+    const fabricMatch = name.match(/^([^·]+?)\s*·\s*(\d+(?:\.\d+)?)\s*Momme\s*·\s*(\d+(?:\.\d+)?)\s*cm$/i)
+    if (fabricMatch) {
+      const [, weave, momme, width] = fabricMatch
+      const trimmedWeave = weave.trim()
+      const translatedWeave = Object.hasOwn(entries, 'Silk ' + trimmedWeave)
+        ? entries['Silk ' + trimmedWeave]
+        : translate(entries, trimmedWeave)
+      const mommeUnit = entries.Momme || 'Momme'
+      if (translatedWeave !== trimmedWeave || mommeUnit !== 'Momme') {
+        return `${translatedWeave} · ${momme} ${mommeUnit} · ${width} cm`
+      }
+    }
+    const spoolPrefix = 'Artisan Wooden Ribbon Spool – '
+    if (name.startsWith(spoolPrefix) && entries['Artisan Wooden Ribbon Spool']) {
+      return `${entries['Artisan Wooden Ribbon Spool']} – ${name.slice(spoolPrefix.length)}`
+    }
+  }
   // Catalog/override entries keyed by the full product name cover the other
   // collections (vintage, adornments, tools) without guessing word order.
   return translate(entries, name)

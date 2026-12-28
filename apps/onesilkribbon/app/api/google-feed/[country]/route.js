@@ -9,6 +9,8 @@ import { displayImageUrl } from '@/lib/display-image'
 import { fabricSkuColour, sellablePublicProducts } from '@/lib/fabric'
 import { currencies, convertGbpAmountString } from '@/lib/markets'
 import { markets } from '@/lib/market-server'
+import { dictionary } from '@/lib/translations-server'
+import { feedLanguageForCountry, localizeFeedColour, localizeFeedDescription, localizeFeedProductType, localizeFeedSize, localizeProductName } from '@/lib/feed-localization'
 
 // Multi-country Google Merchant Center XML feed:
 //   /api/google-feed/us -> USD prices + ?sku=...&market=US landing URLs
@@ -190,7 +192,7 @@ function normalizeCountryParam(raw) {
   return Object.hasOwn(currencies, cleaned) ? cleaned : null
 }
 
-function buildItemXml({ product, sku, family, feedId, colourLabel, market }) {
+function buildItemXml({ product, sku, family, feedId, colourLabel, market, lang = 'en', entries = null }) {
   if (!feedId) return ''
   if (!Number.isFinite(Number(sku.price_gbp)) || Number(sku.price_gbp) <= 0) return ''
   const image = absoluteFeedUrl(displayImageUrl(variantImage(product, sku)))
@@ -199,17 +201,40 @@ function buildItemXml({ product, sku, family, feedId, colourLabel, market }) {
   const baseLink = variantUrl(`${SITE_URL}/collections/${product.collection}/${product.slug}`, sku)
   const link = market.country === 'GB' ? baseLink : `${baseLink}&market=${encodeURIComponent(market.country)}`
   const { color: attributeColor, size } = merchantVariantAttributes(product, sku)
-  const color = colourLabel === undefined ? attributeColor : colourLabel
+  const rawColor = colourLabel === undefined ? attributeColor : colourLabel
   const fixedSize = family?.sizes?.[product.id]
+  const baseName = storefrontCopy(product.name)
+  const localizedName = lang !== 'en' && entries ? localizeProductName(entries, product, baseName) : baseName
+  const color = lang !== 'en' && entries ? localizeFeedColour(entries, rawColor) : rawColor
+  const displaySize = lang !== 'en' && entries ? localizeFeedSize(entries, fixedSize || size) : (fixedSize || size)
   const label = family
-    ? (fixedSize ? color : size)
-    : colourLabel === undefined ? skuLabel(sku, product) : [color, size].filter(Boolean).join(', ')
-  const title = [storefrontCopy(product.name), label].filter(Boolean).join(' - ')
-  const description = Array.from(storefrontCopy(toPlainParagraphs(product.description).join(' '))).slice(0, 5000).join('')
+    ? (fixedSize ? color : displaySize)
+    : colourLabel === undefined
+      ? (lang !== 'en' && entries ? [color, displaySize].filter(Boolean).join(', ') || skuLabel(sku, product) : skuLabel(sku, product))
+      : [color, displaySize].filter(Boolean).join(', ')
+  const title = [localizedName, label].filter(Boolean).join(' - ')
+  const fallbackDescription = Array.from(storefrontCopy(toPlainParagraphs(product.description).join(' '))).slice(0, 5000).join('')
+  const colour = family?.colours?.[product.id]
+    ? (lang !== 'en' && entries ? localizeFeedColour(entries, family.colours[product.id]) : family.colours[product.id])
+    : color
+  const description = lang !== 'en' && entries
+    ? localizeFeedDescription({
+      lang,
+      entries,
+      product,
+      localizedTitle: localizedName,
+      colour,
+      size: displaySize,
+      fallbackDescription,
+    })
+    : fallbackDescription
   const availability = merchantSkuInStock(product, sku) ? 'in_stock' : 'out_of_stock'
   const amount = convertGbpAmountString(sku.price_gbp, market.currency, market.rate)
   const price = `${amount} ${market.currency}`
   const taxonomy = feedTaxonomy(product)
+  const productType = taxonomy.type
+    ? (lang !== 'en' && entries ? localizeFeedProductType(entries, taxonomy.type) : taxonomy.type)
+    : ''
 
   const fields = [
     ['g:id', feedId],
@@ -224,14 +249,13 @@ function buildItemXml({ product, sku, family, feedId, colourLabel, market }) {
     ['g:condition', 'new'],
     ['g:identifier_exists', 'false'],
     ...(taxonomy.category ? [['g:google_product_category', taxonomy.category]] : []),
-    ...(taxonomy.type ? [['g:product_type', taxonomy.type]] : []),
+    ...(productType ? [['g:product_type', productType]] : []),
     ...(typeof sku.sku_code === 'string' && sku.sku_code.length <= 70 && /^[\x21-\x7e]+$/.test(sku.sku_code)
       ? [['g:mpn', sku.sku_code]]
       : []),
   ]
-  const colour = family?.colours?.[product.id] || color
   if (colour) fields.push(['g:color', colour])
-  if (fixedSize || size) fields.push(['g:size', fixedSize || size])
+  if (displaySize) fields.push(['g:size', displaySize])
   if (product.collection === 'silk-fabric') {
     fields.push(['g:unit_pricing_measure', '1 m'])
     fields.push(['g:unit_pricing_base_measure', '1 m'])
@@ -260,11 +284,15 @@ function emptyFeedResponse(status, note) {
   })
 }
 
-export async function GET(_request, context) {
+export async function GET(request, context) {
   try {
     const params = await context?.params
     const country = normalizeCountryParam(params?.country)
     if (!country) return emptyFeedResponse(404, 'Unsupported feed country')
+
+    const requestedLang = request?.nextUrl?.searchParams?.get('lang')
+      || (request?.url ? new URL(request.url).searchParams.get('lang') : '')
+    const lang = feedLanguageForCountry(country, requestedLang)
 
     const marketSnapshot = await markets()
     const rules = marketSnapshot?.model?.rules || {}
@@ -280,12 +308,14 @@ export async function GET(_request, context) {
 
     const market = { country, currency, rate }
 
-    const [products, family, spoolFamily, vintageFamily] = await Promise.all([
+    const [products, family, spoolFamily, vintageFamily, translationDict] = await Promise.all([
       readActiveProducts(),
       readFineSilkFamily(supabaseAdmin),
       readWoodSpoolFamily(supabaseAdmin),
       readVintageCrinkleFamily(supabaseAdmin),
+      lang !== 'en' ? dictionary(lang) : Promise.resolve(null),
     ])
+    const entries = translationDict?.entries || null
 
     const productIds = (products || []).map(p => p.id)
     const skus = productIds.length > 0 ? await readActiveSkus(productIds) : []
@@ -310,6 +340,8 @@ export async function GET(_request, context) {
             sku,
             feedId: feedIds.get(sku.id),
             market,
+            lang,
+            entries,
             family: family?.colours[product.id] ? family : (spoolFamily?.sizes[product.id] ? spoolFamily : (vintageFamily?.colours[product.id] ? vintageFamily : null)),
             ...(colours ? { colourLabel: colours.get(sku.id) } : {}),
           }))

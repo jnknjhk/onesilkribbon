@@ -216,24 +216,36 @@ export function productGroupSchema(product, skus, url, shippingDetails, returnPo
   const formatOfferPrice = typeof offerMarket?.formatPrice === 'function'
     ? offerMarket.formatPrice
     : amount => Number(amount).toFixed(2)
+  const groupName = offerMarket?.localizeName
+    ? offerMarket.localizeName(family?.name || product.name)
+    : (family?.name || product.name)
+  const productDisplayName = offerMarket?.localizeName
+    ? offerMarket.localizeName(product.name)
+    : product.name
+  const groupDescription = offerMarket?.localizedDescription || description
+  const groupExcerpt = groupDescription.length > 240 ? groupDescription.slice(0, 240).replace(/\s+\S*$/, '').trim() : groupDescription
   return {
     '@context': 'https://schema.org', '@type': 'ProductGroup',
     ...(family ? {} : { '@id': url + '#product-group', url }),
-    name: family?.name || product.name, description,
+    name: groupName, description: groupDescription,
     productGroupID: family?.id || product.id, brand: { '@type': 'Brand', name: 'One Silk Ribbon' },
     image: Array.isArray(product.images) ? product.images.map(src => absoluteSchemaUrl(imageUrl(src), url)).filter(Boolean) : [],
     ...(variesBy.length ? { variesBy } : {}),
     hasVariant: [...variants.map((s, index) => {
       const image = absoluteSchemaUrl(imageUrl(variantImage(product, s)), url)
-      const variantAttributes = attributes[index]
+      const rawAttributes = attributes[index]
+      const variantAttributes = {
+        ...(rawAttributes.color ? { color: offerMarket?.localizeColor ? offerMarket.localizeColor(rawAttributes.color) : rawAttributes.color } : {}),
+        ...(rawAttributes.size ? { size: offerMarket?.localizeSize ? offerMarket.localizeSize(rawAttributes.size) : rawAttributes.size } : {}),
+      }
       const label = family
         ? (family.size ? variantAttributes.color : variantAttributes.size)
         : Object.values(variantAttributes).join(', ')
-      const name = [product.name, label].filter(Boolean).join(' — ')
+      const name = [productDisplayName, label].filter(Boolean).join(' — ')
       const mpn = structuredMpn(s)
       // Large multi-colour variant groups inherit the full description from
       // ProductGroup; repeating the 240-char excerpt across 50+ variants bloats HTML.
-      const variantDescription = variants.length > 10 ? name : [name, excerpt].filter(Boolean).join('. ')
+      const variantDescription = variants.length > 10 ? name : [name, groupExcerpt].filter(Boolean).join('. ')
       const offerUrl = variantUrl(url, s) + marketSuffix
       return {
         '@type': 'Product', '@id': variantUrl(url, s) + '#product',

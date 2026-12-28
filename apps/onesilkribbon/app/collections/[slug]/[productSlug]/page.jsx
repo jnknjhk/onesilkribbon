@@ -27,6 +27,14 @@ import { formatGBP, shippingSettingsFromApi } from '@/lib/pricing'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
 import { currencies, convertGbpAmountString, convertShippingRateMinor, minorToDecimalString, resolveOfferMarket } from '@/lib/markets'
 import { markets as readMarketsSnapshot } from '@/lib/market-server'
+import { dictionary as readTranslationDictionary } from '@/lib/translations-server'
+import {
+  feedLanguageForCountry,
+  localizeFeedColour,
+  localizeFeedDescription,
+  localizeFeedSize,
+  localizeProductName,
+} from '@/lib/feed-localization'
 import { productReturnPolicy } from '@/lib/merchant-return-policy'
 import { readApprovedProductReviews } from '@/lib/reviews'
 import { PRODUCT_DETAIL_CACHE_TAG } from '@/lib/product-detail-cache'
@@ -447,11 +455,32 @@ export default async function ProductPage({ params, searchParams }) {
   // MerchantReturnNotPermitted (faulty/incorrect always covered).
   const returnPolicy = productReturnPolicy(product)
   const resolvedMarket = marketSnapshot ? resolveOfferMarket(requestedMarket, marketSnapshot) : null
+  const requestedLang = typeof query?.lang === 'string' ? query.lang : ''
+  const marketLang = resolvedMarket ? feedLanguageForCountry(resolvedMarket.country, requestedLang) : 'en'
+  const marketDict = marketLang !== 'en'
+    ? await readTranslationDictionary(marketLang).catch(() => null)
+    : null
+  const marketEntries = marketDict?.entries || null
+  const localizedMarketName = marketEntries ? localizeProductName(marketEntries, product, product.name) : product.name
+  const localizedMarketDesc = marketEntries
+    ? localizeFeedDescription({
+      lang: marketLang,
+      entries: marketEntries,
+      product,
+      localizedTitle: localizedMarketName,
+    })
+    : ''
   const offerMarket = resolvedMarket
     ? {
       country: resolvedMarket.country,
       currency: resolvedMarket.currency,
       formatPrice: amount => convertGbpAmountString(amount, resolvedMarket.currency, resolvedMarket.rate),
+      ...(marketEntries ? {
+        localizeName: name => localizeProductName(marketEntries, product, name),
+        localizedDescription: localizedMarketDesc,
+        localizeColor: color => localizeFeedColour(marketEntries, color),
+        localizeSize: size => localizeFeedSize(marketEntries, size),
+      } : {}),
     }
     : null
   const offerShippingDetails = resolvedMarket && resolvedMarket.delivery ? {

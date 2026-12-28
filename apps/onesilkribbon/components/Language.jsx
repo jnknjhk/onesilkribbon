@@ -82,7 +82,21 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
     }
     let saved
     try { saved = localStorage.getItem(key) } catch {}
-    const code = route || detectLanguage(choice?.code || saved, navigator.languages || [navigator.language])
+    let urlLang = ''
+    if (!route && !choice && typeof window !== 'undefined' && window.location?.search) {
+      try {
+        const searchParams = new URLSearchParams(window.location.search)
+        const explicit = String(searchParams.get('lang') || '').trim().toLowerCase()
+        const marketCode = String(searchParams.get('market') || '').trim().toUpperCase()
+        const marketLangMap = { DE: 'de', AT: 'de', CH: 'de', FR: 'fr', BE: 'fr', IT: 'it', ES: 'es', JP: 'ja', CN: 'zh', HK: 'zh' }
+        const candidate = (explicit === 'en' || targets.includes(explicit)) ? explicit : (marketLangMap[marketCode] || '')
+        if (candidate && (candidate === 'en' || targets.includes(candidate))) {
+          urlLang = candidate
+          try { localStorage.setItem(key, candidate) } catch {}
+        }
+      } catch {}
+    }
+    const code = route || urlLang || detectLanguage(choice?.code || saved, navigator.languages || [navigator.language])
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10000)
     let active = true

@@ -97,7 +97,7 @@ test('product page maps client media and keeps an original lookup without mutati
   assert.equal(fabricProduct.images[0], '/raw/fabric-top.jpg')
   assert.equal(fabricProduct.fabric.image, '/raw/fabric-top.jpg')
   assert.equal(fabricProduct.fabric.colours[0].image, '/raw/fabric-colour.jpg')
-  assert.match(source, /productGroupSchema\(product, schemaSkus, productUrl, shippingDetails, returnPolicy, group \|\| spoolGroup, displayImageUrl\)/)
+  assert.match(source, /productGroupSchema\(product, schemaSkus, productUrl, offerShippingDetails, offerReturnPolicy, group \|\| spoolGroup, displayImageUrl, offerMarket\)/)
   assert.ok((source.match(/originalImages=\{originalImages\}/g) || []).length >= 2, 'both product clients receive originalImages')
 })
 

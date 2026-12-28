@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
 import { languageTag } from '@/lib/locale-paths'
 import {
-  currencies, foreignCurrencies, deliveryFor, guessCountry, localPrice,
+  currencies, foreignCurrencies, deliveryFor, guessCountry, localPrice, marketCountryFromSearch,
   convertShippingRateMinor, convertFreeThresholdMinor, formatMinorCurrency, localizedShippingDescription,
 } from '@/lib/markets'
 import { formatGBP } from '@/lib/pricing'
@@ -32,6 +32,14 @@ export function MarketProvider({ children }) {
         }
         let saved
         try { saved = JSON.parse(localStorage.getItem(key)) } catch {}
+        const urlCountry = typeof window !== 'undefined'
+          ? marketCountryFromSearch(window.location.search, data.rules)
+          : null
+        if (urlCountry) {
+          try { localStorage.setItem(key, JSON.stringify({ country: urlCountry, preference: '' })) } catch {}
+          setState({ country: urlCountry, preference: '', data, ready: true })
+          return
+        }
         const country = guessCountry(saved?.country, data.hint, Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.language, data.rules)
         const preference = Object.values(currencies).includes(saved?.preference) ? saved.preference : ''
         setState({ country, preference, data, ready: true })

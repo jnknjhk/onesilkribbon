@@ -64,8 +64,15 @@ export function rateFor(model, fx, currency) {
 }
 
 export function localPrice(pounds, currency, rate, locale = 'en-GB') {
-  return new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: 'code' })
-    .format(Number(pounds) * rate)
+  const code = String(currency || 'GBP').toUpperCase()
+  const minor = convertGbpMinorToCurrencyMinor(Math.round(Number(pounds) * 100), code, rate)
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: code,
+    currencyDisplay: 'code',
+    minimumFractionDigits: currencyMinorUnits(code),
+    maximumFractionDigits: currencyMinorUnits(code),
+  }).format(minor / currencyScale(code))
 }
 
 export const ZERO_DECIMAL_CURRENCIES = new Set(['JPY'])
@@ -130,6 +137,38 @@ export function convertGbpMinorToCurrencyMinor(gbpPence, currency, rate) {
   const code = String(currency || 'GBP').toUpperCase()
   if (code === 'GBP') return Math.round(Number(gbpPence))
   return Math.round((Number(gbpPence) / 100) * Number(rate) * currencyScale(code))
+}
+
+export function convertGbpAmountString(amountGbp, currency = 'GBP', rate = 1) {
+  const code = String(currency || 'GBP').toUpperCase()
+  const gbpPence = Math.round(Number(amountGbp || 0) * 100)
+  const minor = convertGbpMinorToCurrencyMinor(gbpPence, code, rate)
+  return minorToDecimalString(minor, code)
+}
+
+export function marketCountryFromSearch(search, rules = {}) {
+  try {
+    const params = new URLSearchParams(typeof search === 'string' ? search : '')
+    const raw = String(params.get('market') || '').trim().toUpperCase()
+    if (!raw || !Object.hasOwn(currencies, raw)) return null
+    if (rules?.[raw]?.mode === 'closed') return null
+    return raw
+  } catch {
+    return null
+  }
+}
+
+export function resolveOfferMarket(countryCode, snapshot) {
+  const country = String(countryCode || '').trim().toUpperCase()
+  if (!country || country === 'GB' || !Object.hasOwn(currencies, country)) return null
+  const rules = snapshot?.model?.rules || snapshot?.rules || {}
+  if (rules[country]?.mode === 'closed') return null
+  const currency = currencies[country]
+  const rate = Number(snapshot?.rates?.[currency])
+  if (!currency || !(Number.isFinite(rate) && rate > 0)) return null
+  const base = snapshot?.base || null
+  const delivery = base ? deliveryFor(base, rules, country) : null
+  return { country, currency, rate, delivery }
 }
 
 // Shipping rates in foreign currencies round UP to .90 (or nearest ...90 for JPY).

@@ -200,7 +200,7 @@ function absoluteSchemaUrl(src, baseUrl) {
   return null
 }
 
-export function productGroupSchema(product, skus, url, shippingDetails, returnPolicy, family, imageUrl = src => src) {
+export function productGroupSchema(product, skus, url, shippingDetails, returnPolicy, family, imageUrl = src => src, offerMarket = null) {
   const variants = validSkus(skus)
   const fixedAttributes = { ...(family?.colour ? { color: family.colour } : {}), ...(family?.size ? { size: family.size } : {}) }
   const attributes = variants.map(sku => ({ ...merchantVariantAttributes(product, sku), ...fixedAttributes }))
@@ -209,6 +209,13 @@ export function productGroupSchema(product, skus, url, shippingDetails, returnPo
   const variesBy = ['color', 'size'].filter(key =>
     fixedAttributes[key] || (attributes.length > 1 && attributes.every(value => value[key]) && new Set(attributes.map(value => value[key])).size > 1)
   ).map(key => `https://schema.org/${key}`)
+  const marketSuffix = offerMarket?.country && offerMarket.country !== 'GB'
+    ? `&market=${encodeURIComponent(offerMarket.country)}`
+    : ''
+  const offerCurrency = offerMarket?.currency || 'GBP'
+  const formatOfferPrice = typeof offerMarket?.formatPrice === 'function'
+    ? offerMarket.formatPrice
+    : amount => Number(amount).toFixed(2)
   return {
     '@context': 'https://schema.org', '@type': 'ProductGroup',
     ...(family ? {} : { '@id': url + '#product-group', url }),
@@ -227,6 +234,7 @@ export function productGroupSchema(product, skus, url, shippingDetails, returnPo
       // Large multi-colour variant groups inherit the full description from
       // ProductGroup; repeating the 240-char excerpt across 50+ variants bloats HTML.
       const variantDescription = variants.length > 10 ? name : [name, excerpt].filter(Boolean).join('. ')
+      const offerUrl = variantUrl(url, s) + marketSuffix
       return {
         '@type': 'Product', '@id': variantUrl(url, s) + '#product',
         name, description: variantDescription,
@@ -237,7 +245,7 @@ export function productGroupSchema(product, skus, url, shippingDetails, returnPo
         // the full gallery remains on the group and in the product UI.
         image: image ? [image] : [],
         offers: {
-          '@type': 'Offer', url: variantUrl(url, s), priceCurrency: 'GBP', price: Number(s.price_gbp).toFixed(2),
+          '@type': 'Offer', url: offerUrl, priceCurrency: offerCurrency, price: formatOfferPrice(s.price_gbp),
           availability: merchantSkuInStock(product, s) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
           itemCondition: 'https://schema.org/NewCondition',
           seller: { '@id': 'https://onesilkribbon.com/#organization' },

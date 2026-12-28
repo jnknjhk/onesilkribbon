@@ -25,6 +25,8 @@ import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { buildMetaDescription, fabricProductMetaDescription } from '@/lib/seo-meta'
 import { formatGBP, shippingSettingsFromApi } from '@/lib/pricing'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
+import { currencies, convertGbpAmountString, convertShippingRateMinor, minorToDecimalString, resolveOfferMarket } from '@/lib/markets'
+import { markets as readMarketsSnapshot } from '@/lib/market-server'
 import { productReturnPolicy } from '@/lib/merchant-return-policy'
 import { readApprovedProductReviews } from '@/lib/reviews'
 import { PRODUCT_DETAIL_CACHE_TAG } from '@/lib/product-detail-cache'
@@ -49,6 +51,15 @@ const getSettings = cache(async () => {
   try {
     return await (typeof unstable_cache === 'function'
       ? unstable_cache(load, ['storefront-shipping-settings'], { revalidate: 60, tags: [PRODUCT_DETAIL_CACHE_TAG] })()
+      : load())
+  } catch { return null }
+})
+
+const getMarketSnapshot = cache(async () => {
+  const load = async () => await readMarketsSnapshot()
+  try {
+    return await (typeof unstable_cache === 'function'
+      ? unstable_cache(load, ['storefront-market-snapshot'], { revalidate: 60, tags: [PRODUCT_DETAIL_CACHE_TAG] })()
       : load())
   } catch { return null }
 })
@@ -300,6 +311,7 @@ export default async function ProductPage({ params, searchParams }) {
   const { slug, productSlug } = await params
   const query = await searchParams
   const requestedSkuId = typeof query?.sku === 'string' ? query.sku : ''
+  const requestedMarket = typeof query?.market === 'string' ? query.market.trim().toUpperCase() : ''
   const product = await getProduct(productSlug)
 
   // 商品不存在——之前这里不管 product 是不是 null 都照样往下渲染，只是 ProductClient
@@ -349,12 +361,15 @@ export default async function ProductPage({ params, searchParams }) {
     product.collection === FABRIC_COLLECTION ? getPublicFabricTypes() : [],
   ])
   const fabricProduct = product.collection === FABRIC_COLLECTION ? fabricView(product, orderedSkus, fabricTypes) : null
-  const [handFrayedColours, vintageFamily, vintageColours, fabricWeaveSiblings, reviewSummary] = await Promise.all([
+  const [handFrayedColours, vintageFamily, vintageColours, fabricWeaveSiblings, reviewSummary, marketSnapshot] = await Promise.all([
     handFrayedRequest,
     vintageFamilyRequest,
     vintageColoursRequest,
     product.collection === FABRIC_COLLECTION ? getSameWeaveFabricSiblings(product).catch(() => []) : [],
     getCachedProductReviews(product.id).catch(() => ({ reviews: [], reviewCount: 0, averageRating: 0 })),
+    requestedMarket && requestedMarket !== 'GB' && Object.hasOwn(currencies, requestedMarket)
+      ? getMarketSnapshot()
+      : Promise.resolve(null),
   ])
   const fabricColours = fabricProduct?.fabric.colours || []
   const initialSku = fabricProduct
@@ -431,6 +446,41 @@ export default async function ProductPage({ params, searchParams }) {
   // options use the 14-day return window; cut-to-order silk fabric uses
   // MerchantReturnNotPermitted (faulty/incorrect always covered).
   const returnPolicy = productReturnPolicy(product)
+  const resolvedMarket = marketSnapshot ? resolveOfferMarket(requestedMarket, marketSnapshot) : null
+  const offerMarket = resolvedMarket
+    ? {
+      country: resolvedMarket.country,
+      currency: resolvedMarket.currency,
+      formatPrice: amount => convertGbpAmountString(amount, resolvedMarket.currency, resolvedMarket.rate),
+    }
+    : null
+  const offerShippingDetails = resolvedMarket && resolvedMarket.delivery ? {
+    '@type': 'OfferShippingDetails',
+    shippingRate: {
+      '@type': 'MonetaryAmount',
+      value: resolvedMarket.delivery.freeShippingEnabled && Number(resolvedMarket.delivery.freeShippingThreshold) === 0
+        ? minorToDecimalString(0, resolvedMarket.currency)
+        : minorToDecimalString(
+          convertShippingRateMinor(resolvedMarket.delivery.shippingRate, resolvedMarket.currency, resolvedMarket.rate),
+          resolvedMarket.currency
+        ),
+      currency: resolvedMarket.currency,
+    },
+    shippingDestination: { '@type': 'DefinedRegion', addressCountry: resolvedMarket.country },
+    deliveryTime: {
+      '@type': 'ShippingDeliveryTime',
+      handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 2, unitCode: 'DAY' },
+      transitTime: { '@type': 'QuantitativeValue', minValue: 7, maxValue: 15, unitCode: 'DAY' },
+    },
+    ...(resolvedMarket.delivery.freeShippingEnabled && Number(resolvedMarket.delivery.freeShippingThreshold) > 0 ? {
+      shippingSettingsLink: `${SITE_ORIGIN}/shipping-returns`,
+    } : {}),
+  } : shippingDetails
+  const offerReturnPolicy = resolvedMarket ? productReturnPolicy(product, resolvedMarket.country) : returnPolicy
+  const displayCurrency = offerMarket ? offerMarket.currency : 'GBP'
+  const displaySelectedPrice = hasPrice
+    ? (offerMarket ? offerMarket.formatPrice(selectedPrice) : selectedPrice.toFixed(2))
+    : ''
   const typePage = fabricProduct && fabricTypePages.find(page => matchesFabricType(product, page.id))
   const isRibbonHouse = RIBBON_HOUSE_SLUGS.includes(product.collection)
   const breadcrumb = breadcrumbList([
@@ -551,7 +601,7 @@ export default async function ProductPage({ params, searchParams }) {
   }
 
   const productJsonLd = !catalogueOnly && schemaSkus.length
-    ? productGroupSchema(product, schemaSkus, productUrl, shippingDetails, returnPolicy, group || spoolGroup, displayImageUrl)
+    ? productGroupSchema(product, schemaSkus, productUrl, offerShippingDetails, offerReturnPolicy, group || spoolGroup, displayImageUrl, offerMarket)
     : null
   if (productJsonLd && reviewSummary?.reviewCount > 0 && reviewSummary?.averageRating > 0) {
     productJsonLd.aggregateRating = {
@@ -572,10 +622,10 @@ export default async function ProductPage({ params, searchParams }) {
           <meta property="og:type" content="product" />
           <meta property="product:brand" content="One Silk Ribbon" />
           {hasPrice && <>
-            <meta property="product:price:amount" content={selectedPrice.toFixed(2)} />
-            <meta property="product:price:currency" content="GBP" />
-            <meta property="og:price:amount" content={selectedPrice.toFixed(2)} />
-            <meta property="og:price:currency" content="GBP" />
+            <meta property="product:price:amount" content={displaySelectedPrice} />
+            <meta property="product:price:currency" content={displayCurrency} />
+            <meta property="og:price:amount" content={displaySelectedPrice} />
+            <meta property="og:price:currency" content={displayCurrency} />
             <meta property="product:availability" content={ogAvailability} />
             <meta property="og:availability" content={ogAvailability} />
           </>}

@@ -99,6 +99,11 @@ export default function FabricTypePageView({ page, type, lang = '', t = value =>
       <section className="fabric-ways" aria-labelledby="choosing-cloth">
         <h2 className="osr-title osr-title--sm" id="choosing-cloth"><T>Choosing your cloth</T></h2>
         {page.guidance.map(paragraph => <p key={paragraph}><T>{paragraph}</T></p>)}
+        {!lang && (
+          <p>
+            Sold by the metre in one continuous length from 1 m in 0.1 m increments (1 m ≈ 1.09 yards; 1.8 m ≈ 2 yards; 2.8 m ≈ 3 yards), with tracked international delivery.
+          </p>
+        )}
         <Link className="osr-textlink" href={locate(FABRIC_LIBRARY.path) + '#fabric-library'}><T>Compare all fabrics</T></Link>
       </section>
     </div>

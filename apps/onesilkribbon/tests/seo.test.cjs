@@ -682,3 +682,38 @@ test('site architecture preserves HTTP 308/404 status codes, localized 404 noind
     assert.ok(COLLECTION_META[slug].journalSlug, `missing journalSlug for ${slug}`)
   }
 })
+
+test('global English SEO removes UK-only title lock-in and covers US wedding & yard/charmeuse intent', async () => {
+  const layout = read('app/layout.jsx')
+  assert.doesNotMatch(layout, /Fabric UK \| One Silk Ribbon/)
+  assert.match(layout, /100% Mulberry Silk Ribbons & Silk Fabric \| One Silk Ribbon/)
+  assert.match(layout, /by the metre & yard/)
+
+  const ribbonsHub = read('app/collections/silk-ribbons/page.jsx')
+  assert.doesNotMatch(ribbonsHub, /Mulberry Silk Ribbons UK/)
+  assert.match(ribbonsHub, /wedding bouquets/)
+
+  const collectionPage = read('app/collections/[slug]/page.jsx')
+  assert.doesNotMatch(collectionPage, /2mm–13mm UK/)
+  assert.match(collectionPage, /Frayed Silk Ribbon for Wedding Bouquets/)
+  assert.match(collectionPage, /Mulberry Silk Fabric by the Metre & Yard/)
+  assert.match(collectionPage, /charmeuse/i)
+
+  const bespokeLayout = read('app/bespoke/layout.jsx')
+  assert.doesNotMatch(bespokeLayout, /UK Wholesale/)
+  assert.match(bespokeLayout, /Custom & Wholesale Silk Ribbons/)
+
+  const fabricTypePage = read('app/collections/silk-fabric/types/[type]/page.jsx')
+  assert.match(fabricTypePage, /Silk Charmeuse & Crepe Satin by the Metre/)
+  assert.match(fabricTypePage, /Silk Chiffon Fabric by the Metre & Yard/)
+  assert.match(fabricTypePage, /1 m ≈ 1\.09 yd/)
+
+  const fabricView = read('components/fabric/FabricTypePageView.jsx')
+  assert.match(fabricView, /1 m ≈ 1\.09 yards/)
+
+  const fabricProductClient = read('components/fabric/FabricProductClient.jsx')
+  assert.match(fabricProductClient, /1\.09361/)
+
+  const faqData = read('app/faq/faq-data.js')
+  assert.match(faqData, /How do metres compare to yards and inches for silk fabric and ribbons\?/)
+})

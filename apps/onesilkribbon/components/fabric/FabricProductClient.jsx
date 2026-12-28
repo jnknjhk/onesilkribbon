@@ -536,7 +536,14 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
             </div>
           )}
           <p className="fabric-metres-note" id="fabric-metres-note">
-            {limit > 0 ? t('Choose {min}–{max} m for one continuous cut.', { min: minimum, max: limit }) : <T>No additional length is available.</T>}
+            {limit > 0
+              ? (
+                <>
+                  {t('Choose {min}–{max} m for one continuous cut.', { min: minimum, max: limit })}
+                  {lang === 'en' && valid && parsed > 0 ? ` (${parsed} m ≈ ${(parsed * 1.09361).toFixed(2)} yd)` : ''}
+                </>
+              )
+              : <T>No additional length is available.</T>}
           </p>
         </div>
 

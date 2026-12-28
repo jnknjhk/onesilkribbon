@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 
 export const metadata = pageMetadata({
   title: 'Silk Ribbon FAQ: Orders, Delivery & Care',
-  description: 'Find answers to questions about ordering silk ribbons, UK delivery, how our ribbons are made and how to care for them after your order arrives.',
+  description: 'Answers on ordering mulberry silk ribbons & fabric (metres to yards), tracked international delivery, hand-frayed lengths, silk care & 14-day returns.',
   path: '/faq',
 })
 

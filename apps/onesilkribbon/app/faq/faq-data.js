@@ -25,6 +25,7 @@ return [
       { q: 'Will the colour look exactly as shown on screen?', a: 'We photograph our ribbons carefully, but screen colours vary. Because the colour is applied by hand, there can also be subtle batch-to-batch variation — which we consider part of their character. If colour accuracy is critical (e.g. for a wedding), contact us and we can send a sample.' },
       // 手撕毛边丝带按 114/140 cm 真丝门幅横撕（16–30 姆米，两端带布边，净长约减 2 cm），含复古木轴；细丝带为 10 米整卷。
       { q: 'What lengths do you sell?', a: 'Our hand-frayed ribbons are hand-torn across the natural 114 cm or 140 cm silk width in 16–30 momme weights (with natural selvedges at both ends, so the usable length is approximately 2 cm less — around 112 cm or 138 cm) and wound onto a vintage wooden spool. The ultra-fine ribbons come on 10 metre spools. The exact options for each colour are shown on its product page.' },
+      { q: 'How do metres compare to yards and inches for silk fabric and ribbons?', a: '1 metre is approximately 1.09 yards (39.4 inches). Our silk fabric is cut to order in 0.1 m increments starting at 1 m (about 1.09 yards), so 1.8 m is roughly 2 yards and 2.8 m is roughly 3 yards. For hand-frayed silk ribbons, 114 cm is about 45 inches (1.25 yards) and 140 cm is about 55 inches (1.53 yards); widths are listed in inches from 0.5" to 2.5".' },
     ],
   },
   {

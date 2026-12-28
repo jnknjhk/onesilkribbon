@@ -179,16 +179,20 @@ export async function generateMetadata({ params }) {
   // 英文站集合页根据 GSC 真实查询词优化 SERP 标题与摘要（不改动 COLLECTION_META 以保持多语言翻译键稳定）。
   const enSeo = {
     'fine-silk-ribbons': {
-      title: 'Thin Silk Embroidery Ribbon, 2mm–13mm UK',
-      desc: 'Shop ultra-fine 100% mulberry silk embroidery ribbon on 10m spools in 2mm–13mm widths for silk embroidery, doll clothes & mini bows. Tracked UK delivery.',
+      title: 'Thin Silk Embroidery Ribbon, 2mm–13mm',
+      desc: 'Shop ultra-fine 100% mulberry silk embroidery ribbon on 10m spools in 2mm–13mm widths for silk ribbon embroidery, doll clothes & mini bows. Tracked delivery.',
     },
     'hand-frayed-silk-ribbons': {
-      title: 'Hand-Frayed Silk Ribbon — Bridal Bouquets',
-      desc: 'Hand-frayed 100% mulberry silk ribbon on wooden spools for bridal bouquets, invitations & gifts. 5 widths, 16–30 momme, 114 & 140 cm. Tracked delivery.',
+      title: 'Frayed Silk Ribbon for Wedding Bouquets',
+      desc: 'Hand-frayed raw-edge 100% mulberry silk ribbon on wooden spools for wedding bouquets, invitations & gifts. 0.5"–2.5" widths, 16–30 momme. Tracked delivery.',
     },
     'vintage-inspired-ribbons': {
-      title: 'Vintage Silk Ribbon — 10mm Crinkle Spools',
-      desc: 'Shop vintage silk ribbon: 10mm hand-crinkled 100% mulberry silk on wooden spools for weddings, bouquets & luxury gift wrapping. Tracked UK & international delivery.',
+      title: 'Vintage Crinkle Silk Ribbon — 10mm Spools',
+      desc: 'Shop 10mm vintage crinkled 100% mulberry silk ribbon on wooden spools for wedding bouquets, stationery & luxury gift wrapping. Tracked international delivery.',
+    },
+    'silk-fabric': {
+      title: 'Mulberry Silk Fabric by the Metre & Yard',
+      desc: 'Shop 100% mulberry silk fabric by the metre (1 m ≈ 1.09 yd), cut to order in 0.1 m steps. Chiffon, crepe satin (charmeuse), habotai, organza & twill.',
     },
   }[slug]
   const title = enSeo?.title || meta.seoTitle || meta.name

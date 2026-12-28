@@ -16,7 +16,7 @@ export const revalidate = 60
 
 export const metadata = pageMetadata({
   title: 'Silk Ribbons, Silk Fabric & Studio Tools',
-  description: 'Shop mulberry silk ribbons, silk fabric by the metre, handmade bows, brooches and studio tools. Compare fabrics, ribbon finishes and sizes.',
+  description: 'Shop mulberry silk ribbons for wedding bouquets & embroidery, silk fabric by the metre & yard, handmade bows, brooches and studio tools. Tracked delivery.',
   path: '/collections',
 })
 

@@ -16,14 +16,14 @@ export const revalidate = 60
 export const metadata = {
   alternates: alternateLinks('/'),
   openGraph: {
-    title: '100% Mulberry Silk Ribbons & Fabric UK | One Silk Ribbon',
-    description: 'Shop 100% Grade 6A mulberry silk ribbons for bridal bouquets, embroidery & gifts, plus silk fabric by the metre. Tracked UK & international delivery.',
+    title: '100% Mulberry Silk Ribbons & Silk Fabric | One Silk Ribbon',
+    description: 'Shop 100% Grade 6A mulberry silk ribbons for wedding bouquets, embroidery & gifts, plus silk fabric by the metre & yard. Tracked international delivery.',
     url: 'https://onesilkribbon.com',
     siteName: 'One Silk Ribbon',
     locale: 'en_GB',
     alternateLocale: ogAlternateLocales('/', 'en'),
     type: 'website',
-    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: '100% Mulberry Silk Ribbons & Fabric UK | One Silk Ribbon' }],
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: '100% Mulberry Silk Ribbons & Silk Fabric | One Silk Ribbon' }],
   },
 }
 

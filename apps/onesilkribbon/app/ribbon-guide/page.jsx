@@ -4,8 +4,8 @@ import RibbonCalculator from '@/components/RibbonCalculator'
 import Link from 'next/link'
 
 export const metadata = pageMetadata({
-  title: 'Silk Ribbon Guide: Width, Edge & Length',
-  description: 'Choose silk ribbon for embroidery, miniature crafts, bouquets and invitations. Compare widths and finishes, then estimate the length for your project.',
+  title: 'Silk Ribbon Guide: Width, Length & Yards',
+  description: 'Choose mulberry silk ribbon for wedding bouquets, invitations & embroidery. Compare widths (mm & inches), frayed vs fine edges & calculate yards or metres.',
   path: '/ribbon-guide',
 })
 
@@ -73,7 +73,7 @@ export default function RibbonGuide() {
         <h2 id="guide-length">2. Measure a complete sample</h2>
         <p>There is no single ribbon length that suits every bouquet or invitation. Tie one bow or finish one piece in the way you intend to use it, then untie it and measure the ribbon. Include the knot, wrap and tails. For embroidery, measure the length used for one finished motif.</p>
         <p>Multiply that measurement by the number of pieces you are making, then allow extra for test pieces, trimming and mistakes. For example, a sample using 0.4m for each of 25 invitations needs 10m before any allowance. This is a calculation example, not a recommended length for every invitation.</p>
-        <p>Check the length listed for the selected product option. Width and length are different measurements: a 10mm-wide ribbon is not necessarily supplied in a 10m length. Note also that our fine silk embroidery ribbons are supplied on 10m spools, whereas hand-frayed silk ribbons are hand-torn across the 114 cm or 140 cm silk width in 16–30 momme weights (with natural selvedges at both ends, so the usable length is approximately 2 cm less — around 112 cm or 138 cm) and wound on a vintage wooden spool.</p>
+        <p>Check the length listed for the selected product option. Width and length are different measurements: a 10mm-wide ribbon is not necessarily supplied in a 10m length. Note also that our fine silk embroidery ribbons are supplied on 10m spools (approx. 10.9 yards), whereas hand-frayed silk ribbons are hand-torn across the 114 cm (~45 in / 1.25 yd) or 140 cm (~55 in / 1.53 yd) silk width in 16–30 momme weights (with natural selvedges at both ends, so the usable length is approximately 2 cm less — around 112 cm or 138 cm) and wound on a vintage wooden spool.</p>
         <RibbonCalculator />
       </section>
 
@@ -92,6 +92,7 @@ export default function RibbonGuide() {
         </ul>
         <nav className="ribbon-guide-links" aria-label="More ribbon help">
           <Link href="/collections/silk-ribbons">Shop all silk ribbons</Link>
+          <Link href="/collections/silk-fabric">Shop silk fabric by the metre &amp; yard</Link>
           <Link href="/collections">Browse collections</Link>
           <Link href="/care-guide">Caring for silk ribbon</Link>
           <Link href="/shipping-returns">Delivery information</Link>

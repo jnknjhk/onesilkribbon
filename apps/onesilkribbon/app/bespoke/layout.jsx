@@ -2,8 +2,8 @@ import { pageMetadata } from '@/lib/page-metadata'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 
 export const metadata = pageMetadata({
-  title: 'Bespoke Silk Ribbons & UK Wholesale',
-  description: 'Commission a bespoke silk ribbon in your exact colour, width and finish. UK wholesale enquiries welcome for florists, wedding planners and retailers.',
+  title: 'Custom & Wholesale Silk Ribbons — Florists',
+  description: 'Commission custom-dyed or wholesale 100% mulberry silk ribbons in your exact colour, width & finish for wedding florists, planners & boutiques internationally.',
   path: '/bespoke',
 })
 

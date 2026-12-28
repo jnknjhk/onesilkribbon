@@ -264,17 +264,17 @@ export async function generateMetadata({ params }) {
     if (prices.length) {
       const price = formatGBP(Math.min(...prices))
       const detail = product.collection === 'silk-fabric'
-        ? `Cut to order in 0.1 m increments, from ${price} per metre.`
+        ? `Cut to order in 0.1 m steps (1 m ≈ 1.09 yd), from ${price} per metre.`
         : `Prices for this spool size start at ${price}.`
       description = buildMetaDescription(`${description} ${detail}`, { max: 160 })
     }
   } else if (description.length < 115) {
     const collectionFact = {
-      'fine-silk-ribbons': '100% mulberry silk on 10m spools, 2mm–13mm widths. Tracked delivery.',
-      'hand-frayed-silk-ribbons': 'Hand-torn mulberry silk on wooden spools, 5 widths, 16–30 momme, 114 & 140 cm. Tracked delivery.',
-      'vintage-inspired-ribbons': '10mm crinkle mulberry silk on wooden spools. Tracked delivery & 14-day returns.',
-      'handcrafted-adornments': 'Handmade with mulberry silk. Tracked delivery & 14-day returns.',
-      'studio-tools': 'Tracked UK & international delivery with 14-day returns.',
+      'fine-silk-ribbons': '100% mulberry silk on 10m spools, 2mm–13mm widths. Tracked international delivery.',
+      'hand-frayed-silk-ribbons': 'Raw-edge hand-torn mulberry silk on wooden spools for wedding bouquets & gifts. Tracked delivery.',
+      'vintage-inspired-ribbons': '10mm crinkle mulberry silk on wooden spools. Tracked international delivery & 14-day returns.',
+      'handcrafted-adornments': 'Handmade with mulberry silk. Tracked international delivery & 14-day returns.',
+      'studio-tools': 'Tracked international delivery with 14-day returns.',
     }[product.collection]
     if (collectionFact) {
       description = buildMetaDescription(`${description} ${collectionFact}`, { max: 160 })

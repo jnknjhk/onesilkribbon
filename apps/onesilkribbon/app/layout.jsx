@@ -57,7 +57,7 @@ const organizationSchema = {
       vatID: 'GB511227635',
       url: 'https://onesilkribbon.com',
       logo: 'https://onesilkribbon.com/images/logo.png',
-      description: 'Handmade mulberry silk ribbons for embroidery, bridal bouquets and gifts, plus silk fabric by the metre.',
+      description: 'Handmade mulberry silk ribbons for wedding bouquets, embroidery and gifts, plus 100% mulberry silk fabric cut to order by the metre.',
       email: 'song@onesilkribbon.com',
       // Google's organization-level Option B links the published policy
       // without inventing a universal return window or overriding exclusions.
@@ -90,23 +90,23 @@ const organizationSchema = {
 
 export const metadata = {
   title: {
-    default: '100% Mulberry Silk Ribbons & Fabric UK | One Silk Ribbon',
+    default: '100% Mulberry Silk Ribbons & Silk Fabric | One Silk Ribbon',
     template: '%s | One Silk Ribbon'
   },
-  description: 'Shop 100% Grade 6A mulberry silk ribbons for bridal bouquets, embroidery & gifts, plus silk fabric by the metre. Tracked UK & international delivery.',
+  description: 'Shop 100% Grade 6A mulberry silk ribbons for wedding bouquets, embroidery & gifts, plus silk fabric by the metre & yard. Tracked international delivery.',
   openGraph: {
-    title: '100% Mulberry Silk Ribbons & Fabric UK | One Silk Ribbon',
-    description: 'Shop 100% Grade 6A mulberry silk ribbons for bridal bouquets, embroidery & gifts, plus silk fabric by the metre. Tracked UK & international delivery.',
+    title: '100% Mulberry Silk Ribbons & Silk Fabric | One Silk Ribbon',
+    description: 'Shop 100% Grade 6A mulberry silk ribbons for wedding bouquets, embroidery & gifts, plus silk fabric by the metre & yard. Tracked international delivery.',
     url: 'https://onesilkribbon.com',
     siteName: 'One Silk Ribbon',
     locale: 'en_GB',
     type: 'website',
-    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: '100% Mulberry Silk Ribbons & Fabric UK | One Silk Ribbon' }],
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: '100% Mulberry Silk Ribbons & Silk Fabric | One Silk Ribbon' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: '100% Mulberry Silk Ribbons & Fabric UK | One Silk Ribbon',
-    description: 'Shop 100% Grade 6A mulberry silk ribbons for bridal bouquets, embroidery & gifts, plus silk fabric by the metre.',
+    title: '100% Mulberry Silk Ribbons & Silk Fabric | One Silk Ribbon',
+    description: 'Shop 100% Grade 6A mulberry silk ribbons for wedding bouquets, embroidery & gifts, plus silk fabric by the metre & yard.',
     images: ['/og-image.jpg'],
   },
   icons: {

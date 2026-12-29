@@ -340,10 +340,10 @@ test('product metadata stays canonical and uses the default gallery photo regard
   assert.doesNotMatch(metadata, /searchParams/)
   let reads = 0
   const generate = new Function('getProduct', 'getProductSkus', 'fineSilkColourNote', 'handFrayedColourNote',
-    'buildMetaDescription', 'fabricProductMetaDescription', metadata + '\nreturn generateMetadata')(
+    'vintageCrinkleColourNote', 'buildMetaDescription', 'fabricProductMetaDescription', metadata + '\nreturn generateMetadata')(
     async () => product,
     async () => { reads++; return skus },
-    () => '', () => '', () => 'Description', () => '',
+    () => '', () => '', () => '', () => 'Description', () => '',
   )
   const params = Promise.resolve({ productSlug: 'ribbon' })
   const canonical = '/collections/fine-silk-ribbons/ribbon'
@@ -502,13 +502,13 @@ test('collection page stays free of request-time searchParams and CTR snippets e
   const metadata = source.slice(source.indexOf('export async function generateMetadata'), source.indexOf('// ── 服务端渲染'))
     .replace(/^export /, '')
   const generate = new Function('getProduct', 'getProductSkus', 'getPublicFabricTypes', 'formatGBP',
-    'fineSilkColourNote', 'handFrayedColourNote', 'buildMetaDescription', 'fabricProductMetaDescription',
+    'fineSilkColourNote', 'handFrayedColourNote', 'vintageCrinkleColourNote', 'buildMetaDescription', 'fabricProductMetaDescription',
     metadata + '\nreturn generateMetadata')(
     async () => ({ id: 'f1', name: 'Crepe Satin · 15 Momme · 114 cm', slug: 'crepe-satin-15-momme-114-cm', collection: 'silk-fabric', images: ['https://example.org/f.jpg'] }),
     async () => [{ id: 's1', price_gbp: 17.99 }],
     async () => [],
     v => `£${Number(v).toFixed(2)}`,
-    () => '', () => '', buildMetaDescription, () => 'Crepe Satin fabric (15 momme, 114 cm).',
+    () => '', () => '', () => '', buildMetaDescription, () => 'Crepe Satin fabric (15 momme, 114 cm).',
   )
   const fabricMeta = await generate({ params: Promise.resolve({ productSlug: 'crepe-satin-15-momme-114-cm' }) })
   assert.equal(fabricMeta.title, 'Silk Crepe Satin Fabric · 15 Momme · 114 cm')

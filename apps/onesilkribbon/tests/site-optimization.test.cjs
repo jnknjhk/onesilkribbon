@@ -414,6 +414,7 @@ test('PDP specs, care instructions and colour notes localize cleanly across all 
   const { catalog } = await import('../lib/translation-catalog.js')
   const { fineSilkColourNote } = await import('../lib/fine-silk-colour-notes.js')
   const { handFrayedColourNote } = await import('../lib/hand-frayed-colour-notes.js')
+  const { vintageCrinkleColourNote } = await import('../lib/vintage-crinkle-colour-notes.js')
 
   const seen = new Set()
   const bySource = new Map()
@@ -456,9 +457,29 @@ test('PDP specs, care instructions and colour notes localize cleanly across all 
     const note = fineSilkColourNote('fine-silk-ribbons', slug)
     assert.ok(note && bySource.has(note), `missing fine silk colour note in catalog: ${slug}`)
   }
-  for (const slug of ['burgundy-hand-frayed-silk-ribbon', 'pearl-white-hand-frayed-silk-ribbon', 'lotus-pink-hand-frayed-silk-ribbon']) {
+  for (const slug of [
+    'burgundy-hand-frayed-silk-ribbon',
+    'pearl-white-hand-frayed-silk-ribbon',
+    'lotus-pink-hand-frayed-silk-ribbon',
+    'aqua-mist-hand-frayed-silk-ribbon',
+    'champagne-gold-hand-frayed-silk-ribbon',
+    'cinnamon-rose-hand-frayed-silk-ribbon',
+    'espresso-brown-hand-frayed-silk-ribbon',
+  ]) {
     const note = handFrayedColourNote('hand-frayed-silk-ribbons', slug)
     assert.ok(note && bySource.has(note), `missing hand-frayed colour note in catalog: ${slug}`)
+  }
+  for (const colour of [
+    'berry-red', 'black', 'blue-grey', 'chocolate-brown', 'cloud-white',
+    'cool-lavender', 'creamy-beige', 'deep-blue-grey', 'distant-mountain-blue',
+    'dusty-pink', 'fresh-mint-green', 'golden-goose', 'grapefruit-pink',
+    'light-mist-blue', 'light-pink', 'mauve-pink', 'meadow-green', 'mint-green',
+    'pale-blue', 'peach-sorbet', 'sakura-pink', 'soft-green', 'soft-lake-blue',
+    'soft-lavender', 'soft-pink', 'vintage-green', 'whisper-pink', 'wild-rose',
+    'young-grass-green',
+  ]) {
+    const note = vintageCrinkleColourNote('vintage-inspired-ribbons', `vintage-crinkle-silk-ribbon-${colour}`)
+    assert.ok(note && bySource.has(note), `missing vintage crinkle colour note in catalog: ${colour}`)
   }
 
   const { storefrontProduct } = await import('../lib/storefront-copy.js')

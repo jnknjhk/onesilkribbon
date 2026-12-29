@@ -16,6 +16,7 @@ import { HAND_FRAYED_COLLECTION, handFrayedColourChoices } from '@/lib/hand-fray
 import { VINTAGE_CRINKLE_COLLECTION, VINTAGE_CRINKLE_SOURCE_SLUG, readVintageCrinkleFamily, vintageCrinkleLegacyTarget, vintageCrinkleColourChoices } from '@/lib/vintage-crinkle-ribbons'
 import { fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
 import { handFrayedColourNote } from '@/lib/hand-frayed-colour-notes'
+import { vintageCrinkleColourNote } from '@/lib/vintage-crinkle-colour-notes'
 import { WOOD_SPOOL_SPLIT, productRedirectPath, splitLegacyTarget } from '@/lib/product-splits'
 import { readWoodSpoolFamily, woodSpoolSizeChoices } from '@/lib/wooden-spools'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
@@ -252,7 +253,7 @@ export async function generateMetadata({ params }) {
   // 而且商品描述第一行往往是「色号 | 品类名」，跟 <title> 完全重复，
   // 白白吃掉 40 多个字符的摘要空间。buildMetaDescription 会跳过标题回声、
   // 归一化换行，并在句子或词边界收尾。
-  const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug)
+  const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug) || vintageCrinkleColourNote(product.collection, product.slug)
   const fabricTypes = product.collection === 'silk-fabric' ? await getPublicFabricTypes() : []
   let description = buildMetaDescription(colourNote || fabricProductMetaDescription(product, fabricTypes) || product.description, {
     productName: product.name,
@@ -384,7 +385,7 @@ export default async function ProductPage({ params, searchParams }) {
     ? initialFabricSku(fabricProduct, orderedSkus, requestedSkuId)
     : selectInitialSku(orderedSkus, requestedSkuId)
   const catalogueOnly = fabricProduct?.fabric.catalogueOnly
-  const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug)
+  const colourNote = fineSilkColourNote(product.collection, product.slug) || handFrayedColourNote(product.collection, product.slug) || vintageCrinkleColourNote(product.collection, product.slug)
   const spoolSize = spoolFamily?.sizes?.[product.id]
   const group = family?.colours?.[product.id] && colours.length ? {
     id: family.id,

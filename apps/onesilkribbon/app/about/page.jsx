@@ -8,8 +8,8 @@ import { displayImageUrl } from '@/lib/display-image'
 export const revalidate = 3600
 
 export const metadata = pageMetadata({
-  title: 'Our Story — Mulberry Silk Ribbon Studio',
-  description: 'One Silk Ribbon began with a simple frustration: finding a silk ribbon that felt truly beautiful. Made with carefully chosen materials, with intention.',
+  title: 'Our Story — Mulberry Silk Ribbon & Fabric Studio',
+  description: 'One Silk Ribbon brings together Grade 6A mulberry silk ribbons, cut-to-order silk fabric by the metre, handmade adornments and studio tools crafted with care.',
   path: '/about',
 })
 
@@ -48,11 +48,11 @@ const MADE_FOR = [
   },
   {
     title: 'Making',
-    body: 'For artists, makers and anyone who finds joy in working with beautiful materials.',
-    cta: 'Explore Studio Tools',
-    href: '/collections/studio-tools',
+    body: 'For dressmakers, embroiderers and artists — from 2mm silk embroidery ribbon to cut-to-order silk fabric by the metre and beechwood studio tools.',
+    cta: 'Explore Silk Fabric by the Metre',
+    href: '/collections/silk-fabric',
     imgKey: 'about_making',
-    alt: 'Wooden spools and beechwood embroidery tools on a studio workbench',
+    alt: 'Mulberry silk fabric, embroidery ribbons and studio tools on a workbench',
   },
 ]
 
@@ -77,8 +77,8 @@ export default async function About() {
             <h1 className="about-h1" style={{ fontFamily: 'var(--font-display)', fontSize: 52, fontWeight: 300, lineHeight: 1.15, color: '#fff', maxWidth: 680, marginBottom: 20 }}>
               Made for the beautiful details.
             </h1>
-            <p style={{ fontSize: 15, lineHeight: 1.8, color: 'rgba(255,255,255,0.85)', maxWidth: 480, marginBottom: 36 }}>
-              Silk ribbons, handmade adornments, and carefully chosen materials for the moments worth making special.
+            <p style={{ fontSize: 15, lineHeight: 1.8, color: 'rgba(255,255,255,0.85)', maxWidth: 520, marginBottom: 36 }}>
+              Grade 6A mulberry silk ribbons, cut-to-order silk fabric by the metre, handmade adornments and studio tools for the moments worth making special.
             </p>
             <Link href="/collections" className="about-cta" style={{
               display: 'inline-block', padding: '16px 40px', background: 'var(--osr-gold)', color: '#fff',
@@ -98,7 +98,7 @@ export default async function About() {
               I wanted something with softness, texture and character — something that felt as considered as the gift, bouquet or handmade piece it was meant to become part of. So I began with a simple idea: start with beautiful materials, and pay attention to the details.
             </p>
             <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)' }}>
-              Today, One Silk Ribbon brings together silk ribbons, handcrafted adornments and carefully selected materials for people who believe that the smallest details can change the feeling of something entirely. From a quiet gift wrapped by hand to the finishing touch on a wedding bouquet, we make and curate pieces designed to be used, touched and remembered.
+              Today, One Silk Ribbon brings together three silk ribbon houses — ultra-fine 2–13mm embroidery silk, hand-frayed crepe satin and 10mm vintage crinkle — alongside a curated library of silk fabric cut to order by the metre, handcrafted adornments and studio tools. From a wedding bouquet to a bias-cut dress or miniature embroidery, every piece is chosen to be touched, worked and remembered.
             </p>
           </div>
           <div style={{ padding: '96px 0 96px 80px' }}>
@@ -150,9 +150,14 @@ export default async function About() {
             <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 28 }}>
               From quiet neutrals and soft, faded tones to deeper, more expressive shades, our collections offer colour for many kinds of making. Explore the available shades on each product page and choose the combination that suits your project.
             </p>
-            <Link href="/collections/silk-ribbons" style={{ fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--osr-gold)', textDecoration: 'none' }}>
-              Explore All Ribbons →
-            </Link>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px 28px' }}>
+              <Link href="/collections/silk-ribbons" style={{ fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--osr-gold)', textDecoration: 'none' }}>
+                Explore All Ribbons →
+              </Link>
+              <Link href="/collections/silk-fabric" style={{ fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--ink)', textDecoration: 'none' }}>
+                Browse Silk Fabric →
+              </Link>
+            </div>
           </div>
           <div style={{ aspectRatio: '5/4', overflow: 'hidden', background: 'var(--sand)', position: 'relative' }}>
             {imgMap.about_colour

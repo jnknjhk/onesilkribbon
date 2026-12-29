@@ -99,10 +99,11 @@ export default function Bespoke() {
   }
 
   const specs = [
-    { label: 'Bespoke Minimum', value: 'No minimum to enquire — confirmed per colourway' },
-    { label: 'Wholesale Minimum', value: 'No minimum to enquire' },
-    { label: 'Lead Time', value: 'Depends on your order' },
-    { label: 'Enquiries', value: 'song@onesilkribbon.com', href: 'mailto:song@onesilkribbon.com' },
+    { label: 'Bespoke & Trade Scope', value: 'Wedding ribbon sets, custom widths, silk fabric yardage & swatches' },
+    { label: 'Minimum Enquiry', value: 'No fixed minimum to enquire — confirmed per project or colourway' },
+    { label: 'Response Time', value: 'Quote & timeline reply within 2 working days' },
+    { label: 'Delivery', value: 'Tracked international air delivery from our studio' },
+    { label: 'Direct Email', value: 'song@onesilkribbon.com', href: 'mailto:song@onesilkribbon.com' },
   ]
 
   return (
@@ -123,11 +124,16 @@ export default function Bespoke() {
           {/* Left — info */}
           <div>
             <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 20 }}>
-              We welcome enquiries for bespoke commissions — weddings, special occasions, editorial shoots and gifting — as well as wholesale and trade accounts for florists, stylists, boutiques and brands.
+              We work with florists, wedding planners, stationers, fashion ateliers, boutiques and gifting brands on bespoke commissions and trade orders — from matching hand-frayed bouquet ribbons and invitation suites to multi-metre silk fabric cuts and wooden spool sets.
             </p>
-            <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 40 }}>
-              Tell us what you&apos;re looking for and we will be in touch within 2 working days with pricing and timeline.
+            <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 24 }}>
+              Share your colour palette, preferred widths or fabric weights, estimated quantity and event date, and we will reply within 2 working days with pricing, availability and lead time.
             </p>
+            <ul style={{ margin: '0 0 36px', paddingLeft: 18, fontSize: 14, lineHeight: 2, color: 'var(--osr-muted)' }}>
+              <li>Curated wedding ribbon bundles (hand-frayed crepe satin, 10mm crinkle &amp; fine silk)</li>
+              <li>Custom widths, bulk spool packs and shade-check recommendations</li>
+              <li>Cut-to-order silk fabric by the metre or roll for ateliers and designers</li>
+            </ul>
 
             {specs.map(({ label, value, href }) => (
               <div key={label} style={{ display: 'flex', justifyContent: 'space-between', padding: '14px 0', borderBottom: '1px solid var(--sand)', fontSize: 12, gap: 16 }}>

@@ -3,8 +3,8 @@ import { pageMetadata } from '@/lib/page-metadata'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 
 export const metadata = pageMetadata({
-  title: 'How to Wash, Iron & Store Silk Ribbon',
-  description: 'Step-by-step silk ribbon care for 100% mulberry silk: hand wash cool under 30°C, dry flat, iron low with a pressing cloth & store safely on a spool.',
+  title: 'Silk Ribbon & Silk Fabric Care Guide',
+  description: 'How to wash, dry, iron and store mulberry silk ribbons and silk fabric by the metre — including dry-clean-only blends, crinkle silk and hand-frayed edges.',
   path: '/care-guide',
 })
 
@@ -41,6 +41,14 @@ const sections = [
       { heading: 'Roll, don\'t fold', body: 'Store ribbons rolled around a spool or tube rather than folded, to prevent permanent crease lines in the silk.' },
       { heading: 'Keep away from light and moisture', body: 'Store in a cool, dry place away from direct sunlight and humidity. A linen bag or acid-free tissue works well for long-term storage.' },
       { heading: 'Avoid contact with chemicals', body: 'Keep ribbons away from perfume, hairspray, and household chemicals, which can permanently stain or degrade silk fibres.' },
+    ],
+  },
+  {
+    title: 'Silk Fabric by the Metre',
+    steps: [
+      { heading: 'Check each cloth’s care note first', body: 'Many of our cut-to-order cloths — including heavier crepe satin, jacquard, stretch silk-elastane and silk-wool blends — are marked for professional dry cleaning to preserve drape, finish and colour depth.' },
+      { heading: 'Pre-shrinking washable pure silk', body: 'If you plan to hand-wash a finished garment made from 100% mulberry silk (such as habotai or crepe de Chine), test a small swatch first and allow 5–8% extra yardage for natural shrinkage before cutting your pattern.' },
+      { heading: 'Pressing before and during sewing', body: 'Always press silk fabric on the matte reverse side at a low silk setting using a clean cotton pressing cloth. Avoid steam bursts that can leave water spots on unwashed silk.' },
     ],
   },
 ]
@@ -80,18 +88,18 @@ export default function CareGuide() {
         {/* Header */}
         <div style={{ borderBottom: '1px solid var(--sand)', padding: '80px 60px 72px', maxWidth: 1360, margin: '0 auto' }} className="care-header-pad">
           <p style={{ fontSize: 10, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>Care</p>
-          <h1 className="care-h1" style={{ fontFamily: 'var(--font-display)', fontSize: 56, fontWeight: 300, lineHeight: 1.08, color: 'var(--ink)', maxWidth: 560 }}>
-            How to care for{' '}<br /><em>your silk ribbon.</em>
+          <h1 className="care-h1" style={{ fontFamily: 'var(--font-display)', fontSize: 56, fontWeight: 300, lineHeight: 1.08, color: 'var(--ink)', maxWidth: 620 }}>
+            How to care for{' '}<br /><em>your silk ribbon &amp; fabric.</em>
           </h1>
         </div>
 
         {/* Intro */}
         <div style={{ maxWidth: 780, margin: '0 auto', padding: '56px 60px 0' }} className="care-pad">
           <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 16 }}>
-            Mulberry silk is a natural protein fibre — lustrous, strong, and responsive to how it is handled. With a little care, your ribbon will keep its sheen and softness indefinitely. These guidelines apply to our silk ribbons.
+            Mulberry silk is a natural protein fibre — lustrous, strong, and responsive to how it is handled. With a little care, your silk will keep its sheen and softness for years. The core washing, drying and storage steps below apply to our silk ribbons, followed by dedicated guidance for cut-to-order silk fabric by the metre.
           </p>
           <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)' }}>
-            For our wooden spools and handcrafted brooches, wipe gently with a dry, soft cloth and avoid soaking or ironing.
+            For our wooden spools and handcrafted brooches (as well as beechwood embroidery frames), store dry away from sunlight, wipe gently with a soft cloth and avoid soaking or ironing.
           </p>
         </div>
 
@@ -136,9 +144,10 @@ export default function CareGuide() {
 
           <nav className="ribbon-guide-links" aria-label="Related guides and collections" style={{ marginTop: 48 }}>
             <Link href="/collections/silk-ribbons">Shop mulberry silk ribbons</Link>
+            <Link href="/collections/silk-fabric">Shop silk fabric by the metre</Link>
             <Link href="/ribbon-guide">Ribbon width &amp; length guide</Link>
             <Link href="/collections/handcrafted-adornments">Handcrafted bows &amp; brooches</Link>
-            <Link href="/collections/studio-tools">Wooden spools for storage</Link>
+            <Link href="/collections/studio-tools">Wooden spools &amp; embroidery frames</Link>
             <Link href="/faq">Ordering &amp; care FAQ</Link>
             <Link href="/shipping-returns">Delivery &amp; returns</Link>
           </nav>

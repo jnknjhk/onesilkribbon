@@ -121,3 +121,168 @@ export function trackProductEvent(name, product, sku, quantity = 1) {
     return true
   } catch { return false }
 }
+
+const TRACKED_ORDERS_KEY = 'osr_tracked_orders'
+
+function cleanText(value) {
+  return typeof value === 'string' ? value.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 200) : ''
+}
+
+function normalizeCartItemsForAnalytics(items) {
+  if (!Array.isArray(items)) return []
+  const result = []
+  for (const item of items) {
+    if (!item || typeof item !== 'object') continue
+    const itemId = cleanText(item.skuCode || item.skuId || item.productId)
+    const itemName = cleanText(item.name)
+    const price = Number(item.price)
+    const qty = Number(item.qty)
+    if (!itemId || !itemName || !Number.isFinite(price) || price <= 0 || !Number.isFinite(qty) || qty <= 0) continue
+    result.push({
+      item_id: itemId,
+      item_name: itemName,
+      item_brand: 'One Silk Ribbon',
+      ...(cleanText(item.collection) ? { item_category: cleanText(item.collection) } : {}),
+      ...(cleanText(item.skuDesc) ? { item_variant: cleanText(item.skuDesc) } : {}),
+      price: Number(price.toFixed(2)),
+      quantity: qty,
+    })
+  }
+  return result
+}
+
+export function trackBeginCheckout(items, subtotalGbp) {
+  try {
+    if (typeof window === 'undefined' || !hasConsented()) return false
+    if (window.location.origin !== 'https://onesilkribbon.com') return false
+    const pathname = window.location.pathname || '/'
+    if (isPrivateAnalyticsPath(pathname)) return false
+    const gaItems = normalizeCartItemsForAnalytics(items)
+    const pence = gbpToPence(subtotalGbp)
+    if (!gaItems.length || !Number.isSafeInteger(pence) || pence <= 0) return false
+    if (window[`ga-disable-${GA_ID}`] || typeof window.gtag !== 'function') return false
+    window.gtag('event', 'begin_checkout', {
+      send_to: GA_ID,
+      currency: 'GBP',
+      value: pence / 100,
+      page_location: `https://onesilkribbon.com${pathname}`,
+      page_referrer: '',
+      items: gaItems,
+    })
+    return true
+  } catch { return false }
+}
+
+function hasTrackedOrder(orderNumber) {
+  try {
+    if (typeof localStorage === 'undefined') return false
+    const raw = JSON.parse(localStorage.getItem(TRACKED_ORDERS_KEY) || '[]')
+    return Array.isArray(raw) && raw.includes(orderNumber)
+  } catch { return false }
+}
+
+function markTrackedOrder(orderNumber) {
+  try {
+    if (typeof localStorage === 'undefined') return
+    const raw = JSON.parse(localStorage.getItem(TRACKED_ORDERS_KEY) || '[]')
+    const list = Array.isArray(raw) ? raw.filter(item => typeof item === 'string' && item !== orderNumber) : []
+    list.push(orderNumber)
+    localStorage.setItem(TRACKED_ORDERS_KEY, JSON.stringify(list.slice(-20)))
+  } catch {}
+}
+
+function ensureGaForConversion() {
+  window[`ga-disable-${GA_ID}`] = false
+  if (typeof window.gtag === 'function') return true
+  if (typeof document === 'undefined' || !document.head) return false
+  window.dataLayer = window.dataLayer || []
+  window.gtag = function () { window.dataLayer.push(arguments) }
+  window.gtag('js', new Date())
+  window.gtag('config', GA_ID, {
+    send_page_view: false,
+    page_location: 'https://onesilkribbon.com/order-confirmed',
+    page_referrer: '',
+  })
+  if (!document.querySelector(`script[src*="googletagmanager.com/gtag/js?id=${GA_ID}"]`)) {
+    const script = document.createElement('script')
+    script.async = true
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`
+    document.head.appendChild(script)
+  }
+  return true
+}
+
+function ensurePinterestForConversion() {
+  window[`pintrk-disable-${PINTEREST_TAG_ID}`] = false
+  if (typeof window.pintrk === 'function') return true
+  if (typeof document === 'undefined' || !document.head) return false
+  const pintrk = function () { pintrk.queue.push(Array.prototype.slice.call(arguments)) }
+  pintrk.queue = []
+  pintrk.version = '3.0'
+  window.pintrk = pintrk
+  if (!document.querySelector('script[src*="s.pinimg.com/ct/core.js"]')) {
+    const script = document.createElement('script')
+    script.async = true
+    script.src = 'https://s.pinimg.com/ct/core.js'
+    document.head.appendChild(script)
+  }
+  window.pintrk('load', PINTEREST_TAG_ID)
+  return true
+}
+
+export function trackConfirmedPurchase({ orderNumber, value, currency = 'GBP', items = [] } = {}) {
+  try {
+    if (typeof window === 'undefined' || !hasConsented()) return false
+    if (window.location.origin !== 'https://onesilkribbon.com') return false
+    if (window.location.pathname !== '/order-confirmed') return false
+    const cleanOrder = cleanText(orderNumber)
+    const cleanCurrency = typeof currency === 'string' && /^[A-Z]{3}$/.test(currency.trim().toUpperCase())
+      ? currency.trim().toUpperCase()
+      : 'GBP'
+    const numericValue = Number(value)
+    if (!cleanOrder || !Number.isFinite(numericValue) || numericValue <= 0) return false
+    if (hasTrackedOrder(cleanOrder)) return false
+
+    const zeroDecimal = cleanCurrency === 'JPY' || cleanCurrency === 'KRW'
+    const cleanValue = zeroDecimal ? Math.round(numericValue) : Number(numericValue.toFixed(2))
+    const gaItems = normalizeCartItemsForAnalytics(items)
+    const totalQuantity = gaItems.length
+      ? Math.max(1, Math.round(gaItems.reduce((sum, item) => sum + (Number.isInteger(item.quantity) ? item.quantity : 1), 0)))
+      : 1
+
+    let fired = false
+    if (ensureGaForConversion()) {
+      window.gtag('event', 'purchase', {
+        send_to: GA_ID,
+        transaction_id: cleanOrder,
+        currency: cleanCurrency,
+        value: cleanValue,
+        page_location: 'https://onesilkribbon.com/order-confirmed',
+        page_referrer: '',
+        ...(gaItems.length ? { items: gaItems } : {}),
+      })
+      fired = true
+    }
+    if (ensurePinterestForConversion()) {
+      window.pintrk('track', 'checkout', {
+        order_id: cleanOrder,
+        currency: cleanCurrency,
+        value: cleanValue,
+        order_quantity: totalQuantity,
+        ...(gaItems.length ? {
+          line_items: gaItems.map(item => ({
+            product_id: item.item_id,
+            product_name: item.item_name,
+            ...(item.item_category ? { product_category: item.item_category } : {}),
+            ...(item.item_variant ? { product_variant: item.item_variant } : {}),
+            product_price: item.price,
+            product_quantity: item.quantity,
+          })),
+        } : {}),
+      })
+      fired = true
+    }
+    if (fired) markTrackedOrder(cleanOrder)
+    return fired
+  } catch { return false }
+}

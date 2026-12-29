@@ -87,7 +87,10 @@ export async function POST(req) {
       ? totals.settlementAmountMinor
       : gbpToPence(totals.total)
     session = await stripe.checkout.sessions.create({
-      payment_method_types: ['card'], mode: 'payment', customer_email: form.email,
+      // Omit payment_method_types so Stripe Checkout dynamically enables every
+      // Dashboard-configured method eligible for the session currency (Cards,
+      // Apple Pay, Google Pay, Link, Klarna, iDEAL, Bancontact, etc.).
+      mode: 'payment', customer_email: form.email,
       expires_at: expiresAt,
       line_items: [{ price_data: { currency: stripeCurrency, unit_amount: stripeAmount,
         product_data: { name: 'One Silk Ribbon Order',

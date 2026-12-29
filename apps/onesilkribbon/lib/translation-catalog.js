@@ -125,6 +125,7 @@ export const catalog = [
   ["结账","Payment Method","付款方式","Zahlungsart","Mode de paiement","Método de pago","Metodo di pagamento","お支払い方法"],
   ["结账","Delivering to","配送至","Lieferadresse","Livraison à","Enviar a","Consegna a","お届け先"],
   ["结账","Pay by Card","银行卡支付","Kartenzahlung","Payer par carte","Pagar con tarjeta","Paga con carta","カードで支払う"],
+  ["结账","Visa, Mastercard, Amex, Apple Pay, Google Pay, Link & local methods","Visa、Mastercard、Amex、Apple Pay、Google Pay、Link 及当地常用支付方式","Visa, Mastercard, Amex, Apple Pay, Google Pay, Link & lokale Zahlungsarten","Visa, Mastercard, Amex, Apple Pay, Google Pay, Link et paiements locaux","Visa, Mastercard, Amex, Apple Pay, Google Pay, Link y métodos locales","Visa, Mastercard, Amex, Apple Pay, Google Pay, Link e pagamenti locali","Visa・Mastercard・Amex・Apple Pay・Google Pay・Link・現地決済対応"],
   ["结账","Pay with your PayPal account or card","使用 PayPal 账户或银行卡支付","Mit PayPal-Konto oder Karte zahlen","Payer avec PayPal ou par carte","Paga con PayPal o tarjeta","Paga con PayPal o carta","PayPalアカウントまたはカードで支払う"],
   ["结账","Place Order · {amount}","提交订单 · {amount}","Zahlungspflichtig bestellen · {amount}","Commander et payer · {amount}","Comprar y pagar · {amount}","Ordina e paga · {amount}","注文を確定して支払う · {amount}"],
   ["结账","Order Summary","订单摘要","Bestellübersicht","Récapitulatif","Resumen del pedido","Riepilogo ordine","注文内容"],

@@ -500,4 +500,11 @@ test('PDP specs, care instructions and colour notes localize cleanly across all 
   assert.match(read('app/layout.jsx'), /areaServed: CHECKOUT_COUNTRIES\.map/)
   assert.match(read('app/layout.jsx'), /availableLanguage: \['en', 'zh', 'de', 'fr', 'es', 'it', 'ja'\]/)
   assert.match(read('app/shipping-returns/page.jsx'), /\['GBP', \.\.\.foreignCurrencies\]\.join/)
+
+  // Stripe Checkout uses Dashboard Dynamic Payment Methods (no hardcoded card-only restriction)
+  const stripeRoute = read('app/api/stripe/create-checkout-session/route.js')
+  assert.doesNotMatch(stripeRoute, /payment_method_types:\s*\['card'\]/)
+  assert.match(stripeRoute, /mode:\s*'payment'/)
+  assert.match(read('components/CartDrawer.jsx'), /trackBeginCheckout\(items,\s*subtotal\)/)
+  assert.match(read('app/order-confirmed/OrderConfirmedClient.jsx'), /trackConfirmedPurchase\(/)
 })

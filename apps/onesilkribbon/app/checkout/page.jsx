@@ -45,7 +45,7 @@ const PAYMENT_ERROR_MESSAGES = {
 const PAYPAL_ENABLED = false
 const PAYMENT_OPTIONS = [
   ...(PAYPAL_ENABLED ? [{ id: 'paypal', label: 'PayPal', sub: 'Pay with your PayPal account or card', icon: '🅿' }] : []),
-  { id: 'stripe', label: 'Pay by Card', sub: 'Visa, Mastercard, Amex, Apple Pay, Google Pay', icon: '💳' },
+  { id: 'stripe', label: 'Pay by Card', sub: 'Visa, Mastercard, Amex, Apple Pay, Google Pay, Link & local methods', icon: '💳' },
 ]
 const DEFAULT_PAYMENT_METHOD = PAYPAL_ENABLED ? 'paypal' : 'stripe'
 

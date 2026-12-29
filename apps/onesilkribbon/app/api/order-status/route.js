@@ -13,7 +13,7 @@ export async function GET(req) {
   const proof = paymentProofDetails(readConfirmationCookie(req,orderNumber),orderNumber)
   if (!proof) return reply({error:'Payment verification link required'},400)
   const { data: order, error } = await supabaseAdmin.from('orders')
-    .select('status,payment_method,payment_intent_id').eq('order_number', orderNumber).maybeSingle()
+    .select('status,payment_method,payment_intent_id,total_gbp,settlement_currency,settlement_amount_minor').eq('order_number', orderNumber).maybeSingle()
   if (error) return reply({ error: 'Verification temporarily unavailable' }, 503)
   if (!order) {
     return reply({ error: 'Payment verification link invalid' }, 404)
@@ -22,7 +22,25 @@ export async function GET(req) {
     : order.status === 'pending' ? 'pending'
     : ['refunded', 'cancelled'].includes(order.status) ? order.status
     : 'not-confirmed'
+  let conversion
+  if (status === 'confirmed') {
+    const settlementCurrency = typeof order.settlement_currency === 'string' && /^[A-Z]{3}$/.test(order.settlement_currency.trim().toUpperCase())
+      ? order.settlement_currency.trim().toUpperCase()
+      : 'GBP'
+    const minor = Number(order.settlement_amount_minor)
+    const zeroDecimal = settlementCurrency === 'JPY' || settlementCurrency === 'KRW'
+    const settlementValue = Number.isSafeInteger(minor) && minor > 0
+      ? (zeroDecimal ? minor : Number((minor / 100).toFixed(2)))
+      : null
+    const gbpValue = Number(order.total_gbp)
+    if (settlementValue != null) {
+      conversion = { value: settlementValue, currency: settlementCurrency }
+    } else if (Number.isFinite(gbpValue) && gbpValue > 0) {
+      conversion = { value: Number(gbpValue.toFixed(2)), currency: 'GBP' }
+    }
+  }
   return reply({ status,
     ...(/^[a-f0-9]{64}$/.test(proof.checkoutReference || '') ? {checkoutReference:proof.checkoutReference} : {}),
+    ...(conversion ? { conversion } : {}),
   })
 }

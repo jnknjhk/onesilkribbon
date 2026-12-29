@@ -12,12 +12,17 @@ function analytics({ pathname = '/collections/silk-fabric/silk-chiffon', consent
   const window = { location: { origin: 'https://onesilkribbon.com', pathname, search: '?email=PRIVATE&token=SECRET', hash: '#X' } }
   if (ready) window.gtag = (...args) => sent.push(args)
   if (pinterestReady) window.pintrk = (...args) => pinterestSent.push(args)
+  const storage = new Map()
+  const localStorage = {
+    getItem: key => (storage.has(key) ? storage.get(key) : null),
+    setItem: (key, value) => storage.set(key, String(value)),
+  }
   const source = read('lib/storefront-analytics.js')
-  const methods = new Function('hasConsented', 'gbpToPence', 'merchantVariantAttributes', 'window',
+  const methods = new Function('hasConsented', 'gbpToPence', 'merchantVariantAttributes', 'window', 'localStorage',
     source.replace(/^import .*$/gm, '').replace(/^export /gm, '') +
-      '; return { trackProductEvent, flushProductEvents, isPrivateAnalyticsPath, GA_ID, PINTEREST_TAG_ID }'
-  )(() => consent, value => Math.round(Number(value) * 100), () => ({ color: 'Ivory' }), window)
-  return { ...methods, sent, pinterestSent, window }
+      '; return { trackProductEvent, trackBeginCheckout, trackConfirmedPurchase, flushProductEvents, isPrivateAnalyticsPath, GA_ID, PINTEREST_TAG_ID }'
+  )(() => consent, value => Math.round(Number(value) * 100), () => ({ color: 'Ivory' }), window, localStorage)
+  return { ...methods, sent, pinterestSent, window, storage }
 }
 
 const fabricProduct = { id: 'fabric-1', name: '19 Momme Silk Chiffon', collection: 'silk-fabric' }
@@ -142,4 +147,51 @@ test('Pinterest Tag mirrors consent-gated product view and add-to-cart events wi
   disabled.window[`pintrk-disable-${disabled.PINTEREST_TAG_ID}`] = true
   assert.equal(disabled.trackProductEvent('add_to_cart', fabricProduct, fabricSku, 1.5), true)
   assert.deepEqual(disabled.pinterestSent, [])
+})
+
+test('begin_checkout and confirmed purchase track GA4 + Pinterest conversions with deduplication and scrubbed URLs', () => {
+  const begin = analytics({ pathname: '/collections/hand-frayed-silk-ribbons', ready: true })
+  assert.equal(begin.trackBeginCheckout([
+    { skuId: 'sku-1', skuCode: 'HF-1', name: 'Burgundy Hand-Frayed Silk Ribbon', collection: 'hand-frayed-silk-ribbons', skuDesc: '1", 114cm', price: 14.5, qty: 2 },
+  ], 29), true)
+  assert.equal(begin.sent.length, 1)
+  assert.equal(begin.sent[0][1], 'begin_checkout')
+  assert.equal(begin.sent[0][2].value, 29)
+  assert.equal(begin.sent[0][2].page_location, 'https://onesilkribbon.com/collections/hand-frayed-silk-ribbons')
+  assert.doesNotMatch(JSON.stringify(begin.sent[0][2]), /PRIVATE|SECRET|\?email/)
+
+  const unconsentedBegin = analytics({ consent: false, ready: true })
+  assert.equal(unconsentedBegin.trackBeginCheckout([{ skuId: 'sku-1', name: 'Silk', price: 10, qty: 1 }], 10), false)
+
+  const confirmed = analytics({ pathname: '/order-confirmed', ready: true, pinterestReady: true })
+  const payload = {
+    orderNumber: 'OSR-20261229-001',
+    value: 58.9,
+    currency: 'EUR',
+    items: [{ skuId: 'sku-1', skuCode: 'HF-1', name: 'Burgundy Silk Ribbon', collection: 'hand-frayed-silk-ribbons', price: 24, qty: 2 }],
+  }
+  assert.equal(confirmed.trackConfirmedPurchase(payload), true)
+  assert.equal(confirmed.sent.length, 1)
+  assert.equal(confirmed.sent[0][1], 'purchase')
+  assert.equal(confirmed.sent[0][2].transaction_id, 'OSR-20261229-001')
+  assert.equal(confirmed.sent[0][2].currency, 'EUR')
+  assert.equal(confirmed.sent[0][2].value, 58.9)
+  assert.equal(confirmed.sent[0][2].page_location, 'https://onesilkribbon.com/order-confirmed')
+  assert.doesNotMatch(JSON.stringify(confirmed.sent[0][2]), /PRIVATE|SECRET|\?email/)
+
+  assert.equal(confirmed.pinterestSent.length, 1)
+  assert.deepEqual(confirmed.pinterestSent[0].slice(0, 2), ['track', 'checkout'])
+  assert.equal(confirmed.pinterestSent[0][2].order_id, 'OSR-20261229-001')
+  assert.equal(confirmed.pinterestSent[0][2].currency, 'EUR')
+  assert.equal(confirmed.pinterestSent[0][2].value, 58.9)
+  assert.equal(confirmed.pinterestSent[0][2].order_quantity, 2)
+
+  // Refreshing /order-confirmed must never double-count the same order
+  assert.equal(confirmed.trackConfirmedPurchase(payload), false)
+  assert.equal(confirmed.sent.length, 1)
+  assert.equal(confirmed.pinterestSent.length, 1)
+
+  // Unconsented or non-confirmation path must not fire
+  assert.equal(analytics({ pathname: '/order-confirmed', consent: false, ready: true, pinterestReady: true }).trackConfirmedPurchase(payload), false)
+  assert.equal(analytics({ pathname: '/checkout', consent: true, ready: true, pinterestReady: true }).trackConfirmedPurchase(payload), false)
 })

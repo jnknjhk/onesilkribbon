@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useAuth } from '@osr/core/lib/auth'
 import { useCart } from '@/lib/cart'
 import { CHECKOUT_DRAFT_KEY } from '@/lib/checkout-browser'
+import { trackConfirmedPurchase } from '@/lib/storefront-analytics'
 
 const STATUS_ANNOUNCEMENTS = {
   checking: 'Checking your payment…',
@@ -37,6 +38,7 @@ function OrderConfirmedContent() {
   const orderNumber = params.get('order') || ''
   const [status, setStatus] = useState('checking')
   const [checkoutRef, setCheckoutRef] = useState('')
+  const [conversion, setConversion] = useState(null)
   const [pollExhausted, setPollExhausted] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
   const [copied, setCopied] = useState(false)
@@ -56,6 +58,7 @@ function OrderConfirmedContent() {
         if (!response.ok) { setStatus(response.status === 503 ? 'unavailable' : 'invalid'); return }
         setStatus(data.status)
         setCheckoutRef(data.checkoutReference || '')
+        if (data.conversion) setConversion(data.conversion)
         if (data.status === 'pending') {
           if (++attempts < 15) timer = setTimeout(check, 2000)
           else setPollExhausted(true)
@@ -77,22 +80,35 @@ function OrderConfirmedContent() {
     const cleanBasket = async () => { try {
       const snapshot = sessionStorage.getItem('osr-checkout-basket')
       const saved = JSON.parse(snapshot || 'null')
+      let matchedItems = []
       const providerReference = saved?.sessionId || saved?.token
-      if (!providerReference || !checkoutRef) return
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(providerReference))
-      const reference = [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('')
-      if (!active || reference !== checkoutRef || sessionStorage.getItem('osr-checkout-basket') !== snapshot) return
-      if (JSON.stringify(useCart.getState().items) === JSON.stringify(saved.items)) useCart.getState().clearCart()
-      if (saved.couponCode && sessionStorage.getItem('osr-welcome-code') === saved.couponCode) sessionStorage.removeItem('osr-welcome-code')
-      sessionStorage.removeItem('osr-checkout-basket')
-      sessionStorage.removeItem(CHECKOUT_DRAFT_KEY)
-      if (saved.attempt?.storageKey && localStorage.getItem(saved.attempt.storageKey) === saved.attempt.requestKey) {
-        localStorage.removeItem(saved.attempt.storageKey)
+      const clearMatchedBasket = async () => {
+        if (!providerReference || !checkoutRef) return
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(providerReference))
+        const reference = [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('')
+        if (!active || reference !== checkoutRef || sessionStorage.getItem('osr-checkout-basket') !== snapshot) return
+        matchedItems = Array.isArray(saved.items) ? saved.items : []
+        if (JSON.stringify(useCart.getState().items) === JSON.stringify(saved.items)) useCart.getState().clearCart()
+        if (saved.couponCode && sessionStorage.getItem('osr-welcome-code') === saved.couponCode) sessionStorage.removeItem('osr-welcome-code')
+        sessionStorage.removeItem('osr-checkout-basket')
+        sessionStorage.removeItem(CHECKOUT_DRAFT_KEY)
+        if (saved.attempt?.storageKey && localStorage.getItem(saved.attempt.storageKey) === saved.attempt.requestKey) {
+          localStorage.removeItem(saved.attempt.storageKey)
+        }
+      }
+      await clearMatchedBasket()
+      if (active && orderNumber && conversion?.value > 0) {
+        trackConfirmedPurchase({
+          orderNumber,
+          value: conversion.value,
+          currency: conversion.currency,
+          items: matchedItems,
+        })
       }
     } catch {} }
     cleanBasket()
     return () => { active = false }
-  }, [status, checkoutRef])
+  }, [status, checkoutRef, orderNumber, conversion])
 
   const copyOrderNumber = async () => {
     if (!orderNumber) return

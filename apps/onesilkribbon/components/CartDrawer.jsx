@@ -13,6 +13,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
 import { loopTabFocus } from '@/lib/loop-tab-focus'
+import { trackBeginCheckout } from '@/lib/storefront-analytics'
 
 export function CartDrawer() {
     const items = useCart(state => state.items)
@@ -168,7 +169,7 @@ export function CartDrawer() {
               <p style={{ fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.04em' }}>{currency !== 'GBP' && shippingSettings ? t('All prices include tax · Charged in {currency}', { currency }) : t('All prices include tax')}</p>
             </div>
 
-            <Link href="/checkout" onClick={closeCart} className="btn-primary" style={{ marginBottom: 10 }}><T>Proceed to Checkout</T></Link>
+            <Link href="/checkout" onClick={() => { trackBeginCheckout(items, subtotal); closeCart() }} className="btn-primary" style={{ marginBottom: 10 }}><T>Proceed to Checkout</T></Link>
             <button onClick={closeCart} className="btn-secondary"><T>Continue Shopping</T></button>
           </div>
         )}

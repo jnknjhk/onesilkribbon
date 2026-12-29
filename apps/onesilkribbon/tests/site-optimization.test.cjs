@@ -388,4 +388,20 @@ test('PDP polish: dynamic business-day delivery range, normalized labels, duties
   assert.match(fabricClient, /Order today — estimated delivery: \{window\}/)
   assert.match(fabricClient, /Natural mulberry silk may vary slightly in tone under different lighting\./)
   assert.match(fabricClient, /className="product-trust-bar"/)
+  assert.match(fabricClient, /Grade 6A Mulberry Silk/)
+  assert.match(fabricClient, /className="fabric-detail-summary"/)
+  assert.match(fabricClient, /className="fabric-detail-about"/)
+  assert.match(fabricClient, /product\.careInstructionsHtml/)
+  assert.match(fabricClient, /<ProductMiniFaq collection="silk-fabric" \/>/)
+  assert.ok(
+    fabricClient.indexOf('className="fabric-detail-price"') < fabricClient.indexOf('className="fabric-detail-about"'),
+    'fabric price and purchase options should appear above the long description',
+  )
+
+  const productPage = read('app/collections/[slug]/[productSlug]/page.jsx')
+  assert.match(productPage, /careInstructions: typeof product\.care_instructions/)
+
+  assert.match(productClient, /className="product-hero-summary"/)
+  assert.match(productClient, /2mm: fine stems &amp; miniatures/)
+  assert.match(productClient, /<ProductMiniFaq collection=\{collectionSlug\} \/>/)
 })

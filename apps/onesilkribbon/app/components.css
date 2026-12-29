@@ -126,11 +126,24 @@
         .main-wrap-loading { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); background-size: 200% 100%; animation: osr-swatch-load 1s linear infinite; z-index: 3; pointer-events: none; }
         @keyframes osr-swatch-load { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
         .silk-shade-note { margin: -12px 0 22px; font-size: 11px; line-height: 1.65; color: var(--osr-muted); }
+        .product-hero-summary { margin: 0 0 24px; font-size: 13px; line-height: 1.75; color: var(--osr-muted); }
         .option-guide-note { margin: 8px 0 0; font-size: 11px; line-height: 1.65; color: var(--osr-muted); }
         .delivery-window-line { color: var(--ink) !important; font-weight: 500; }
         .product-trust-bar { display: flex; justify-content: center; gap: 18px 24px; margin-top: 22px; flex-wrap: wrap; }
         .product-trust-item { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; color: var(--osr-muted); letter-spacing: .06em; }
         .product-trust-item svg { color: var(--osr-gold); flex-shrink: 0; }
+        .product-mini-faq { border-top: 1px solid var(--sand); padding: 48px 24px; }
+        .fabric-detail .product-mini-faq { padding: 32px 0 0; margin-top: 28px; }
+        .product-mini-faq-inner { max-width: 860px; margin: 0 auto; }
+        .product-mini-faq-inner h2 { font-family: var(--font-display); font-size: 24px; font-weight: 300; color: var(--ink); margin: 0 0 18px; }
+        .product-mini-faq-list { border-top: 1px solid var(--sand); }
+        .product-mini-faq-item { border-bottom: 1px solid var(--sand); }
+        .product-mini-faq-item summary { cursor: pointer; list-style: none; padding: 15px 28px 15px 0; font-size: 13px; font-weight: 500; color: var(--ink); line-height: 1.6; position: relative; }
+        .product-mini-faq-item summary::-webkit-details-marker { display: none; }
+        .product-mini-faq-item summary::after { content: '+'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font-size: 16px; font-weight: 300; color: var(--osr-muted); }
+        .product-mini-faq-item[open] summary::after { content: '−'; color: var(--ink); }
+        .product-mini-faq-item p { margin: 0 0 16px; font-size: 13px; line-height: 1.85; color: var(--osr-muted); }
+        .product-mini-faq-item a { color: var(--osr-gold); text-decoration: underline; text-underline-offset: 3px; }
         .product-reviews { border-top: 1px solid var(--sand); padding: 56px 24px; }
         .fabric-detail .product-reviews { padding: 36px 0 0; margin-top: 32px; }
         .product-reviews-inner { max-width: 860px; margin: 0 auto; }

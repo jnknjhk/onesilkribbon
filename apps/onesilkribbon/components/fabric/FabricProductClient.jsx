@@ -16,6 +16,7 @@ import { estimatedDeliveryRange } from '@/lib/delivery-estimate'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
 import { trackProductEvent } from '@/lib/storefront-analytics'
 import FullResolutionImageLink from '@/components/FullResolutionImageLink'
+import ProductMiniFaq from '@/components/ProductMiniFaq'
 import ProductReviews from '@/components/ProductReviews'
 
 const COLOUR_THUMBNAIL_SIZE = '30px'
@@ -309,6 +310,18 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
   const total = valid ? penceToGBP(lineSubtotalPence({ price: colour.price, qty: parsed })) : '0.00'
   const canBuy = valid && limit > 0
   const specs = fabricSpecRows(product, product.fabric)
+  const specValue = pattern => {
+    const row = specs.find(([label]) => pattern.test(String(label || '')))
+    return row ? String(row[1] || '').trim() : ''
+  }
+  const heroSummaryParts = [
+    specValue(/composition|fibre|fiber/i),
+    specValue(/^weight$/i),
+    specValue(/^width$/i) ? `${specValue(/^width$/i)} wide` : '',
+    specValue(/^use$/i),
+  ].filter(Boolean)
+  const careText = typeof product.careInstructions === 'string' ? product.careInstructions.trim() : ''
+  const careHtml = typeof product.careInstructionsHtml === 'string' ? product.careInstructionsHtml : ''
 
   const step = delta => {
     if (!limit) return
@@ -431,10 +444,8 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
         <FabricBreadcrumb typePage={typePage} />
         <span className="osr-eyebrow"><T>Silk Fabric by the Metre</T></span>
         <h1><ProductName id={product.id} name={product.name} /></h1>
-        {product.descriptionHtml ? (
-          <ProductDescription id={product.id}><div className="fabric-detail-desc" dangerouslySetInnerHTML={{ __html: product.descriptionHtml }} /></ProductDescription>
-        ) : (
-          <ProductDescription id={product.id}><p className="fabric-detail-desc">{product.description}</p></ProductDescription>
+        {heroSummaryParts.length > 0 && (
+          <p className="fabric-detail-summary">{heroSummaryParts.join(' · ')}</p>
         )}
 
         <div className="fabric-detail-price">
@@ -586,14 +597,33 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           </span>
         </div>
 
+        {(product.descriptionHtml || product.description) && (
+          <section className="fabric-detail-about" aria-label={t('About this cloth')}>
+            <h2><T>About this cloth</T></h2>
+            {product.descriptionHtml ? (
+              <ProductDescription id={product.id}><div className="fabric-detail-desc" dangerouslySetInnerHTML={{ __html: product.descriptionHtml }} /></ProductDescription>
+            ) : (
+              <ProductDescription id={product.id}><p className="fabric-detail-desc">{product.description}</p></ProductDescription>
+            )}
+          </section>
+        )}
+
         <details style={{ marginTop: 20, borderTop: '1px solid var(--sand)', borderBottom: '1px solid var(--sand)', padding: '14px 0' }}>
           <summary style={{ cursor: 'pointer', fontSize: 11, letterSpacing: '.18em', textTransform: 'uppercase', color: 'var(--ink)' }}>
             <T>Silk Care &amp; Yardage Reference</T>
           </summary>
           <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.9, color: 'var(--osr-muted)' }}>
             <p style={{ margin: '0 0 8px' }}><T>1 metre ≈ 1.09 yards (39.37 inches). Typical estimates: scarf or pillowcase 1–1.5 m; camisole or blouse 1.5–2 m; bias dress 2.5–3.5 m.</T></p>
+            {careHtml ? (
+              <div className="fabric-care-copy" dangerouslySetInnerHTML={{ __html: careHtml }} />
+            ) : careText ? (
+              <p style={{ margin: '0 0 8px' }}>{careText}</p>
+            ) : (
+              <p style={{ margin: '0 0 8px' }}>
+                <T>Hand wash gently in cool water with pH-neutral silk detergent or dry clean. Press on reverse at low silk temperature using a pressing cloth.</T>
+              </p>
+            )}
             <p style={{ margin: 0 }}>
-              <T>Hand wash gently in cool water with pH-neutral silk detergent or dry clean. Press on reverse at low silk temperature using a pressing cloth.</T>{' '}
               <Link href="/care-guide" style={{ color: 'var(--osr-gold)', textDecoration: 'underline' }}><T>Read full care guide →</T></Link>
             </p>
           </div>
@@ -633,6 +663,8 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
             <dd>{colours.map(item => item.name).join(' · ')}</dd>
           </div>
         </dl>
+
+        <ProductMiniFaq collection="silk-fabric" />
 
         <ProductReviews
           productId={product.id}

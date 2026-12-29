@@ -7,6 +7,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import NextImage from 'next/image'
 import FullResolutionImageLink from '@/components/FullResolutionImageLink'
+import ProductMiniFaq from '@/components/ProductMiniFaq'
 import ProductReviews from '@/components/ProductReviews'
 import { useRouter } from 'next/navigation'
 import { useCart } from '@/lib/cart'
@@ -370,6 +371,14 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
   const canPurchase = hasSelected && selectionComplete && availableQty > 0
   const ribbonProduct = ['fine-silk-ribbons', 'hand-frayed-silk-ribbons', 'vintage-inspired-ribbons'].includes(collectionSlug)
+  const heroSummary = {
+    'fine-silk-ribbons': '100% Grade 6A Mulberry Silk · 10m continuous spool · 2mm–13mm widths',
+    'hand-frayed-silk-ribbons': '100% Grade 6A Mulberry Silk Crêpe Satin · Hand-torn raw edges · Vintage wooden spool',
+    'vintage-inspired-ribbons': '100% Grade 6A Mulberry Silk · 10mm hand-crinkled · Approx. 5 yards on wooden spool',
+  }[collectionSlug]
+  const fallbackHeroSummary = !heroSummary
+    ? specificationRows.slice(0, 3).map(spec => spec.value).filter(Boolean).join(' · ')
+    : ''
   const careText = typeof product.care_instructions === 'string' ? product.care_instructions.trim() : ''
   const careHtml = typeof product.careInstructionsHtml === 'string' ? product.careInstructionsHtml : ''
   const showCareTab = Boolean(ribbonProduct || careText || careHtml)
@@ -537,7 +546,12 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
           {/* RIGHT: attributes */}
           <div id="product-options" style={{ display: 'flex', flexDirection: 'column', scrollMarginTop: 'calc(var(--osr-nav-h, 68px) + 20px)' }}>
             <p style={{ fontSize: 9, letterSpacing: '.38em', textTransform: 'uppercase', color: 'var(--gold)', marginBottom: 14 }}><T>{collectionName}</T></p>
-            <h1 className="product-title" style={{ fontFamily: 'var(--font-display)', fontSize: 36, fontWeight: 300, lineHeight: 1.12, color: 'var(--ink)', marginBottom: 28 }}><ProductName id={product.id} name={safe(product.name)} /></h1>
+            <h1 className="product-title" style={{ fontFamily: 'var(--font-display)', fontSize: 36, fontWeight: 300, lineHeight: 1.12, color: 'var(--ink)', marginBottom: heroSummary || fallbackHeroSummary ? 12 : 28 }}><ProductName id={product.id} name={safe(product.name)} /></h1>
+            {heroSummary ? (
+              <p className="product-hero-summary"><T>{heroSummary}</T></p>
+            ) : fallbackHeroSummary ? (
+              <p className="product-hero-summary">{fallbackHeroSummary}</p>
+            ) : null}
 
             {/* Price — 运费与关税说明 */}
             <div style={{ padding: '20px 0', borderTop: '1px solid var(--sand)', borderBottom: '1px solid var(--sand)', marginBottom: 30 }}>
@@ -617,6 +631,9 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 )}
                 {collectionSlug === 'hand-frayed-silk-ribbons' && attrLabel === 'Weight' && (
                   <p className="option-guide-note"><T>16 Momme: light &amp; airy · 19 Momme: classic satin drape · 22–30 Momme: rich &amp; structured</T></p>
+                )}
+                {collectionSlug === 'fine-silk-ribbons' && attrLabel === 'Width' && (
+                  <p className="option-guide-note"><T>2mm: fine stems &amp; miniatures · 4mm: silk embroidery petals &amp; BJD trims · 7–13mm: bows, sashes &amp; gift wrap</T></p>
                 )}
               </div>
               )
@@ -832,6 +849,8 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
           <Link href={`/collections/${collectionSlug}`}><T>Browse</T> <T>{collectionName}</T></Link>
           <Link href="/shipping-returns"><T>Delivery &amp; returns</T></Link>
         </nav>
+
+        <ProductMiniFaq collection={collectionSlug} />
 
         <ProductReviews
           productId={product.id}

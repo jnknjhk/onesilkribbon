@@ -600,6 +600,8 @@ export default async function ProductPage({ params, searchParams }) {
     specifications: clientFabricProduct.specifications,
     description: clientFabricProduct.description,
     descriptionHtml: safeProductHtml(product.description),
+    careInstructions: typeof product.care_instructions === 'string' ? product.care_instructions.trim() : '',
+    careInstructionsHtml: safeProductHtml(product.care_instructions),
     fabric: clientFabricProduct.fabric,
   } : null
   if (fabricProduct && Array.isArray(clientSkus)) {

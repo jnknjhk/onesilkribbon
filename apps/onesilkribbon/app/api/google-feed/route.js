@@ -18,19 +18,22 @@ const SITE_URL = 'https://onesilkribbon.com'
 const BRAND    = 'One Silk Ribbon'
 const CURRENCY = 'GBP'
 
-// Google product taxonomy IDs. Handmade/own-brand pieces have no GTIN, so the
-// feed states identifier_exists=false and supplies the category via taxonomy
-// plus a merchant-defined product_type (collection > fabric type).
-const GOOGLE_CATEGORY_RIBBONS = '503740' // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts > Craft Ribbons
-const GOOGLE_CATEGORY_FABRIC  = '505776' // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts > Fabric
-const GOOGLE_CATEGORY_CRAFTS  = '500044' // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts
+// Official Google Product Taxonomy IDs (verified against google.com/basepages/producttype/taxonomy-with-ids.en-US.txt).
+// Handmade/own-brand pieces have no GTIN, so the feed states identifier_exists=false
+// and supplies the exact taxonomy ID plus a merchant-defined product_type.
+const GOOGLE_CATEGORY_RIBBONS     = '505412' // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts > Art & Crafting Materials > Embellishments & Trims > Ribbons & Trim
+const GOOGLE_CATEGORY_FABRIC      = '47'     // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts > Art & Crafting Materials > Textiles > Fabric
+const GOOGLE_CATEGORY_CRAFT_TOOLS = '504639' // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts > Art & Crafting Tools
+const GOOGLE_CATEGORY_SPOOLS      = '6154'   // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts > Art & Crafting Tools > Thread & Yarn Tools > Thread & Yarn Spools
+const GOOGLE_CATEGORY_HOOPS       = '6158'   // Arts & Entertainment > Hobbies & Creative Arts > Arts & Crafts > Art & Crafting Tools > Frames, Hoops & Stretchers
+const GOOGLE_CATEGORY_BROOCHES    = '197'    // Apparel & Accessories > Jewelry > Brooches & Lapel Pins
 
 const FEED_TAXONOMY_BY_COLLECTION = {
   'fine-silk-ribbons': { category: GOOGLE_CATEGORY_RIBBONS, type: 'Silk Ribbons > Fine Silk Ribbons' },
   'hand-frayed-silk-ribbons': { category: GOOGLE_CATEGORY_RIBBONS, type: 'Silk Ribbons > Hand-Frayed Silk Ribbons' },
   'vintage-inspired-ribbons': { category: GOOGLE_CATEGORY_RIBBONS, type: 'Silk Ribbons > Vintage-Inspired Ribbons' },
   'handcrafted-adornments': { category: GOOGLE_CATEGORY_RIBBONS, type: 'Silk Ribbons > Handcrafted Adornments' },
-  'studio-tools': { category: GOOGLE_CATEGORY_CRAFTS, type: 'Studio Tools > Wooden Spools & Embroidery Frames' },
+  'studio-tools': { category: GOOGLE_CATEGORY_CRAFT_TOOLS, type: 'Studio Tools > Wooden Spools & Embroidery Frames' },
 }
 
 function feedSpecification(product, key) {
@@ -54,12 +57,24 @@ function feedSpecification(product, key) {
 
 function feedTaxonomy(product) {
   const collection = feedText(product?.collection)
+  const identity = `${feedText(product?.slug)} ${feedText(product?.name)}`
   if (collection === 'silk-fabric') {
     const fabricType = storefrontCopy(feedSpecification(product, 'Fabric type'))
     return {
       category: GOOGLE_CATEGORY_FABRIC,
       type: fabricType ? `Silk Fabric > ${fabricType}` : 'Silk Fabric',
     }
+  }
+  if (collection === 'studio-tools') {
+    const category = /spool/i.test(identity)
+      ? GOOGLE_CATEGORY_SPOOLS
+      : /hoop|stand|frame/i.test(identity)
+        ? GOOGLE_CATEGORY_HOOPS
+        : GOOGLE_CATEGORY_CRAFT_TOOLS
+    return { category, type: FEED_TAXONOMY_BY_COLLECTION[collection].type }
+  }
+  if (collection === 'handcrafted-adornments' && /brooch/i.test(identity)) {
+    return { category: GOOGLE_CATEGORY_BROOCHES, type: FEED_TAXONOMY_BY_COLLECTION[collection].type }
   }
   return FEED_TAXONOMY_BY_COLLECTION[collection] || { category: '', type: '' }
 }

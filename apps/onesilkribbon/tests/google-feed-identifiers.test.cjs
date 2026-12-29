@@ -134,7 +134,7 @@ test('feed declares missing identifiers and Google taxonomy for ribbons, fabric 
   const ribbonSku = { id: uuidA, product_id: ribbonProduct.id, sku_code: 'ribbon-1', colour: 'Pink', price_gbp: 10, stock_qty: 2, images: [], attributes: {}, is_active: true }
   const ribbonXml = await (await feed({ products: [ribbonProduct], skus: [ribbonSku] })).text()
   assert.match(ribbonXml, /<g:identifier_exists>false<\/g:identifier_exists>/)
-  assert.match(ribbonXml, /<g:google_product_category>503740<\/g:google_product_category>/)
+  assert.match(ribbonXml, /<g:google_product_category>505412<\/g:google_product_category>/)
   assert.match(ribbonXml, /<g:product_type>Silk Ribbons &gt; Hand-Frayed Silk Ribbons<\/g:product_type>/)
 
   const fabricProduct = {
@@ -147,7 +147,7 @@ test('feed declares missing identifiers and Google taxonomy for ribbons, fabric 
   const fabricSku = { id: uuidB, product_id: fabricProduct.id, sku_code: 'fabric-1', colour: '孔雀蓝', price_gbp: 21.99, stock_qty: 10, images: [], attributes: {}, is_active: true }
   const fabricXml = await (await feed({ products: [fabricProduct], skus: [fabricSku] })).text()
   assert.match(fabricXml, /<g:identifier_exists>false<\/g:identifier_exists>/)
-  assert.match(fabricXml, /<g:google_product_category>505776<\/g:google_product_category>/)
+  assert.match(fabricXml, /<g:google_product_category>47<\/g:google_product_category>/)
   assert.match(fabricXml, /<g:product_type>Silk Fabric &gt; Crepe Satin<\/g:product_type>/)
 
   const toolProduct = {
@@ -157,5 +157,17 @@ test('feed declares missing identifiers and Google taxonomy for ribbons, fabric 
   const toolXml = await (await feed({ products: [toolProduct], skus: [toolSku] })).text()
   assert.match(toolXml, /<g:identifier_exists>false<\/g:identifier_exists>/)
   assert.match(toolXml, /<g:product_type>Studio Tools &gt; Wooden Spools &amp; Embroidery Frames<\/g:product_type>/)
-  assert.match(toolXml, /<g:google_product_category>500044<\/g:google_product_category>/, 'studio tools use the Arts & Crafts taxonomy category')
+  assert.match(toolXml, /<g:google_product_category>6154<\/g:google_product_category>/, 'wooden spools use the Thread & Yarn Spools taxonomy category')
+
+  const hoopProduct = {
+    ...ribbonProduct, id: '80000000-0000-4000-8000-000000000014', collection: 'studio-tools', slug: 'adjustable-beechwood-embroidery-hoop', name: 'Adjustable Beechwood Embroidery Hoop',
+  }
+  const hoopXml = await (await feed({ products: [hoopProduct], skus: [{ ...ribbonSku, id: uuidC, product_id: hoopProduct.id, sku_code: 'hoop-1' }] })).text()
+  assert.match(hoopXml, /<g:google_product_category>6158<\/g:google_product_category>/, 'embroidery hoops use Frames, Hoops & Stretchers')
+
+  const broochProduct = {
+    ...ribbonProduct, id: '80000000-0000-4000-8000-000000000015', collection: 'handcrafted-adornments', slug: 'blue-morning-glory-brooch', name: 'Blue Morning Glory Brooch',
+  }
+  const broochXml = await (await feed({ products: [broochProduct], skus: [{ ...ribbonSku, id: uuidC, product_id: broochProduct.id, sku_code: 'brooch-1' }] })).text()
+  assert.match(broochXml, /<g:google_product_category>197<\/g:google_product_category>/, 'brooches use Brooches & Lapel Pins')
 })

@@ -26,6 +26,9 @@ const JOURNAL_SHOPPING_BY_SLUG = {
   'silk-ribbon-for-bridal-bouquets-styling-guide': { collection: 'hand-frayed-silk-ribbons' },
   'how-much-silk-ribbon-for-a-wedding-bouquet': { collection: 'hand-frayed-silk-ribbons' },
   'how-to-tie-style-hand-frayed-silk-ribbon-invitations-flatlays': { collection: 'hand-frayed-silk-ribbons' },
+  'vintage-crinkle-silk-ribbon-guide-dolls-journals-weddings': { collection: 'vintage-inspired-ribbons' },
+  'how-to-steam-iron-and-store-silk-ribbon': { collection: 'hand-frayed-silk-ribbons' },
+  'beechwood-embroidery-hoop-stand-and-wooden-spool-guide': { collection: 'studio-tools' },
   'chiffon-organza-habotai-silk-fabric-guide': {
     collection: FABRIC_COLLECTION,
     fabricTypes: ['chiffon', 'organza', 'habotai', 'crepe-de-chine', 'georgette'],

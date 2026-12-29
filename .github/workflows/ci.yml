@@ -38,74 +38,9 @@ jobs:
       - name: 生产依赖安全审计
         run: npm audit --omit=dev --audit-level=high
 
-  build:
-    name: 构建
-    runs-on: ubuntu-latest
-    env:
-      NEXT_TELEMETRY_DISABLED: '1'
-      NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://onesilkribbon.com' }}
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: npm
-      - name: 安装依赖
-        run: npm ci
-      # 在一次性 runner 上创建空库，避免生产数据和 VPS 密钥进入构建环境。
-      # 端口避开 Linux 临时端口区间（32768–60999），防止与 runner 出站连接撞端口导致 address already in use。
-      - name: 启动本地 Supabase
-        working-directory: ${{ runner.temp }}
-        run: |
-          npx --yes supabase@2.65.5 init
-          sed -i -E \
-            -e 's/^port = 54321$/port = 15421/' \
-            -e 's/^port = 54322$/port = 15422/' \
-            -e 's/^shadow_port = 54320$/shadow_port = 15420/' \
-            -e 's/^port = 54329$/port = 15429/' \
-            supabase/config.toml
-          grep -q '^port = 15421$' supabase/config.toml
-          grep -q '^port = 15422$' supabase/config.toml
-          started=0
-          for attempt in 1 2 3; do
-            if npx --yes supabase@2.65.5 start -x studio,analytics,vector,realtime,storage-api,imgproxy,inbucket,edge-runtime,postgres-meta,supavisor > /tmp/supabase-start.log 2>&1; then
-              started=1
-              break
-            fi
-            echo "Supabase start attempt ${attempt} failed; cleaning up before retry..."
-            tail -n 40 /tmp/supabase-start.log || true
-            npx --yes supabase@2.65.5 stop --no-backup || true
-            sleep $((attempt * 5))
-          done
-          test "$started" = 1
-          npx --yes supabase@2.65.5 status -o env > ci-supabase.env
-          source ci-supabase.env
-          test -n "$ANON_KEY" && test -n "$SERVICE_ROLE_KEY" || exit 1
-          {
-            echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:15421"
-            echo "SUPABASE_INTERNAL_URL=http://127.0.0.1:15421"
-            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
-            echo "SUPABASE_SERVICE_KEY=$SERVICE_ROLE_KEY"
-          } >> "$GITHUB_ENV"
-      - name: 按清单初始化临时数据库
-        working-directory: apps/onesilkribbon/supabase
-        run: |
-          db=postgresql://postgres:postgres@127.0.0.1:15422/postgres
-          export PGOPTIONS='-c client_min_messages=warning'
-          psql "$db" -Xq -v ON_ERROR_STOP=1 -f schema.sql
-          mapfile -t migrations < <(awk -F'`' '/^\| [0-9]+ \| / {print $2}' migrations/MANIFEST.md)
-          test "${#migrations[@]}" -gt 0
-          for migration in "${migrations[@]}"; do
-            echo "$migration"
-            psql "$db" -Xq -v ON_ERROR_STOP=1 -f "migrations/$migration"
-          done
-          psql "$db" -Xq -c "NOTIFY pgrst, 'reload schema'"
-      - name: 构建 Next.js
-        run: npm run build -w apps/onesilkribbon
-
   e2e-local:
-    name: 本地 E2E 回归
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    name: 构建与本地 E2E 回归
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: checks
     runs-on: ubuntu-latest
     env:
@@ -120,6 +55,7 @@ jobs:
           cache: npm
       - name: 安装依赖
         run: npm ci
+      # 在一次性 runner 上创建空库，避免生产数据和 VPS 密钥进入构建环境。
       # 端口避开 Linux 临时端口区间（32768–60999），防止与 runner 出站连接撞端口导致 address already in use。
       - name: 启动本地 Supabase
         working-directory: ${{ runner.temp }}

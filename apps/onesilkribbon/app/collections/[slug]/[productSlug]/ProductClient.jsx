@@ -17,6 +17,7 @@ import { languageTag } from '@/lib/locale-paths'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { productOptionGroups, selectionIsComplete, selectedOptionRows, selectNextAttributes, displayAttributeLabel } from '@/lib/product-selection'
 import { estimatedDeliveryRange } from '@/lib/delivery-estimate'
+import { translateSpecValue, translateMultilineText } from '@/lib/product-i18n'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
 import { trackProductEvent } from '@/lib/storefront-analytics'
 import { clientDisplayImageUrl } from '@/lib/display-image-client.mjs'
@@ -377,8 +378,10 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
     'vintage-inspired-ribbons': '100% Grade 6A Mulberry Silk · 10mm hand-crinkled · Approx. 5 yards on wooden spool',
   }[collectionSlug]
   const fallbackHeroSummary = !heroSummary
-    ? specificationRows.slice(0, 3).map(spec => spec.value).filter(Boolean).join(' · ')
+    ? specificationRows.slice(0, 3).map(spec => translateSpecValue(t, spec.value)).filter(Boolean).join(' · ')
     : ''
+  const translatedCareText = lang !== 'en' && careText ? translateMultilineText(t, careText) : ''
+  const hasTranslatedCare = Boolean(translatedCareText && translatedCareText !== careText)
   const careText = typeof product.care_instructions === 'string' ? product.care_instructions.trim() : ''
   const careHtml = typeof product.careInstructionsHtml === 'string' ? product.careInstructionsHtml : ''
   const showCareTab = Boolean(ribbonProduct || careText || careHtml)
@@ -757,7 +760,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             {tab === 'description' && (
               <div id="product-panel-description" role="tabpanel" aria-labelledby="product-tab-description" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 60, alignItems: 'start' }} className="desc-grid">
                 <div style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--taupe)' }}>
-                  {colourNote && <p style={{ marginBottom: 16 }}>{colourNote}</p>}
+                  {colourNote && <p style={{ marginBottom: 16 }}><T>{colourNote}</T></p>}
                   {safe(product.description) ? (
                     <ProductDescription id={product.id}><div dangerouslySetInnerHTML={{ __html: product.descriptionHtml || '' }} /></ProductDescription>
                   ) : (
@@ -767,8 +770,8 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 <div>
                   {specificationRows.map((spec, i) => (
                     <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '13px 0', borderBottom: '1px solid var(--sand)', fontSize: 12 }}>
-                      <span style={{ fontSize: 9, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--taupe)' }}>{spec.key}</span>
-                      <span style={{ color: 'var(--ink)', textAlign: 'right', maxWidth: 200, lineHeight: 1.6 }}>{spec.value}</span>
+                      <span style={{ fontSize: 9, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--taupe)' }}><T>{spec.key}</T></span>
+                      <span style={{ color: 'var(--ink)', textAlign: 'right', maxWidth: 200, lineHeight: 1.6 }}>{translateSpecValue(t, spec.value)}</span>
                     </div>
                   ))}
                   {specificationRows.length === 0 && (
@@ -780,7 +783,9 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
             {tab === 'care' && (
               <div id="product-panel-care" role="tabpanel" aria-labelledby="product-tab-care" style={{ maxWidth: 560, margin: '0 auto' }}>
-                {careHtml ? (
+                {hasTranslatedCare ? (
+                  <p style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2, whiteSpace: 'pre-line' }}>{translatedCareText}</p>
+                ) : careHtml ? (
                   <div style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2 }} dangerouslySetInnerHTML={{ __html: careHtml }} />
                 ) : careText ? (
                   <p style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2, whiteSpace: 'pre-line' }}>{careText}</p>

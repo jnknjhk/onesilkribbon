@@ -404,4 +404,60 @@ test('PDP polish: dynamic business-day delivery range, normalized labels, duties
   assert.match(productClient, /className="product-hero-summary"/)
   assert.match(productClient, /2mm: fine stems &amp; miniatures/)
   assert.match(productClient, /<ProductMiniFaq collection=\{collectionSlug\} \/>/)
+  assert.match(productClient, /<T>\{colourNote\}<\/T>/)
+  assert.match(productClient, /translateSpecValue\(t, spec\.value\)/)
+  assert.match(fabricClient, /translateSpecValue\(t, value\)/)
+})
+
+test('PDP specs, care instructions and colour notes localize cleanly across all 6 languages without duplicate catalog keys', async () => {
+  const { translateSpecValue, translateMultilineText } = await import('../lib/product-i18n.js')
+  const { catalog } = await import('../lib/translation-catalog.js')
+  const { fineSilkColourNote } = await import('../lib/fine-silk-colour-notes.js')
+  const { handFrayedColourNote } = await import('../lib/hand-frayed-colour-notes.js')
+
+  const seen = new Set()
+  const bySource = new Map()
+  for (const row of catalog) {
+    assert.equal(row.length, 8, `catalog row must have 8 columns: ${row[1]}`)
+    assert.ok(!seen.has(row[1]), `duplicate translation catalog source: ${row[1]}`)
+    seen.add(row[1])
+    bySource.set(row[1], row)
+  }
+
+  const deMap = new Map(catalog.map(row => [row[1], row[3]]))
+  const zhMap = new Map(catalog.map(row => [row[1], row[2]]))
+  const makeT = map => (source, values) => {
+    let out = map.get(source) || source
+    if (values) {
+      for (const [k, v] of Object.entries(values)) out = out.replaceAll(`{${k}}`, String(v))
+    }
+    return out
+  }
+  const tDe = makeT(deMap)
+  const tZh = makeT(zhMap)
+
+  assert.equal(translateSpecValue(tZh, '19 momme'), '19 姆米')
+  assert.equal(translateSpecValue(tDe, '140 cm wide'), '140 cm breit')
+  assert.equal(translateSpecValue(tZh, 'Dresses · Blouses · Scarves'), '连衣裙 · 衬衫 · 丝巾围巾')
+  assert.equal(translateSpecValue(tDe, '100% Pure Mulberry Silk (Grade 6A)'), '100 % reine Maulbeerseide (Güteklasse 6A)')
+
+  const multiCare = [
+    'Hand wash gently in cool water with a mild silk detergent if needed, then lay flat to dry away from direct sunlight.',
+    'Do not iron or steam — ironing will flatten the hand-distressed crinkle texture.',
+    'Store rolled on its natural wooden spool, away from moisture, perfume, and sharp edges.',
+  ].join('\n\n')
+  const zhCare = translateMultilineText(tZh, multiCare)
+  assert.ok(zhCare.includes('切勿熨烫或蒸汽挂烫') && zhCare.includes('天然木轴'))
+
+  for (const key of ['Material', 'Fibre composition', 'Silk weight', 'Edge finish', 'Packaging', 'Best for', 'Max continuous cut', 'Weave']) {
+    assert.ok(bySource.has(key), `missing spec key in catalog: ${key}`)
+  }
+  for (const slug of ['mulberry-silk-ribbon-black', 'mulberry-silk-ribbon-cloud-white']) {
+    const note = fineSilkColourNote('fine-silk-ribbons', slug)
+    assert.ok(note && bySource.has(note), `missing fine silk colour note in catalog: ${slug}`)
+  }
+  for (const slug of ['burgundy-hand-frayed-silk-ribbon', 'pearl-white-hand-frayed-silk-ribbon', 'lotus-pink-hand-frayed-silk-ribbon']) {
+    const note = handFrayedColourNote('hand-frayed-silk-ribbons', slug)
+    assert.ok(note && bySource.has(note), `missing hand-frayed colour note in catalog: ${slug}`)
+  }
 })

@@ -13,6 +13,7 @@ import { formatGBP, lineSubtotalPence, penceToGBP, shippingDescription } from '@
 import { FABRIC_METRE_STEP, addFabricLengths, fabricGreigeContactRequired, fabricQuantityLimit, fabricSkuDescription, fabricSpecRows, isFabricLength } from '@/lib/fabric'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { estimatedDeliveryRange } from '@/lib/delivery-estimate'
+import { translateSpecValue, translateMultilineText } from '@/lib/product-i18n'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
 import { trackProductEvent } from '@/lib/storefront-analytics'
 import FullResolutionImageLink from '@/components/FullResolutionImageLink'
@@ -77,7 +78,7 @@ function FabricWeaveSiblings({ productId, siblings }) {
 
 function FabricCatalogueDetail({ product, typePage, originalImages = {} }) {
   const { money: marketMoney, currency, ready } = useMarket()
-  const { lang } = useLanguage()
+  const { t, lang } = useLanguage()
   const formatMoney = !ready ? marketMoney : currency === 'GBP' ? amount => formatGBP(amount, languageTag(lang)) : marketMoney
   const { colours, image: cover, width, cataloguePrice } = product.fabric
   const [selected, setSelected] = useState('')
@@ -113,7 +114,7 @@ function FabricCatalogueDetail({ product, typePage, originalImages = {} }) {
         )}
         <dl className="fabric-spec-table">
           {fabricSpecRows(product, product.fabric).map(([label, value]) => (
-            <div key={label} className="fabric-spec-row"><dt>{label}</dt><dd>{value}</dd></div>
+            <div key={label} className="fabric-spec-row"><dt><T>{label}</T></dt><dd>{translateSpecValue(t, value)}</dd></div>
           ))}
         </dl>
         <div className="fabric-option-group">
@@ -315,13 +316,15 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
     return row ? String(row[1] || '').trim() : ''
   }
   const heroSummaryParts = [
-    specValue(/composition|fibre|fiber/i),
-    specValue(/^weight$/i),
-    specValue(/^width$/i) ? `${specValue(/^width$/i)} wide` : '',
-    specValue(/^use$/i),
+    translateSpecValue(t, specValue(/composition|fibre|fiber/i)),
+    translateSpecValue(t, specValue(/^weight$/i)),
+    specValue(/^width$/i) ? t('{width} wide', { width: specValue(/^width$/i) }) : '',
+    translateSpecValue(t, specValue(/^use$/i)),
   ].filter(Boolean)
   const careText = typeof product.careInstructions === 'string' ? product.careInstructions.trim() : ''
   const careHtml = typeof product.careInstructionsHtml === 'string' ? product.careInstructionsHtml : ''
+  const translatedCareText = lang !== 'en' && careText ? translateMultilineText(t, careText) : ''
+  const hasTranslatedCare = Boolean(translatedCareText && translatedCareText !== careText)
 
   const step = delta => {
     if (!limit) return
@@ -614,7 +617,9 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           </summary>
           <div style={{ marginTop: 12, fontSize: 13, lineHeight: 1.9, color: 'var(--osr-muted)' }}>
             <p style={{ margin: '0 0 8px' }}><T>1 metre ≈ 1.09 yards (39.37 inches). Typical estimates: scarf or pillowcase 1–1.5 m; camisole or blouse 1.5–2 m; bias dress 2.5–3.5 m.</T></p>
-            {careHtml ? (
+            {hasTranslatedCare ? (
+              <p style={{ margin: '0 0 8px', whiteSpace: 'pre-line' }}>{translatedCareText}</p>
+            ) : careHtml ? (
               <div className="fabric-care-copy" dangerouslySetInnerHTML={{ __html: careHtml }} />
             ) : careText ? (
               <p style={{ margin: '0 0 8px' }}>{careText}</p>
@@ -650,8 +655,8 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
         <dl className="fabric-spec-table">
           {specs.map(([label, value]) => (
             <div key={label} className="fabric-spec-row">
-              <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dt><T>{label}</T></dt>
+              <dd>{translateSpecValue(t, value)}</dd>
             </div>
           ))}
           <div className="fabric-spec-row">
@@ -660,7 +665,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           </div>
           <div className="fabric-spec-row">
             <dt><T>Colours</T></dt>
-            <dd>{colours.map(item => item.name).join(' · ')}</dd>
+            <dd>{colours.map(item => translateSpecValue(t, item.name)).join(' · ')}</dd>
           </div>
         </dl>
 

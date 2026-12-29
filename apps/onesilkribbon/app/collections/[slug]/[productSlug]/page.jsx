@@ -27,6 +27,7 @@ import { buildMetaDescription, fabricProductMetaDescription } from '@/lib/seo-me
 import { formatGBP, shippingSettingsFromApi } from '@/lib/pricing'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
 import { currencies, convertGbpAmountString, convertShippingRateMinor, minorToDecimalString, resolveOfferMarket } from '@/lib/markets'
+import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
 import { markets as readMarketsSnapshot } from '@/lib/market-server'
 import { dictionary as readTranslationDictionary } from '@/lib/translations-server'
 import {
@@ -430,6 +431,7 @@ export default async function ProductPage({ params, searchParams }) {
   // 满额免邮时，一件商品是否免邮取决于整车金额，单品页面无法确定，
   // 所以这里申报的是「不满额时的标准运费」——宁可报高不报低，免得客户看到
   // 搜索结果写免邮、到结账却要付钱。
+  const shippingCountryCodes = CHECKOUT_COUNTRIES.map(country => country.code)
   const shippingDetails = settings ? {
     '@type': 'OfferShippingDetails',
     shippingRate: {
@@ -437,7 +439,7 @@ export default async function ProductPage({ params, searchParams }) {
       value: settings.freeShippingEnabled && Number(settings.freeShippingThreshold) === 0 ? '0.00' : settings.shippingRate,
       currency: 'GBP',
     },
-    shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'GB' },
+    shippingDestination: { '@type': 'DefinedRegion', addressCountry: shippingCountryCodes },
     deliveryTime: {
       '@type': 'ShippingDeliveryTime',
       // /shipping-returns：付款后 2 个工作日内发出
@@ -454,7 +456,7 @@ export default async function ProductPage({ params, searchParams }) {
   // Do not invent exclusions or a price-expiry date. Standard fixed catalogue
   // options use the 14-day return window; cut-to-order silk fabric uses
   // MerchantReturnNotPermitted (faulty/incorrect always covered).
-  const returnPolicy = productReturnPolicy(product)
+  const returnPolicy = productReturnPolicy(product, shippingCountryCodes)
   const resolvedMarket = marketSnapshot ? resolveOfferMarket(requestedMarket, marketSnapshot) : null
   const requestedLang = typeof query?.lang === 'string' ? query.lang : ''
   const marketLang = resolvedMarket ? feedLanguageForCountry(resolvedMarket.country, requestedLang) : 'en'

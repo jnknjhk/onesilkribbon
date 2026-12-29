@@ -10,7 +10,9 @@ const { origin, indexedPaths, alternateLinks, localPath, languageTag,
   FABRIC_COLLECTION_PATH, FABRIC_TYPE_PATHS } = require('../lib/locale-paths.js')
 
 test('every supported landing page has a self canonical, reciprocal language links and English fallback', () => {
-  assert.equal(indexedPaths.length,14)
+  assert.equal(indexedPaths.length,16)
+  assert.ok(indexedPaths.includes('/collections/studio-tools'))
+  assert.ok(indexedPaths.includes('/collections/handcrafted-adornments'))
   assert.equal(FABRIC_COLLECTION_PATH,'/collections/silk-fabric')
   assert.deepEqual(FABRIC_TYPE_PATHS,fabricTypePages.map(page => page.path))
   assert.ok(FABRIC_TYPE_PATHS.includes('/collections/silk-fabric/types/silk-twill'))
@@ -39,6 +41,10 @@ test('localized title, summary and advice are available for every indexed collec
   for (const house of RIBBON_HOUSES) {
     const { name,seoTitle,desc } = COLLECTION_META[house.slug]
     sources.push(name,seoTitle,desc,house.note,house.blurb,ribbonGuides[house.slug])
+  }
+  for (const slug of ['studio-tools', 'handcrafted-adornments']) {
+    const { name, seoTitle, desc, guideTitle, guidance } = COLLECTION_META[slug]
+    sources.push(name, seoTitle, desc, guideTitle, ...guidance)
   }
   const fabric = COLLECTION_META['silk-fabric']
   sources.push(fabric.name,fabric.seoTitle,fabric.desc,fabric.guideTitle,...fabric.guidance)

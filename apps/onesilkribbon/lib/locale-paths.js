@@ -20,6 +20,8 @@ export const indexedPaths = [
   '/',
   RIBBON_HUB_PATH,
   ...RIBBON_HOUSE_SLUGS.map(slug => '/collections/' + slug),
+  '/collections/studio-tools',
+  '/collections/handcrafted-adornments',
   FABRIC_COLLECTION_PATH,
   ...FABRIC_TYPE_PATHS,
 ]

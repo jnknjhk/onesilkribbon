@@ -71,10 +71,12 @@ test('legacy oversized, whitespace and invalid SKU codes fall back to existing u
 
 test('the seller links to the real organization policy without invented return terms or reviews', async () => {
   const { productGroupSchema } = await helper
+  const { CHECKOUT_COUNTRIES } = await import('../lib/checkout-countries.js')
   const layout = read('app/layout.jsx')
   const block = layout.slice(layout.indexOf('const organizationSchema ='), layout.indexOf('export const metadata'))
-  const graph = new Function(block + '; return organizationSchema')()['@graph']
+  const graph = new Function('CHECKOUT_COUNTRIES', block + '; return organizationSchema')(CHECKOUT_COUNTRIES)['@graph']
   const organization = graph.find(item => item['@type'] === 'Organization')
+  assert.equal(organization.areaServed.length, 60)
   assert.deepEqual(organization.hasMerchantReturnPolicy, {
     '@type': 'MerchantReturnPolicy', merchantReturnLink: 'https://onesilkribbon.com/shipping-returns',
   })

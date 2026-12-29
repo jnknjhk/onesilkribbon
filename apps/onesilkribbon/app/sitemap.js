@@ -99,13 +99,13 @@ async function readActiveSkuRows(productIds) {
 }
 
 const STATIC_PAGE_UPDATED_AT = {
-  '/about': '2026-12-18T00:00:00Z',
+  '/about': '2026-12-29T00:00:00Z',
   '/contact': '2026-12-18T00:00:00Z',
-  '/faq': '2026-12-27T00:00:00Z',
-  '/shipping-returns': '2026-12-27T00:00:00Z',
-  '/bespoke': '2026-12-18T00:00:00Z',
-  '/care-guide': '2026-12-26T00:00:00Z',
-  '/ribbon-guide': '2026-12-26T00:00:00Z',
+  '/faq': '2026-12-29T00:00:00Z',
+  '/shipping-returns': '2026-12-29T00:00:00Z',
+  '/bespoke': '2026-12-29T00:00:00Z',
+  '/care-guide': '2026-12-29T00:00:00Z',
+  '/ribbon-guide': '2026-12-28T00:00:00Z',
 }
 
 export default async function sitemap() {

@@ -2,7 +2,9 @@ export const STANDARD_RETURN_DAYS = 14
 const RETURNS_POLICY_URL = 'https://onesilkribbon.com/shipping-returns'
 
 export function productReturnPolicy(product = null, country = 'GB') {
-  const applicableCountry = String(country || 'GB').trim().toUpperCase() || 'GB'
+  const applicableCountry = Array.isArray(country)
+    ? country.map(code => String(code || '').trim().toUpperCase()).filter(Boolean)
+    : (String(country || 'GB').trim().toUpperCase() || 'GB')
   // Cut-to-order silk fabric is custom-cut per order and non-returnable for
   // change of mind (faulty or incorrect items are always refunded or replaced).
   if (product?.collection === 'silk-fabric') {

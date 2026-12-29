@@ -4,7 +4,7 @@ import PolicyPage from '@/components/PolicyPage'
 import { pageMetadata } from '@/lib/page-metadata'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
-import { marketDocument } from '@/lib/markets'
+import { marketDocument, foreignCurrencies } from '@/lib/markets'
 import { shippingSettingsFromApi, shippingDescription } from '@/lib/pricing'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
@@ -72,7 +72,7 @@ export default async function ShippingReturns() {
           </tbody>
         </table>
       </div>
-      <p><strong>Currency &amp; local pricing:</strong> Orders are charged directly in your selected currency at checkout (GBP, USD, EUR, CAD, AUD, JPY, CHF, SEK, DKK, SGD, HKD, CNY, or AED). Foreign-currency shipping rates are converted from our GBP base rate and rounded up to .90 (or nearest 90 for JPY), and free-shipping thresholds round up to end in 9 (e.g. USD 69 / EUR 59). If a live rate is unavailable, checkout falls back to GBP.</p>
+      <p><strong>Currency &amp; local pricing:</strong> Orders are charged directly in your selected currency at checkout ({['GBP', ...foreignCurrencies].join(', ')}). Foreign-currency shipping rates are converted from our GBP base rate and rounded up to .90 (or nearest 90 for zero-decimal currencies such as JPY and KRW), and free-shipping thresholds round up to end in 9 (e.g. USD 69 / EUR 59). If a live rate is unavailable, checkout falls back to GBP.</p>
 
       <h2 id="shipping-timeline">Step-by-Step Shipping Timeline</h2>
       <p>All orders are prepared and dispatched by tracked air mail from our workshop in China. From payment confirmation to doorstep delivery, your parcel follows six stages:</p>

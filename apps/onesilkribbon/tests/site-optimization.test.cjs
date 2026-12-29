@@ -493,4 +493,11 @@ test('PDP specs, care instructions and colour notes localize cleanly across all 
   assert.equal(normalized.name, 'Vivid Blossoms · 30 Momme · 135 cm')
   assert.equal(normalized.specifications[0].value, 'Vivid Blossoms')
   assert.equal(normalized.specifications[1].value, '100% Pure Mulberry Silk (Grade 6A Crepe Satin)')
+
+  const { productReturnPolicy } = await import('../lib/merchant-return-policy.js')
+  const multiReturn = productReturnPolicy({ collection: 'hand-frayed-silk-ribbons' }, ['GB', 'US', 'DE', 'JP'])
+  assert.deepEqual(multiReturn.applicableCountry, ['GB', 'US', 'DE', 'JP'])
+  assert.match(read('app/layout.jsx'), /areaServed: CHECKOUT_COUNTRIES\.map/)
+  assert.match(read('app/layout.jsx'), /availableLanguage: \['en', 'zh', 'de', 'fr', 'es', 'it', 'ja'\]/)
+  assert.match(read('app/shipping-returns/page.jsx'), /\['GBP', \.\.\.foreignCurrencies\]\.join/)
 })

@@ -17,6 +17,7 @@ import { AuthProvider } from '@osr/core/lib/auth'
 import { StorefrontNavbar, StorefrontFooter } from '@/components/StorefrontChrome'
 import { safeJsonLd } from '@/lib/safe-json-ld'
 import { targets } from '@/lib/languages'
+import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
 
 const playfairDisplay = Playfair_Display({
   subsets: ['latin'],
@@ -59,13 +60,19 @@ const organizationSchema = {
       logo: 'https://onesilkribbon.com/images/logo.png',
       description: 'Handmade mulberry silk ribbons for wedding bouquets, embroidery and gifts, plus 100% mulberry silk fabric cut to order by the metre.',
       email: 'song@onesilkribbon.com',
+      areaServed: CHECKOUT_COUNTRIES.map(country => country.code),
       // Google's organization-level Option B links the published policy
       // without inventing a universal return window or overriding exclusions.
       hasMerchantReturnPolicy: {
         '@type': 'MerchantReturnPolicy',
         merchantReturnLink: 'https://onesilkribbon.com/shipping-returns',
       },
-      contactPoint: { '@type': 'ContactPoint', email: 'song@onesilkribbon.com', contactType: 'customer service' },
+      contactPoint: {
+        '@type': 'ContactPoint',
+        email: 'song@onesilkribbon.com',
+        contactType: 'customer service',
+        availableLanguage: ['en', 'zh', 'de', 'fr', 'es', 'it', 'ja'],
+      },
       sameAs: [
         'https://www.instagram.com/onesilkribbon',
         'https://www.pinterest.com/onesilkribbon',
@@ -78,6 +85,7 @@ const organizationSchema = {
       '@id': 'https://onesilkribbon.com/#website',
       url: 'https://onesilkribbon.com',
       name: 'One Silk Ribbon',
+      inLanguage: ['en', 'zh-Hans', 'de', 'fr', 'es', 'it', 'ja'],
       publisher: { '@id': 'https://onesilkribbon.com/#organization' },
       // 这里原来声明了 SearchAction，指向 /collections?q={search_term_string}，
       // 但 /collections 根本不读 q 参数（站内搜索实际走 /api/search），

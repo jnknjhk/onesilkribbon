@@ -46,6 +46,24 @@ export function searchTerms(query) {
   return catalogueSearchSpellings(query)
 }
 
+export function storefrontSpecifications(specifications) {
+  if (Array.isArray(specifications)) {
+    return specifications.map(item => (
+      item && typeof item === 'object' && !Array.isArray(item) && typeof item.value === 'string'
+        ? { ...item, value: storefrontCopy(item.value) }
+        : item
+    ))
+  }
+  if (specifications && typeof specifications === 'object') {
+    const out = {}
+    for (const [key, value] of Object.entries(specifications)) {
+      out[key] = typeof value === 'string' ? storefrontCopy(value) : value
+    }
+    return out
+  }
+  return specifications
+}
+
 export function storefrontProduct(product) {
   if (!product) return product
   return {
@@ -54,5 +72,6 @@ export function storefrontProduct(product) {
     ...(Object.hasOwn(product, 'first_image') ? { first_image: normalizeMediaUrl(product.first_image) } : {}),
     ...(Object.hasOwn(product, 'description') ? { description: storefrontCopy(product.description) } : {}),
     ...(Object.hasOwn(product, 'care_instructions') ? { care_instructions: storefrontCopy(product.care_instructions) } : {}),
+    ...(Object.hasOwn(product, 'specifications') ? { specifications: storefrontSpecifications(product.specifications) } : {}),
   }
 }

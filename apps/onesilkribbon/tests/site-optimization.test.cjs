@@ -460,4 +460,16 @@ test('PDP specs, care instructions and colour notes localize cleanly across all 
     const note = handFrayedColourNote('hand-frayed-silk-ribbons', slug)
     assert.ok(note && bySource.has(note), `missing hand-frayed colour note in catalog: ${slug}`)
   }
+
+  const { storefrontProduct } = await import('../lib/storefront-copy.js')
+  const normalized = storefrontProduct({
+    name: 'Chazi Yanhong · 30 Momme · 135 cm',
+    specifications: [
+      { key: 'Fabric type', value: 'Chazi Yanhong' },
+      { key: 'Material', value: '100% Pure Mulberry Silk (Grade 6A Crêpe Satin)' },
+    ],
+  })
+  assert.equal(normalized.name, 'Vivid Blossoms · 30 Momme · 135 cm')
+  assert.equal(normalized.specifications[0].value, 'Vivid Blossoms')
+  assert.equal(normalized.specifications[1].value, '100% Pure Mulberry Silk (Grade 6A Crepe Satin)')
 })

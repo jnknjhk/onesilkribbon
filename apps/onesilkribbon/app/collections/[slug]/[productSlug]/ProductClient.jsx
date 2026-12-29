@@ -374,7 +374,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
   const ribbonProduct = ['fine-silk-ribbons', 'hand-frayed-silk-ribbons', 'vintage-inspired-ribbons'].includes(collectionSlug)
   const heroSummary = {
     'fine-silk-ribbons': '100% Grade 6A Mulberry Silk · 10m continuous spool · 2mm–13mm widths',
-    'hand-frayed-silk-ribbons': '100% Grade 6A Mulberry Silk Crêpe Satin · Hand-torn raw edges · Vintage wooden spool',
+    'hand-frayed-silk-ribbons': '100% Grade 6A Mulberry Silk Crepe Satin · Hand-torn raw edges · Vintage wooden spool',
     'vintage-inspired-ribbons': '100% Grade 6A Mulberry Silk · 10mm hand-crinkled · Approx. 5 yards on wooden spool',
   }[collectionSlug]
   const fallbackHeroSummary = !heroSummary

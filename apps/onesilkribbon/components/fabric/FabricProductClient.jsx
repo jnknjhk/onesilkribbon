@@ -15,10 +15,11 @@ import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { estimatedDeliveryRange } from '@/lib/delivery-estimate'
 import { translateSpecValue, translateMultilineText } from '@/lib/product-i18n'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
-import { trackProductEvent } from '@/lib/storefront-analytics'
+import { trackProductEvent, trackBeginCheckout } from '@/lib/storefront-analytics'
 import FullResolutionImageLink from '@/components/FullResolutionImageLink'
 import ProductMiniFaq from '@/components/ProductMiniFaq'
 import ProductReviews from '@/components/ProductReviews'
+import { FreeShippingProgress, PaymentMethodsStrip } from '@/components/ProductPurchaseExtras'
 
 const COLOUR_THUMBNAIL_SIZE = '30px'
 const MAIN_IMAGE_SIZES = '(max-width: 960px) 100vw, (max-width: 1440px) 47vw, 666px'
@@ -62,15 +63,18 @@ function FabricWeaveSiblings({ productId, siblings }) {
         <strong><T>Weight &amp; width</T></strong>
       </div>
       <ul className="fabric-sibling-list">
-        {siblings.map(item => (
+        {siblings.map(item => {
+          const siblingLabel = translateSpecValue(t, item.label)
+          return (
           <li key={item.id}>
             {item.id === productId ? (
-              <span className="fabric-sibling-pill is-current" aria-current="page">{item.label}</span>
+              <span className="fabric-sibling-pill is-current" aria-current="page">{siblingLabel}</span>
             ) : (
-              <Link href={item.path} prefetch={autoPrefetch ? true : false} className="fabric-sibling-pill">{item.label}</Link>
+              <Link href={item.path} prefetch={autoPrefetch ? true : false} className="fabric-sibling-pill">{siblingLabel}</Link>
             )}
           </li>
-        ))}
+          )
+        })}
       </ul>
     </nav>
   )
@@ -373,6 +377,10 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
     setError('')
     setBuyingNow(true)
     trackProductEvent('add_to_cart', product, analyticsSku, parsed)
+    const nextItem = buildFabricItem()
+    const nextItems = [...(items || []), nextItem]
+    const nextSubtotal = nextItems.reduce((sum, entry) => sum + Number(entry.price || 0) * Number(entry.qty || 0), 0)
+    trackBeginCheckout(nextItems, nextSubtotal)
     try {
       router.push('/checkout')
     } catch {
@@ -554,7 +562,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
               ? (
                 <>
                   {t('Choose {min}–{max} m for one continuous cut.', { min: minimum, max: limit })}
-                  {lang === 'en' && valid && parsed > 0 ? ` (${parsed} m ≈ ${(parsed * 1.09361).toFixed(2)} yd)` : ''}
+                  {valid && parsed > 0 ? ` (${parsed} m ≈ ${(parsed * 1.09361).toFixed(2)} yd)` : ''}
                 </>
               )
               : <T>No additional length is available.</T>}
@@ -568,6 +576,12 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
             <small>{valid ? t('{qty} m × {price} per metre', { qty: parsed, price: formatMoney(colour.price) }) : <T>Choose a length in 0.1 m increments</T>}</small>
           </div>
         </div>
+
+        <FreeShippingProgress
+          shippingSettings={shippingSettings}
+          projectedPriceGbp={canBuy ? colour.price : 0}
+          projectedQty={canBuy ? parsed : 0}
+        />
 
         <div ref={buyControlsRef}>
           <button type="button" className="fabric-add" onClick={addCut} disabled={!canBuy}>
@@ -599,6 +613,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
             <T>Grade 6A Mulberry Silk</T>
           </span>
         </div>
+        <PaymentMethodsStrip />
 
         {(product.descriptionHtml || product.description) && (
           <section className="fabric-detail-about" aria-label={t('About this cloth')}>
@@ -668,6 +683,13 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
             <dd>{colours.map(item => translateSpecValue(t, item.name)).join(' · ')}</dd>
           </div>
         </dl>
+
+        <nav className="product-guide-links" style={{ padding: '24px 0 0' }} aria-label={t('Product guides')}>
+          <Link href="/journal/16-vs-19-vs-22-momme-silk-which-weight-to-choose"><T>16 vs 19 vs 22 momme guide</T></Link>
+          <Link href="/journal/chiffon-organza-habotai-silk-fabric-guide"><T>Compare silk weaves</T></Link>
+          <Link href="/journal/how-to-cut-and-sew-slippery-silk-fabric"><T>Cutting &amp; sewing silk tips</T></Link>
+          <Link href="/care-guide"><T>Silk Care Guide</T></Link>
+        </nav>
 
         <ProductMiniFaq collection="silk-fabric" />
 

@@ -122,9 +122,9 @@ test('P3-5 buy-now guard restores state on failed navigation and timeout', () =>
 
   const code = client.slice(client.indexOf('  const handleBuyNow = () => {'), client.indexOf('  const navImg'))
   const makeHandler = env => new Function(
-    'buildCartItem', 'buyingNow', 'addItem', 'setBuyingNow', 'trackProductEvent', 'product', 'selectedSku', 'router',
+    'buildCartItem', 'buyingNow', 'addItem', 'setBuyingNow', 'trackProductEvent', 'trackBeginCheckout', 'basketItems', 'safeNum', 'product', 'selectedSku', 'router',
     `${code}\nreturn handleBuyNow`,
-  )(env.buildCartItem, env.buyingNow, env.addItem, env.setBuyingNow, env.trackProductEvent, env.product, env.selectedSku, env.router)
+  )(env.buildCartItem, env.buyingNow, env.addItem, env.setBuyingNow, env.trackProductEvent, () => {}, [], Number, env.product, env.selectedSku, env.router)
   const states = []
   let added = 0
   const handle = makeHandler({

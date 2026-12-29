@@ -9,6 +9,7 @@ import NextImage from 'next/image'
 import FullResolutionImageLink from '@/components/FullResolutionImageLink'
 import ProductMiniFaq from '@/components/ProductMiniFaq'
 import ProductReviews from '@/components/ProductReviews'
+import { FreeShippingProgress, PaymentMethodsStrip } from '@/components/ProductPurchaseExtras'
 import { useRouter } from 'next/navigation'
 import { useCart } from '@/lib/cart'
 import { skuAttributes, matchSku, merchantVariantAttributes, variantUrl } from '@/lib/product-variants'
@@ -19,7 +20,7 @@ import { productOptionGroups, selectionIsComplete, selectedOptionRows, selectNex
 import { estimatedDeliveryRange } from '@/lib/delivery-estimate'
 import { translateSpecValue, translateMultilineText } from '@/lib/product-i18n'
 import { useProductAnalytics } from '@/lib/use-product-analytics'
-import { trackProductEvent } from '@/lib/storefront-analytics'
+import { trackProductEvent, trackBeginCheckout } from '@/lib/storefront-analytics'
 import { clientDisplayImageUrl } from '@/lib/display-image-client.mjs'
 
 export const FabricProductClient = dynamic(() => import('@/components/fabric/FabricProductClient'))
@@ -55,6 +56,11 @@ const SILK_CARE_SECTIONS = [
   { title: 'Washing', items: ['Hand wash gently in cool water with a mild detergent', 'Do not wring — lay flat to dry away from direct sunlight', 'Avoid soaking for extended periods'] },
   { title: 'Ironing & Storage', items: ['Iron on a low silk setting using a pressing cloth', 'Store rolled or flat, away from moisture and heat', 'Avoid contact with perfume, hairspray, or harsh chemicals'] },
   { title: 'Handling', items: ['Handle with clean, dry hands to preserve the natural sheen', 'Keep away from sharp objects that may snag the delicate fibres'] },
+]
+
+const CRINKLE_CARE_SECTIONS = [
+  { title: 'Preserving the Crinkle', items: ['Do not iron flat — heat and pressure will remove the hand-crinkled finish', 'To refresh the texture, lightly mist with cool water, twist lengthwise and air-dry completely'] },
+  { title: 'Washing & Storage', items: ['If needed, rinse gently in cool water with mild pH-neutral silk detergent without soaking', 'Store wound loosely on its wooden spool away from direct sunlight, moisture and perfume'] },
 ]
 
 // 图片 alt 决定这张图能不能被 Google 图片搜索检索到。丝带是极度视觉化的商品，
@@ -380,10 +386,10 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
   const fallbackHeroSummary = !heroSummary
     ? specificationRows.slice(0, 3).map(spec => translateSpecValue(t, spec.value)).filter(Boolean).join(' · ')
     : ''
-  const translatedCareText = lang !== 'en' && careText ? translateMultilineText(t, careText) : ''
-  const hasTranslatedCare = Boolean(translatedCareText && translatedCareText !== careText)
   const careText = typeof product.care_instructions === 'string' ? product.care_instructions.trim() : ''
   const careHtml = typeof product.careInstructionsHtml === 'string' ? product.careInstructionsHtml : ''
+  const translatedCareText = lang !== 'en' && careText ? translateMultilineText(t, careText) : ''
+  const hasTranslatedCare = Boolean(translatedCareText && translatedCareText !== careText)
   const showCareTab = Boolean(ribbonProduct || careText || careHtml)
   const detailTabs = [
     ['description', 'Description'],
@@ -453,6 +459,9 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
     if (addItem(item, { openDrawer: false }) === false) return
     setBuyingNow(true)
     trackProductEvent('add_to_cart', product, selectedSku, item.qty)
+    const nextItems = [...(basketItems || []), item]
+    const nextSubtotal = nextItems.reduce((sum, entry) => sum + safeNum(entry.price) * safeNum(entry.qty), 0)
+    trackBeginCheckout(nextItems, nextSubtotal)
     try {
       router.push('/checkout')
     } catch {
@@ -635,6 +644,9 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 {collectionSlug === 'hand-frayed-silk-ribbons' && attrLabel === 'Weight' && (
                   <p className="option-guide-note"><T>16 Momme: light &amp; airy · 19 Momme: classic satin drape · 22–30 Momme: rich &amp; structured</T></p>
                 )}
+                {collectionSlug === 'hand-frayed-silk-ribbons' && attrLabel === 'Width' && (
+                  <p className="option-guide-note"><T>0.5&quot;–1&quot;: invitations, wax seals &amp; gift boxes · 1.5&quot;–2.5&quot;: bridal bouquets &amp; statement bows</T></p>
+                )}
                 {collectionSlug === 'fine-silk-ribbons' && attrLabel === 'Width' && (
                   <p className="option-guide-note"><T>2mm: fine stems &amp; miniatures · 4mm: silk embroidery petals &amp; BJD trims · 7–13mm: bows, sashes &amp; gift wrap</T></p>
                 )}
@@ -680,6 +692,12 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 </Link>
               </p>
             )}
+
+            <FreeShippingProgress
+              shippingSettings={shippingSettings}
+              projectedPriceGbp={canPurchase ? price : 0}
+              projectedQty={canPurchase ? orderQty : 0}
+            />
 
             {/* Qty + Add to Basket */}
             <div ref={buyControlsRef} className="product-buy-controls" style={{ display: 'flex', height: 50 }}>
@@ -739,6 +757,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 </span>
               )}
             </div>
+            <PaymentMethodsStrip />
           </div>
         </div>
 
@@ -790,7 +809,7 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
                 ) : careText ? (
                   <p style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2, whiteSpace: 'pre-line' }}>{careText}</p>
                 ) : ribbonProduct ? (
-                  SILK_CARE_SECTIONS.map(({ title, items }) => (
+                  (collectionSlug === 'vintage-inspired-ribbons' ? CRINKLE_CARE_SECTIONS : SILK_CARE_SECTIONS).map(({ title, items }) => (
                     <div key={title}>
                       <p style={{ fontSize: 9, letterSpacing: '.28em', textTransform: 'uppercase', color: 'var(--ink)', marginBottom: 16, marginTop: 36, paddingBottom: 12, borderBottom: '1px solid var(--sand)' }} className="first-section-title"><T>{title}</T></p>
                       {items.map((item, i) => <p key={i} style={{ fontSize: 15, fontWeight: 400, color: 'var(--taupe)', lineHeight: 2.2, marginBottom: 8 }}>· <T>{item}</T></p>)}
@@ -848,9 +867,12 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
         <nav className="product-guide-links" aria-label={t('Product guides')}>
           {['fine-silk-ribbons', 'hand-frayed-silk-ribbons', 'vintage-inspired-ribbons'].includes(collectionSlug) && <>
             <Link href="/ribbon-guide"><T>Choosing ribbon width and length</T></Link>
+            <Link href="/journal/how-to-steam-iron-and-store-silk-ribbon"><T>Steaming, ironing &amp; storage guide</T></Link>
             <Link href="/care-guide"><T>Caring for silk ribbon</T></Link>
           </>}
+          {collectionSlug === 'vintage-inspired-ribbons' && <Link href="/journal/vintage-crinkle-silk-ribbon-guide-dolls-journals-weddings"><T>Vintage crinkle styling guide</T></Link>}
           {collectionSlug === 'fine-silk-ribbons' && <Link href="/collections/studio-tools"><T>Studio tools for embroidery</T></Link>}
+          {collectionSlug === 'studio-tools' && <Link href="/journal/beechwood-embroidery-hoop-stand-and-wooden-spool-guide"><T>Hoops, stands &amp; wooden spools guide</T></Link>}
           <Link href={`/collections/${collectionSlug}`}><T>Browse</T> <T>{collectionName}</T></Link>
           <Link href="/shipping-returns"><T>Delivery &amp; returns</T></Link>
         </nav>

@@ -331,8 +331,10 @@ function purchaseHandlers({ canPurchase = true, quantity = 2, buyingNow = false 
   const block = source.slice(source.indexOf('  const buildCartItem'), source.indexOf('  const navImg'))
   const methods = compile(block, {
     canPurchase, orderQty: quantity, stockQty: 3, buyingNow, selectedSku: sku, product, selectedAttrs: sku.attributes,
-    safe: String, safeNum: Number, images: ['ribbon.jpg'],
-    addItem: item => calls.push(['basket', item]), trackProductEvent: (...args) => calls.push(['analytics', ...args]),
+    safe: String, safeNum: Number, images: ['ribbon.jpg'], basketItems: [],
+    addItem: item => calls.push(['basket', item]),
+    trackProductEvent: (...args) => calls.push(['analytics', ...args]),
+    trackBeginCheckout: (...args) => calls.push(['begin_checkout', ...args]),
     setAdded() {}, setBuyingNow() {}, clearTimeout() {}, setTimeout() {}, addedTimer: { current: null },
     router: { push: url => calls.push(['navigate', url]) },
   }, '({handleAdd,handleBuyNow})')
@@ -350,8 +352,8 @@ test('basket events follow successful additions and use the selected SKU and act
   assert.equal(h.calls[1][4], 2)
   const buy = purchaseHandlers()
   buy.handleBuyNow()
-  assert.deepEqual(buy.calls.map(call => call[0]), ['basket', 'analytics', 'navigate'])
-  assert.equal(buy.calls[2][1], '/checkout')
+  assert.deepEqual(buy.calls.map(call => call[0]), ['basket', 'analytics', 'begin_checkout', 'navigate'])
+  assert.equal(buy.calls[3][1], '/checkout')
 })
 
 test('incomplete selections, invalid quantities and an already-running Buy Now cannot add or report items', () => {

@@ -39,7 +39,8 @@ export async function markets() {
   if (error) throw error
   const doc = marketDocument(settings)
   let fx = readFx(settings[fxKey])
-  if (!fx?.checked || day(fx.checked) !== day(Date.now())) {
+  const missingCurrency = foreignCurrencies.some(c => !(Number(fx?.rates?.[c]) > 0))
+  if (!fx?.checked || day(fx.checked) !== day(Date.now()) || missingCurrency) {
     if (!refresh && Date.now() >= retryAfter) refresh = update(fx).finally(() => { refresh = null })
     if (refresh) fx = await refresh
   }

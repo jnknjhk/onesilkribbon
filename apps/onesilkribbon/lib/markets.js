@@ -3,9 +3,21 @@ import { CHECKOUT_COUNTRIES } from './checkout-countries.js'
 export const marketKey = 'store_markets_v1'
 export const fxKey = 'store_fx_v1'
 export const currencies = {
-  GB: 'GBP', US: 'USD', CA: 'CAD', AU: 'AUD', DE: 'EUR', FR: 'EUR', NL: 'EUR',
-  IT: 'EUR', ES: 'EUR', SE: 'SEK', BE: 'EUR', AT: 'EUR', DK: 'DKK', IE: 'EUR',
-  CH: 'CHF', CN: 'CNY', HK: 'HKD', JP: 'JPY', SG: 'SGD', AE: 'AED',
+  // Popular
+  GB: 'GBP', US: 'USD', CA: 'CAD', AU: 'AUD', NZ: 'NZD',
+  // Europe
+  DE: 'EUR', FR: 'EUR', NL: 'EUR', IT: 'EUR', ES: 'EUR', SE: 'SEK', BE: 'EUR',
+  AT: 'EUR', DK: 'DKK', IE: 'EUR', CH: 'CHF', NO: 'NOK', FI: 'EUR', PT: 'EUR',
+  PL: 'PLN', CZ: 'CZK', GR: 'EUR', HU: 'EUR', RO: 'EUR', BG: 'EUR', LU: 'EUR',
+  IS: 'EUR', SK: 'EUR', SI: 'EUR', HR: 'EUR', EE: 'EUR', LV: 'EUR', LT: 'EUR',
+  CY: 'EUR', MT: 'EUR',
+  // Asia Pacific
+  CN: 'CNY', HK: 'HKD', MO: 'HKD', TW: 'TWD', JP: 'JPY', KR: 'KRW', SG: 'SGD',
+  MY: 'MYR', TH: 'THB', PH: 'PHP', ID: 'USD', VN: 'USD', IN: 'INR',
+  // Americas
+  MX: 'MXN', BR: 'BRL', CL: 'USD', CO: 'USD', AR: 'USD',
+  // Middle East & Africa
+  AE: 'AED', SA: 'SAR', QA: 'QAR', KW: 'USD', IL: 'ILS', TR: 'USD', ZA: 'ZAR',
 }
 export const foreignCurrencies = [...new Set(Object.values(currencies))].filter(c => c !== 'GBP')
 export const templates = {
@@ -75,9 +87,10 @@ export function localPrice(pounds, currency, rate, locale = 'en-GB') {
   }).format(minor / currencyScale(code))
 }
 
-export const ZERO_DECIMAL_CURRENCIES = new Set(['JPY'])
+export const ZERO_DECIMAL_CURRENCIES = new Set(['JPY', 'KRW'])
 export const PAYPAL_SETTLEMENT_CURRENCIES = new Set([
-  'GBP', 'USD', 'CAD', 'AUD', 'EUR', 'SEK', 'DKK', 'CHF', 'HKD', 'JPY', 'SGD',
+  'GBP', 'USD', 'CAD', 'AUD', 'NZD', 'EUR', 'SEK', 'DKK', 'NOK', 'CHF', 'PLN',
+  'CZK', 'HKD', 'TWD', 'JPY', 'SGD', 'MYR', 'THB', 'PHP', 'MXN', 'BRL', 'ILS',
 ])
 
 export function currencyMinorUnits(currency) {
@@ -289,12 +302,27 @@ export function orderExpectedSettlement(order) {
 }
 
 export function guessCountry(saved, hinted, zone, locale, rules) {
-  const zones = { 'Asia/Shanghai':'CN','Asia/Hong_Kong':'HK','Asia/Tokyo':'JP','Asia/Singapore':'SG',
-    'Asia/Dubai':'AE','Europe/London':'GB','Europe/Paris':'FR','Europe/Berlin':'DE','Europe/Amsterdam':'NL',
-    'Europe/Rome':'IT','Europe/Madrid':'ES','Europe/Stockholm':'SE','Europe/Brussels':'BE','Europe/Vienna':'AT',
-    'Europe/Copenhagen':'DK','Europe/Dublin':'IE','Europe/Zurich':'CH','America/Toronto':'CA','America/Vancouver':'CA',
-    'America/Edmonton':'CA','America/Winnipeg':'CA','America/New_York':'US','America/Chicago':'US',
-    'America/Los_Angeles':'US','America/Denver':'US','America/Phoenix':'US','Pacific/Honolulu':'US' }
+  const zones = {
+    'Asia/Shanghai':'CN', 'Asia/Hong_Kong':'HK', 'Asia/Macau':'MO', 'Asia/Taipei':'TW',
+    'Asia/Tokyo':'JP', 'Asia/Seoul':'KR', 'Asia/Singapore':'SG', 'Asia/Kuala_Lumpur':'MY',
+    'Asia/Bangkok':'TH', 'Asia/Manila':'PH', 'Asia/Jakarta':'ID', 'Asia/Ho_Chi_Minh':'VN',
+    'Asia/Kolkata':'IN', 'Asia/Dubai':'AE', 'Asia/Riyadh':'SA', 'Asia/Qatar':'QA',
+    'Asia/Kuwait':'KW', 'Asia/Jerusalem':'IL', 'Europe/Istanbul':'TR',
+    'Europe/London':'GB', 'Europe/Paris':'FR', 'Europe/Berlin':'DE', 'Europe/Amsterdam':'NL',
+    'Europe/Rome':'IT', 'Europe/Madrid':'ES', 'Europe/Stockholm':'SE', 'Europe/Brussels':'BE',
+    'Europe/Vienna':'AT', 'Europe/Copenhagen':'DK', 'Europe/Dublin':'IE', 'Europe/Zurich':'CH',
+    'Europe/Oslo':'NO', 'Europe/Helsinki':'FI', 'Europe/Lisbon':'PT', 'Europe/Warsaw':'PL',
+    'Europe/Prague':'CZ', 'Europe/Athens':'GR', 'Europe/Budapest':'HU', 'Europe/Bucharest':'RO',
+    'Europe/Sofia':'BG', 'Europe/Luxembourg':'LU', 'Atlantic/Reykjavik':'IS',
+    'Europe/Bratislava':'SK', 'Europe/Ljubljana':'SI', 'Europe/Zagreb':'HR',
+    'Europe/Tallinn':'EE', 'Europe/Riga':'LV', 'Europe/Vilnius':'LT', 'Asia/Nicosia':'CY',
+    'Europe/Malta':'MT', 'Pacific/Auckland':'NZ', 'Africa/Johannesburg':'ZA',
+    'America/Toronto':'CA', 'America/Vancouver':'CA', 'America/Edmonton':'CA', 'America/Winnipeg':'CA',
+    'America/New_York':'US', 'America/Chicago':'US', 'America/Los_Angeles':'US',
+    'America/Denver':'US', 'America/Phoenix':'US', 'Pacific/Honolulu':'US',
+    'America/Mexico_City':'MX', 'America/Sao_Paulo':'BR', 'America/Santiago':'CL',
+    'America/Bogota':'CO', 'America/Argentina/Buenos_Aires':'AR',
+  }
   const region = zone?.startsWith('Australia/') ? 'AU' : zones[zone]
   return [saved,hinted,region,locale?.split('-').at(-1),'GB'].find(code =>
     CHECKOUT_COUNTRIES.some(c => c.code === code) && rules[code]?.mode !== 'closed')

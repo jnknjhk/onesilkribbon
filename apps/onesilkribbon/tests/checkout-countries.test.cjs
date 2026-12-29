@@ -14,12 +14,12 @@ const checkoutForm = load('lib/checkout-form.js', { ...countries, ...phone }, 'c
 test('the checkout destination list is unique and every region has at least one destination', () => {
   const codes = countries.CHECKOUT_COUNTRIES.map(country => country.code)
   assert.equal(new Set(codes).size, codes.length)
-  assert.equal(codes.length, 20)
+  assert.equal(codes.length, 60)
   for (const continent of countries.CONTINENTS) {
     assert.ok(countries.CHECKOUT_COUNTRIES.some(country => country.continent === continent), continent)
   }
-  // Only the two destinations without postal codes are allowed to skip them.
-  assert.deepEqual(countries.CHECKOUT_COUNTRIES.filter(country => country.noPostcode).map(country => country.code), ['HK', 'AE'])
+  // Only the destinations without postal codes are allowed to skip them.
+  assert.deepEqual(countries.CHECKOUT_COUNTRIES.filter(country => country.noPostcode).map(country => country.code), ['HK', 'MO', 'AE', 'QA'])
 })
 
 test('the server accepts every destination the checkout offers and rejects others', () => {

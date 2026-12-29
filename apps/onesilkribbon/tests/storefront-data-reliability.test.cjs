@@ -166,7 +166,7 @@ test('product shipping failures return unknown rather than a false free-shipping
   assert.equal(settings.shippingRate, '2.50')
   const source = read('app/collections/[slug]/[productSlug]/page.jsx')
   const block = source.slice(source.indexOf('const shippingDetails ='), source.indexOf('  // Do not invent'))
-  const details = settings => compile(block, { settings, SITE_ORIGIN: 'https://example.test' }, 'shippingDetails')
+  const details = settings => compile(block, { settings, SITE_ORIGIN: 'https://example.test', shippingCountryCodes: ['GB'] }, 'shippingDetails')
   assert.equal(details(null), undefined)
   assert.equal(details(settings).shippingRate.value, '2.50')
   assert.equal(details(pricing.shippingSettingsFromApi({ free_shipping_threshold: '0' })).shippingRate.value, '0.00')

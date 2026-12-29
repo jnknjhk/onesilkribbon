@@ -18,7 +18,7 @@ test('productReturnPolicy declares MerchantReturnNotPermitted for cut-to-order s
   assert.equal(ribbonPolicy.returnPolicyCategory, 'https://schema.org/MerchantReturnFiniteReturnWindow')
   assert.equal(ribbonPolicy.merchantReturnDays, 14)
 
-  assert.match(read('app/collections/[slug]/[productSlug]/page.jsx'), /const returnPolicy = productReturnPolicy\(product\)/)
+  assert.match(read('app/collections/[slug]/[productSlug]/page.jsx'), /const returnPolicy = productReturnPolicy\(product,\s*shippingCountryCodes\)/)
 })
 
 test('filterEligibleAbandonedOrders excludes paid, cooled-down, suppressed, unsubscribed, and duplicate emails', () => {

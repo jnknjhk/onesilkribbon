@@ -67,14 +67,15 @@ jobs:
           grep -q '^port = 15421$' supabase/config.toml
           grep -q '^port = 15422$' supabase/config.toml
           started=0
-          for attempt in 1 2; do
-            if npx --yes supabase@2.65.5 start -x studio,analytics,vector,realtime,storage-api,imgproxy,inbucket,edge-runtime,postgres-meta,supavisor > /dev/null; then
+          for attempt in 1 2 3; do
+            if npx --yes supabase@2.65.5 start -x studio,analytics,vector,realtime,storage-api,imgproxy,inbucket,edge-runtime,postgres-meta,supavisor > /tmp/supabase-start.log 2>&1; then
               started=1
               break
             fi
             echo "Supabase start attempt ${attempt} failed; cleaning up before retry..."
+            tail -n 40 /tmp/supabase-start.log || true
             npx --yes supabase@2.65.5 stop --no-backup || true
-            sleep 3
+            sleep $((attempt * 5))
           done
           test "$started" = 1
           npx --yes supabase@2.65.5 status -o env > ci-supabase.env
@@ -133,14 +134,15 @@ jobs:
           grep -q '^port = 15421$' supabase/config.toml
           grep -q '^port = 15422$' supabase/config.toml
           started=0
-          for attempt in 1 2; do
-            if npx --yes supabase@2.65.5 start -x studio,analytics,vector,realtime,storage-api,imgproxy,inbucket,edge-runtime,postgres-meta,supavisor > /dev/null; then
+          for attempt in 1 2 3; do
+            if npx --yes supabase@2.65.5 start -x studio,analytics,vector,realtime,storage-api,imgproxy,inbucket,edge-runtime,postgres-meta,supavisor > /tmp/supabase-start.log 2>&1; then
               started=1
               break
             fi
             echo "Supabase start attempt ${attempt} failed; cleaning up before retry..."
+            tail -n 40 /tmp/supabase-start.log || true
             npx --yes supabase@2.65.5 stop --no-backup || true
-            sleep 3
+            sleep $((attempt * 5))
           done
           test "$started" = 1
           npx --yes supabase@2.65.5 status -o env > ci-supabase.env

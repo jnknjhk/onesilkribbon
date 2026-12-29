@@ -88,6 +88,8 @@ test('CSP policy is report-only, nonce + strict-dynamic for scripts, and adds op
   assert.doesNotMatch(buildContentSecurityPolicy({ nonce, dev: true, reportOnly: false }), /upgrade-insecure-requests/)
   assert.match(policy, /connect-src [^;]*https:\/\/db\.example\.test/)
   assert.match(policy, /connect-src [^;]*https:\/\/o1\.ingest\.sentry\.io/)
+  assert.match(policy, /connect-src [^;]*https:\/\/s\.pinimg\.com/)
+  assert.match(policy, /connect-src [^;]*https:\/\/ct\.pinterest\.com/)
   assert.equal(cspHeaderName(), 'Content-Security-Policy-Report-Only')
 
   const request = buildCspRequestHeaders(nonce, { dev: true })

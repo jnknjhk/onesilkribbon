@@ -34,6 +34,8 @@ export function buildContentSecurityPolicy({
     'https://www.googletagmanager.com',
     'https://*.google-analytics.com',
     'https://*.analytics.google.com',
+    'https://s.pinimg.com',
+    'https://ct.pinterest.com',
     'https://*.ingest.sentry.io',
     'https://*.ingest.de.sentry.io',
   ]

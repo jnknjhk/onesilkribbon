@@ -6,16 +6,18 @@ const path = require('node:path')
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n')
 
-function analytics({ pathname = '/collections/silk-fabric/silk-chiffon', consent = true, ready = true } = {}) {
+function analytics({ pathname = '/collections/silk-fabric/silk-chiffon', consent = true, ready = true, pinterestReady = false } = {}) {
   const sent = []
+  const pinterestSent = []
   const window = { location: { origin: 'https://onesilkribbon.com', pathname, search: '?email=PRIVATE&token=SECRET', hash: '#X' } }
   if (ready) window.gtag = (...args) => sent.push(args)
+  if (pinterestReady) window.pintrk = (...args) => pinterestSent.push(args)
   const source = read('lib/storefront-analytics.js')
   const methods = new Function('hasConsented', 'gbpToPence', 'merchantVariantAttributes', 'window',
     source.replace(/^import .*$/gm, '').replace(/^export /gm, '') +
-      '; return { trackProductEvent, flushProductEvents, isPrivateAnalyticsPath, GA_ID }'
+      '; return { trackProductEvent, flushProductEvents, isPrivateAnalyticsPath, GA_ID, PINTEREST_TAG_ID }'
   )(() => consent, value => Math.round(Number(value) * 100), () => ({ color: 'Ivory' }), window)
-  return { ...methods, sent, window }
+  return { ...methods, sent, pinterestSent, window }
 }
 
 const fabricProduct = { id: 'fabric-1', name: '19 Momme Silk Chiffon', collection: 'silk-fabric' }
@@ -111,4 +113,33 @@ test('unsubscribe URLs are private analytics paths and never wait in the product
   h.window.gtag = (...args) => h.sent.push(args)
   h.flushProductEvents()
   assert.deepEqual(h.sent, [])
+})
+
+test('Pinterest Tag mirrors consent-gated product view and add-to-cart events without leaking private paths', () => {
+  const h = analytics({ pinterestReady: true })
+  assert.equal(h.PINTEREST_TAG_ID, '2613048201876')
+  assert.equal(h.trackProductEvent('view_item', fabricProduct, fabricSku), true)
+  assert.equal(h.trackProductEvent('select_item', fabricProduct, fabricSku), true)
+  assert.equal(h.trackProductEvent('add_to_cart', fabricProduct, fabricSku, 1.5), true)
+  assert.deepEqual(h.pinterestSent.map(entry => entry.slice(0, 2)), [
+    ['track', 'pagevisit'],
+    ['track', 'addtocart'],
+  ])
+  const addPayload = h.pinterestSent[1][2]
+  assert.equal(addPayload.currency, 'GBP')
+  assert.equal(addPayload.value, 18.51)
+  assert.equal(addPayload.order_quantity, 1.5)
+  assert.equal(addPayload.line_items[0].product_id, 'F-CHIFFON-1')
+  assert.equal(addPayload.line_items[0].product_price, 12.34)
+  assert.equal(addPayload.line_items[0].product_quantity, 1.5)
+  assert.doesNotMatch(JSON.stringify(addPayload), /PRIVATE|SECRET|\?email/)
+
+  const unconsented = analytics({ consent: false, pinterestReady: true })
+  assert.equal(unconsented.trackProductEvent('add_to_cart', fabricProduct, fabricSku, 1.5), false)
+  assert.deepEqual(unconsented.pinterestSent, [])
+
+  const disabled = analytics({ pinterestReady: true })
+  disabled.window[`pintrk-disable-${disabled.PINTEREST_TAG_ID}`] = true
+  assert.equal(disabled.trackProductEvent('add_to_cart', fabricProduct, fabricSku, 1.5), true)
+  assert.deepEqual(disabled.pinterestSent, [])
 })

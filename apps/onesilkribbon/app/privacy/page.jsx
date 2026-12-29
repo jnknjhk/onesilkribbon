@@ -61,6 +61,7 @@ export default function PrivacyPolicy() {
         <li><strong>Database and authentication</strong> — Supabase, which hosts our database and provides account authentication services</li>
         <li><strong>Email service provider</strong> — Resend, which delivers transactional and marketing emails on our behalf</li>
         <li><strong>Google</strong> — Google Sign-In when you choose to sign in with Google to access your account; and Google Analytics 4 to understand site usage, which is loaded only after you accept analytics cookies</li>
+        <li><strong>Pinterest</strong> — Pinterest Tag to measure visits and basket interactions from Pinterest Pins and shopping catalogue links, loaded only after you accept analytics cookies</li>
         <li><strong>Error and performance monitoring</strong> — Sentry, which helps us detect, diagnose and fix errors and performance problems on the site</li>
         <li><strong>Legal and tax authorities</strong> — if required by law (including HMRC VAT compliance)</li>
       </ul>

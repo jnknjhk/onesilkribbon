@@ -3,7 +3,9 @@ import { gbpToPence } from '@/lib/pricing'
 import { merchantVariantAttributes } from '@/lib/product-variants'
 
 export const GA_ID = 'G-D48ERTWL0R'
+export const PINTEREST_TAG_ID = '2613048201876'
 const pending = []
+const pendingPinterest = []
 
 export function isPrivateAnalyticsPath(pathname) {
   return ['/admin', '/admin-login', '/account', '/auth', '/login', '/checkout', '/order-confirmed', '/track-order', '/unsubscribe', '/api']
@@ -19,17 +21,30 @@ function canTrackProduct() {
 
 export function flushProductEvents() {
   try {
-    if (!canTrackProduct()) { pending.length = 0; return }
+    if (!canTrackProduct()) { pending.length = 0; pendingPinterest.length = 0; return }
     // Never carry an event to a different page or replay it after a private flow.
     const pathname = window.location.pathname
     for (let index = pending.length - 1; index >= 0; index--) {
       if (pending[index].pathname !== pathname) pending.splice(index, 1)
     }
-    if (window[`ga-disable-${GA_ID}`] || typeof window.gtag !== 'function') return
-    while (pending.length) {
-      const event = pending[0]
-      window.gtag('event', event.name, event.params)
-      pending.shift()
+    for (let index = pendingPinterest.length - 1; index >= 0; index--) {
+      if (pendingPinterest[index].pathname !== pathname) pendingPinterest.splice(index, 1)
+    }
+    if (!window[`ga-disable-${GA_ID}`] && typeof window.gtag === 'function') {
+      while (pending.length) {
+        const event = pending[0]
+        window.gtag('event', event.name, event.params)
+        pending.shift()
+      }
+    }
+    if (window[`pintrk-disable-${PINTEREST_TAG_ID}`]) {
+      pendingPinterest.length = 0
+    } else if (typeof window.pintrk === 'function') {
+      while (pendingPinterest.length) {
+        const event = pendingPinterest[0]
+        window.pintrk('track', event.name, event.params)
+        pendingPinterest.shift()
+      }
     }
   } catch { /* Analytics must never interrupt shopping. */ }
 }
@@ -80,6 +95,28 @@ export function trackProductEvent(name, product, sku, quantity = 1) {
     }
     if (pending.length >= 20) pending.shift()
     pending.push({ name, pathname, params })
+    if (name === 'view_item' || name === 'add_to_cart') {
+      const item = params.items[0]
+      const pinterestParams = {
+        currency: 'GBP',
+        value: params.value,
+        ...(name === 'add_to_cart' ? { order_quantity: quantity } : {}),
+        line_items: [{
+          product_id: item.item_id,
+          product_name: item.item_name,
+          product_category: item.item_category,
+          ...(item.item_variant ? { product_variant: item.item_variant } : {}),
+          product_price: item.price,
+          product_quantity: quantity,
+        }],
+      }
+      if (pendingPinterest.length >= 20) pendingPinterest.shift()
+      pendingPinterest.push({
+        name: name === 'view_item' ? 'pagevisit' : 'addtocart',
+        pathname,
+        params: pinterestParams,
+      })
+    }
     flushProductEvents()
     return true
   } catch { return false }

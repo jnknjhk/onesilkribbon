@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import PolicyPage from '@/components/PolicyPage'
 import CookieSettingsButton from '@/components/CookieSettingsButton'
-import { GA_ID } from '@/lib/storefront-analytics'
+import { GA_ID, PINTEREST_TAG_ID } from '@/lib/storefront-analytics'
 import { pageMetadata } from '@/lib/page-metadata'
 
 export const metadata = pageMetadata({
@@ -11,6 +11,7 @@ export const metadata = pageMetadata({
 })
 
 const MEASUREMENT_ID = GA_ID || 'G-D48ERTWL0R'
+const PINTEREST_ID = PINTEREST_TAG_ID || '2613048201876'
 
 export default function CookiePolicy() {
   return (
@@ -78,12 +79,13 @@ export default function CookiePolicy() {
         <li><strong>Stripe</strong> — fraud prevention and secure card payment processing</li>
       </ul>
 
-      <h3>3. Analytics Cookies (Optional — Consent Required)</h3>
-      <p>These help us understand how visitors interact with our site so we can improve it. We only load analytics with your consent — if you decline or withdraw consent, Google Analytics 4 is not loaded.</p>
+      <h3>3. Analytics &amp; Measurement Cookies (Optional — Consent Required)</h3>
+      <p>These help us understand how visitors interact with our site so we can improve it. We only load analytics with your consent — if you decline or withdraw consent, Google Analytics 4 and the Pinterest Tag are not loaded.</p>
       <ul>
         <li><strong>Google Analytics 4 (GA4)</strong> — measurement ID <code>{MEASUREMENT_ID}</code>, provided by Google LLC. Sets first-party cookies such as <code>_ga</code> and <code>_ga_&lt;container-id&gt;</code>, which distinguish visitors and sessions and usually remain on your device for up to 2 years.</li>
+        <li><strong>Pinterest Tag</strong> — tag ID <code>{PINTEREST_ID}</code>, provided by Pinterest, Inc. Sets first-party measurement cookies such as <code>_pinterest_ct_ua</code> and <code>_epik</code> to understand visits and basket interactions from Pinterest Pins and shopping catalogue links, usually retained for up to 1 year.</li>
       </ul>
-      <p>Google processes this analytics data on our behalf. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google&apos;s Privacy Policy</a> for details. We also use Sentry for error and performance monitoring so we can detect and fix problems with the site (without setting advertising cookies); see our <Link href="/privacy">Privacy Policy</Link> for more information about the providers we use.</p>
+      <p>Google and Pinterest process this measurement data on our behalf only when you accept cookies. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google&apos;s Privacy Policy</a> and <a href="https://policy.pinterest.com/en-gb/privacy-policy" target="_blank" rel="noopener noreferrer">Pinterest&apos;s Privacy Policy</a> for details. We also use Sentry for error and performance monitoring so we can detect and fix problems with the site (without setting advertising cookies); see our <Link href="/privacy">Privacy Policy</Link> for more information about the providers we use.</p>
 
       <h2>Managing Your Cookie Preferences</h2>
       <p>You can change or withdraw your cookie consent at any time using the button below or the &ldquo;Cookie settings&rdquo; button in the footer of every page. This reopens the cookie banner so you can accept or decline analytics cookies again; if you decline, Google Analytics 4 will not be loaded on subsequent pages. You can also clear cookies and local storage via your browser settings — please note that clearing essential storage may empty your basket or sign you out.</p>

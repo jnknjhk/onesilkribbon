@@ -2,20 +2,17 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { pathToFileURL } = require('node:url')
 
 const app = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(app, file), 'utf8').replace(/\r\n/g, '\n')
 
-function loadCsvField(source) {
-  const start = source.indexOf('function csvField(value)')
-  const end = source.indexOf('\nfunction SubscriberList', start)
-  assert.ok(start >= 0 && end > start, 'csvField not found')
-  return new Function(source.slice(start, end) + '\nreturn csvField')()
-}
-
-test('subscriber CSV reports unsubscribed contacts and neutralises formula cells', () => {
+test('subscriber CSV reports unsubscribed contacts and neutralises formula cells', async () => {
   const source = read('admin/pages/customers/CustomersPage.jsx')
-  const csvField = loadCsvField(source)
+  const ordersSource = read('admin/pages/orders/OrdersList.jsx')
+  assert.match(source, /import \{[^}]*\bcsvField\b[^}]*\} from ['"]\.\.\/\.\.\/lib\/format['"]/)
+  assert.match(ordersSource, /import \{[^}]*\bcsvField\b[^}]*\} from ['"]\.\.\/\.\.\/lib\/format['"]/)
+  const { csvField } = await import(pathToFileURL(path.join(app, 'admin/lib/format.js')).href)
 
   const statusExpression = source.match(/r\.status === 'unsubscribed' \? 'Unsubscribed' : r\.verified \? 'Verified' : 'Pending'/)
   assert.ok(statusExpression, 'CSV status must prefer unsubscribed over verified')

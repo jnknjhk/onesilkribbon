@@ -263,13 +263,13 @@ function runLanguageProvider({ pathname, params = {}, saved }) {
 }
 
 test('saved language never changes html lang or persists from English-only pages, while localized routes redirect', () => {
-  const about = runLanguageProvider({ pathname: '/about', saved: 'fr' })
-  assert.equal(about.context.document.documentElement.lang, 'en-GB')
-  assert.equal(about.view.lang, 'en')
-  assert.equal(about.fetchCalls(), 0)
-  about.view.choose('de')
-  assert.deepEqual(about.writes, [])
-  assert.deepEqual(about.replaced, ['/de'])
+  const privacy = runLanguageProvider({ pathname: '/privacy', saved: 'fr' })
+  assert.equal(privacy.context.document.documentElement.lang, 'en-GB')
+  assert.equal(privacy.view.lang, 'en')
+  assert.equal(privacy.fetchCalls(), 0)
+  privacy.view.choose('de')
+  assert.deepEqual(privacy.writes, [])
+  assert.deepEqual(privacy.replaced, ['/de'])
 
   const localized = runLanguageProvider({ pathname: '/fr', params: { lang: 'fr' } })
   assert.equal(localized.context.document.documentElement.lang, 'fr')
@@ -427,6 +427,6 @@ test('care guide scope and heading outline match the catalogue and accessibility
   const about = read('app/about/page.jsx')
   assert.ok((about.match(/<h2\b/g) || []).length >= 6)
   assert.ok((about.match(/<h3\b/g) || []).length >= 4)
-  assert.match(about, /<h2[^>]*>Where it began<\/h2>/)
-  assert.match(about, /<h2[^>]*>A World of Colour<\/h2>/)
+  assert.match(about, /<h2[^>]*>(?:<T>)?Where it began(?:<\/T>)?<\/h2>/)
+  assert.match(about, /<h2[^>]*>(?:<T>)?A World of Colour(?:<\/T>)?<\/h2>/)
 })

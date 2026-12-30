@@ -52,16 +52,18 @@ test('fabric type pages only list publicly sellable fabrics and keep catalogue-o
   } }
 
   const source = read('lib/fabric-type-pages-server.js')
-  const prefix = source.slice(source.indexOf('async function readActiveSkuRows'), source.indexOf('\nexport async function getFabricTypePage'))
+  const { readActiveSkuRows } = await import(require('node:url').pathToFileURL(path.join(root, 'lib/active-skus.js')).href)
+  const prefix = source.slice(source.indexOf('const getTypePage = cache'), source.indexOf('\nexport async function getFabricTypePage'))
   const getTypePage = new Function(
     'cache', 'unstable_cache', 'supabaseAdmin', 'storefrontProduct', 'sellablePublicProducts', 'fabricTypePages',
     'getPublicFabricTypes', 'FABRIC_COLLECTION', 'matchesFabricType', 'displayImageUrl', 'STOREFRONT_CATALOG_CACHE_TAG',
-    prefix.replace(/^const getTypePage = cache\(async/, 'const getTypePage = cache(async') + '\nreturn getTypePage'
+    'readActiveSkuRows',
+    prefix + '\nreturn getTypePage'
   )(
     fn => fn, fn => fn, supabaseAdmin, storefrontProduct, require('../lib/fabric.js').sellablePublicProducts,
     [{ id: 'chiffon', title: 'Chiffon', path: '/collections/silk-fabric/types/chiffon' }],
     async () => [], 'silk-fabric', product => Array.isArray(product.specifications), src => src,
-    'storefront-catalog',
+    'storefront-catalog', readActiveSkuRows,
   )
   const page = await getTypePage('chiffon')
   assert.deepEqual(page.products.map(product => product.slug), ['good-chiffon', 'catalogue-chiffon'])

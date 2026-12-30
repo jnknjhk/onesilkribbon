@@ -67,9 +67,10 @@ test('site-image writes revalidate only after a successful database write', asyn
       upsert: async () => ({ error: status === 500 ? new Error('db down') : null }),
       update: () => ({ eq: async () => ({ error: status === 500 ? new Error('db down') : null }) }),
     })
+    const { isAllowedImageUrl } = loadRoute('admin/api/_helpers.js', {}, 'isAllowedImageUrl')
     const { POST, DELETE } = loadRoute('admin/api/site-images.js', {
       supabase: { from }, verifyAdmin: async () => ({ email: 'admin@example.test' }),
-      errorResponse, revalidateSiteImages: () => { invalidations++ },
+      errorResponse, isAllowedImageUrl, revalidateSiteImages: () => { invalidations++ },
     }, 'POST, DELETE')
     assert.equal((await POST(request({ key: 'hero_home', url: 'https://example.test/a.jpg' }))).status, status)
     assert.equal(invalidations, status === 200 ? 1 : 0)
@@ -138,9 +139,10 @@ test('journal writes revalidate the journal routes only after a successful write
         update: () => ({ eq: async () => result }),
         delete: () => ({ eq: async () => result }),
       })
+      const { isAllowedImageUrl } = loadRoute('admin/api/_helpers.js', {}, 'isAllowedImageUrl')
       const { POST } = loadRoute('admin/api/journal.js', {
         supabase: { from }, verifyAdmin: async () => ({ email: 'admin@example.test' }), errorResponse,
-        pageRange: () => ({}), revalidatePath: (...args) => calls.push(args),
+        isAllowedImageUrl, pageRange: () => ({}), revalidatePath: (...args) => calls.push(args),
         revalidateTag: (...args) => tags.push(args), STOREFRONT_JOURNAL_CACHE_TAG: 'storefront-journal',
       }, 'POST')
       const body = { action }

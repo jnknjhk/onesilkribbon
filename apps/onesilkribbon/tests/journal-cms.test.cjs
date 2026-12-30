@@ -72,8 +72,9 @@ function journalApi({ authorized = true, fail = false } = {}) {
     return q
   } }
   const tags = []
+  const { isAllowedImageUrl } = compile(fs.readFileSync(path.resolve(app, 'admin/api/_helpers.js'), 'utf8'), {}, '({ isAllowedImageUrl })')
   const POST = compile(fs.readFileSync(path.resolve(app, 'admin/api/journal.js'), 'utf8'), {
-    supabase, verifyAdmin: async () => authorized, errorResponse: () => Response.json({ error: 'retry' }, { status: 500 }), fetchAll() {}, revalidatePath: (...args) => refreshes.push(args),
+    supabase, verifyAdmin: async () => authorized, errorResponse: () => Response.json({ error: 'retry' }, { status: 500 }), fetchAll() {}, isAllowedImageUrl, revalidatePath: (...args) => refreshes.push(args),
     revalidateTag: (...args) => tags.push(args), STOREFRONT_JOURNAL_CACHE_TAG: 'storefront-journal',
   }, 'POST')
   return { writes, refreshes, tags, post: body => POST({ json: async () => body }) }

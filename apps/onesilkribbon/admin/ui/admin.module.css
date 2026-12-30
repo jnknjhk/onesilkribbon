@@ -250,15 +250,6 @@
 .statLabel { font-size: 13px; color: var(--text-2); }
 .statValue { font-size: 26px; font-weight: 600; margin-top: 6px; letter-spacing: -.01em; }
 .statSub { font-size: 12px; color: var(--text-3); margin-top: 4px; }
-.todo {
-  display: flex; align-items: center; gap: 14px; padding: 16px 18px; text-decoration: none; color: inherit;
-  border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow);
-}
-@media (hover: hover) { .todo:hover { border-color: var(--border-strong); } }
-.todoIcon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.todoCount { font-size: 24px; font-weight: 600; line-height: 1.1; }
-.todoLabel { font-size: 13px; color: var(--text-2); margin-top: 2px; }
-.todoDone { opacity: .6; }
 
 /* ── 弹窗 / 提示 ─────────────────────────────────────── */
 .modalBack { position: fixed; inset: 0; z-index: 100; background: rgba(20, 16, 12, .45); display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -317,12 +308,10 @@
 
 /* ── 图片格 ───────────────────────────────────────────── */
 .imgGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
-.imgGridTiles { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
 .imgTile { position: relative; aspect-ratio: 1 / 1; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: #EFEDEA; }
 .imgTile img,
 .pickTile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .imgTileMain { outline: 2px solid var(--brand); outline-offset: -2px; }
-.imgTileTag { position: absolute; top: 6px; left: 6px; }
 .imgTileTools { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 8px; padding: 6px; background: linear-gradient(transparent, rgba(0, 0, 0, .55)); }
 .imgTileBtn { position: relative; width: 32px; height: 32px; border-radius: 6px; border: 0; background: rgba(255, 255, 255, .92); color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .imgTileBtn::before { content: ''; position: absolute; inset: -4px; }
@@ -500,7 +489,6 @@
 }
 
 .imgGrid.productImages {grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr))}
-.imageOpen {width:100%;height:100%;display:block;border:0;padding:0;cursor:zoom-in}
 .mainImage {position:absolute;top:6px;left:6px;border:1px solid var(--border);background:white;border-radius:8px;cursor:pointer;padding:6px 9px;font-size:12px;color:var(--brand)}
 .zoomImage {width:100%;max-height:70dvh;object-fit:contain;display:block}
 @media(max-width:700px){

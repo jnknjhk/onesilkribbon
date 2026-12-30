@@ -10,7 +10,7 @@ const proofs=load(read('lib/payment-proof.js'),{...crypto},'createPaymentProof,p
 const {NextResponse}=require('next/server')
 const {publicOrigin}=require('../lib/public-origin.js')
 const {confirmationResponse}=load(read('lib/confirmation-response.js'),{NextResponse,publicOrigin,...proofs},'confirmationResponse')
-const trackingParcels=load(read('lib/tracking-parcels.js'),{},'carrierKey,currentShipment')
+const trackingParcels=load(read('lib/tracking-parcels.js'),{},'aftershipSlug,carrierKey,currentShipment')
 
 test('normalized redirect bypasses, encoded separators and unsafe fallbacks cannot escape origin',()=>{
   const source=fs.readFileSync(path.join(__dirname,'../../../packages/core/lib/safe-next.js'),'utf8')

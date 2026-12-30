@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
 import { isErased } from '../../lib/erasure'
 import { api } from '../../lib/api'
-import { money, ago, daysSince, date, orderCurrency, hasForeignSettlement, orderSettledMoney, orderDualMoney, fxRateLabel } from '../../lib/format'
+import { money, ago, daysSince, date, orderCurrency, hasForeignSettlement, orderSettledMoney, orderDualMoney, fxRateLabel, csvField } from '../../lib/format'
 import { ORDER_STATUS, ORDER_TABS, DEFAULT_ORDER_TAB } from '../../lib/status'
 import { useDebouncedQuery, useUrlState } from '../../lib/url-state'
 import { useListRequest } from '../../lib/use-list-request'
@@ -18,13 +18,6 @@ import { useAdminCounts } from '../../shell/AdminCounts'
 
 const regions = new Intl.DisplayNames(['zh-CN'], {type:'region'})
 const DEFAULTS = { tab: DEFAULT_ORDER_TAB, page: '1', q: '', from: '', to: '' }
-
-function csvField(value) {
-  let str = value == null ? '' : String(value)
-  if (/^[=+\-@\t\r]/.test(str)) str = "'" + str
-  str = str.replace(/[\u0000-\u001f\u007f]/g, ' ')
-  return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
-}
 
 export default function OrdersList() {
   const router = useRouter()

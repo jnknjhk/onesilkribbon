@@ -93,7 +93,7 @@ function languageHarness({ pathname, params = {}, saved = null, entriesByLang = 
 }
 
 test('English-only static pages keep html lang en-GB and ignore saved language while localized routes still navigate', async () => {
-  for (const pathname of ['/about', '/privacy', '/terms']) {
+  for (const pathname of ['/privacy', '/terms']) {
     const page = languageHarness({ pathname, saved: 'fr' })
     await page.mount()
     assert.equal(page.context.document.documentElement.lang, 'en-GB', pathname)
@@ -105,6 +105,17 @@ test('English-only static pages keep html lang en-GB and ignore saved language w
     assert.deepEqual(page.replaced, ['/de'], pathname)
     assert.deepEqual(page.writes, [], pathname)
   }
+
+  const about = languageHarness({
+    pathname: '/about',
+    saved: 'fr',
+    entriesByLang: { fr: { 'About the studio': 'À propos de l’atelier' } },
+  })
+  await about.mount()
+  assert.equal(about.context.document.documentElement.lang, 'en-GB')
+  assert.equal(about.view.lang, 'fr')
+  assert.equal(about.view.entries['About the studio'], 'À propos de l’atelier')
+  assert.deepEqual(about.replaced, [])
 
   const localized = languageHarness({
     pathname: '/fr/collections/fine-silk-ribbons',

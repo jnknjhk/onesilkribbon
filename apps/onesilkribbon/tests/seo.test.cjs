@@ -130,16 +130,19 @@ async function feedXml(feedProduct, feedSkus, family = null, spoolFamily = null,
     }) }) }) }),
   }) }) }
   try {
-    const source = read('app/api/google-feed/route.js')
+    const sharedFeed = read('lib/google-feed.js')
       .replace("import { storefrontCopy } from '@/lib/storefront-copy'", 'const storefrontCopy = globalThis.__storefrontCopy')
       .replace("import { toPlainParagraphs } from '@/lib/seo-meta'", 'const { toPlainParagraphs } = globalThis.__seoMeta')
       .replace("import { displayImageUrl } from '@/lib/display-image'", 'const displayImageUrl = src => src')
       .replace("import { fabricSkuColour, sellablePublicProducts } from '@/lib/fabric'", 'const { fabricSkuColour, sellablePublicProducts } = globalThis.__seoFabric')
-      .replace("import { supabaseAdmin } from '@osr/core/lib/supabase'", 'const supabaseAdmin = globalThis.__seoDb')
       .replace("import { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } from '@/lib/product-variants'", 'const { variantUrl, variantImage, merchantVariantAttributes, merchantFeedIds, skuLabel, merchantSkuInStock } = globalThis.__seoVariants')
+      .replace(/^export /gm, '')
+    const source = read('app/api/google-feed/route.js')
+      .replace("import { supabaseAdmin } from '@osr/core/lib/supabase'", 'const supabaseAdmin = globalThis.__seoDb')
       .replace("import { readFineSilkFamily } from '@/lib/fine-silk-ribbons'", 'const readFineSilkFamily = async () => globalThis.__seoFamily')
       .replace("import { readWoodSpoolFamily } from '@/lib/wooden-spools'", 'const readWoodSpoolFamily = async () => globalThis.__seoSpoolFamily')
       .replace("import { readVintageCrinkleFamily } from '@/lib/vintage-crinkle-ribbons'", 'const readVintageCrinkleFamily = async () => globalThis.__seoVintageFamily')
+      .replace(/^import .*from '@\/lib\/google-feed'$/m, sharedFeed)
     const { GET } = await load(`${source}\n// isolated fixture ${++feedModuleVersion}`)
     const response = await GET()
     assert.equal(response.status, 200)

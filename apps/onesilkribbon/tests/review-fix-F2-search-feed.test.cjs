@@ -223,7 +223,7 @@ test('Google feed uses shared fabric colour helper, legacy attributes and filter
     { ...base, id: 's-sellable-dup', sku_code: 'D', colour: '银灰色', attributes: {}, price_gbp: 25 },
   ]
   const supabase = feedDb({ products: [product], skus })
-  const source = strip(read('app/api/google-feed/route.js'))
+  const source = strip(read('lib/google-feed.js')) + '\n' + strip(read('app/api/google-feed/route.js'))
   const GET = new Function(
     'storefrontCopy', 'supabaseAdmin', 'variantUrl', 'variantImage', 'merchantVariantAttributes',
     'merchantFeedIds', 'skuLabel', 'merchantSkuInStock', 'readFineSilkFamily', 'readWoodSpoolFamily', 'readVintageCrinkleFamily',

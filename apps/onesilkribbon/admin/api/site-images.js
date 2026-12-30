@@ -5,6 +5,7 @@
 import { supabaseAdmin as supabase } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
+import { isAllowedImageUrl } from './_helpers'
 import { revalidateSiteImages } from '../lib/revalidate'
 import { recordAdminAction } from '../lib/audit'
 import { COLLECTION_SLUGS } from '@/lib/collections'
@@ -17,17 +18,6 @@ const isPlainObject = value => {
 }
 const badRequest = error => Response.json({ error }, { status: 400 })
 const isSiteImageKey = value => typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,99}$/.test(value)
-
-function isAllowedImageUrl(value) {
-  if (typeof value !== 'string' || !value || value.length > 2000 || /[\s\u0000-\u001F\u007F]/.test(value)) return false
-  if (value.startsWith('/storage/') || value.startsWith('/images/')) return !value.startsWith('//') && !value.includes('\\')
-  try {
-    const url = new URL(value)
-    return url.protocol === 'https:'
-  } catch {
-    return false
-  }
-}
 
 function firstProductImageUrl(images) {
   if (!Array.isArray(images)) return null

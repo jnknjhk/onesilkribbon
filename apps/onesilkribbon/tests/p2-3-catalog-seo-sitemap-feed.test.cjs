@@ -24,6 +24,7 @@ async function loadSitemap(db) {
     .replace('@/lib/locale-paths', require('node:url').pathToFileURL(path.join(root, 'lib/locale-paths.js')).href)
     .replace('@/lib/fabric-seo', require('node:url').pathToFileURL(path.join(root, 'lib/fabric-seo.js')).href)
     .replace("import { sellablePublicProducts } from '@/lib/fabric'", "import { sellablePublicProducts } from '" + require('node:url').pathToFileURL(path.join(root, 'lib/fabric.js')).href + "'")
+    .replace('@/lib/active-skus', require('node:url').pathToFileURL(path.join(root, 'lib/active-skus.js')).href)
     .replace('@/lib/storefront-nav', require('node:url').pathToFileURL(path.join(root, 'lib/storefront-nav.js')).href)
   const module = await load(source + `\n// sitemap fixture ${++moduleVersion}`)
   return module.default

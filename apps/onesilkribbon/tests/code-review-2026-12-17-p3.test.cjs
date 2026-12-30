@@ -186,10 +186,11 @@ test('P3-7 journal writes reject malformed payloads with 400 and keep legacy min
       const q = { insert: row => { writes.push(row); return q }, update: () => q, delete: () => q, eq: () => q, select: () => q, single: () => q, then: (resolve, reject) => Promise.resolve({ data: { id: 'post-1' }, error: null }).then(resolve, reject) }
       return q
     } }
+    const { isAllowedImageUrl } = compile(read('admin/api/_helpers.js'), {}, '({ isAllowedImageUrl })')
     const POST = compile(read('admin/api/journal.js'), {
       supabase, verifyAdmin: async () => ({ email: 'admin@example.test' }),
       errorResponse: (error, options) => Response.json({ error: error?.message || 'error', tag: options?.tag }, { status: 500 }),
-      cleanSearch: value => value, pageRange: () => ({}), revalidatePath: (...args) => paths.push(args),
+      cleanSearch: value => value, isAllowedImageUrl, pageRange: () => ({}), revalidatePath: (...args) => paths.push(args),
       revalidateTag: (...args) => tags.push(args), STOREFRONT_JOURNAL_CACHE_TAG: 'storefront-journal',
       recordAdminAction: async (...args) => audits.push(args),
     }, 'POST')
@@ -234,9 +235,11 @@ test('P3-7 journal writes reject malformed payloads with 400 and keep legacy min
       upsert: async row => { writes.push(row); return { error: null } },
       update: row => ({ eq: async () => { writes.push(row); return { error: null } } }),
     }) }
+    const { isAllowedImageUrl } = compile(read('admin/api/_helpers.js'), {}, '({ isAllowedImageUrl })')
     const api = compile(read('admin/api/site-images.js'), {
       supabase, verifyAdmin: async () => ({ email: 'admin@example.test' }),
       errorResponse: (error, options) => Response.json({ error: error?.message || 'error', tag: options?.tag }, { status: 500 }),
+      isAllowedImageUrl,
       revalidateSiteImages: () => invalidations.push('revalidate'),
       recordAdminAction: async (...args) => audits.push(args),
     }, '({ POST, DELETE })')

@@ -9,7 +9,7 @@ function load(file, bindings, exported) {
   const source = read(file).replace(/^import .*$/gm, '').replace(/^export (?=const |function |async function)/gm, '')
   return new Function(...Object.keys(bindings), source + `;return ${exported}`)(...Object.values(bindings))
 }
-const trackingParcels = load('lib/tracking-parcels.js', {}, '({ carrierKey, currentShipment })')
+const trackingParcels = load('lib/tracking-parcels.js', {}, '({ aftershipSlug, carrierKey, currentShipment })')
 
 let db
 before(async () => {

@@ -6,7 +6,7 @@
 import { supabaseAdmin as supabase } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
-import { cleanSearch, pageRange } from './_helpers'
+import { cleanSearch, isAllowedImageUrl, pageRange } from './_helpers'
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { recordAdminAction } from '../lib/audit'
 import { STOREFRONT_JOURNAL_CACHE_TAG } from '@/lib/cache-tags'
@@ -74,17 +74,6 @@ const isPlainObject = value => {
 const isPostId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value)
 const POST_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const badRequest = error => Response.json({ error }, { status: 400 })
-
-function isAllowedImageUrl(value) {
-  if (typeof value !== 'string' || !value || value.length > 2000 || /[\s\u0000-\u001F\u007F]/.test(value)) return false
-  if (value.startsWith('/storage/') || value.startsWith('/images/')) return !value.startsWith('//') && !value.includes('\\')
-  try {
-    const url = new URL(value)
-    return url.protocol === 'https:'
-  } catch {
-    return false
-  }
-}
 
 function validText(value, max) {
   return typeof value === 'string' && value.length <= max && !CONTROL_CHARS.test(value)

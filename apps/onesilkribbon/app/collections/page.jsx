@@ -8,6 +8,7 @@ import { COLLECTION_META } from '@/lib/collections'
 import { sellablePublicProducts } from '@/lib/fabric'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { displayImageUrl } from '@/lib/display-image'
+import { readActiveSkuRows } from '@/lib/active-skus'
 import { RIBBON_HOUSES, RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import Reveal from '@/components/home/Reveal'
 import RibbonHouseCards from '@/components/RibbonHouseCards'
@@ -23,34 +24,6 @@ export const metadata = pageMetadata({
 const COLLECTIONS = Object.entries(COLLECTION_META).map(([slug, meta]) => ({ slug, ...meta }))
 
 const PRODUCT_FIELDS = 'id, collection, images, specifications, attribute_config'
-
-async function readActiveSkuRows(productIds) {
-  const byProduct = new Map()
-  const batchSize = 200
-  const pageSize = 500
-  for (let start = 0; start < productIds.length; start += batchSize) {
-    const batch = productIds.slice(start, start + batchSize)
-    let cursor
-    for (;;) {
-      let query = supabaseAdmin.from('product_skus')
-        .select('id, product_id, price_gbp, is_active')
-        .in('product_id', batch).eq('is_active', true)
-        .order('id').limit(pageSize)
-      if (cursor) query = query.gt('id', cursor)
-      const { data, error } = await query
-      if (error) throw new Error('Unable to load collections')
-      const rows = data || []
-      for (const sku of rows) {
-        if (!sku?.product_id) continue
-        if (!byProduct.has(sku.product_id)) byProduct.set(sku.product_id, [])
-        byProduct.get(sku.product_id).push(sku)
-      }
-      if (rows.length < pageSize) break
-      cursor = rows.at(-1).id
-    }
-  }
-  return byProduct
-}
 
 export default async function CollectionsPage() {
   const [catalog, pictures] = await Promise.all([
@@ -71,7 +44,7 @@ export default async function CollectionsPage() {
       if ((data || []).length < pageSize) break
     }
   }
-  const skusByProduct = await readActiveSkuRows(products.map(product => product.id).filter(Boolean))
+  const skusByProduct = await readActiveSkuRows(supabaseAdmin, products.map(product => product.id).filter(Boolean), 'Unable to load collections')
   products = sellablePublicProducts(products, skusByProduct)
   const imageMap = Object.fromEntries((pictures.data || []).map(row => [row.key, displayImageUrl(row.url)]))
   const available = COLLECTIONS.map(collection => {

@@ -264,7 +264,8 @@ test('abandoned-checkout scheduler runs every 30 min in production Node and verc
   assert.deepEqual(vercel.crons, [{ path: '/api/cron/abandoned-checkout', schedule: '*/30 * * * *' }])
 
   const h = vm.runInNewContext(
-    stripImports(read('lib/abandoned-checkout-scheduler.js')) + `;({
+    stripImports(read('lib/node-scheduler.js')) + '\n'
+    + stripImports(read('lib/abandoned-checkout-scheduler.js')) + `;({
       ABANDONED_SCHEDULER_INTERVAL_MS, ABANDONED_SCHEDULER_INITIAL_DELAY_MS,
       shouldStartAbandonedCheckoutScheduler, startAbandonedCheckoutScheduler, stopAbandonedCheckoutScheduler,
     })`

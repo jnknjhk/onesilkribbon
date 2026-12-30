@@ -19,6 +19,31 @@ export const carrierKey = value => {
   return CARRIER_ALIASES.get(slug) || slug
 }
 
+const AFTERSHIP_SLUGS = new Map([
+  ['royalmail', 'royal-mail'],
+  ['dhl', 'dhl'],
+  ['evri', 'hermes'],
+  ['dpd', 'dpd-uk'],
+  ['parcelforce', 'parcel-force'],
+  ['ups', 'ups'],
+  ['fedex', 'fedex'],
+  ['chinapost', 'china-post'],
+  ['yunexpress', 'yunexpress'],
+  ['4px', '4px'],
+  ['yanwen', 'yanwen'],
+  ['sfexpress', 'sfb2c'],
+  ['ems', 'china-ems'],
+])
+
+export function aftershipSlug(carrier) {
+  if (!carrier || typeof carrier !== 'string') return null
+  const trimmed = carrier.trim()
+  if (!trimmed) return null
+  const key = carrierKey(trimmed)
+  if (key && AFTERSHIP_SLUGS.has(key)) return AFTERSHIP_SLUGS.get(key)
+  return trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || null
+}
+
 const eventTrackingNumber = event => String(event.trackingNumber ?? event.tracking_number ?? '').trim()
 
 // Manual, order-level events have no tracking number and apply to every parcel.

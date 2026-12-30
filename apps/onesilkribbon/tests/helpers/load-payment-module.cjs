@@ -33,6 +33,10 @@ function loadPaymentModule(file, bindings, result = 'POST') {
   if (source.includes("from '@/lib/checkout-budget'")) {
     shared.consumeCheckoutBudget = bindings.consumeCheckoutBudget || (async () => null)
   }
+  if (source.includes("from '@/lib/google-feed'")) {
+    Object.assign(shared, evaluate(read('lib/google-feed.js'), bindings,
+      '({ FEED_SITE_URL, FEED_BRAND, xmlEscape, readFeedActiveProducts, readFeedActiveSkus, buildFeedXml, emptyFeedResponse })'))
+  }
   return evaluate(source, { ...shared, ...bindings }, result)
 }
 

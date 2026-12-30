@@ -77,12 +77,6 @@ export function normalizeSkuAttributes(attributes, attrConfig = []) {
   return trimmed
 }
 
-// A row typed into the SKU table must not keep an untrimmed or alias key that
-// the storefront cannot match against the trimmed option names.
-export function buildSkuAttributes(sku, attrConfig) {
-  return normalizeSkuAttributes(sku?.attributes, attrConfig)
-}
-
 // Stable identity for a SKU row across filtering/pagination: saved SKUs use
 // their database id, new unsaved rows use their client _temp_id.
 export function skuRowKey(sku, fallback = '') {

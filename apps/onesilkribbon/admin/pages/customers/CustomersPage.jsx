@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation'
 import { ENTRY_SOURCES, TRAFFIC_CHANNELS, entrySourceMeta, trafficChannelLabel } from '@/lib/attribution'
 import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
-import { money, date, dateTime, ago, hasForeignSettlement, orderSettledMoney } from '../../lib/format'
+import { money, date, dateTime, ago, hasForeignSettlement, orderSettledMoney, csvField } from '../../lib/format'
 import { ORDER_STATUS } from '../../lib/status'
 import { EMAIL_KIND } from '../../lib/email-kinds'
 import { useDebouncedQuery, useUrlState } from '../../lib/url-state'
@@ -579,13 +579,6 @@ function SubscriberStatus({ sub }) {
 }
 
 // ── 订阅者 ────────────────────────────────────────────────────────────────────
-function csvField(value) {
-  let str = value == null ? '' : String(value)
-  if (/^[=+\-@\t\r]/.test(str)) str = "'" + str
-  str = str.replace(/[\u0000-\u001f\u007f]/g, ' ')
-  return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
-}
-
 function SubscriberList({ get, set }) {
   const cfg = useAdminConfig()
   const toast = useToast()

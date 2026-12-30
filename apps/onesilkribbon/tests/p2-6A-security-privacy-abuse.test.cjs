@@ -24,7 +24,7 @@ function loadSource(file, bindings, exported) {
 }
 
 const trackingParcels = new Function(
-  strip(read('lib/tracking-parcels.js')) + ';return {carrierKey,currentShipment}'
+  strip(read('lib/tracking-parcels.js')) + ';return {aftershipSlug,carrierKey,currentShipment}'
 )()
 
 function withCapturedErrors(fn) {
@@ -313,7 +313,7 @@ function trackingDb(order, { archived = [], rpc } = {}) {
 
 function loadTracking(supabaseAdmin, fetch) {
   return loadSource('app/api/tracking/route.js', {
-    supabaseAdmin, carrierKey: trackingParcels.carrierKey, currentShipment: trackingParcels.currentShipment, fetch,
+    supabaseAdmin, aftershipSlug: trackingParcels.aftershipSlug, carrierKey: trackingParcels.carrierKey, currentShipment: trackingParcels.currentShipment, fetch,
   }, 'GET,POST')
 }
 

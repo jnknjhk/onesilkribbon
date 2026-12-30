@@ -24,6 +24,7 @@ async function loadSitemap(db) {
     .replace('@/lib/locale-paths', fileUrl('lib/locale-paths.js'))
     .replace('@/lib/fabric-seo', fileUrl('lib/fabric-seo.js'))
     .replace("import { sellablePublicProducts } from '@/lib/fabric'", `import { sellablePublicProducts } from '${fileUrl('lib/fabric.js')}'`)
+    .replace('@/lib/active-skus', fileUrl('lib/active-skus.js'))
     .replace('@/lib/storefront-nav', fileUrl('lib/storefront-nav.js'))
   return (await loadModule(`${source}\n// deferred sellability ${++moduleVersion}`)).default
 }
@@ -150,11 +151,13 @@ test('collections index counts only publicly sellable products and includes cata
   const compile = (text, bindings, result) => new Function(...Object.keys(bindings),
     text.replace(/^import .*$/gm, '').replace(/^export /gm, '') + `;return ${result}`,
   )(...Object.values(bindings))
+  const { readActiveSkuRows } = await import(fileUrl('lib/active-skus.js'))
   const render = compile(prefix + `\nasync function render() {${body}\nreturn available;}`, {
     pageMetadata: value => value,
     COLLECTION_META: { fine: { name: 'Fine' }, tools: { name: 'Tools' }, empty: { name: 'Empty' }, 'silk-fabric': { name: 'Fabric' } },
     sellablePublicProducts: fabric.sellablePublicProducts,
     displayImageUrl: src => src,
+    readActiveSkuRows,
     supabaseAdmin,
   }, 'render')
   const available = await render()

@@ -74,6 +74,7 @@ function collectionIndex({ products = [], pictures = [], skus = null, error = nu
     COLLECTION_META: { fine: {}, empty: {}, tools: {} },
     sellablePublicProducts,
     displayImageUrl: src => src,
+    readActiveSkuRows: compile(read('lib/active-skus.js'), {}, 'readActiveSkuRows'),
     supabaseAdmin: { from(table) {
       const state = { range: null, inIds: null, limit: null, cursor: null, eqs: {} }
       const query = {

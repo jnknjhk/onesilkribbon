@@ -62,7 +62,7 @@ function feed({ products, skus }) {
       return q
     },
   }
-  const GET = load('app/api/google-feed/route.js', {
+  const feedBindings = {
     displayImageUrl: src => src,
     storefrontCopy,
     supabaseAdmin: supabase,
@@ -77,7 +77,9 @@ function feed({ products, skus }) {
     readVintageCrinkleFamily: async () => null,
     toPlainParagraphs: text => [text],
     sellablePublicProducts: fabric.sellablePublicProducts,
-  }, 'GET')
+  }
+  const sharedFeed = load('lib/google-feed.js', feedBindings, '({ buildFeedXml, emptyFeedResponse, readFeedActiveProducts, readFeedActiveSkus })')
+  const GET = load('app/api/google-feed/route.js', { ...feedBindings, ...sharedFeed }, 'GET')
   return GET()
 }
 

@@ -37,11 +37,11 @@ const shipment = { orderNumber: order.order_number, trackingNumber: 'TEST123', c
 const shipFile = 'apps/onesilkribbon/app/api/admin/ship/route.js'
 const ordersFile = 'apps/onesilkribbon/admin/api/orders.js'
 const customerOrdersFile = 'apps/onesilkribbon/app/api/user/orders/route.js'
-const trackingParcels = load('apps/onesilkribbon/lib/tracking-parcels.js', {}, '({ currentShipment })')
+const trackingParcels = load('apps/onesilkribbon/lib/tracking-parcels.js', {}, '({ aftershipSlug, currentShipment })')
 function shipping(respond, authorized = true, mailFails = false) {
   const db = database(respond), sent = []
   const POST = load(shipFile, { supabaseAdmin: db, verifyAdmin: async () => authorized,
-    NextResponse: Response, errorResponse: safeError, ...status,
+    NextResponse: Response, errorResponse: safeError, ...status, aftershipSlug: trackingParcels.aftershipSlug,
     sendShippingNotification: async message => { sent.push(message); if (mailFails) throw Error('Mail unavailable') },
     recordAdminAction: async () => {},
   }, 'POST')

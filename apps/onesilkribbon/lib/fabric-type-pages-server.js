@@ -7,34 +7,7 @@ import { fabricTypePages, matchesFabricType } from './fabric-seo.js'
 import { storefrontProduct } from './storefront-copy.js'
 import { displayImageUrl } from '@/lib/display-image'
 import { STOREFRONT_CATALOG_CACHE_TAG } from './cache-tags.js'
-
-async function readActiveSkuRows(productIds) {
-  const byProduct = new Map()
-  const batchSize = 200
-  const pageSize = 500
-  for (let start = 0; start < productIds.length; start += batchSize) {
-    const batch = productIds.slice(start, start + batchSize)
-    let cursor
-    for (;;) {
-      let query = supabaseAdmin.from('product_skus')
-        .select('id, product_id, price_gbp, is_active')
-        .in('product_id', batch).eq('is_active', true)
-        .order('id').limit(pageSize)
-      if (cursor) query = query.gt('id', cursor)
-      const { data, error } = await query
-      if (error) throw new Error('Unable to load silk fabrics by type.')
-      const rows = data || []
-      for (const sku of rows) {
-        if (!sku?.product_id) continue
-        if (!byProduct.has(sku.product_id)) byProduct.set(sku.product_id, [])
-        byProduct.get(sku.product_id).push(sku)
-      }
-      if (rows.length < pageSize) break
-      cursor = rows.at(-1).id
-    }
-  }
-  return byProduct
-}
+import { readActiveSkuRows } from './active-skus.js'
 
 const getTypePage = cache(unstable_cache(async (type) => {
   const page = fabricTypePages.find(item => item.id === type)
@@ -54,7 +27,7 @@ const getTypePage = cache(unstable_cache(async (type) => {
     rows.push(...(data || []))
     if ((data || []).length < pageSize) break
   }
-  const skusByProduct = await readActiveSkuRows(rows.map(product => product.id).filter(Boolean))
+  const skusByProduct = await readActiveSkuRows(supabaseAdmin, rows.map(product => product.id).filter(Boolean), 'Unable to load silk fabrics by type.')
   const fabricTypes = await getPublicFabricTypes()
   const allSellable = sellablePublicProducts(rows, skusByProduct).map(storefrontProduct)
   const siblingTypes = fabricTypePages.filter(item => allSellable.some(product => matchesFabricType(product, item.id)))

@@ -296,10 +296,11 @@ test('#100 journal and site-image writes record audit actions and #106 uses Chin
       return q
     },
   }
+  const { isAllowedImageUrl } = loadSource('admin/api/_helpers.js', {}, '{ isAllowedImageUrl }')
   const { POST: journalPost } = loadSource('admin/api/journal.js', {
     supabase: journalDb, verifyAdmin: async () => ({ email: 'owner@example.test' }),
     errorResponse: () => Response.json({ error: 'retry' }, { status: 500 }),
-    fetchAll: () => {}, pageRange: () => ({}), revalidatePath: () => {}, revalidateTag: () => {},
+    fetchAll: () => {}, isAllowedImageUrl, pageRange: () => ({}), revalidatePath: () => {}, revalidateTag: () => {},
     STOREFRONT_JOURNAL_CACHE_TAG: 'storefront-journal',
     recordAdminAction: async (admin, action, meta) => { audits.push({ action, ...meta }) },
   }, '{ POST }')
@@ -325,6 +326,7 @@ test('#100 journal and site-image writes record audit actions and #106 uses Chin
   const { POST: imagePost, DELETE: imageDelete } = loadSource('admin/api/site-images.js', {
     supabase: imageDb, verifyAdmin: async () => ({ email: 'owner@example.test' }),
     errorResponse: () => Response.json({ error: 'retry' }, { status: 500 }),
+    isAllowedImageUrl,
     revalidateSiteImages: () => {},
     recordAdminAction: async (admin, action, meta) => { imageAudits.push({ action, ...meta }) },
   }, '{ POST, DELETE }')

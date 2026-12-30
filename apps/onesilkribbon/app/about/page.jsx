@@ -4,19 +4,21 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
 import { displayImageUrl } from '@/lib/display-image'
+import { T } from '@/components/Language'
+import Reveal from '@/components/home/Reveal'
 
 export const revalidate = 3600
 
 export const metadata = pageMetadata({
-  title: 'Our Story — Mulberry Silk Ribbon & Fabric Studio',
-  description: 'One Silk Ribbon brings together Grade 6A mulberry silk ribbons, cut-to-order silk fabric by the metre, handmade adornments and studio tools crafted with care.',
+  title: 'About the Studio — Independent Mulberry Silk Ribbon & Fabric Studio',
+  description: 'One Silk Ribbon is an independent one-person studio run by a fellow maker — offering Grade 6A mulberry silk ribbons, hand-torn edges, cut-to-order silk fabric by the metre, adornments and studio tools.',
   path: '/about',
 })
 
 const aboutJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'AboutPage',
-  name: 'Our Story — One Silk Ribbon',
+  name: 'About the Studio — One Silk Ribbon',
   description: metadata.description,
   url: 'https://onesilkribbon.com/about',
   inLanguage: 'en-GB',
@@ -29,32 +31,95 @@ const aboutJsonLd = {
 
 const IMAGE_KEYS = ['about_hero', 'about_main', 'about_craft', 'about_colour', 'about_wedding', 'about_gifting', 'about_making']
 
+const STUDIO_LEDGER = [
+  { label: 'The studio', value: 'Independent, run by one person' },
+  { label: 'The material', value: '100% Grade 6A mulberry silk' },
+  { label: 'The range', value: 'Ribbons, silk by the metre & tools' },
+  { label: 'Every parcel', value: 'Checked, cut & packed by hand' },
+]
+
+const HOW_IT_WORKS = [
+  {
+    num: '01',
+    title: 'Sourced from trusted silk mills',
+    body: 'I partner with specialist weavers and dyers for 100% Grade 6A mulberry silk across different weights — from sheer 8–12 momme chiffon and organza to 16–30 momme crepe satin and twill.',
+  },
+  {
+    num: '02',
+    title: 'Hand-torn & finished in the studio',
+    body: 'Our hand-frayed silk ribbons are torn by hand along the grain right here in the studio for a soft, organic edge, then wound neatly onto wooden spools ready to use.',
+  },
+  {
+    num: '03',
+    title: 'Cut, checked & packed by me',
+    body: 'Silk fabric is cut to order by the metre, every length and shade is checked before dispatch, and when you send a question about width or matching colours, you’re writing directly to the person packing your parcel.',
+  },
+]
+
+const STUDIO_SHELVES = [
+  {
+    title: 'Silk Ribbons',
+    href: '/collections/silk-ribbons',
+    body: 'Three distinct finishes: 2–13mm ultra-fine embroidery silk, hand-frayed crepe satin, and 10mm vintage crinkle on wooden spools.',
+  },
+  {
+    title: 'Silk Fabric by the Metre',
+    href: '/collections/silk-fabric',
+    body: 'Cut-to-order Grade 6A mulberry silk across chiffon, crepe satin, crepe de chine, habotai, georgette, organza and twill.',
+  },
+  {
+    title: 'Handcrafted Adornments',
+    href: '/collections/handcrafted-adornments',
+    body: 'Finished silk mini bows and ribbon-embroidered brooches made for clothing, heirlooms and keepsakes.',
+  },
+  {
+    title: 'Studio Tools',
+    href: '/collections/studio-tools',
+    body: 'Turned wooden ribbon spools, adjustable beechwood embroidery hoops and tabletop stands.',
+  },
+]
+
 const MADE_FOR = [
   {
-    title: 'Weddings',
-    body: 'For bouquets, invitations, table settings and the details that make a celebration feel personal.',
-    cta: 'Explore Hand-Frayed Silk Ribbons',
+    title: 'Weddings & floristry',
+    body: 'Soft, hand-frayed silk tails for bridal bouquets, flat-lays, invitation suites and table settings.',
+    cta: 'Explore hand-frayed ribbons',
     href: '/collections/hand-frayed-silk-ribbons',
     imgKey: 'about_wedding',
     alt: 'Hand-frayed mulberry silk ribbons styled for wedding bouquets and invitations',
   },
   {
-    title: 'Gifting',
-    body: 'For the moment before a gift is opened — when the wrapping becomes part of the experience.',
-    cta: 'Explore Handcrafted Adornments',
+    title: 'Gifting & keepsakes',
+    body: 'Quiet finishing touches — silk bows, ribbons and small embroidered brooches that turn wrapping into part of the gift.',
+    cta: 'Explore adornments',
     href: '/collections/handcrafted-adornments',
     imgKey: 'about_gifting',
     alt: 'Handcrafted silk ribbon bows and embroidered brooches for gift wrapping',
   },
   {
-    title: 'Making',
-    body: 'For dressmakers, embroiderers and artists — from 2mm silk embroidery ribbon to cut-to-order silk fabric by the metre and beechwood studio tools.',
-    cta: 'Explore Silk Fabric by the Metre',
+    title: 'Sewing, embroidery & dollmaking',
+    body: '2mm–13mm embroidery silk, cut-to-order silk yardage and beechwood frames for makers working at every scale.',
+    cta: 'Explore silk fabric',
     href: '/collections/silk-fabric',
     imgKey: 'about_making',
     alt: 'Mulberry silk fabric, embroidery ribbons and studio tools on a workbench',
   },
 ]
+
+function PhotoFrame({ src, alt, sizes, priority = false, gradient = 'linear-gradient(160deg, #E8DDD0 0%, #C4A882 100%)' }) {
+  if (!src) return <div className="osr-about-fallback" style={{ background: gradient }} />
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : undefined}
+      sizes={sizes}
+      className="osr-about-img"
+    />
+  )
+}
 
 export default async function About() {
   const { data: images } = await supabaseServer.from('site_images').select('key, url').in('key', IMAGE_KEYS)
@@ -63,165 +128,236 @@ export default async function About() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(aboutJsonLd) }} />
-      <div style={{ background: 'var(--cream)' }}>
+      <article className="osr-about">
+        {/* EDITORIAL OPENING */}
+        <section className="osr-about-hero">
+          <div className="osr-container">
+            <div className="osr-about-hero-grid">
+              <div className="osr-about-hero-copy">
+                <span className="osr-eyebrow"><T>About the studio</T></span>
+                <h1 className="osr-about-h1">
+                  <T>A small studio, and a growing library of pure silk.</T>
+                </h1>
+                <p className="osr-about-lead">
+                  <T>One Silk Ribbon isn’t a large brand or a warehouse. It’s an independent studio run by one fellow maker — built around Grade 6A mulberry silk ribbons, cut-to-order silk fabric, and the quiet tools that sit beside them on a worktable.</T>
+                </p>
+                <div className="osr-about-actions">
+                  <Link href="/collections" className="osr-about-btn">
+                    <T>Explore the collection</T>
+                  </Link>
+                  <Link href="/bespoke" className="osr-about-link">
+                    <T>Bespoke &amp; trade enquiries</T> <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
+              </div>
 
-        {/* HERO */}
-        <div style={{ position: 'relative', paddingTop: 68, height: '72vh', minHeight: 440, overflow: 'hidden' }}>
-          {imgMap.about_hero ? (
-            <Image src={imgMap.about_hero} alt="Handmade Grade 6A mulberry silk ribbons rolled on wooden spools" fill loading="eager" fetchPriority="high" sizes="100vw" style={{ objectFit: 'cover' }} />
-          ) : (
-            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(160deg, #E8DDD0 0%, #C4A882 100%)' }} />
-          )}
-          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(28,23,20,0.15) 0%, rgba(28,23,20,0.55) 100%)' }} />
-          <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '0 24px' }}>
-            <h1 className="about-h1" style={{ fontFamily: 'var(--font-display)', fontSize: 52, fontWeight: 300, lineHeight: 1.15, color: '#fff', maxWidth: 680, marginBottom: 20 }}>
-              Made for the beautiful details.
-            </h1>
-            <p style={{ fontSize: 15, lineHeight: 1.8, color: 'rgba(255,255,255,0.85)', maxWidth: 520, marginBottom: 36 }}>
-              Grade 6A mulberry silk ribbons, cut-to-order silk fabric by the metre, handmade adornments and studio tools for the moments worth making special.
-            </p>
-            <Link href="/collections" className="about-cta" style={{
-              display: 'inline-block', padding: '16px 40px', background: 'var(--osr-gold)', color: '#fff',
-              fontSize: 10, letterSpacing: '.28em', textTransform: 'uppercase', textDecoration: 'none',
-            }}>Explore the Collection</Link>
+              <figure className="osr-about-hero-figure">
+                <div className="osr-about-media osr-about-media--portrait">
+                  <PhotoFrame
+                    src={imgMap.about_hero}
+                    alt="Handmade Grade 6A mulberry silk ribbons rolled on wooden spools"
+                    sizes="(max-width: 900px) 100vw, 46vw"
+                    priority
+                  />
+                </div>
+                <figcaption className="osr-about-caption">
+                  <T>Mulberry silk ribbons wound on wooden spools — prepared and packed in small batches.</T>
+                </figcaption>
+              </figure>
+            </div>
+
+            <dl className="osr-about-ledger">
+              {STUDIO_LEDGER.map(({ label, value }) => (
+                <div key={label} className="osr-about-ledger-item">
+                  <dt><T>{label}</T></dt>
+                  <dd><T>{value}</T></dd>
+                </div>
+              ))}
+            </dl>
           </div>
-        </div>
+        </section>
 
         {/* WHERE IT BEGAN */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', maxWidth: 1360, margin: '0 auto', padding: '0 60px' }} className="about-grid">
-          <div style={{ padding: '96px 80px 96px 0', borderRight: '1px solid var(--sand)' }}>
-            <h2 style={{ fontFamily: 'var(--font-body)', fontSize: 9, fontWeight: 400, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>Where it began</h2>
-            <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 18 }}>
-              One Silk Ribbon began with a simple frustration: I couldn&rsquo;t find a ribbon that felt truly beautiful.
-            </p>
-            <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 18 }}>
-              I wanted something with softness, texture and character — something that felt as considered as the gift, bouquet or handmade piece it was meant to become part of. So I began with a simple idea: start with beautiful materials, and pay attention to the details.
-            </p>
-            <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)' }}>
-              Today, One Silk Ribbon brings together three silk ribbon houses — ultra-fine 2–13mm embroidery silk, hand-frayed crepe satin and 10mm vintage crinkle — alongside a curated library of silk fabric cut to order by the metre, handcrafted adornments and studio tools. From a wedding bouquet to a bias-cut dress or miniature embroidery, every piece is chosen to be touched, worked and remembered.
-            </p>
-          </div>
-          <div style={{ padding: '96px 0 96px 80px' }}>
-            <div style={{ aspectRatio: '4/5', overflow: 'hidden', background: 'var(--sand)', position: 'relative' }}>
-              {imgMap.about_main
-                ? <Image src={imgMap.about_main} alt="Soft mulberry silk ribbon draped beside studio tools" fill loading="lazy" sizes="(max-width: 900px) 100vw, 50vw" style={{ objectFit: 'cover' }} />
-                : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(160deg, #E8DDD0 0%, #C4A882 100%)' }} />}
-            </div>
-          </div>
-        </div>
-
-        {/* BRAND STATEMENT */}
-        <div className="about-section" style={{ background: 'var(--sand)', borderTop: '1px solid var(--warm)', borderBottom: '1px solid var(--warm)', padding: '72px 60px', textAlign: 'center' }}>
-          <p style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 300, fontStyle: 'italic', color: 'var(--ink)', maxWidth: 700, margin: '0 auto', lineHeight: 1.5 }}>
-            &ldquo;The ribbon is never just an afterthought. It is the first thing you feel.&rdquo;
-          </p>
-        </div>
-
-        {/* FROM MATERIAL TO DETAIL */}
-        <div className="about-section" style={{ maxWidth: 1360, margin: '0 auto', padding: '96px 60px 0' }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 300, color: 'var(--ink)', marginBottom: 56, textAlign: 'center' }}>From material to detail</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 48, marginBottom: imgMap.about_craft ? 72 : 0 }} className="values-grid">
-            {[
-              { title: 'The Material', head: 'Beautiful materials come first.', body: 'We work with carefully selected materials, including 100% Grade 6A mulberry silk, chosen for its softness, natural lustre and distinctive feel.' },
-              { title: 'The Making',   head: 'Made with care.', body: 'Our hand-frayed silk ribbons are torn along the grain of the fabric, creating a naturally textured edge with the subtle irregularity that comes from being made by hand.' },
-              { title: 'The Detail',   head: 'Small details matter.', body: 'Every piece is prepared with attention to the details that are easy to overlook — the texture, the edge, the colour and the way it feels in your hands.' },
-            ].map(({ title, head, body }) => (
-              <div key={title} style={{ paddingTop: 32, borderTop: '1px solid var(--sand)' }}>
-                <h3 style={{ fontFamily: 'var(--font-body)', fontSize: 9, fontWeight: 400, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>{title}</h3>
-                <p style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 300, color: 'var(--ink)', marginBottom: 12, lineHeight: 1.4 }}>{head}</p>
-                <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.1, color: 'var(--osr-muted)' }}>{body}</p>
+        <section className="osr-about-band">
+          <div className="osr-container">
+            <Reveal className="osr-about-story">
+              <div className="osr-about-media osr-about-media--portrait">
+                <PhotoFrame
+                  src={imgMap.about_main}
+                  alt="Soft mulberry silk ribbon draped beside studio tools"
+                  sizes="(max-width: 900px) 100vw, 44vw"
+                />
               </div>
-            ))}
+
+              <div className="osr-about-story-copy">
+                <h2 className="osr-eyebrow"><T>Where it began</T></h2>
+                <h3 className="osr-title osr-title--sm osr-about-subheading">
+                  <T>It started on my own craft table — and kept growing from there.</T>
+                </h3>
+                <p>
+                  <T>As a maker myself, One Silk Ribbon began with a very ordinary frustration: I couldn’t find pure silk ribbon with the softness, drape and muted shades I wanted for my own projects — everything felt too stiff, too synthetic, or overly glossy.</T>
+                </p>
+                <p>
+                  <T>Once I began sourcing Grade 6A mulberry silk directly from specialist weavers and dyers I trust, the worktable grew naturally. When you actually make things — whether you’re tying a wedding bouquet, stitching silk embroidery, dressing a miniature doll or sewing a bias-cut garment — you rarely need just one ribbon. You need narrow 2mm silk alongside wider hand-torn edges, matching silk fabric by the metre, wooden spools to wind it on, and a proper hoop to work with.</T>
+                </p>
+                <p>
+                  <T>Instead of staying a single-product shop, I gathered all of it under one roof so other makers wouldn’t have to hunt across five different stores. Everything listed here is something I’ve handled, tested and would happily use at my own table.</T>
+                </p>
+                <p className="osr-about-signoff">— One Silk Ribbon Studio</p>
+              </div>
+            </Reveal>
           </div>
-          {imgMap.about_craft && (
-            <div style={{ aspectRatio: '21/9', overflow: 'hidden', borderRadius: 2, position: 'relative' }}>
-              <Image src={imgMap.about_craft} alt="Hand-torn mulberry silk ribbon edge detail showing natural frayed texture" fill loading="lazy" sizes="(max-width: 1360px) 100vw, 1360px" style={{ objectFit: 'cover' }} />
+        </section>
+
+        {/* HOW THE STUDIO WORKS */}
+        <section className="osr-about-band osr-about-band--tinted">
+          <div className="osr-container">
+            <Reveal className="osr-about-section-head">
+              <h2 className="osr-title osr-title--sm"><T>How the studio works</T></h2>
+              <p><T>No factory hype — just careful sourcing, hand finishing and honest preparation.</T></p>
+            </Reveal>
+
+            <div className="osr-about-craft-grid">
+              {HOW_IT_WORKS.map(({ num, title, body }, index) => (
+                <Reveal key={num} className="osr-about-craft-item" delay={index * 70}>
+                  <span className="osr-about-num" aria-hidden="true">{num}</span>
+                  <h3><T>{title}</T></h3>
+                  <p><T>{body}</T></p>
+                </Reveal>
+              ))}
             </div>
-          )}
-        </div>
+
+            {imgMap.about_craft && (
+              <Reveal className="osr-about-wide-wrap">
+                <div className="osr-about-media osr-about-media--wide">
+                  <PhotoFrame
+                    src={imgMap.about_craft}
+                    alt="Hand-torn mulberry silk ribbon edge detail showing natural frayed texture"
+                    sizes="(max-width: 1440px) 100vw, 1304px"
+                  />
+                </div>
+              </Reveal>
+            )}
+          </div>
+        </section>
 
         {/* A WORLD OF COLOUR */}
-        <div style={{ maxWidth: 1360, margin: '0 auto', padding: '96px 60px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 80, alignItems: 'center' }} className="colour-grid">
-          <div style={{ order: imgMap.about_colour ? 0 : 1 }}>
-            <h2 style={{ fontFamily: 'var(--font-body)', fontSize: 9, fontWeight: 400, letterSpacing: '.32em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 16 }}>A World of Colour</h2>
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 26, fontWeight: 300, color: 'var(--ink)', marginBottom: 20, lineHeight: 1.35 }}>
-              Colour is one of the ways we tell stories.
-            </h3>
-            <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.2, color: 'var(--osr-muted)', marginBottom: 28 }}>
-              From quiet neutrals and soft, faded tones to deeper, more expressive shades, our collections offer colour for many kinds of making. Explore the available shades on each product page and choose the combination that suits your project.
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px 28px' }}>
-              <Link href="/collections/silk-ribbons" style={{ fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--osr-gold)', textDecoration: 'none' }}>
-                Explore All Ribbons →
-              </Link>
-              <Link href="/collections/silk-fabric" style={{ fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--ink)', textDecoration: 'none' }}>
-                Browse Silk Fabric →
-              </Link>
-            </div>
-          </div>
-          <div style={{ aspectRatio: '5/4', overflow: 'hidden', background: 'var(--sand)', position: 'relative' }}>
-            {imgMap.about_colour
-              ? <Image src={imgMap.about_colour} alt="Curated palette of dyed mulberry silk ribbons in soft neutrals and deep tones" fill loading="lazy" sizes="(max-width: 900px) 100vw, 50vw" style={{ objectFit: 'cover' }} />
-              : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(135deg, #E8B4B8 0%, #C4A882 25%, #8B9A7A 50%, #A89BC4 75%, #D4C4A8 100%)' }} />}
-          </div>
-        </div>
+        <section className="osr-about-band">
+          <div className="osr-container">
+            <Reveal className="osr-about-colour">
+              <div className="osr-about-colour-copy">
+                <h2 className="osr-eyebrow"><T>A World of Colour</T></h2>
+                <h3 className="osr-title osr-title--sm osr-about-subheading">
+                  <T>Real light, honest shades, and room to compare.</T>
+                </h3>
+                <p>
+                  <T>Silk shifts subtly from morning daylight to warm evening light. Rather than offering only a handful of safe neutrals, I stock a wide palette — from quiet ivory, sage and antique rose to deep burgundy and espresso — and write practical shade notes on product pages to help you judge undertones before you order.</T>
+                </p>
+                <div className="osr-about-inline-links">
+                  <Link href="/collections/silk-ribbons" className="osr-about-link osr-about-link--accent">
+                    <T>Explore all ribbons</T> <span aria-hidden="true">→</span>
+                  </Link>
+                  <Link href="/collections/silk-fabric" className="osr-about-link">
+                    <T>Browse silk fabric</T> <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
+              </div>
 
-        {/* MADE FOR THE MOMENTS */}
-        <div className="about-section" style={{ background: 'var(--sand)', borderTop: '1px solid var(--warm)', borderBottom: '1px solid var(--warm)', padding: '96px 60px' }}>
-          <div style={{ maxWidth: 1360, margin: '0 auto' }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 300, color: 'var(--ink)', marginBottom: 56, textAlign: 'center' }}>Made for the moments in between</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 32 }} className="made-for-grid">
-              {MADE_FOR.map(({ title, body, cta, href, imgKey, alt }) => (
-                <Link key={title} href={href} style={{ display: 'block', textDecoration: 'none', background: 'var(--cream)' }}>
-                  <div style={{ aspectRatio: '4/3', overflow: 'hidden', background: 'var(--sand)', position: 'relative' }}>
-                    {imgMap[imgKey]
-                      ? <Image src={imgMap[imgKey]} alt={alt} fill loading="lazy" sizes="(max-width: 900px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
-                      : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(160deg, #E8DDD0 0%, #C4A882 100%)' }} />}
-                  </div>
-                  <div style={{ padding: '28px 28px 32px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 300, color: 'var(--ink)', marginBottom: 12 }}>{title}</h3>
-                    <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2, color: 'var(--osr-muted)', marginBottom: 18 }}>{body}</p>
-                    <span style={{ fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--osr-gold)' }}>{cta} →</span>
-                  </div>
-                </Link>
+              <div className="osr-about-media osr-about-media--landscape">
+                <PhotoFrame
+                  src={imgMap.about_colour}
+                  alt="Curated palette of dyed mulberry silk ribbons in soft neutrals and deep tones"
+                  sizes="(max-width: 900px) 100vw, 48vw"
+                  gradient="linear-gradient(135deg, #E8B4B8 0%, #C4A882 25%, #8B9A7A 50%, #A89BC4 75%, #D4C4A8 100%)"
+                />
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* WHAT LIVES IN THE STUDIO */}
+        <section className="osr-about-band osr-about-band--tinted">
+          <div className="osr-container">
+            <Reveal className="osr-about-section-head">
+              <h2 className="osr-title osr-title--sm"><T>What lives in the studio</T></h2>
+              <p><T>Four connected shelves, all built around the same mulberry silk.</T></p>
+            </Reveal>
+
+            <div className="osr-about-shelves">
+              {STUDIO_SHELVES.map(({ title, href, body }, index) => (
+                <Reveal key={href} delay={index * 60}>
+                  <Link href={href} className="osr-about-shelf">
+                    <div className="osr-about-shelf-top">
+                      <h3><T>{title}</T></h3>
+                      <span className="osr-about-arrow" aria-hidden="true">→</span>
+                    </div>
+                    <p><T>{body}</T></p>
+                  </Link>
+                </Reveal>
               ))}
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* WHAT WE BELIEVE */}
-        <div className="about-section" style={{ maxWidth: 1360, margin: '0 auto', padding: '96px 60px' }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 300, color: 'var(--ink)', marginBottom: 56, textAlign: 'center' }}>What we believe</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 48 }} className="values-grid">
-            {[
-              { title: 'Made slowly',      body: 'Some things are better when they are not rushed. We believe in taking the time to notice the details — the texture of silk, the edge of a ribbon, the way a colour changes in different light.' },
-              { title: 'Chosen carefully', body: 'We choose materials for how they feel as much as how they look. From silk ribbons to the objects and tools we bring into the studio, everything has a reason for being here.' },
-              { title: 'Meant to be used', body: 'Beautiful things should not simply sit on a shelf. Our ribbons are made to be tied, wrapped, gathered, sewn, worn and made part of something else.' },
-            ].map(({ title, body }) => (
-              <div key={title} style={{ paddingTop: 32, borderTop: '1px solid var(--sand)' }}>
-                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 300, color: 'var(--ink)', marginBottom: 16, lineHeight: 1.4 }}>{title}.</h3>
-                <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.1, color: 'var(--osr-muted)' }}>{body}</p>
-              </div>
-            ))}
+        {/* WHERE THESE MATERIALS END UP */}
+        <section className="osr-about-band">
+          <div className="osr-container">
+            <Reveal className="osr-about-section-head osr-about-section-head--center">
+              <h2 className="osr-title osr-title--sm"><T>Where these materials end up</T></h2>
+            </Reveal>
+
+            <div className="osr-about-uses-grid">
+              {MADE_FOR.map(({ title, body, cta, href, imgKey, alt }, index) => (
+                <Reveal key={title} delay={index * 70}>
+                  <Link href={href} className="osr-about-use-card">
+                    <div className="osr-about-media osr-about-media--card">
+                      <PhotoFrame
+                        src={imgMap[imgKey]}
+                        alt={alt}
+                        sizes="(max-width: 900px) 100vw, 31vw"
+                      />
+                    </div>
+                    <div className="osr-about-use-body">
+                      <h3><T>{title}</T></h3>
+                      <p><T>{body}</T></p>
+                      <span className="osr-about-use-cta">
+                        <T>{cta}</T> <span className="osr-about-arrow" aria-hidden="true">→</span>
+                      </span>
+                    </div>
+                  </Link>
+                </Reveal>
+              ))}
+            </div>
           </div>
-        </div>
+        </section>
 
-        {/* CLOSING CTA */}
-        <div className="about-section" style={{ borderTop: '1px solid var(--sand)', padding: '100px 60px', textAlign: 'center' }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 300, color: 'var(--ink)', maxWidth: 560, margin: '0 auto 32px', lineHeight: 1.3 }}>
-            Find something beautiful to make with.
-          </h2>
-          <p style={{ fontSize: 15, fontWeight: 400, lineHeight: 2.1, color: 'var(--osr-muted)', maxWidth: 480, margin: '0 auto 36px' }}>
-            Whether you&rsquo;re wrapping a gift, styling a bouquet or beginning something entirely your own, we hope you&rsquo;ll find a material that feels right.
-          </p>
-          <Link href="/collections" className="about-cta" style={{
-            display: 'inline-block', padding: '16px 40px', background: 'var(--osr-gold)', color: '#fff',
-            fontSize: 10, letterSpacing: '.28em', textTransform: 'uppercase', textDecoration: 'none',
-          }}>Explore the Collection</Link>
-        </div>
-      </div>
-
-
+        {/* CLOSING INVITATION */}
+        <section className="osr-about-closing-wrap">
+          <div className="osr-container">
+            <Reveal className="osr-about-closing">
+              <h2 className="osr-title osr-title--sm">
+                <T>Need a second opinion on a shade, width or larger order?</T>
+              </h2>
+              <p className="osr-about-closing-copy">
+                <T>Because it’s just me running the studio, you’re always welcome to write with a photo of your flowers, fabric or paper — whether you need one spool or custom quantities for a wedding or studio project.</T>
+              </p>
+              <div className="osr-about-actions osr-about-actions--center">
+                <Link href="/collections" className="osr-about-btn">
+                  <T>Explore the collection</T>
+                </Link>
+                <Link href="/bespoke" className="osr-about-btn osr-about-btn--outline">
+                  <T>Bespoke &amp; trade enquiries</T>
+                </Link>
+              </div>
+              <nav className="osr-about-guides" aria-label="Studio guides">
+                <Link href="/ribbon-guide"><T>Ribbon width &amp; length guide</T></Link>
+                <Link href="/care-guide"><T>Silk care guide</T></Link>
+                <Link href="/contact"><T>Contact the studio</T></Link>
+              </nav>
+            </Reveal>
+          </div>
+        </section>
+      </article>
     </>
   )
 }

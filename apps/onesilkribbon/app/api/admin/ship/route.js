@@ -5,32 +5,11 @@ import { NextResponse } from 'next/server'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { CAN, statusLabel } from '@/admin/lib/status'
 import { recordAdminAction } from '@/admin/lib/audit'
-
-const AFTERSHIP_SLUGS = new Map([
-  ['royalmail', 'royal-mail'],
-  ['dhl', 'dhl'],
-  ['evri', 'hermes'],
-  ['dpd', 'dpd-uk'],
-  ['parcelforce', 'parcel-force'],
-  ['ups', 'ups'],
-  ['fedex', 'fedex'],
-  ['chinapost', 'china-post'],
-  ['yunexpress', 'yunexpress'],
-  ['4px', '4px'],
-  ['yanwen', 'yanwen'],
-  ['sfexpress', 'sfb2c'],
-  ['ems', 'china-ems'],
-])
-
-function resolveAftershipSlug(carrier) {
-  const key = String(carrier || '').toLowerCase().replace(/[^a-z0-9]/g, '')
-  if (AFTERSHIP_SLUGS.has(key)) return AFTERSHIP_SLUGS.get(key)
-  return String(carrier || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || null
-}
+import { aftershipSlug } from '@/lib/tracking-parcels'
 
 async function registerAftershipTracking({ trackingNumber, carrier, orderNumber }) {
   if (!process.env.AFTERSHIP_API_KEY) return false
-  const slug = resolveAftershipSlug(carrier)
+  const slug = aftershipSlug(carrier)
   try {
     const res = await fetch('https://api.aftership.com/v4/trackings', {
       method: 'POST',

@@ -118,11 +118,13 @@ test('collection index reads catalogues larger than the PostgREST row cap', asyn
     }
     return query
   } }
+  const { readActiveSkuRows } = await import(require('node:url').pathToFileURL(path.join(root, 'lib/active-skus.js')).href)
   const render = evaluate(prefix + `\nasync function render() {${body}\nreturn available;}`, {
     pageMetadata: value => value,
     COLLECTION_META: { fine: { name: 'Fine', desc: 'Ribbon', bg: '#fff' } },
     sellablePublicProducts,
     displayImageUrl: src => src,
+    readActiveSkuRows,
     supabaseAdmin,
   }, 'render')
   const available = await render()

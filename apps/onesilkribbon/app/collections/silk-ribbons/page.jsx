@@ -13,40 +13,13 @@ import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
 import { RIBBON_HOUSES, RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 import { sellablePublicProducts } from '@/lib/fabric'
 import { displayImageUrl } from '@/lib/display-image'
+import { readActiveSkuRows } from '@/lib/active-skus'
 import { STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_SITE_IMAGES_CACHE_TAG } from '@/lib/cache-tags'
 
 export const revalidate = 60
 
 const origin = 'https://onesilkribbon.com'
 const title = 'Mulberry Silk Ribbons'
-
-async function readActiveSkuRows(productIds) {
-  const byProduct = new Map()
-  const batchSize = 200
-  const pageSize = 500
-  for (let start = 0; start < productIds.length; start += batchSize) {
-    const batch = productIds.slice(start, start + batchSize)
-    let cursor
-    for (;;) {
-      let query = supabaseAdmin.from('product_skus')
-        .select('id, product_id, price_gbp, is_active')
-        .in('product_id', batch).eq('is_active', true)
-        .order('id').limit(pageSize)
-      if (cursor) query = query.gt('id', cursor)
-      const { data, error } = await query
-      if (error) throw new Error('Unable to load silk ribbons.')
-      const rows = data || []
-      for (const sku of rows) {
-        if (!sku?.product_id) continue
-        if (!byProduct.has(sku.product_id)) byProduct.set(sku.product_id, [])
-        byProduct.get(sku.product_id).push(sku)
-      }
-      if (rows.length < pageSize) break
-      cursor = rows.at(-1).id
-    }
-  }
-  return byProduct
-}
 
 const getHouses = cache(unstable_cache(async () => {
   const rows = []
@@ -68,7 +41,7 @@ const getHouses = cache(unstable_cache(async () => {
     if ((data || []).length < pageSize) break
   }
   const [skusByProduct, pictures] = await Promise.all([
-    readActiveSkuRows(rows.map(product => product.id).filter(Boolean)),
+    readActiveSkuRows(supabaseAdmin, rows.map(product => product.id).filter(Boolean), 'Unable to load silk ribbons.'),
     siteImagesPromise,
   ])
   const products = sellablePublicProducts(rows, skusByProduct)

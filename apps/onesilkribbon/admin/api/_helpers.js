@@ -83,3 +83,15 @@ export async function readSettings(supabase, keys) {
   if (!Array.isArray(data)) throw new Error('Invalid settings response')
   return Object.fromEntries(data.map(r => [r.key, r.value]))
 }
+
+// 后台图片地址白名单：允许站内 /storage/、/images/ 相对路径或干净的 https:// 地址。
+export function isAllowedImageUrl(value) {
+  if (typeof value !== 'string' || !value || value.length > 2000 || /[\s\u0000-\u001F\u007F]/.test(value)) return false
+  if (value.startsWith('/storage/') || value.startsWith('/images/')) return !value.startsWith('//') && !value.includes('\\')
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}

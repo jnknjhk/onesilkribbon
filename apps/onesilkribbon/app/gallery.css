@@ -963,15 +963,6 @@
     linear-gradient(to top, rgba(24, 18, 14, 0.62), rgba(24, 18, 14, 0) 55%);
 }
 
-.osr-hero-grain {
-  position: absolute;
-  inset: 0;
-  opacity: 0.14;
-  mix-blend-mode: overlay;
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");
-}
-
 .osr-hero-copy {
   position: absolute;
   bottom: clamp(38px, 8vh, 92px);

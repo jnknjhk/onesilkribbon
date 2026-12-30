@@ -1,6 +1,6 @@
 import { supabaseAdmin, getUser as getAuthUser } from '@osr/core/lib/supabase'
 import { clientIpKey as sharedClientIpKey } from '@/lib/client-ip'
-import { carrierKey, currentShipment } from '@/lib/tracking-parcels'
+import { aftershipSlug, carrierKey, currentShipment } from '@/lib/tracking-parcels'
 
 const reply = (body, options = {}) => Response.json(body, {
   ...options,
@@ -68,22 +68,6 @@ const STATUS_STEPS = {
 }
 const KNOWN_STATUS = status => typeof status === 'string' && Object.hasOwn(STATUS_STEPS, status)
 
-const AFTERSHIP_SLUGS = new Map([
-  ['royalmail', 'royal-mail'],
-  ['dhl', 'dhl'],
-  ['evri', 'hermes'],
-  ['dpd', 'dpd-uk'],
-  ['parcelforce', 'parcel-force'],
-  ['ups', 'ups'],
-  ['fedex', 'fedex'],
-  ['chinapost', 'china-post'],
-  ['yunexpress', 'yunexpress'],
-  ['4px', '4px'],
-  ['yanwen', 'yanwen'],
-  ['sfexpress', 'sfb2c'],
-  ['ems', 'china-ems'],
-])
-
 function safeExternalTrackingUrl(value) {
   if (typeof value !== 'string' || !/^https:\/\//i.test(value) || /[\s\\]/.test(value)) return null
   try {
@@ -92,16 +76,6 @@ function safeExternalTrackingUrl(value) {
   } catch {
     return null
   }
-}
-
-function aftershipSlug(carrier) {
-  if (!carrier || typeof carrier !== 'string') return null
-  const trimmed = carrier.trim()
-  if (!trimmed) return null
-  const key = carrierKey(trimmed)
-  if (key && AFTERSHIP_SLUGS.has(key)) return AFTERSHIP_SLUGS.get(key)
-  const fallback = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-  return fallback || null
 }
 
 function safeIsoDate(value) {

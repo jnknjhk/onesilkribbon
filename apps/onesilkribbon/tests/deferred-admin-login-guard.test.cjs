@@ -75,10 +75,18 @@ function routeBindings({ rpc, sendEmail = async () => {}, audits = [], authFacto
   }
 }
 
+function loadLoginGuard(options) {
+  return compile(
+    read('admin/lib/login-guard.js'),
+    routeBindings(options),
+    'MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW_SECONDS, MAX_ADMIN_LOGIN_BODY_BYTES, loginRateKey, checkLoginLockout, recordLoginFailure, clearLoginFailures, authJsonResponse, parseAdminLoginBody, createAdminLoginSupabase'
+  )
+}
+
 function loadLoginRoute(options) {
   return compile(
     read('app/api/auth/admin-login/route.js'),
-    routeBindings(options),
+    { ...routeBindings(options), ...loadLoginGuard(options) },
     'POST'
   )
 }
@@ -86,7 +94,7 @@ function loadLoginRoute(options) {
 function loadMfaRoute(options) {
   return compile(
     read('app/api/auth/admin-login/mfa/route.js'),
-    routeBindings(options),
+    { ...routeBindings(options), ...loadLoginGuard(options) },
     'POST'
   )
 }

@@ -85,3 +85,11 @@ export function daysSince(s) {
 export function slugify(t) {
   return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 }
+
+// 转义 CSV 字段并防公式注入（= + - @ \t \r），供订单和订阅者导出共用。
+export function csvField(value) {
+  let str = value == null ? '' : String(value)
+  if (/^[=+\-@\t\r]/.test(str)) str = "'" + str
+  str = str.replace(/[\u0000-\u001f\u007f]/g, ' ')
+  return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
+}

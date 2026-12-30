@@ -4,6 +4,7 @@ import { FINE_SILK_CONTENT_UPDATED_AT, fineSilkColourNote } from '@/lib/fine-sil
 import { handFrayedColourNoteUpdatedAt } from '@/lib/hand-frayed-colour-notes'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { sellablePublicProducts } from '@/lib/fabric'
+import { readActiveSkuRows } from '@/lib/active-skus'
 import { RIBBON_HOUSE_SLUGS, RIBBON_HUB_CONTENT_UPDATED_AT, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
 
 // Vercel continued serving the old sitemap after a direct catalogue cutover.
@@ -68,36 +69,6 @@ async function readPublishedRows(table, fields, activeField) {
   }
 }
 
-// Read active sellable SKU evidence in bounded product-id batches with a
-// cursor, so a large catalogue cannot be truncated by the PostgREST row cap.
-async function readActiveSkuRows(productIds) {
-  const byProduct = new Map()
-  const batchSize = 200
-  const pageSize = 500
-  for (let start = 0; start < productIds.length; start += batchSize) {
-    const batch = productIds.slice(start, start + batchSize)
-    let cursor
-    for (;;) {
-      let query = supabaseAdmin.from('product_skus')
-        .select('id, product_id, price_gbp, is_active')
-        .in('product_id', batch).eq('is_active', true)
-        .order('id').limit(pageSize)
-      if (cursor) query = query.gt('id', cursor)
-      const { data, error } = await query
-      if (error) throw new Error('Unable to generate sitemap')
-      const rows = data || []
-      for (const sku of rows) {
-        if (!sku?.product_id) continue
-        if (!byProduct.has(sku.product_id)) byProduct.set(sku.product_id, [])
-        byProduct.get(sku.product_id).push(sku)
-      }
-      if (rows.length < pageSize) break
-      cursor = rows.at(-1).id
-    }
-  }
-  return byProduct
-}
-
 const STATIC_PAGE_UPDATED_AT = {
   '/about': '2026-12-29T00:00:00Z',
   '/contact': '2026-12-18T00:00:00Z',
@@ -116,7 +87,7 @@ export default async function sitemap() {
     readPublishedRows('products', 'slug, collection, specifications, attribute_config, images, updated_at', 'is_active'),
     readPublishedRows('journal_posts', 'slug, cover_image, sections, updated_at', 'is_published'),
   ])
-  const skusByProduct = await readActiveSkuRows((activeProducts || []).map(product => product.id).filter(Boolean))
+  const skusByProduct = await readActiveSkuRows(supabaseAdmin, (activeProducts || []).map(product => product.id).filter(Boolean), 'Unable to generate sitemap')
   const products = sellablePublicProducts(activeProducts, skusByProduct)
 
   const catalogUpdatedAt = modified(

@@ -5,15 +5,22 @@ const path = require('node:path')
 
 const root = path.resolve(__dirname, '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n')
+const schedulerSource = read('lib/node-scheduler.js')
 const helperSource = read('lib/retention-cleanup.js')
 
 function loadRetentionHelper() {
-  const source = helperSource.replace(/^export (?=const |function |async function)/gm, '')
-  return new Function(source + `;return {
+  const shared = new Function(
+    schedulerSource.replace(/^export (?=const |function |async function)/gm, '')
+      + ';return { shouldStartNodeScheduler, createNodeScheduler }'
+  )()
+  const source = helperSource
+    .replace(/^import .*$/gm, '')
+    .replace(/^export (?=const |function |async function)/gm, '')
+  return new Function('shouldStartNodeScheduler', 'createNodeScheduler', source + `;return {
     RETENTION_RPC, RETENTION_POLICY, RETENTION_RUN_UTC,
     shouldStartRetentionScheduler, nextRetentionRunDelay, pruneOperationalData,
     startRetentionScheduler, stopRetentionScheduler
-  }` )()
+  }`)(shared.shouldStartNodeScheduler, shared.createNodeScheduler)
 }
 
 const PROD_NODE = { NEXT_RUNTIME: 'nodejs', NODE_ENV: 'production' }

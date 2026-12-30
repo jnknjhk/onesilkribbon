@@ -71,7 +71,7 @@ jobs:
           grep -q '^port = 15422$' supabase/config.toml
           started=0
           for attempt in 1 2 3; do
-            if npx --yes supabase@2.65.5 start -x studio,analytics,vector,realtime,storage-api,imgproxy,inbucket,edge-runtime,postgres-meta,supavisor > /tmp/supabase-start.log 2>&1; then
+            if npx --yes supabase@2.65.5 start -x studio,logflare,vector,realtime,storage-api,imgproxy,mailpit,edge-runtime,postgres-meta,supavisor > /tmp/supabase-start.log 2>&1; then
               started=1
               break
             fi

@@ -290,7 +290,7 @@ test('static English pages restore en-GB and admin keeps its document language',
 
 
 test('collection listing pages translate in place while keeping html lang en-GB', async () => {
-  for (const pathname of ['/collections', '/collections/patterned-ribbons']) {
+  for (const pathname of ['/collections/patterned-ribbons']) {
     const page = languageHarness({
       pathname,
       saved: 'de',
@@ -308,13 +308,20 @@ test('collection listing pages translate in place while keeping html lang en-GB'
     assert.deepEqual(page.replaced, [], pathname)
   }
 
-  // studio-tools is an indexed multilingual collection route and redirects on language switch
-  const studioTools = languageHarness({
-    pathname: '/collections/studio-tools',
-    saved: 'de',
-    entriesByLang: { de: { Checkout: 'Kasse' }, fr: { Checkout: 'Commande' } },
-  })
-  await studioTools.mount()
-  await studioTools.chooseAndReload('fr')
-  assert.deepEqual(studioTools.replaced, ['/fr/collections/studio-tools'])
+  // Indexed multilingual routes redirect to /[lang]/... on language switch
+  for (const [pathname, target] of [
+    ['/collections/studio-tools', '/fr/collections/studio-tools'],
+    ['/collections', '/fr/collections'],
+    ['/about', '/fr/about'],
+    ['/faq', '/fr/faq'],
+  ]) {
+    const page = languageHarness({
+      pathname,
+      saved: 'de',
+      entriesByLang: { de: { Checkout: 'Kasse' }, fr: { Checkout: 'Commande' } },
+    })
+    await page.mount()
+    await page.chooseAndReload('fr')
+    assert.deepEqual(page.replaced, [target], pathname)
+  }
 })

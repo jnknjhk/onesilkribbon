@@ -1,15 +1,20 @@
+import { unstable_cache } from 'next/cache'
 import { alternateLinks, indexedPaths, origin } from '@/lib/locale-paths'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { FINE_SILK_CONTENT_UPDATED_AT, fineSilkColourNote } from '@/lib/fine-silk-colour-notes'
 import { handFrayedColourNoteUpdatedAt } from '@/lib/hand-frayed-colour-notes'
+import { VINTAGE_CRINKLE_CONTENT_UPDATED_AT, vintageCrinkleColourNote } from '@/lib/vintage-crinkle-colour-notes'
 import { fabricTypePages, matchesFabricType } from '@/lib/fabric-seo'
 import { sellablePublicProducts } from '@/lib/fabric'
 import { readActiveSkuRows } from '@/lib/active-skus'
 import { RIBBON_HOUSE_SLUGS, RIBBON_HUB_CONTENT_UPDATED_AT, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
+import { STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_JOURNAL_CACHE_TAG } from '@/lib/cache-tags'
 
-// Vercel continued serving the old sitemap after a direct catalogue cutover.
-// Generate this small metadata route from the live catalogue on request.
-export const dynamic = 'force-dynamic'
+// Cache sitemap catalogue reads for 5 minutes and invalidate immediately when
+// admin writes products or journal posts (revalidateTag + revalidatePath).
+export const revalidate = 300
+
+const MAX_PRODUCT_SITEMAP_IMAGES = 20
 
 function modified(...values) {
   const latest = Math.max(...values.filter(Boolean).map(value => new Date(value).getTime()).filter(Number.isFinite))
@@ -34,7 +39,7 @@ function isPrivateHost(hostname) {
 
 const encodeSegment = value => encodeURIComponent(String(value ?? ''))
 
-function sitemapImages(sources, origin) {
+function sitemapImages(sources, origin, maxImages = 1000) {
   if (!Array.isArray(sources)) return {}
   const urls = new Set()
   for (const source of sources) {
@@ -48,9 +53,19 @@ function sitemapImages(sources, origin) {
     url.hash = ''
     // The Next.js sitemap serializer writes image locations as raw XML text.
     urls.add(url.href.replace(/&/g, '&amp;'))
-    if (urls.size === 1000) break
+    if (urls.size === maxImages) break
   }
   return urls.size ? { images: [...urls] } : {}
+}
+
+function sellableSkuImages(skus) {
+  if (!Array.isArray(skus)) return []
+  const out = []
+  for (const sku of skus) {
+    if (!sku || sku.is_active === false || !(Number(sku.price_gbp) > 0)) continue
+    if (Array.isArray(sku.images)) out.push(...sku.images)
+  }
+  return out
 }
 
 async function readPublishedRows(table, fields, activeField) {
@@ -69,8 +84,31 @@ async function readPublishedRows(table, fields, activeField) {
   }
 }
 
+// Keep cached payload strictly JSON-serializable (arrays & plain objects, no Map/Date).
+const readSitemapSnapshot = unstable_cache(
+  async () => {
+    const [activeProducts, posts] = await Promise.all([
+      readPublishedRows('products', 'slug, collection, specifications, attribute_config, images, updated_at', 'is_active'),
+      readPublishedRows('journal_posts', 'slug, cover_image, sections, updated_at', 'is_published'),
+    ])
+    const skusByProduct = await readActiveSkuRows(
+      supabaseAdmin,
+      (activeProducts || []).map(product => product.id).filter(Boolean),
+      'Unable to generate sitemap',
+      { includeImages: true },
+    )
+    return {
+      activeProducts: activeProducts || [],
+      posts: posts || [],
+      skusByProductEntries: [...skusByProduct.entries()],
+    }
+  },
+  ['storefront-sitemap'],
+  { revalidate: 300, tags: [STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_JOURNAL_CACHE_TAG] },
+)
+
 const STATIC_PAGE_UPDATED_AT = {
-  '/about': '2026-12-29T00:00:00Z',
+  '/about': '2026-12-30T00:00:00Z',
   '/contact': '2026-12-18T00:00:00Z',
   '/faq': '2026-12-29T00:00:00Z',
   '/shipping-returns': '2026-12-29T00:00:00Z',
@@ -82,12 +120,8 @@ const STATIC_PAGE_UPDATED_AT = {
 export default async function sitemap() {
   const baseUrl = origin
 
-  // Product pages
-  const [activeProducts, posts] = await Promise.all([
-    readPublishedRows('products', 'slug, collection, specifications, attribute_config, images, updated_at', 'is_active'),
-    readPublishedRows('journal_posts', 'slug, cover_image, sections, updated_at', 'is_published'),
-  ])
-  const skusByProduct = await readActiveSkuRows(supabaseAdmin, (activeProducts || []).map(product => product.id).filter(Boolean), 'Unable to generate sitemap')
+  const { activeProducts, posts, skusByProductEntries } = await readSitemapSnapshot()
+  const skusByProduct = new Map(skusByProductEntries)
   const products = sellablePublicProducts(activeProducts, skusByProduct)
 
   const catalogUpdatedAt = modified(
@@ -111,31 +145,37 @@ export default async function sitemap() {
 
   const productPages = (products || []).map(p => ({
     url: `${baseUrl}/collections/${encodeSegment(p.collection)}/${encodeSegment(p.slug)}`,
-    ...sitemapImages(p.images, baseUrl),
+    ...sitemapImages(
+      [...(Array.isArray(p.images) ? p.images : []), ...sellableSkuImages(skusByProduct.get(p.id))],
+      baseUrl,
+      MAX_PRODUCT_SITEMAP_IMAGES,
+    ),
     ...modified(
       p.updated_at,
       fineSilkColourNote(p.collection, p.slug) && FINE_SILK_CONTENT_UPDATED_AT,
       handFrayedColourNoteUpdatedAt(p.collection, p.slug),
+      vintageCrinkleColourNote(p.collection, p.slug) && VINTAGE_CRINKLE_CONTENT_UPDATED_AT,
     ),
     changeFrequency: 'weekly',
     priority: 0.8,
   }))
 
   // Collection pages —— 只收录真的有上架商品的系列。
-  // 原来是硬编码 6 个系列全量提交，其中 patterned-ribbons 一个商品都没有（是故意留空的，
-  // 等新品上架）。空系列页返回 200 但页面上什么都没有，Google 会判成"软 404"并计入
-  // 未编入索引。改成按实际商品推导：系列一有商品就自动进 sitemap，清空了就自动退出，
-  // 不需要回来改这个文件。
   const collectionsWithProducts = [...new Set((products || []).map(p => p.collection))].filter(Boolean)
-  const collectionPages = collectionsWithProducts.map(slug => ({
-    url: `${baseUrl}/collections/${encodeSegment(slug)}`,
-    ...modified(
-      slug === 'fine-silk-ribbons' && FINE_SILK_CONTENT_UPDATED_AT,
-      ...products.filter(product => product.collection === slug).map(product => product.updated_at),
-    ),
-    changeFrequency: 'weekly',
-    priority: 0.8,
-  }))
+  const collectionPages = collectionsWithProducts.map(slug => {
+    const collectionProducts = products.filter(product => product.collection === slug)
+    return {
+      url: `${baseUrl}/collections/${encodeSegment(slug)}`,
+      ...modified(
+        slug === 'fine-silk-ribbons' && FINE_SILK_CONTENT_UPDATED_AT,
+        slug === 'vintage-inspired-ribbons' && VINTAGE_CRINKLE_CONTENT_UPDATED_AT,
+        ...collectionProducts.map(product => handFrayedColourNoteUpdatedAt(product.collection, product.slug)),
+        ...collectionProducts.map(product => product.updated_at),
+      ),
+      changeFrequency: 'weekly',
+      priority: 0.8,
+    }
+  })
 
   const ribbonProducts = products.filter(product => RIBBON_HOUSE_SLUGS.includes(product.collection))
   const ribbonHub = ribbonProducts.length > 0 ? [{
@@ -167,8 +207,7 @@ export default async function sitemap() {
     priority: 0.6,
   }))
 
-  // /journal 列表页同理：一篇文章都没有的时候它只是一句 "No articles yet."，
-  // 提交上去就是白送一个软 404。发了第一篇文章后会自动出现在这里。
+  // /journal 列表页同理：一篇文章都没有的时候不提交，避免软 404。
   const journalIndex = journalPages.length > 0
     ? [{
       url: `${baseUrl}/journal`,

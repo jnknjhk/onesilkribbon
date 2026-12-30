@@ -18,6 +18,9 @@ export const FABRIC_TYPE_PATHS = [
 ]
 export const indexedPaths = [
   '/',
+  '/about',
+  '/collections',
+  '/faq',
   RIBBON_HUB_PATH,
   ...RIBBON_HOUSE_SLUGS.map(slug => '/collections/' + slug),
   '/collections/studio-tools',
@@ -52,3 +55,9 @@ export const ribbonGuides = {
 export const hubDescription = 'Compare mulberry silk ribbons for embroidery, bridal bouquets and gifts. Choose fine, hand-frayed or vintage crinkle silk by width, colour and finish.'
 export const homeTitle = 'Handmade Silk Ribbons & Mulberry Silk Fabric'
 export const homeDescription = 'Shop handmade mulberry silk ribbons for embroidery and bouquets, and explore silk fabric by the metre.'
+export const aboutTitle = 'About the Studio — Independent Mulberry Silk Ribbon & Fabric Studio'
+export const aboutDescription = 'One Silk Ribbon is an independent one-person studio run by a fellow maker — offering Grade 6A mulberry silk ribbons, hand-torn edges, cut-to-order silk fabric by the metre, adornments and studio tools.'
+export const collectionsTitle = 'Silk Ribbons, Silk Fabric & Studio Tools'
+export const collectionsDescription = 'Shop mulberry silk ribbons for wedding bouquets & embroidery, silk fabric by the metre & yard, handmade bows, brooches and studio tools. Tracked delivery.'
+export const faqTitle = 'Silk Ribbon FAQ: Orders, Delivery & Care'
+export const faqDescription = 'Answers on ordering mulberry silk ribbons & fabric (metres to yards), tracked international delivery, hand-frayed lengths, silk care & 14-day returns.'

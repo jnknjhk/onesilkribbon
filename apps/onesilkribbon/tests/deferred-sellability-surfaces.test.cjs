@@ -18,14 +18,17 @@ let moduleVersion = 0
 async function loadSitemap(db) {
   globalThis.__deferredSitemapDb = db
   const source = read('app/sitemap.js')
+    .replace("import { unstable_cache } from 'next/cache'", 'const unstable_cache = fn => fn')
     .replace("import { supabaseAdmin } from '@osr/core/lib/supabase'", 'const supabaseAdmin = globalThis.__deferredSitemapDb')
     .replace('@/lib/fine-silk-colour-notes', dataUrl('lib/fine-silk-colour-notes.js'))
     .replace('@/lib/hand-frayed-colour-notes', dataUrl('lib/hand-frayed-colour-notes.js'))
+    .replace('@/lib/vintage-crinkle-colour-notes', dataUrl('lib/vintage-crinkle-colour-notes.js'))
     .replace('@/lib/locale-paths', fileUrl('lib/locale-paths.js'))
     .replace('@/lib/fabric-seo', fileUrl('lib/fabric-seo.js'))
     .replace("import { sellablePublicProducts } from '@/lib/fabric'", `import { sellablePublicProducts } from '${fileUrl('lib/fabric.js')}'`)
     .replace('@/lib/active-skus', fileUrl('lib/active-skus.js'))
     .replace('@/lib/storefront-nav', fileUrl('lib/storefront-nav.js'))
+    .replace('@/lib/cache-tags', fileUrl('lib/cache-tags.js'))
   return (await loadModule(`${source}\n// deferred sellability ${++moduleVersion}`)).default
 }
 

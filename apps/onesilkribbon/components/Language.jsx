@@ -33,15 +33,13 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
   // they advertise a non-English document language. Static English-only pages
   // (About, policies, etc.) must keep html lang en-GB.
   const hasLocalizedUrl = indexedPaths.includes(path)
-  // Some single-URL storefront routes still translate client-side (about,
-  // product detail, checkout, FAQ, login, fabric types); they load translations
+  // Some single-URL storefront routes still translate client-side (product
+  // detail, checkout, login, unindexed collections); they load translations
   // and change language in place without a localized URL redirect.
   const contentPath = path.length > 1 ? path.replace(/\/+$/, '') || '/' : path
-  const translatesContent = hasLocalizedUrl || contentPath === '/about' ||
+  const translatesContent = hasLocalizedUrl ||
     contentPath === '/checkout' ||
-    contentPath === '/faq' ||
     contentPath === '/login' ||
-    contentPath === '/collections' ||
     /^\/collections\/[^/]+$/.test(contentPath) ||
     /^\/collections\/[^/]+\/[^/]+$/.test(contentPath) ||
     /^\/collections\/silk-fabric\/types\/[^/]+$/.test(contentPath)

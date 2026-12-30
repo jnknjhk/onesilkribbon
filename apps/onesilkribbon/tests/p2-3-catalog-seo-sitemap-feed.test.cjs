@@ -17,15 +17,19 @@ async function loadSitemap(db) {
   globalThis.__sitemapDb = db
   const notesModule = 'data:text/javascript;base64,' + Buffer.from(read('lib/fine-silk-colour-notes.js')).toString('base64')
   const handFrayedNotesModule = 'data:text/javascript;base64,' + Buffer.from(read('lib/hand-frayed-colour-notes.js')).toString('base64')
+  const vintageNotesModule = 'data:text/javascript;base64,' + Buffer.from(read('lib/vintage-crinkle-colour-notes.js')).toString('base64')
   const source = read('app/sitemap.js')
+    .replace("import { unstable_cache } from 'next/cache'", 'const unstable_cache = fn => fn')
     .replace("import { supabaseAdmin } from '@osr/core/lib/supabase'", 'const supabaseAdmin = globalThis.__sitemapDb')
     .replace('@/lib/fine-silk-colour-notes', notesModule)
     .replace('@/lib/hand-frayed-colour-notes', handFrayedNotesModule)
+    .replace('@/lib/vintage-crinkle-colour-notes', vintageNotesModule)
     .replace('@/lib/locale-paths', require('node:url').pathToFileURL(path.join(root, 'lib/locale-paths.js')).href)
     .replace('@/lib/fabric-seo', require('node:url').pathToFileURL(path.join(root, 'lib/fabric-seo.js')).href)
     .replace("import { sellablePublicProducts } from '@/lib/fabric'", "import { sellablePublicProducts } from '" + require('node:url').pathToFileURL(path.join(root, 'lib/fabric.js')).href + "'")
     .replace('@/lib/active-skus', require('node:url').pathToFileURL(path.join(root, 'lib/active-skus.js')).href)
     .replace('@/lib/storefront-nav', require('node:url').pathToFileURL(path.join(root, 'lib/storefront-nav.js')).href)
+    .replace('@/lib/cache-tags', require('node:url').pathToFileURL(path.join(root, 'lib/cache-tags.js')).href)
   const module = await load(source + `\n// sitemap fixture ${++moduleVersion}`)
   return module.default
 }
@@ -93,6 +97,69 @@ test('sitemap normalises legacy media, rejects private hosts and XML-encodes slu
     assert.match(xml, /<loc>https:\/\/onesilkribbon\.com\/collections\/silk%26more\/a%26b%3Cc<\/loc>/)
     assert.match(xml, /<loc>https:\/\/onesilkribbon\.com\/journal\/post%26one<\/loc>/)
     assert.doesNotMatch(xml, /127\.0\.0\.1|10\.0\.0\.5|192\.168\.1\.4/)
+  } finally { delete globalThis.__sitemapDb }
+})
+
+test('sitemap includes vintage crinkle lastmod, deduplicated sellable SKU images (capped at 20), and localized about/collections/faq', async () => {
+  const products = [{
+    id: 'p-vintage',
+    slug: 'vintage-crinkle-silk-ribbon-black',
+    collection: 'vintage-inspired-ribbons',
+    updated_at: '2026-12-26T15:32:51.357Z',
+    images: ['https://cdn.example/cover.jpg'],
+    specifications: [],
+    attribute_config: [],
+  }]
+  const skus = [
+    ...Array.from({ length: 24 }, (_, idx) => ({
+      id: `s-${String(idx).padStart(2, '0')}`,
+      product_id: 'p-vintage',
+      price_gbp: 19.9,
+      is_active: true,
+      images: [idx === 0 ? 'https://cdn.example/cover.jpg' : `https://cdn.example/swatch-${idx}.jpg`],
+    })),
+    { id: 's-zero', product_id: 'p-vintage', price_gbp: 0, is_active: true, images: ['https://cdn.example/zero.jpg'] },
+    { id: 's-off', product_id: 'p-vintage', price_gbp: 19.9, is_active: false, images: ['https://cdn.example/off.jpg'] },
+  ]
+  const db = { from: table => {
+    let cursor = ''
+    let inIds = null
+    const builder = {
+      select() { return builder },
+      eq() { return builder },
+      in(_k, ids) { inIds = ids; return builder },
+      order() { return builder },
+      limit() { return builder },
+      gt(_k, value) { cursor = value; return builder },
+      then(resolve) {
+        let rows = table === 'products' ? products : table === 'product_skus' ? skus : []
+        if (inIds) rows = rows.filter(r => inIds.includes(r.product_id))
+        rows = rows.filter(r => r.id > cursor)
+        resolve({ data: rows, error: null })
+      },
+    }
+    return builder
+  } }
+  try {
+    const sitemap = await loadSitemap(db)
+    const result = await sitemap()
+    const vintage = result.find(row => row.url.endsWith('/vintage-inspired-ribbons/vintage-crinkle-silk-ribbon-black'))
+    assert.ok(vintage)
+    assert.equal(vintage.lastModified.toISOString(), '2026-12-29T00:00:00.000Z')
+    assert.equal(vintage.images.length, 20)
+    assert.equal(vintage.images[0], 'https://cdn.example/cover.jpg')
+    assert.ok(vintage.images.includes('https://cdn.example/swatch-1.jpg'))
+    assert.ok(!vintage.images.includes('https://cdn.example/zero.jpg'))
+    assert.ok(!vintage.images.includes('https://cdn.example/off.jpg'))
+
+    const vintageCollection = result.find(row => row.url === 'https://onesilkribbon.com/collections/vintage-inspired-ribbons')
+    assert.equal(vintageCollection.lastModified.toISOString(), '2026-12-29T00:00:00.000Z')
+
+    for (const suffix of ['/about', '/collections', '/faq']) {
+      const entries = result.filter(row => new URL(row.url).pathname.endsWith(suffix))
+      assert.equal(entries.length, 7, suffix)
+      assert.equal(entries[0].alternates.languages['x-default'], `https://onesilkribbon.com${suffix}`)
+    }
   } finally { delete globalThis.__sitemapDb }
 })
 

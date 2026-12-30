@@ -493,7 +493,7 @@ test('localizedPage and layout chrome share one cached dictionary and publicEntr
   assert.deepEqual(await seo.localizedChromeEntries('xx'), {})
   assert.equal(dictionaryCalls, 1)
   await assert.rejects(seo.localizedPage('xx', '/'), /NEXT_NOT_FOUND/)
-  await assert.rejects(seo.localizedPage('zh', '/about'), /NEXT_NOT_FOUND/)
+  await assert.rejects(seo.localizedPage('zh', '/privacy'), /NEXT_NOT_FOUND/)
   assert.equal(notFoundCalls, 2)
   assert.equal(dictionaryCalls, 1)
 

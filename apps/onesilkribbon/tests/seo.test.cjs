@@ -448,7 +448,10 @@ test('root layout, manifest, not-found and locale helpers expose full crawl, ico
   const { ogAlternateLocales } = await import('../lib/locale-paths.js')
   assert.equal(ogAlternateLocales('/', 'en').length, 6)
   assert.ok(!ogAlternateLocales('/', 'en').includes('en_GB'))
-  assert.equal(ogAlternateLocales('/about', 'en'), undefined)
+  assert.equal(ogAlternateLocales('/about', 'en').length, 6)
+  assert.equal(ogAlternateLocales('/collections', 'en').length, 6)
+  assert.equal(ogAlternateLocales('/faq', 'en').length, 6)
+  assert.equal(ogAlternateLocales('/privacy', 'en'), undefined)
 })
 
 test('storefront pages expose structured data, internal links, and rich social tags', () => {

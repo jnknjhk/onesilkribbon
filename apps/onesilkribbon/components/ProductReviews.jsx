@@ -1,5 +1,6 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useAuth } from '@osr/core/lib/auth'
 import { T, useLanguage } from '@/components/Language'
 import { languageTag } from '@/lib/locale-paths'
 
@@ -38,13 +39,15 @@ function formatReviewDate(value, locale) {
 
 export default function ProductReviews({ productId, defaultVariant = '', initialSummary = null }) {
   const { t, lang } = useLanguage()
+  const { user } = useAuth()
   const reviews = initialSummary?.reviews || []
   const reviewCount = initialSummary?.reviewCount || reviews.length
   const averageRating = initialSummary?.averageRating || 0
 
   const [formOpen, setFormOpen] = useState(false)
   const [rating, setRating] = useState(5)
-  const [authorName, setAuthorName] = useState('')
+  const [authorName, setAuthorName] = useState(null)
+  const [authorEmail, setAuthorEmail] = useState(null)
   const [authorLocation, setAuthorLocation] = useState('')
   const [orderNumber, setOrderNumber] = useState('')
   const [title, setTitle] = useState('')
@@ -54,12 +57,32 @@ export default function ProductReviews({ productId, defaultVariant = '', initial
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState('')
 
+  const effectiveName = authorName !== null ? authorName : (user?.name || '')
+  const effectiveEmail = authorEmail !== null ? authorEmail : (user?.email || '')
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    let prefillOrder = ''
+    let shouldOpen = false
+    try {
+      const params = new URLSearchParams(window.location.search)
+      prefillOrder = (params.get('order') || '').trim()
+      shouldOpen = params.get('review') === '1' || Boolean(prefillOrder)
+    } catch {}
+    if (!shouldOpen) return
+    const timer = setTimeout(() => {
+      setFormOpen(true)
+      if (prefillOrder) setOrderNumber(prev => prev || prefillOrder)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [])
+
   if (!productId) return null
 
   async function handleSubmit(event) {
     event.preventDefault()
     if (submitting) return
-    if (!authorName.trim() || body.trim().length < 3) {
+    if (!effectiveName.trim() || body.trim().length < 3) {
       setError(t('Please enter your name and review.'))
       return
     }
@@ -72,7 +95,8 @@ export default function ProductReviews({ productId, defaultVariant = '', initial
         body: JSON.stringify({
           productId,
           rating,
-          authorName: authorName.trim(),
+          authorName: effectiveName.trim(),
+          authorEmail: effectiveEmail.trim(),
           authorLocation: authorLocation.trim(),
           orderNumber: orderNumber.trim(),
           variantLabel: defaultVariant,
@@ -86,6 +110,7 @@ export default function ProductReviews({ productId, defaultVariant = '', initial
       setSubmitted(true)
       setFormOpen(false)
       setAuthorName('')
+      setAuthorEmail('')
       setAuthorLocation('')
       setOrderNumber('')
       setTitle('')
@@ -156,7 +181,7 @@ export default function ProductReviews({ productId, defaultVariant = '', initial
                 type="text"
                 required
                 maxLength={80}
-                value={authorName}
+                value={effectiveName}
                 onChange={e => setAuthorName(e.target.value)}
                 placeholder={t('Your name')}
                 aria-label={t('Your name')}
@@ -187,6 +212,17 @@ export default function ProductReviews({ productId, defaultVariant = '', initial
                 onChange={e => setOrderNumber(e.target.value)}
                 placeholder={t('Order number (optional, for verified badge)')}
                 aria-label={t('Order number (optional, for verified badge)')}
+              />
+            </div>
+
+            <div className="product-review-grid">
+              <input
+                type="email"
+                maxLength={200}
+                value={effectiveEmail}
+                onChange={e => setAuthorEmail(e.target.value)}
+                placeholder={t('Order email (required for verified badge, never published)')}
+                aria-label={t('Order email (required for verified badge, never published)')}
               />
             </div>
 

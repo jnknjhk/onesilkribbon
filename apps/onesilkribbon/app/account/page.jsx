@@ -8,6 +8,7 @@ import OrderStatusBadge from '@/components/OrderStatusBadge'
 import { ACTIVE_ORDER_STATUSES } from '@/lib/order-status'
 import { useAccountOrders } from '@/lib/use-account-orders'
 import { accountRequest } from '@/lib/account-request'
+import { formatMajorCurrency } from '@/lib/markets'
 
 export default function AccountPage() {
   const { user, refreshSession } = useAuth()
@@ -32,7 +33,13 @@ export default function AccountPage() {
   const showOrderCounts = !loading && !error
   const recentOrders = orders.slice(0, 3)
   const fmtDate = s => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-  const fmtGBP = n => `£${Number(n).toFixed(2)}`
+  const fmtOrderTotal = order => {
+    const curr = String(order.settlement_currency || 'GBP').toUpperCase()
+    if (curr !== 'GBP' && order.settlement_total != null) {
+      return formatMajorCurrency(order.settlement_total, curr)
+    }
+    return `£${Number(order.total_gbp).toFixed(2)}`
+  }
 
   return (
     <AccountLayout>
@@ -113,7 +120,7 @@ export default function AccountPage() {
                 </div>
                 <OrderStatusBadge status={order.status} />
                 <p style={{ fontSize: 13, color: 'var(--ink)', fontWeight: 400, minWidth: 60, textAlign: 'right' }}>
-                  {fmtGBP(order.total_gbp)}
+                  {fmtOrderTotal(order)}
                 </p>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--warm)" strokeWidth="1.5">
                   <polyline points="9 18 15 12 9 6"/>

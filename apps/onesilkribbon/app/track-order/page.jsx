@@ -188,6 +188,13 @@ function TrackOrderContent() {
                         </button>
                       </div>
                     )}
+                    {d.trackingUrl && (
+                      <p style={{ marginBottom: 4 }}>
+                        <a href={d.trackingUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                          Track with carrier ↗
+                        </a>
+                      </p>
+                    )}
                     {estimate && (
                       <p style={{ fontSize: 11, color: 'var(--osr-muted)' }}>
                         {estimate === 'Estimated delivery to be confirmed'

@@ -230,7 +230,7 @@ export async function PATCH(req) {
           tracking_number: data.tracking_number || '',
           carrier:         data.tracking_carrier || null,
           status:          'Delivered',
-          message:         '已确认送达（后台手动标记）',
+          message:         'Delivered (confirmed by studio)',
           location:        data.shipping_city || null,
           event_time:      deliveredAt,
         })
@@ -238,6 +238,18 @@ export async function PATCH(req) {
       } catch (err) {
         historySaved = false
         errorResponse(err, { tag: 'admin-orders-deliver-history' })
+      }
+      if (data.customer_email && data.customer_email !== 'deleted-customer@invalid') {
+        try {
+          const emailMod = await import('@/lib/email')
+          if (typeof emailMod?.sendDeliveryConfirmation === 'function') {
+            await emailMod.sendDeliveryConfirmation({
+              order: data,
+              reviewHref: `/account/orders/${encodeURIComponent(data.id)}`,
+              deliveryKey: `delivery/${data.order_number}`,
+            })
+          }
+        } catch { /* non-fatal: delivery status already saved */ }
       }
       return Response.json({ success: true, order: data, historySaved })
     }

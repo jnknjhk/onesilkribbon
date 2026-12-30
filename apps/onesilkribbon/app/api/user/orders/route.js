@@ -5,7 +5,7 @@ import { claimGuestOrders } from '@/lib/user-records'
 import { currentShipment } from '@/lib/tracking-parcels'
 
 // Customer responses must never include internal notes or payment provider IDs.
-const ORDER_FIELDS = 'id,order_number,status,subtotal_gbp,vat_amount_gbp,shipping_gbp,discount_gbp,total_gbp,settlement_currency,settlement_subtotal,settlement_shipping,settlement_discount,settlement_total,settlement_amount_minor,created_at,shipping_name,shipping_line1,shipping_line2,shipping_city,shipping_state,shipping_postcode,shipping_country,payment_method,tracking_number,tracking_carrier,tracking_url,shipped_at,delivered_at'
+const ORDER_FIELDS = 'id,order_number,status,subtotal_gbp,vat_amount_gbp,shipping_gbp,discount_gbp,total_gbp,settlement_currency,settlement_subtotal,settlement_shipping,settlement_discount,settlement_total,settlement_amount_minor,fx_rate_snapshot,refund_reason,cancel_reason,created_at,shipping_name,shipping_line1,shipping_line2,shipping_city,shipping_state,shipping_postcode,shipping_country,payment_method,tracking_number,tracking_carrier,tracking_url,shipped_at,delivered_at'
 const reply = (data, options = {}) => Response.json(data, {
   ...options,
   headers: {
@@ -52,8 +52,28 @@ export async function GET(request) {
     if (!order) return reply({ error: 'Order not found' }, { status: 404 })
 
     const { data: items, error: itemsError } = await supabaseAdmin
-      .from('order_items').select('id,product_name,sku_description,quantity,unit_price_gbp,line_total_gbp').eq('order_id', orderId)
+      .from('order_items').select('id,product_id,product_name,sku_description,quantity,unit_price_gbp,line_total_gbp').eq('order_id', orderId)
     if (itemsError) return privateError(itemsError, { tag: 'user-order-items' })
+
+    let enrichedItems = Array.isArray(items) ? items : []
+    const productIds = [...new Set(enrichedItems.map(item => item.product_id).filter(Boolean))]
+    if (productIds.length) {
+      try {
+        const prodQuery = supabaseAdmin.from('products')?.select?.('id,slug,collection')?.in?.('id', productIds)?.eq?.('is_active', true)
+        const prodRes = prodQuery ? await prodQuery : null
+        if (!prodRes?.error && Array.isArray(prodRes?.data)) {
+          const hrefById = new Map(
+            prodRes.data
+              .filter(p => p?.id && p?.slug && p?.collection)
+              .map(p => [p.id, `/collections/${p.collection}/${p.slug}`])
+          )
+          enrichedItems = enrichedItems.map(item => ({
+            ...item,
+            product_href: hrefById.get(item.product_id) || null,
+          }))
+        }
+      } catch { /* non-fatal: product links are optional enhancements */ }
+    }
 
     const { data: tracking, error: trackingError } = await supabaseAdmin
       .from('tracking_events').select('id,status,message,location,event_time,tracking_number,carrier').eq('order_id', orderId)
@@ -65,7 +85,7 @@ export async function GET(request) {
     const shipment = currentShipment((tracking || []).map(row => ({
       ...row, trackingNumber: row.tracking_number,
     })), order.tracking_number, order.tracking_carrier)
-    return reply({ order, items: items || [], tracking: shipment })
+    return reply({ order, items: enrichedItems, tracking: shipment })
   }
 
   const { data: orders, error } = await supabaseAdmin
@@ -76,4 +96,53 @@ export async function GET(request) {
 
   if (error) return privateError(error, { tag: 'user-orders-get' })
   return reply({ orders: orders || [] })
+}
+
+// POST /api/user/orders — 客户自主确认收货（仅限本人 shipped 状态的订单）
+export async function POST(request) {
+  const user = await getUser(request)
+  if (!user) return reply({ error: 'Unauthorized' }, { status: 401 })
+
+  await claimGuestOrders(user)
+
+  const body = await request.json().catch(() => null)
+  const orderId = typeof body?.orderId === 'string' ? body.orderId.trim() : ''
+  const action = typeof body?.action === 'string' ? body.action.trim() : ''
+  if (!orderId || action !== 'confirm_delivery') {
+    return reply({ error: 'Invalid request' }, { status: 400 })
+  }
+
+  const deliveredAt = new Date().toISOString()
+  const { data: updated, error } = await supabaseAdmin
+    .from('orders')
+    .update({ status: 'delivered', delivered_at: deliveredAt })
+    .eq('id', orderId)
+    .eq('user_id', user.id)
+    .eq('status', 'shipped')
+    .select(ORDER_FIELDS)
+    .maybeSingle()
+
+  if (error) {
+    if (isInvalidUuidError(error)) return reply({ error: 'Order not found' }, { status: 404 })
+    return privateError(error, { tag: 'user-order-confirm-delivery' })
+  }
+  if (!updated) {
+    return reply({ error: 'Only shipped orders can be marked as received.' }, { status: 409 })
+  }
+
+  try {
+    await supabaseAdmin.from('tracking_events').insert({
+      order_id: updated.id,
+      tracking_number: updated.tracking_number || '',
+      carrier: updated.tracking_carrier || null,
+      status: 'Delivered',
+      message: 'Delivery confirmed by customer',
+      location: updated.shipping_city || null,
+      event_time: deliveredAt,
+    })
+  } catch (err) {
+    console.error('[user-orders] delivery confirmation event failed:', err?.message || err)
+  }
+
+  return reply({ ok: true, order: updated })
 }

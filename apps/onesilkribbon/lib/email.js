@@ -6,7 +6,7 @@ import { gbpToPence, lineSubtotalPence, penceToGBP } from '@/lib/pricing'
 
 function formatEmailCurrency(value, currency = 'GBP') {
   const code = String(currency || 'GBP').toUpperCase()
-  const decimals = code === 'JPY' ? 0 : 2
+  const decimals = (code === 'JPY' || code === 'KRW') ? 0 : 2
   const num = Number(value)
   const formatted = Number.isFinite(num) ? num.toFixed(decimals) : (decimals === 0 ? '0' : '0.00')
   return code === 'GBP' ? `£${formatted}` : `${code} ${formatted}`
@@ -17,7 +17,7 @@ function orderLineAmount(item, currency = 'GBP', fxRate = 1) {
     const gbpPence = lineSubtotalPence(item)
     const code = String(currency || 'GBP').toUpperCase()
     if (code === 'GBP' || !(Number(fxRate) > 0)) return `£${penceToGBP(gbpPence)}`
-    const scale = code === 'JPY' ? 1 : 100
+    const scale = (code === 'JPY' || code === 'KRW') ? 1 : 100
     const minor = Math.round((gbpPence / 100) * Number(fxRate) * scale)
     return formatEmailCurrency(minor / scale, code)
   } catch { return '—' }
@@ -181,14 +181,17 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
   const useSettled = currency !== 'GBP' && (totals?.settlementTotal != null || order?.settlement_total != null)
   const dispSubtotal = useSettled ? formatEmailCurrency(totals.settlementSubtotal ?? order.settlement_subtotal ?? totals.subtotal, currency) : `£${money(totals.subtotal ?? totals.subtotalExVat)}`
   const rawDiscount = useSettled ? (totals.settlementDiscount ?? order.settlement_discount ?? 0) : totals.discount
-  const dispDiscount = Number(rawDiscount) > 0 ? formatEmailCurrency(rawDiscount, currency) : ''
+  const dispDiscount = Number(rawDiscount) > 0 ? formatEmailCurrency(rawDiscount, useSettled ? currency : 'GBP') : ''
   const dispShipping = totals.freeShipping ? 'Free' : (useSettled ? formatEmailCurrency(totals.settlementShipping ?? order.settlement_shipping ?? 0, currency) : `£${money(totals.shipping)}`)
   const dispTotal = useSettled ? formatEmailCurrency(totals.settlementTotal ?? order.settlement_total ?? totals.total, currency) : `£${money(totals.total)}`
+  const destCountry = String(form?.country || order?.shipping_country || '').trim().toUpperCase()
+  const subtotalNum = Number(totals?.subtotal ?? totals?.subtotalExVat ?? order?.subtotal_gbp ?? 0)
+  const ukVatIncluded = destCountry === 'GB' && Number.isFinite(subtotalNum) && subtotalNum <= 135
 
   const itemsHtml = items.map(i => `
     <div class="item-row">
       <span class="item-name">${escapeHtml(storefrontCopy(i.name))} <span style="color:#9A8878;font-size:12px;">× ${escapeHtml(i.qty)}</span><br>
-        <span style="font-size:11px;color:#9A8878;">${escapeHtml(i.skuDesc || '')}</span>
+        <span style="font-size:11px;color:#9A8878;">${escapeHtml(storefrontCopy(i.skuDesc || ''))}</span>
       </span>
       <span class="item-price">${escapeHtml(orderLineAmount(i, useSettled ? currency : 'GBP', fxRate))}</span>
     </div>
@@ -208,11 +211,12 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
       <p style="font-size:12px;color:#9A8878;margin:0 0 16px;">Placed on ${escapeHtml(new Date(order.created_at || Date.now()).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' }))}</p>
       ${itemsHtml}
       <div class="totals">
-        <div class="total-row"><span>Subtotal (tax included)</span><span>${escapeHtml(dispSubtotal)}</span></div>
+        <div class="total-row"><span>${ukVatIncluded ? 'Subtotal (tax included)' : 'Subtotal'}</span><span>${escapeHtml(dispSubtotal)}</span></div>
         ${dispDiscount ? `<div class="total-row"><span>Discount</span><span>−${escapeHtml(dispDiscount)}</span></div>` : ''}
         <div class="total-row"><span>Shipping</span><span>${escapeHtml(dispShipping)}</span></div>
         <div class="total-row grand"><span>Total</span><span>${escapeHtml(dispTotal)}</span></div>
       </div>
+      ${!ukVatIncluded ? '<p style="font-size:11px;color:#9A8878;margin:12px 0 0;line-height:1.6;">Orders delivered outside the UK (or UK orders over £135) may be subject to local import VAT, customs duties or handling fees upon arrival.</p>' : ''}
     </div>
 
     <div class="address-box">
@@ -241,6 +245,7 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
     kind: 'order_confirmation',
     deliveryKey,
     orderNumber: order.order_number,
+    replyTo: OWNER,
   })
 }
 
@@ -291,6 +296,7 @@ export async function sendOwnerNotification({ order, items, form, totals, delive
 // ─── 2. Shipping Notification ─────────────────────────────────────────────────
 export async function sendShippingNotification({ order, trackingNumber, carrier, trackingUrl }) {
   const trackingHref = safeTrackingUrl(trackingUrl)
+  const orderTrackPage = `${siteBase()}/track-order?order=${encodeURIComponent(order.order_number)}`
   const html = layout(`
     <p class="greeting">Your order is on its way</p>
     <p class="text">
@@ -309,12 +315,15 @@ export async function sendShippingNotification({ order, trackingNumber, carrier,
       <p style="font-size:14px;color:#1C1714;margin:0;">${escapeHtml(trackingNumber)}</p>
     </div>
 
-    ${trackingHref ? `<a href="${escapeHtml(trackingHref)}" class="btn">Track Your Parcel</a>` : ''}
+    ${trackingHref
+      ? `<a href="${escapeHtml(trackingHref)}" class="btn">Track Your Parcel</a>
+         <p style="font-size:12px;color:#9A8878;margin:-16px 0 28px;">Or <a href="${escapeHtml(orderTrackPage)}" class="gold">view order status on One Silk Ribbon</a>.</p>`
+      : `<a href="${escapeHtml(orderTrackPage)}" class="btn">View Order Status</a>`}
 
     <hr class="divider">
     <p class="text" style="font-size:13px;">
-      Orders are shipped by air and typically arrive within 7–15 days of dispatch.
-      If you have any questions, contact us at 
+      Orders are shipped by air and typically arrive within 7–15 business days of dispatch.
+      If you have any questions, reply to this email or contact us at 
       <a href="mailto:song@onesilkribbon.com" class="gold">song@onesilkribbon.com</a>
     </p>
   `)
@@ -325,6 +334,98 @@ export async function sendShippingNotification({ order, trackingNumber, carrier,
     html,
     kind: 'shipping',
     orderNumber: order.order_number,
+    replyTo: OWNER,
+  })
+}
+
+// ─── 2b. Delivery Confirmation & Review Invitation ────────────────────────────
+export async function sendDeliveryConfirmation({ order, reviewHref = '', deliveryKey }) {
+  const firstName = String(order?.shipping_name || '').trim().split(/\s+/)[0] || 'Customer'
+  const base = siteBase()
+  const safeReviewPath = typeof reviewHref === 'string' && reviewHref.startsWith('/') ? `${base}${reviewHref}` : `${base}/account/orders`
+  const html = layout(`
+    <p class="greeting">Your parcel has been delivered</p>
+    <p class="text">
+      Dear ${escapeHtml(firstName)},<br><br>
+      Your One Silk Ribbon order <strong>${escapeHtml(order.order_number)}</strong> has been marked as delivered.
+      We hope your mulberry silk pieces bring beauty to your project.
+    </p>
+
+    <div class="order-box">
+      <h3>Care &amp; Support</h3>
+      <p style="font-size:13px;color:#4a4039;line-height:1.8;margin:0;">
+        For handling, steaming and storage advice, visit our
+        <a href="${escapeHtml(base)}/care-guide" class="gold">Silk Care Guide</a>.
+        If anything arrived damaged or is not as expected, reply to this email within 14 days and we will put it right.
+      </p>
+    </div>
+
+    <a href="${escapeHtml(safeReviewPath)}" class="btn">Share a Review</a>
+
+    <hr class="divider">
+    <p class="text" style="font-size:13px;">
+      Questions or feedback? Reply directly to this email or write to
+      <a href="mailto:${escapeHtml(OWNER)}" class="gold">${escapeHtml(OWNER)}</a>.
+    </p>
+  `)
+
+  await sendEmail({
+    to: order.customer_email,
+    subject: `Delivered — ${order.order_number} | One Silk Ribbon`,
+    html,
+    kind: 'delivery_confirmation',
+    orderNumber: order.order_number,
+    deliveryKey: deliveryKey || `delivery/${order.order_number}`,
+    replyTo: OWNER,
+  })
+}
+
+// ─── 2c. Refund Confirmation ──────────────────────────────────────────────────
+export async function sendRefundNotification({ order, amountMajor, currency, isPartial = false, reason = '', deliveryKey }) {
+  const firstName = String(order?.shipping_name || '').trim().split(/\s+/)[0] || 'Customer'
+  const code = String(currency || order?.settlement_currency || 'GBP').toUpperCase()
+  const displayAmount = amountMajor != null
+    ? formatEmailCurrency(amountMajor, code)
+    : (code !== 'GBP' && order?.settlement_total != null
+      ? formatEmailCurrency(order.settlement_total, code)
+      : `£${money(order?.total_gbp)}`)
+  const heading = isPartial ? 'Your partial refund has been issued' : 'Your refund has been issued'
+  const html = layout(`
+    <p class="greeting">${escapeHtml(heading)}</p>
+    <p class="text">
+      Dear ${escapeHtml(firstName)},<br><br>
+      We have processed a ${isPartial ? 'partial ' : ''}refund for your order <strong>${escapeHtml(order.order_number)}</strong>
+      back to your original payment method.
+    </p>
+
+    <div class="order-box">
+      <h3>Refund Summary</h3>
+      <p style="font-size:13px;color:#9A8878;margin:0 0 4px;">Order</p>
+      <p class="order-number" style="font-size:16px;">${escapeHtml(order.order_number)}</p>
+      <p style="font-size:13px;color:#9A8878;margin:16px 0 4px;">Refund Amount</p>
+      <p style="font-size:16px;color:#1C1714;margin:0;">${escapeHtml(displayAmount)}</p>
+      ${reason ? `<p style="font-size:13px;color:#9A8878;margin:16px 0 4px;">Note</p><p style="font-size:13px;color:#4a4039;margin:0;">${escapeHtml(reason)}</p>` : ''}
+    </div>
+
+    <p class="text" style="font-size:13px;">
+      Depending on your bank or card issuer, please allow 5–10 business days for the funds to appear on your statement.
+    </p>
+
+    <hr class="divider">
+    <p class="text" style="font-size:13px;">
+      Questions about your refund? Reply directly to this email or contact us at
+      <a href="mailto:${escapeHtml(OWNER)}" class="gold">${escapeHtml(OWNER)}</a>.
+    </p>
+  `)
+
+  await sendEmail({
+    to: order.customer_email,
+    subject: `${isPartial ? 'Partial Refund' : 'Refund'} Issued — ${order.order_number} | One Silk Ribbon`,
+    html,
+    kind: 'refund',
+    orderNumber: order.order_number,
+    deliveryKey: deliveryKey || `refund/${order.order_number}/${displayAmount}`,
+    replyTo: OWNER,
   })
 }
 

@@ -30,6 +30,8 @@ export function mapPayPalDispute(resource, eventId) {
   const transaction = Array.isArray(resource?.disputed_transactions) ? resource.disputed_transactions[0] : null
   const amount = resource?.dispute_amount || transaction?.seller_transaction_amount || transaction?.buyer_transaction_amount || null
   const value = Number(amount?.value)
+  const currency = String(amount?.currency_code || '').toUpperCase() || null
+  const scale = (currency === 'JPY' || currency === 'KRW' || currency === 'TWD' || currency === 'HUF') ? 1 : 100
   return {
     provider: 'paypal',
     disputeId: resource?.dispute_id || resource?.id || eventId || null,
@@ -37,8 +39,8 @@ export function mapPayPalDispute(resource, eventId) {
     orderNumber: null,
     paymentId: transaction?.seller_transaction_id || null,
     reason: resource?.reason || null,
-    amountPence: Number.isFinite(value) && value > 0 ? Math.round(value * 100) : null,
-    currency: String(amount?.currency_code || '').toUpperCase() || null,
+    amountPence: Number.isFinite(value) && value > 0 ? Math.round(value * scale) : null,
+    currency,
     evidenceDueBy: resource?.seller_response_due_date || resource?.evidence_due_by_date || null,
   }
 }

@@ -12,8 +12,8 @@ const reply = (body, options = {}) => Response.json(body, {
 })
 
 const MAX_BODY_BYTES = 64 * 1024
-// Keep in sync with the policy/FAQ/email wording (7–15 days after dispatch).
-const DELIVERY_ESTIMATE = '7–15 days'
+// Keep in sync with the policy/FAQ/email wording (7–15 business days after dispatch).
+const DELIVERY_ESTIMATE = '7–15 business days'
 const TRACKING_IP_LIMIT_PER_MINUTE = 5
 const TRACKING_ORDER_LIMIT_PER_MINUTE = 6
 const CARRIER_CACHE_TTL_MS = 5 * 60 * 1000
@@ -80,7 +80,19 @@ const AFTERSHIP_SLUGS = new Map([
   ['yunexpress', 'yunexpress'],
   ['4px', '4px'],
   ['yanwen', 'yanwen'],
+  ['sfexpress', 'sfb2c'],
+  ['ems', 'china-ems'],
 ])
+
+function safeExternalTrackingUrl(value) {
+  if (typeof value !== 'string' || !/^https:\/\//i.test(value) || /[\s\\]/.test(value)) return null
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null
+  } catch {
+    return null
+  }
+}
 
 function aftershipSlug(carrier) {
   if (!carrier || typeof carrier !== 'string') return null
@@ -281,10 +293,31 @@ export async function POST(req) {
         // of spending another paid carrier lookup.
       } else {
         try {
-          const aftershipRes = await fetch(
+          let aftershipRes = await fetch(
             `https://api.aftership.com/v4/trackings/${encodeURIComponent(carrierSlugForApi)}/${encodeURIComponent(shipmentNumber)}`,
             { headers: { 'aftership-api-key': process.env.AFTERSHIP_API_KEY }, signal: AbortSignal.timeout(8000) }
           )
+          // If the parcel was dispatched before AfterShip auto-registration existed,
+          // register it on demand once and use the created tracking record.
+          if (aftershipRes.status === 404) {
+            const createRes = await fetch('https://api.aftership.com/v4/trackings', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'aftership-api-key': process.env.AFTERSHIP_API_KEY,
+              },
+              body: JSON.stringify({
+                tracking: {
+                  slug: carrierSlugForApi,
+                  tracking_number: shipmentNumber,
+                  order_id: order.order_number,
+                  title: order.order_number,
+                },
+              }),
+              signal: AbortSignal.timeout(5000),
+            })
+            if (createRes.ok) aftershipRes = createRes
+          }
           const aftershipData = await aftershipRes.json().catch(() => ({}))
           if (!aftershipRes.ok || aftershipData.data?.tracking == null) carrierUnavailable = true
           else tracking = aftershipData.data.tracking
@@ -393,8 +426,21 @@ export async function POST(req) {
         : update.eq('tracking_carrier', shipmentCarrier)
       const { data: updated, error: deliverError } = await update.select().maybeSingle()
       if (deliverError) console.error('[tracking] delivered status update failed:', deliverError.message)
-      else if (updated) currentOrder = updated
-      else {
+      else if (updated) {
+        currentOrder = updated
+        if (updated.customer_email && updated.customer_email !== 'deleted-customer@invalid') {
+          try {
+            const emailMod = await import('@/lib/email')
+            if (typeof emailMod?.sendDeliveryConfirmation === 'function') {
+              await emailMod.sendDeliveryConfirmation({
+                order: updated,
+                reviewHref: `/account/orders/${encodeURIComponent(updated.id)}`,
+                deliveryKey: `delivery/${updated.order_number}`,
+              })
+            }
+          } catch { /* non-fatal */ }
+        }
+      } else {
         // The order changed between the re-read and the update. Keep the
         // current business state and drop this parcel's presentation.
         tracking = null
@@ -436,6 +482,7 @@ export async function POST(req) {
       statusStep: delivered ? 4 : status === fallback.status ? fallback.step : (STATUS_STEPS[status] ?? 2),
       carrier: currentOrder.tracking_carrier,
       trackingNumber: currentOrder.tracking_number,
+      trackingUrl: safeExternalTrackingUrl(currentOrder.tracking_url),
       shippingName: maskedName,
       shippingCity: currentOrder.shipping_city,
       shippingCountry: currentOrder.shipping_country,

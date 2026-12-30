@@ -81,6 +81,18 @@ export async function POST(req) {
     await recordAdminAction(admin, 'order.refund', {
       targetType: 'order', targetId: orderId, detail: { manual, restock },
     })
+    if (order?.customer_email && order.customer_email !== 'deleted-customer@invalid') {
+      try {
+        const emailMod = await import('@/lib/email')
+        if (typeof emailMod?.sendRefundNotification === 'function') {
+          await emailMod.sendRefundNotification({
+            order,
+            reason: typeof reason === 'string' ? reason.trim().slice(0, 500) : '',
+            deliveryKey: `refund/${order.order_number}`,
+          })
+        }
+      } catch { /* non-fatal: refund already completed */ }
+    }
     return Response.json(result)
   } catch (err) {
     return errorResponse(err, { status: 409, tag: 'admin-refund',

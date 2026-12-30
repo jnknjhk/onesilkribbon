@@ -324,6 +324,7 @@ function ShipModal({ order, onClose, onDone }) {
   const [value, setValue] = useState(() => initialShipValue(order))
   const [saving, setSaving] = useState(false)
   const editing = order.status === 'shipped'
+  const [skipEmail, setSkipEmail] = useState(false)
   return (
     <Modal open title={editing ? '修改快递信息' : '发货'} onClose={saving ? undefined : onClose}
       footer={<>
@@ -335,16 +336,22 @@ function ShipModal({ order, onClose, onDone }) {
               const res = await api('/api/admin/ship', { method: 'POST', body: {
                 orderNumber: order.order_number, trackingNumber: value.trackingNumber.trim(),
                 carrier: carrierName(value), trackingUrl: value.trackingUrl.trim(),
+                ...(editing && skipEmail ? { skipEmail: true } : {}),
               } })
               if (res.emailSent === false) toast.error('已标记发货，但通知邮件没发出去。可使用「重发发货通知」重试。')
-              else toast.success(editing ? '快递信息已更新，已重新通知顾客' : '已发货，已通知顾客')
+              else toast.success(editing ? (skipEmail ? '快递信息已更新（未重发邮件）' : '快递信息已更新，已重新通知顾客') : '已发货，已通知顾客')
               if (res.historySaved === false) toast.error('发货信息已保存，但物流历史记录未保存，请核对；无需重复发货')
               onDone()
             } catch (e) { toast.error('发货失败：' + e.message); setSaving(false) }
-          }}>{editing ? '保存并通知顾客' : '发货并通知顾客'}</Button>
+          }}>{editing ? (skipEmail ? '仅保存修改' : '保存并通知顾客') : '发货并通知顾客'}</Button>
       </>}>
       <p className={s.muted} style={{ marginTop: 0, fontSize: 13 }}>保存后系统会自动给顾客发一封发货通知邮件，里面带快递单号和追踪链接。</p>
       <ShipFields value={value} onChange={setValue} />
+      {editing && (
+        <div style={{ marginTop: 12 }}>
+          <Checkbox checked={skipEmail} onChange={setSkipEmail}>仅更新快递信息，不重新发送发货通知邮件</Checkbox>
+        </div>
+      )}
     </Modal>
   )
 }

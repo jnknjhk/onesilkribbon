@@ -61,8 +61,12 @@ function alertPayload(dispute) {
 
 export async function sendDisputeAlert(input) {
   const dispute = alertPayload(input)
+  const curr = String(dispute.currency || 'GBP').toUpperCase()
+  const zeroDecimal = curr === 'JPY' || curr === 'KRW' || curr === 'TWD' || curr === 'HUF'
   const amount = dispute.amountPence != null
-    ? `£${(dispute.amountPence / 100).toFixed(2)} ${dispute.currency || ''}`.trim()
+    ? (curr === 'GBP'
+      ? `£${(dispute.amountPence / 100).toFixed(2)}`
+      : `${curr} ${zeroDecimal ? Math.round(dispute.amountPence) : (dispute.amountPence / 100).toFixed(2)}`)
     : 'Amount not provided'
   const due = dispute.evidenceDueBy
     ? new Date(dispute.evidenceDueBy).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })

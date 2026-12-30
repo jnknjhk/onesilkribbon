@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useAdminConfig } from '../../config'
+import { storefrontCopy } from '../../../lib/storefront-copy'
 import { api } from '../../lib/api'
 import { date, orderCurrency, hasForeignSettlement, orderSettledMoney } from '../../lib/format'
 import { ORDER_STATUS } from '../../lib/status'
@@ -160,8 +161,8 @@ export default function PrintSlips() {
             <tbody>
               {(o.items || []).map(it => (
                 <tr key={it.id}>
-                  <td>{it.product_name}</td>
-                  <td>{it.sku_description}</td>
+                  <td>{storefrontCopy(it.product_name)}</td>
+                  <td>{storefrontCopy(it.sku_description)}</td>
                   <td style={{ textAlign: 'right' }}>{it.quantity}</td>
                   <td>☐</td>
                 </tr>

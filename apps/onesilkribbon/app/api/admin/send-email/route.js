@@ -42,9 +42,9 @@ function buildHtml(subject, body, unsubscribeUrl) {
     <p class="text">${escapeHtml(body).replace(/\n/g, '<br>')}</p>
     <hr class="divider">
     <p style="font-size:12px;color:#9A8878;">
-      Questions? Contact us at <a href="mailto:${ownerEmail}" style="color:#B89B6A;">${ownerEmail}</a>
+      Questions? Reply to this email or contact us at <a href="mailto:${ownerEmail}" style="color:#B89B6A;">${ownerEmail}</a>
     </p>
-    ${unsubscribeFooter(unsubscribeUrl)}
+    ${unsubscribeUrl ? unsubscribeFooter(unsubscribeUrl) : ''}
   </div>
   <div class="footer">
     <p>
@@ -79,10 +79,11 @@ export async function POST(req) {
     } catch {
       return Response.json({ error: '无法读取邮件内容，请重新选择附件后重试' }, { status: 400 })
     }
-    const { to, subject, body, orderNumber } = multipart
+    const { to, subject, body, orderNumber, replyToEnquiry } = multipart
       ? {
           to: input.get('to'), subject: input.get('subject'), body: input.get('body'),
           orderNumber: input.get('orderNumber'),
+          replyToEnquiry: input.get('replyToEnquiry') === 'true',
         }
       : (input || {})
     if (![to, subject, body].every(value => typeof value === 'string' && value.trim())) {
@@ -93,8 +94,9 @@ export async function POST(req) {
       return Response.json({ error: '收件邮箱格式不正确' }, { status: 400 })
     }
     const linkedOrder = typeof orderNumber === 'string' && orderNumber.trim() ? orderNumber.trim() : null
+    let isEnquiryReply = false
 
-    // 营销邮件必须尊重退订。带订单号的邮件视为交易类（订单回复/通知），仍然允许发送。
+    // 营销邮件必须尊重退订。带订单号的邮件或回复客户咨询视为交易/客服类，不附带营销退订脚。
     if (linkedOrder) {
       const { data: order, error } = await supabaseAdmin.from('orders').select('customer_email')
         .eq('order_number', linkedOrder).maybeSingle()
@@ -102,6 +104,16 @@ export async function POST(req) {
       if (!order || isErased(order) || normalizeEmail(order.customer_email) !== recipient) {
         return Response.json({ error: '收件人和订单不匹配，请重新打开订单核对' }, { status: 409 })
       }
+    } else if (replyToEnquiry === true) {
+      const { data: enquiry, error: enquiryError } = await supabaseAdmin.from('contact_enquiries')
+        .select('id').eq('email', recipient).limit(1).maybeSingle()
+      if (enquiryError && !isMissingTable(enquiryError)) {
+        return errorResponse(enquiryError, { tag: 'admin-send-email-enquiry' })
+      }
+      if (!enquiry) {
+        return Response.json({ error: '未找到该邮箱的咨询记录，请使用常规发送。' }, { status: 409 })
+      }
+      isEnquiryReply = true
     } else {
       const { data: subscriber, error: subError } = await supabaseAdmin.from('subscribers')
         .select('status').eq('email', recipient).maybeSingle()
@@ -157,18 +169,24 @@ export async function POST(req) {
       }
     }
     if (!attachments) return Response.json({ error: '附件上传未完成，请重试' }, { status: 409 })
-    const unsubscribe = await prepareUnsubscribeLinks(recipient, siteConfig.siteUrl)
-    const html = buildHtml(subject, body, unsubscribe.pageUrl)
+    const isTransactional = Boolean(linkedOrder || isEnquiryReply)
+    const unsubscribe = isTransactional ? null : await prepareUnsubscribeLinks(recipient, siteConfig.siteUrl)
+    const html = buildHtml(subject, body, unsubscribe?.pageUrl || '')
+
+    let kind = 'marketing'
+    if (linkedOrder) kind = 'order_message'
+    else if (isEnquiryReply) kind = 'contact'
 
     await sendEmail({
       to: recipient,
       cc: siteConfig.ownerEmail,
+      replyTo: siteConfig.ownerEmail,
       subject,
       html,
-      kind: 'marketing',
+      kind,
       orderNumber: linkedOrder,
       attachments,
-      headers: unsubscribe.headers,
+      ...(unsubscribe?.headers ? { headers: unsubscribe.headers } : {}),
     })
     // 审计里不存邮件主题正文：客户可能把个人信息写进主题，删除客户时很难彻底清掉。
     await recordAdminAction(admin, 'email.send', {

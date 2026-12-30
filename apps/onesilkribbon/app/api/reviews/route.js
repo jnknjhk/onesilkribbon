@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
+import { clientIpKey } from '@/lib/client-ip'
 import { isValidUuid, readApprovedProductReviews, validateReviewInput, verifyPurchaseForOrder } from '@/lib/reviews'
 
 const RATE_WINDOW_MS = 15 * 60 * 1000
@@ -39,7 +40,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim()
+    const ip = clientIpKey(req)
     if (!allowReviewSubmission(ip)) {
       return Response.json({ error: 'Too many review submissions. Please try again later.' }, { status: 429 })
     }
@@ -69,7 +70,7 @@ export async function POST(req) {
     }
 
     const verifiedPurchase = value.order_number
-      ? await verifyPurchaseForOrder(value.order_number, value.author_email || '')
+      ? await verifyPurchaseForOrder(value.order_number, value.author_email || '', value.product_id)
       : false
 
     const { data: inserted, error: insertError } = await supabaseAdmin

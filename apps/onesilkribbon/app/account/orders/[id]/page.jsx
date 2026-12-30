@@ -8,7 +8,17 @@ import { useAuth } from '@osr/core/lib/auth'
 import AccountOrdersError from '@/components/AccountOrdersError'
 import OrderStatusBadge from '@/components/OrderStatusBadge'
 import { TRACKABLE_ORDER_STATUSES } from '@/lib/order-status'
-import { formatMajorCurrency } from '@/lib/markets'
+import { convertGbpMinorToCurrencyMinor, formatMajorCurrency, formatMinorCurrency } from '@/lib/markets'
+
+function safeHttpsUrl(value) {
+  if (typeof value !== 'string' || !/^https:\/\//i.test(value) || /[\s\\]/.test(value)) return ''
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : ''
+  } catch {
+    return ''
+  }
+}
 
 // 订单状态进度条步骤（覆盖系统全部可追踪状态：pending/paid/shipped/delivered）
 const STEPS = ['pending', 'paid', 'shipped', 'delivered']
@@ -67,6 +77,9 @@ export default function OrderDetailPage() {
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
+  const [confirmingReceipt, setConfirmingReceipt] = useState(false)
+  const [receiptMessage, setReceiptMessage] = useState('')
+  const [receiptError, setReceiptError] = useState('')
   const userId = user?.id ?? null
 
   useEffect(() => {
@@ -119,8 +132,45 @@ export default function OrderDetailPage() {
   const fmtTime = s => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const fmtGBP = n => `£${Number(n).toFixed(2)}`
   const orderCurrency = String(order?.settlement_currency || 'GBP').toUpperCase()
+  const fxRate = Number(order?.fx_rate_snapshot)
   const useSettled = orderCurrency !== 'GBP' && order?.settlement_total != null
   const fmtOrder = (settledVal, gbpVal) => useSettled && settledVal != null ? formatMajorCurrency(settledVal, orderCurrency) : fmtGBP(gbpVal)
+  const fmtItemLine = gbpVal => {
+    const num = Number(gbpVal)
+    if (!Number.isFinite(num)) return '—'
+    if (useSettled && Number.isFinite(fxRate) && fxRate > 0) {
+      const minor = convertGbpMinorToCurrencyMinor(Math.round(num * 100), orderCurrency, fxRate)
+      return formatMinorCurrency(minor, orderCurrency)
+    }
+    return fmtGBP(num)
+  }
+  const trackingHref = safeHttpsUrl(order?.tracking_url)
+
+  const handleConfirmReceipt = async () => {
+    if (!order || confirmingReceipt || order.status !== 'shipped') return
+    setConfirmingReceipt(true)
+    setReceiptError('')
+    setReceiptMessage('')
+    try {
+      const headers = { 'Content-Type': 'application/json' }
+      if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`
+      const res = await fetch('/api/user/orders', {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin',
+        body: JSON.stringify({ orderId: order.id, action: 'confirm_delivery' }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not confirm delivery right now. Please try again.')
+      if (data.order) setOrder(data.order)
+      setReceiptMessage('Thank you for confirming delivery. You can now leave a review for your pieces below.')
+      setRetry(value => value + 1)
+    } catch (err) {
+      setReceiptError(err?.message || 'Could not confirm delivery right now. Please try again.')
+    } finally {
+      setConfirmingReceipt(false)
+    }
+  }
 
   return (
     <AccountLayout>
@@ -156,6 +206,17 @@ export default function OrderDetailPage() {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <OrderStatusBadge status={order.status} large />
+              {order.status === 'shipped' && (
+                <button
+                  type="button"
+                  className="no-print"
+                  disabled={confirmingReceipt}
+                  onClick={handleConfirmReceipt}
+                  style={{ minHeight: 36, padding: '6px 14px', border: 'none', background: 'var(--ink)', color: 'var(--cream)', fontSize: 10, letterSpacing: '.14em', textTransform: 'uppercase', cursor: confirmingReceipt ? 'not-allowed' : 'pointer', opacity: confirmingReceipt ? 0.65 : 1, fontFamily: 'var(--font-body)' }}
+                >
+                  {confirmingReceipt ? 'Confirming…' : 'Confirm Receipt'}
+                </button>
+              )}
               <button
                 type="button"
                 className="no-print"
@@ -166,6 +227,24 @@ export default function OrderDetailPage() {
               </button>
             </div>
           </div>
+
+          {receiptMessage && (
+            <div role="status" className="no-print" style={{ background: '#F0FDF4', border: '1px solid #86EFAC', padding: '12px 16px', fontSize: 12, color: '#166534', lineHeight: 1.6 }}>
+              {receiptMessage}
+            </div>
+          )}
+          {receiptError && (
+            <div role="alert" className="no-print" style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', padding: '12px 16px', fontSize: 12, color: '#B91C1C', lineHeight: 1.6 }}>
+              {receiptError}
+            </div>
+          )}
+          {['refunded', 'cancelled'].includes(order.status) && (
+            <div style={{ background: '#fff', border: '1px solid var(--sand)', padding: '16px 24px', fontSize: 12, color: 'var(--deep)', lineHeight: 1.7 }}>
+              {order.status === 'refunded'
+                ? 'This order has been refunded to your original payment method. Please allow 5–10 business days for your bank to reflect the refund.'
+                : 'This order was cancelled and no further action is needed.'}
+            </div>
+          )}
 
           {/* 状态进度 */}
           {TRACKABLE_ORDER_STATUSES.includes(order.status) && (
@@ -184,8 +263,8 @@ export default function OrderDetailPage() {
                   <p style={{ fontSize: 12, color: 'var(--ink)', fontWeight: 400 }}>{order.tracking_number}</p>
                   {order.tracking_carrier && <p style={{ fontSize: 10, color: 'var(--osr-muted)', marginTop: 2 }}>{order.tracking_carrier}</p>}
                   <div className="no-print" style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 6, flexWrap: 'wrap' }}>
-                    {order.tracking_url && (
-                      <a href={order.tracking_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                    {trackingHref && (
+                      <a href={trackingHref} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
                         Track with carrier ↗
                       </a>
                     )}
@@ -206,7 +285,7 @@ export default function OrderDetailPage() {
                         {i < tracking.length - 1 && <div style={{ width: 1, flex: 1, background: 'var(--sand)', marginTop: 4 }} />}
                       </div>
                       <div style={{ paddingBottom: i < tracking.length - 1 ? 4 : 0 }}>
-                        <p style={{ fontSize: 12, color: i === 0 ? 'var(--ink)' : 'var(--deep)', fontWeight: i === 0 ? 400 : 300, marginBottom: 2 }}>{ev.message || ev.status}</p>
+                        <p style={{ fontSize: 12, color: i === 0 ? 'var(--ink)' : 'var(--deep)', fontWeight: i === 0 ? 400 : 300, marginBottom: 2 }}>{storefrontCopy(ev.message || ev.status)}</p>
                         {ev.location && <p style={{ fontSize: 11, color: 'var(--taupe)', marginBottom: 2 }}>{ev.location}</p>}
                         {ev.event_time && <p style={{ fontSize: 10, color: 'var(--taupe)' }}>{fmtTime(ev.event_time)}</p>}
                       </div>
@@ -229,11 +308,28 @@ export default function OrderDetailPage() {
             ) : items.map((item, i) => (
               <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '14px 24px', borderBottom: i < items.length - 1 ? '1px solid var(--mist)' : 'none', gap: 12 }}>
                 <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-                  <p style={{ fontSize: 13, color: 'var(--ink)', marginBottom: 3 }}>{storefrontCopy(item.product_name)}</p>
+                  <p style={{ fontSize: 13, color: 'var(--ink)', marginBottom: 3 }}>
+                    {item.product_href ? (
+                      <Link href={item.product_href} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                        {storefrontCopy(item.product_name)}
+                      </Link>
+                    ) : storefrontCopy(item.product_name)}
+                  </p>
                   {item.sku_description && <p style={{ fontSize: 11, color: 'var(--taupe)' }}>{storefrontCopy(item.sku_description)}</p>}
-                  <p style={{ fontSize: 11, color: 'var(--taupe)', marginTop: 2 }}>Qty: {item.quantity}</p>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginTop: 2 }}>
+                    <p style={{ fontSize: 11, color: 'var(--taupe)' }}>Qty: {item.quantity}</p>
+                    {item.product_href && ['shipped', 'delivered'].includes(order.status) && (
+                      <Link
+                        href={`${item.product_href}?review=1&order=${encodeURIComponent(order.order_number)}#product-reviews-heading`}
+                        className="no-print"
+                        style={{ fontSize: 11, color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}
+                      >
+                        Write a Review →
+                      </Link>
+                    )}
+                  </div>
                 </div>
-                <p style={{ fontSize: 13, color: 'var(--ink)', flexShrink: 0 }}>{fmtGBP(item.line_total_gbp ?? (item.unit_price_gbp * item.quantity))}</p>
+                <p style={{ fontSize: 13, color: 'var(--ink)', flexShrink: 0 }}>{fmtItemLine(item.line_total_gbp ?? (item.unit_price_gbp * item.quantity))}</p>
               </div>
             ))}
 
@@ -278,6 +374,25 @@ export default function OrderDetailPage() {
           <div style={{ background: '#fff', border: '1px solid var(--sand)', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <p style={{ fontSize: 9, letterSpacing: '.22em', textTransform: 'uppercase', color: 'var(--taupe)' }}>Payment</p>
             <p style={{ fontSize: 12, color: 'var(--deep)', textTransform: 'capitalize' }}>{order.payment_method || '—'}</p>
+          </div>
+
+          {/* 售后与客服支持 */}
+          <div className="no-print" style={{ background: '#fff', border: '1px solid var(--sand)', padding: '18px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <p style={{ fontSize: 9, letterSpacing: '.22em', textTransform: 'uppercase', color: 'var(--taupe)', marginBottom: 4 }}>Need help with this order?</p>
+              <p style={{ fontSize: 12, color: 'var(--deep)' }}>Questions about delivery, returns, or your pieces? Our studio replies within 2 business days.</p>
+            </div>
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+              <a
+                href={`mailto:song@onesilkribbon.com?subject=${encodeURIComponent(`Help with order ${order.order_number}`)}`}
+                style={{ fontSize: 11, color: 'var(--osr-gold)', textDecoration: 'underline', textUnderlineOffset: 3 }}
+              >
+                Email Support →
+              </a>
+              <Link href="/shipping-returns" style={{ fontSize: 11, color: 'var(--deep)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                Returns Policy
+              </Link>
+            </div>
           </div>
 
         </div>

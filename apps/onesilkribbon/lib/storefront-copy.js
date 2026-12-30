@@ -8,7 +8,8 @@ export function storefrontCopy(value) {
     .replace(/\bChazi Yanhong\b/gi, 'Vivid Blossoms')
     .replace(/\b([Bb])outonnière\b/g, '$1uttonhole')
     .replace(/^结账时保存$/, 'Saved at checkout')
-    .replace(/^包裹已从工作室发出$/, 'Order dispatched from the studio') : value
+    .replace(/^包裹已从工作室发出$/, 'Order dispatched from the studio')
+    .replace(/^已确认送达（后台手动标记）$/, 'Delivered (confirmed by studio)') : value
 }
 
 // Supplier spellings kept in the catalogue and the customer wording shown on

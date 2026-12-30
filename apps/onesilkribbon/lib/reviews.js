@@ -79,17 +79,27 @@ export async function readApprovedProductReviews(productId, db = supabaseAdmin) 
   return summarizeReviews(data || [])
 }
 
-export async function verifyPurchaseForOrder(orderNumber, authorEmail = '', db = supabaseAdmin) {
+export async function verifyPurchaseForOrder(orderNumber, authorEmail = '', productId = '', db = supabaseAdmin) {
   if (!orderNumber) return false
+  const cleanEmail = String(authorEmail || '').trim().toLowerCase()
+  if (!cleanEmail) return false
   const { data, error } = await db
     .from('orders')
-    .select('status, customer_email')
+    .select('id, status, customer_email')
     .eq('order_number', orderNumber)
     .in('status', ['paid', 'shipped', 'delivered'])
     .maybeSingle()
-  if (error || !data) return false
-  if (authorEmail && data.customer_email) {
-    return String(data.customer_email).trim().toLowerCase() === authorEmail.trim().toLowerCase()
+  if (error || !data || !data.customer_email) return false
+  if (String(data.customer_email).trim().toLowerCase() !== cleanEmail) return false
+  if (productId && isValidUuid(productId) && data.id) {
+    const { data: item, error: itemError } = await db
+      .from('order_items')
+      .select('id')
+      .eq('order_id', data.id)
+      .eq('product_id', productId)
+      .limit(1)
+      .maybeSingle()
+    if (itemError || !item) return false
   }
   return true
 }

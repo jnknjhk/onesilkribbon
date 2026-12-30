@@ -128,23 +128,27 @@ function cleanText(value) {
   return typeof value === 'string' ? value.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 200) : ''
 }
 
-function normalizeCartItemsForAnalytics(items) {
+function normalizeCartItemsForAnalytics(items, { currency = 'GBP', fxRate = 1 } = {}) {
   if (!Array.isArray(items)) return []
+  const zeroDecimal = currency === 'JPY' || currency === 'KRW'
+  const convert = currency !== 'GBP' && Number.isFinite(Number(fxRate)) && Number(fxRate) > 0
   const result = []
   for (const item of items) {
     if (!item || typeof item !== 'object') continue
     const itemId = cleanText(item.skuCode || item.skuId || item.productId)
     const itemName = cleanText(item.name)
-    const price = Number(item.price)
+    const rawPrice = Number(item.price)
     const qty = Number(item.qty)
-    if (!itemId || !itemName || !Number.isFinite(price) || price <= 0 || !Number.isFinite(qty) || qty <= 0) continue
+    if (!itemId || !itemName || !Number.isFinite(rawPrice) || rawPrice <= 0 || !Number.isFinite(qty) || qty <= 0) continue
+    const converted = convert ? rawPrice * Number(fxRate) : rawPrice
+    const price = zeroDecimal ? Math.round(converted) : Number(converted.toFixed(2))
     result.push({
       item_id: itemId,
       item_name: itemName,
       item_brand: 'One Silk Ribbon',
       ...(cleanText(item.collection) ? { item_category: cleanText(item.collection) } : {}),
       ...(cleanText(item.skuDesc) ? { item_variant: cleanText(item.skuDesc) } : {}),
-      price: Number(price.toFixed(2)),
+      price,
       quantity: qty,
     })
   }
@@ -230,7 +234,7 @@ function ensurePinterestForConversion() {
   return true
 }
 
-export function trackConfirmedPurchase({ orderNumber, value, currency = 'GBP', items = [] } = {}) {
+export function trackConfirmedPurchase({ orderNumber, value, currency = 'GBP', fxRate = 1, items = [] } = {}) {
   try {
     if (typeof window === 'undefined' || !hasConsented()) return false
     if (window.location.origin !== 'https://onesilkribbon.com') return false
@@ -245,7 +249,7 @@ export function trackConfirmedPurchase({ orderNumber, value, currency = 'GBP', i
 
     const zeroDecimal = cleanCurrency === 'JPY' || cleanCurrency === 'KRW'
     const cleanValue = zeroDecimal ? Math.round(numericValue) : Number(numericValue.toFixed(2))
-    const gaItems = normalizeCartItemsForAnalytics(items)
+    const gaItems = normalizeCartItemsForAnalytics(items, { currency: cleanCurrency, fxRate })
     const totalQuantity = gaItems.length
       ? Math.max(1, Math.round(gaItems.reduce((sum, item) => sum + (Number.isInteger(item.quantity) ? item.quantity : 1), 0)))
       : 1

@@ -142,7 +142,8 @@ async function recordedPayPalRefundPence(orderNumber, captureId) {
 // the larger of per-refund callbacks and cumulative checkpoints per charge, so
 // the same refund seen by both paths is counted once.
 function paypalAmountMinor(value, currency) {
-  const scale = String(currency || 'GBP').toUpperCase() === 'JPY' ? 1 : 100
+  const code = String(currency || 'GBP').toUpperCase()
+  const scale = (code === 'JPY' || code === 'TWD' || code === 'HUF') ? 1 : 100
   return Math.round(Number(value) * scale)
 }
 

@@ -6,7 +6,7 @@ import React from 'react'
 import { useCart, basketItemCount, basketQuantityLimit } from '@/lib/cart'
 import { FABRIC_METRE_STEP, addFabricLengths, fabricCartItemDescription } from '@/lib/fabric'
 import { lineSubtotalPence } from '@/lib/pricing'
-import { calculateSettlementTotals, formatMinorCurrency } from '@/lib/markets'
+import { calculateSettlementTotals, formatMinorCurrency, isUkVatIncluded } from '@/lib/markets'
 import { languageTag } from '@/lib/locale-paths'
 import { fetchShippingSettings } from '@/lib/shipping-settings-request'
 import Link from 'next/link'
@@ -166,7 +166,15 @@ export function CartDrawer() {
               <Row label={t('Shipping') + ' · ' + country} value={!shippingSettings ? t('Calculated at checkout') : settlement.freeShipping ? t('Free') : fmtMinor(settlement.shippingMinor)} />
               <div style={{ height: 1, background: 'var(--sand)', margin: '4px 0' }} />
               <Row label="Total" value={!shippingSettings ? (deliveryFailed ? t('Calculated at checkout') : t('Calculating…')) : fmtMinor(settlement.totalMinor)} bold />
-              <p style={{ fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.04em' }}>{currency !== 'GBP' && shippingSettings ? t('All prices include tax · Charged in {currency}', { currency }) : t('All prices include tax')}</p>
+              <p style={{ fontSize: 10, color: 'var(--osr-muted)', letterSpacing: '.04em' }}>
+                {isUkVatIncluded(country, subtotal)
+                  ? (currency !== 'GBP' && shippingSettings
+                    ? t('UK VAT included · Charged in {currency}', { currency })
+                    : t('UK VAT included'))
+                  : (currency !== 'GBP' && shippingSettings
+                    ? t('Charged in {currency} · Local import duties or VAT may apply on delivery', { currency })
+                    : t('Local import duties or VAT may apply on delivery'))}
+              </p>
             </div>
 
             <Link href="/checkout" onClick={() => { trackBeginCheckout(items, subtotal); closeCart() }} className="btn-primary" style={{ marginBottom: 10 }}><T>Proceed to Checkout</T></Link>

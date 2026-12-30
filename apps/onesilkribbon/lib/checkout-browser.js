@@ -33,21 +33,51 @@ export async function checkoutRequestKey(material) {
   return navigator.locks ? navigator.locks.request(BROWSER_KEY, getKey) : getKey()
 }
 
-export function saveCheckoutDraft(form) {
-  sessionStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify({ form, expiresAt: Date.now() + 2 * 60 * 60 * 1000 }))
+export function clearCheckoutRequestKey(storageKey, expectedRequestKey) {
+  if (!storageKey || !expectedRequestKey) return false
+  try {
+    const raw = localStorage.getItem(storageKey)
+    if (!raw) return false
+    if (raw === expectedRequestKey) {
+      localStorage.removeItem(storageKey)
+      return true
+    }
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object' && parsed.requestKey === expectedRequestKey) {
+      localStorage.removeItem(storageKey)
+      return true
+    }
+  } catch {}
+  return false
 }
 
-export function readCheckoutDraft() {
+export function saveCheckoutDraft(form, userId = null) {
+  sessionStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify({
+    form,
+    userId: userId || null,
+    expiresAt: Date.now() + 2 * 60 * 60 * 1000,
+  }))
+}
+
+export function readCheckoutDraft(userId = undefined) {
   const raw = sessionStorage.getItem(CHECKOUT_DRAFT_KEY)
   const draft = JSON.parse(raw || 'null')
-  if (draft?.expiresAt > Date.now()) return draft.form
+  if (draft?.expiresAt > Date.now()) {
+    if (userId !== undefined && draft.userId != null && draft.userId !== (userId || null)) {
+      return null
+    }
+    return draft.form
+  }
   if (raw) sessionStorage.removeItem(CHECKOUT_DRAFT_KEY)
   return null
 }
 
-export function takeCheckoutDraft() {
+export function takeCheckoutDraft(userId = undefined) {
   const raw = sessionStorage.getItem(CHECKOUT_DRAFT_KEY)
-  sessionStorage.removeItem(CHECKOUT_DRAFT_KEY)
   const draft = JSON.parse(raw || 'null')
+  if (draft?.expiresAt > Date.now() && userId !== undefined && draft.userId != null && draft.userId !== (userId || null)) {
+    return null
+  }
+  sessionStorage.removeItem(CHECKOUT_DRAFT_KEY)
   return draft?.expiresAt > Date.now() ? draft.form : null
 }

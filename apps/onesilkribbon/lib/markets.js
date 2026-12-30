@@ -88,10 +88,17 @@ export function localPrice(pounds, currency, rate, locale = 'en-GB') {
 }
 
 export const ZERO_DECIMAL_CURRENCIES = new Set(['JPY', 'KRW'])
+export const PAYPAL_ZERO_DECIMAL_CURRENCIES = new Set(['JPY', 'TWD', 'HUF'])
 export const PAYPAL_SETTLEMENT_CURRENCIES = new Set([
   'GBP', 'USD', 'CAD', 'AUD', 'NZD', 'EUR', 'SEK', 'DKK', 'NOK', 'CHF', 'PLN',
   'CZK', 'HKD', 'TWD', 'JPY', 'SGD', 'MYR', 'THB', 'PHP', 'MXN', 'BRL', 'ILS',
 ])
+
+export function isUkVatIncluded(country, subtotalGbp) {
+  const code = String(country || '').trim().toUpperCase()
+  const amount = Number(subtotalGbp)
+  return code === 'GB' && Number.isFinite(amount) && amount <= 135
+}
 
 export function currencyMinorUnits(currency) {
   return ZERO_DECIMAL_CURRENCIES.has(String(currency || 'GBP').toUpperCase()) ? 0 : 2

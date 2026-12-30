@@ -137,9 +137,24 @@ export async function GET(req) {
     const expectedMinor = saved?.settlement_amount_minor != null && Number.isSafeInteger(Number(saved.settlement_amount_minor)) && Number(saved.settlement_amount_minor) > 0
       ? Number(saved.settlement_amount_minor)
       : Math.round(Number(saved?.total_gbp) * 100)
-    if (!saved || !paymentId || session.metadata?.orderNumber!==order ||
-      session.payment_status!=='paid' || String(session.currency||'').toUpperCase()!==expectedCurrency || session.amount_total!==expectedMinor ||
-      (saved.payment_intent_id && ![session.id,paymentId].includes(saved.payment_intent_id))) {
+    const bindingOk = !saved?.payment_intent_id || [session.id, paymentId].includes(saved.payment_intent_id)
+    const identityAndAmountOk = Boolean(saved) &&
+      session.metadata?.orderNumber === order &&
+      String(session.currency || '').toUpperCase() === expectedCurrency &&
+      session.amount_total === expectedMinor &&
+      bindingOk
+    if (!identityAndAmountOk) {
+      rememberFailure(attemptKey)
+      return failure()
+    }
+    // Async Stripe payment methods (e.g. SEPA Direct Debit, bank transfers, Konbini)
+    // redirect with status='complete' and payment_status='unpaid' until settlement.
+    // Issue the confirmation cookie so /order-confirmed shows the pending status
+    // rather than an unstyled 400 error.
+    if (session.status === 'complete' && session.payment_status === 'unpaid') {
+      return confirmationResponse(req, order, checkoutReference(sessionId))
+    }
+    if (!paymentId || session.payment_status !== 'paid') {
       rememberFailure(attemptKey)
       return failure()
     }

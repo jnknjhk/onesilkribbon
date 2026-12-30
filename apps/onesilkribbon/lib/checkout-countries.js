@@ -4,13 +4,13 @@
 export const CHECKOUT_COUNTRIES = [
   // Popular
   { code:'GB', name:'United Kingdom',  dialCode:'+44',  continent:'Popular',      postcodeReg:/^[A-Z]{1,2}[0-9][0-9A-Z]?\s*[0-9][A-Z]{2}$/i, postcodeTip:'SW1A 2AA',   phoneReg:/^[0-9]{10,11}$/, noPostcode:false },
-  { code:'US', name:'United States',   dialCode:'+1',   continent:'Popular',      postcodeReg:/^[0-9]{5}(-[0-9]{4})?$/,                       postcodeTip:'10001',      phoneReg:/^[0-9]{10}$/,    noPostcode:false, adminAreaLabel:'State',              adminAreaRequired:true, adminAreaReg:/^[\p{L}][\p{L}\p{M} .'-]{1,49}$/u, adminAreaTip:'CA'  },
-  { code:'CA', name:'Canada',          dialCode:'+1',   continent:'Popular',      postcodeReg:/^[A-Z][0-9][A-Z]\s*[0-9][A-Z][0-9]$/i,         postcodeTip:'K1A 0B1',    phoneReg:/^[0-9]{10}$/,    noPostcode:false, adminAreaLabel:'Province',           adminAreaRequired:true, adminAreaReg:/^[\p{L}][\p{L}\p{M} .'-]{1,49}$/u, adminAreaTip:'ON'  },
+  { code:'US', name:'United States',   dialCode:'+1',   continent:'Popular',      postcodeReg:/^[0-9]{5}(-[0-9]{4})?$/,                       postcodeTip:'10001',      phoneReg:/^1?[0-9]{10}$/,   noPostcode:false, adminAreaLabel:'State',              adminAreaRequired:true, adminAreaReg:/^[\p{L}][\p{L}\p{M} .'-]{1,49}$/u, adminAreaTip:'CA'  },
+  { code:'CA', name:'Canada',          dialCode:'+1',   continent:'Popular',      postcodeReg:/^[A-Z][0-9][A-Z]\s*[0-9][A-Z][0-9]$/i,         postcodeTip:'K1A 0B1',    phoneReg:/^1?[0-9]{10}$/,   noPostcode:false, adminAreaLabel:'Province',           adminAreaRequired:true, adminAreaReg:/^[\p{L}][\p{L}\p{M} .'-]{1,49}$/u, adminAreaTip:'ON'  },
   { code:'AU', name:'Australia',       dialCode:'+61',  continent:'Popular',      postcodeReg:/^[0-9]{4}$/,                                   postcodeTip:'2000',       phoneReg:/^[0-9]{9,10}$/,  noPostcode:false, adminAreaLabel:'State or Territory', adminAreaRequired:true, adminAreaReg:/^[\p{L}][\p{L}\p{M} .'-]{1,49}$/u, adminAreaTip:'NSW' },
   { code:'NZ', name:'New Zealand',     dialCode:'+64',  continent:'Popular',      postcodeReg:/^[0-9]{4}$/,                                   postcodeTip:'1010',       phoneReg:/^[0-9]{8,11}$/,  noPostcode:false },
 
   // Europe
-  { code:'DE', name:'Germany',         dialCode:'+49',  continent:'Europe',       postcodeReg:/^[0-9]{5}$/,                                   postcodeTip:'10115',      phoneReg:/^[0-9]{10,11}$/, noPostcode:false },
+  { code:'DE', name:'Germany',         dialCode:'+49',  continent:'Europe',       postcodeReg:/^[0-9]{5}$/,                                   postcodeTip:'10115',      phoneReg:/^[0-9]{10,12}$/, noPostcode:false },
   { code:'FR', name:'France',          dialCode:'+33',  continent:'Europe',       postcodeReg:/^[0-9]{5}$/,                                   postcodeTip:'75001',      phoneReg:/^[0-9]{9,10}$/,  noPostcode:false },
   { code:'NL', name:'Netherlands',     dialCode:'+31',  continent:'Europe',       postcodeReg:/^[0-9]{4}\s*[A-Z]{2}$/i,                       postcodeTip:'1011 AB',    phoneReg:/^[0-9]{9,10}$/,  noPostcode:false },
   { code:'IT', name:'Italy',           dialCode:'+39',  continent:'Europe',       postcodeReg:/^[0-9]{5}$/,                                   postcodeTip:'00118',      phoneReg:/^[0-9]{9,11}$/,  noPostcode:false },
@@ -46,7 +46,7 @@ export const CHECKOUT_COUNTRIES = [
   { code:'HK', name:'Hong Kong',       dialCode:'+852', continent:'Asia Pacific', postcodeReg:/^.*$/,                                         postcodeTip:'(none)',     phoneReg:/^[0-9]{8}$/,     noPostcode:true  },
   { code:'MO', name:'Macau',           dialCode:'+853', continent:'Asia Pacific', postcodeReg:/^.*$/,                                         postcodeTip:'(none)',     phoneReg:/^[0-9]{8}$/,     noPostcode:true  },
   { code:'TW', name:'Taiwan',          dialCode:'+886', continent:'Asia Pacific', postcodeReg:/^[0-9]{3,6}$/,                                 postcodeTip:'100',        phoneReg:/^[0-9]{8,10}$/,  noPostcode:false },
-  { code:'JP', name:'Japan',           dialCode:'+81',  continent:'Asia Pacific', postcodeReg:/^[0-9]{3}-[0-9]{4}$/,                          postcodeTip:'100-0001',   phoneReg:/^0[0-9]{9,10}$/, noPostcode:false },
+  { code:'JP', name:'Japan',           dialCode:'+81',  continent:'Asia Pacific', postcodeReg:/^[0-9]{3}-?[0-9]{4}$/,                         postcodeTip:'100-0001',   phoneReg:/^0[0-9]{9,10}$/, noPostcode:false },
   { code:'KR', name:'South Korea',     dialCode:'+82',  continent:'Asia Pacific', postcodeReg:/^[0-9]{5}$/,                                   postcodeTip:'04524',      phoneReg:/^[0-9]{9,11}$/,  noPostcode:false },
   { code:'SG', name:'Singapore',       dialCode:'+65',  continent:'Asia Pacific', postcodeReg:/^[0-9]{6}$/,                                   postcodeTip:'018956',     phoneReg:/^[0-9]{8}$/,     noPostcode:false },
   { code:'MY', name:'Malaysia',        dialCode:'+60',  continent:'Asia Pacific', postcodeReg:/^[0-9]{5}$/,                                   postcodeTip:'50000',      phoneReg:/^[0-9]{9,11}$/,  noPostcode:false },

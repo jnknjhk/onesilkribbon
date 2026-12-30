@@ -75,7 +75,12 @@ export async function POST(req) {
     const limited = await consumeCouponBudget(req)
     if (limited) return limited
     const result = await computeAuthoritativeOrder({ items: body.items, couponCode: body.code, country: body.country || 'GB' })
-    if (!result.ok) return invalid()
+    if (!result.ok) {
+      if (Array.isArray(result.unavailable) && result.unavailable.length > 0) {
+        return Response.json({ error: result.error, code: 'stock_unavailable' }, { status: 409 })
+      }
+      return invalid()
+    }
     return Response.json({ valid: true, code: result.totals.couponCode,
       discountAmount: Number(result.totals.discount) })
   } catch {

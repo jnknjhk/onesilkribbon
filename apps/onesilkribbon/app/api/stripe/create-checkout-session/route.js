@@ -61,7 +61,12 @@ export async function POST(req) {
 
     const { response, lineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals, country: form.country, provider: 'stripe' })
     if (response) return response
-    pricingContext = { items, country: form.country, couponCode: totals.couponCode || coupon?.code || '' }
+    pricingContext = {
+      items,
+      country: form.country,
+      couponCode: totals.couponCode || coupon?.code || '',
+      displayCurrency: reviewedTotals?.settlementCurrency || reviewedTotals?.displayCurrency || totals.settlementCurrency,
+    }
     // Never prepare after losing the claim (another tab/retry may own it now).
     if (!await assertCheckoutClaim(claimKey, orderNumber)) {
       const err = new Error('Checkout restarted'); err.code = 'CHECKOUT_RESTARTED'; throw err
@@ -141,7 +146,13 @@ export async function POST(req) {
       // The preview passed but the coupon lost a race before preparation.
       // Return a quote without the coupon so the customer can review and retry.
       try {
-        const base = await priceCheckout({ items: pricingContext.items, coupon: null, country: pricingContext.country })
+        const base = await priceCheckout({
+          items: pricingContext.items,
+          coupon: null,
+          country: pricingContext.country,
+          displayCurrency: pricingContext.displayCurrency,
+          provider: 'stripe',
+        })
         if (!base.response) return Response.json({
           code: 'coupon_unavailable',
           error: 'This promo code is no longer valid. It has been removed from this order; review the updated total and place your order again.',

@@ -76,14 +76,19 @@ export async function POST(req) {
 
     const { response, lineItems: orderLineItems, totals } = await priceCheckout({ items, coupon, reviewedTotals, country: form.country, provider: 'paypal' })
     if (response) return response
-    pricingContext = { items, country: form.country, couponCode: totals.couponCode || coupon?.code || '' }
+    pricingContext = {
+      items,
+      country: form.country,
+      couponCode: totals.couponCode || coupon?.code || '',
+      displayCurrency: reviewedTotals?.settlementCurrency || reviewedTotals?.displayCurrency || totals.settlementCurrency,
+    }
 
     const itemsTotal     = Number(totals.subtotal)
     const discountAmount = parseFloat(totals.discount) || 0
     const shippingAmount = parseFloat(totals.shipping) || 0
     const grandTotal     = parseFloat(totals.total)
     const ppCurrency     = String(totals.settlementCurrency || 'GBP').toUpperCase()
-    const ppDecimals     = ppCurrency === 'JPY' ? 0 : 2
+    const ppDecimals     = ['JPY', 'TWD', 'HUF'].includes(ppCurrency) ? 0 : 2
     const ppFormat       = value => Number(value).toFixed(ppDecimals)
     const ppMinorToStr   = minor => ppDecimals === 0 ? String(minor) : `${Math.floor(minor / 100)}.${String(minor % 100).padStart(2, '0')}`
     const ppItemsTotal   = totals.settlementSubtotal ?? itemsTotal.toFixed(ppDecimals)
@@ -242,7 +247,13 @@ export async function POST(req) {
       // The preview passed but the coupon lost a race before preparation.
       // Return a quote without the coupon so the customer can review and retry.
       try {
-        const base = await priceCheckout({ items: pricingContext.items, coupon: null, country: pricingContext.country })
+        const base = await priceCheckout({
+          items: pricingContext.items,
+          coupon: null,
+          country: pricingContext.country,
+          displayCurrency: pricingContext.displayCurrency,
+          provider: 'paypal',
+        })
         if (!base.response) return Response.json({
           code: 'coupon_unavailable',
           error: 'This promo code is no longer valid. It has been removed from this order; review the updated total and place your order again.',

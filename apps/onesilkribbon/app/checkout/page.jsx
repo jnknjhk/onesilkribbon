@@ -10,7 +10,7 @@ import { useCart } from '@/lib/cart'
 import { fabricCartItemDescription } from '@/lib/fabric'
 import { useAuth } from '@osr/core/lib/auth'
 import { formatGBP, calculateTotals, lineSubtotalPence, penceToGBP, gbpToPence } from '@/lib/pricing'
-import { calculateSettlementTotals, formatMinorCurrency } from '@/lib/markets'
+import { calculateSettlementTotals, decimalToMinor, formatMinorCurrency, isUkVatIncluded } from '@/lib/markets'
 import { fetchShippingSettings } from '@/lib/shipping-settings-request'
 import { accountRequest } from '@/lib/account-request'
 import { mergeCheckoutAutofill } from '@/lib/checkout-autofill'
@@ -212,7 +212,7 @@ function CheckoutContent() {
     }
     window.addEventListener('pageshow', onPageShow)
     try {
-      const draft = readCheckoutDraft()
+      const draft = readCheckoutDraft(user?.id)
       if (draft) {
         for (const field of Object.keys(draft)) editedFields.current.add(field)
         setForm(prev => ({ ...prev, ...draft }))
@@ -240,6 +240,9 @@ function CheckoutContent() {
             ? splitCheckoutPhone(def.phone, getCountry(savedCountry).dialCode, dialCodes)
             : { dialCode: getCountry(savedCountry).dialCode }
           savedAddress.current = true
+          if (savedCountry !== marketInfo?.country && typeof marketInfo?.choose === 'function') {
+            marketInfo.choose(savedCountry)
+          }
           setForm(prev => mergeCheckoutAutofill(prev, {
             email: user.email,
             firstName: def.first_name, lastName: def.last_name,
@@ -375,11 +378,21 @@ function CheckoutContent() {
   })
   const settledCurrency = settlement.settlementCurrency
   const fmtSettled = minor => formatMinorCurrency(minor, settledCurrency, locale)
-  const alignedGbpShippingPence = settlement.freeShipping ? 0 : gbpToPence(shippingSettings?.shippingRate ?? 3.95)
+  const quoteMinor = value => {
+    try { return decimalToMinor(value, settledCurrency) } catch { return null }
+  }
+  const effectiveSubtotalMinor = quote?.totals?.settlementSubtotal != null ? (quoteMinor(quote.totals.settlementSubtotal) ?? settlement.subtotalMinor) : settlement.subtotalMinor
+  const effectiveDiscountMinor = quote?.totals?.settlementDiscount != null ? (quoteMinor(quote.totals.settlementDiscount) ?? settlement.discountMinor) : settlement.discountMinor
+  const effectiveFreeShipping = quote?.totals?.freeShipping != null ? Boolean(quote.totals.freeShipping) : settlement.freeShipping
+  const effectiveShippingMinor = effectiveFreeShipping
+    ? 0
+    : (quote?.totals?.settlementShipping != null ? (quoteMinor(quote.totals.settlementShipping) ?? settlement.shippingMinor) : settlement.shippingMinor)
+  const effectiveTotalMinor = quote?.totals?.settlementTotal != null ? (quoteMinor(quote.totals.settlementTotal) ?? settlement.totalMinor) : settlement.totalMinor
+  const alignedGbpShippingPence = effectiveFreeShipping ? 0 : gbpToPence(shippingSettings?.shippingRate ?? 3.95)
   const alignedGbpNetPence = Math.max(0, gbpToPence(baseTotals.subtotal) - gbpToPence(baseTotals.discount || 0))
   const totals = {
     ...baseTotals,
-    freeShipping: settlement.freeShipping,
+    freeShipping: effectiveFreeShipping,
     shipping: quote?.totals ? baseTotals.shipping : penceToGBP(alignedGbpShippingPence),
     total: quote?.totals ? baseTotals.total : penceToGBP(alignedGbpNetPence + alignedGbpShippingPence),
     settlementCurrency: settledCurrency,
@@ -390,7 +403,8 @@ function CheckoutContent() {
   }
   const displayTotal = settledCurrency === 'GBP'
     ? gbpMoney(totals.total)
-    : fmtSettled(settlement.totalMinor)
+    : fmtSettled(effectiveTotalMinor)
+  const ukVatIncluded = isUkVatIncluded(form.country, baseTotals.subtotal)
   const shippingFailed = !shippingSettings && !!shippingError
 
   const handleContinue = async () => {
@@ -511,7 +525,7 @@ function CheckoutContent() {
       const data = await res.json()
       const url = isStripe ? data.url : data.approvalUrl
       if (!url) throw new Error('Checkout link unavailable')
-      try { saveCheckoutDraft(form) } catch {}
+      try { saveCheckoutDraft(form, user?.id) } catch {}
       try {
         const reference = isStripe
           ? { sessionId: data.sessionId || new URL(url).pathname.split('/').pop() }
@@ -631,7 +645,7 @@ function CheckoutContent() {
                 <div style={{ gridColumn:'span 2' }}>
                   <label htmlFor="checkout-phone" className="input-label"><T>Phone Number</T></label>
                   <div style={{ display:'flex', gap:8 }}>
-                    <select aria-label="Telephone country calling code" name="dialCode" autoComplete="tel-country-code" value={form.dialCode} onChange={e => handleChange('dialCode', e.target.value)}
+                    <select aria-label="Telephone country calling code" name="dialCode" autoComplete="tel-country-code" value={form.dialCode} onChange={e => { handleChange('dialCode', e.target.value); setErrors(p => ({ ...p, phone: '' })) }}
                       style={{ width:150, padding:'12px 10px', background:'var(--cream)', border:'1px solid var(--warm)', fontFamily:'var(--font-body)', fontSize:13, color:'var(--ink)', minHeight:48, flexShrink:0 }}>
                       {DIAL_CODES.map(c => <option key={c.dialCode} value={c.dialCode}>{c.dialLabel || `${c.dialCode} ${c.name}`}</option>)}
                     </select>
@@ -661,7 +675,7 @@ function CheckoutContent() {
                 <p>{form.line1}{form.line2 ? `, ${form.line2}` : ''}, {form.city}{form.adminArea1 ? `, ${form.adminArea1}` : ''}{form.postcode ? `, ${form.postcode}` : ''}</p>
                 <p>{country.name}</p>
                 <p>{form.email} · {formatCheckoutPhone(splitCheckoutPhone(form.phone, form.dialCode, dialCodes)) || `${form.dialCode} ${form.phone}`}</p>
-                <button type="button" className="checkout-edit" onClick={() => setStep('details')} style={{ background:'none', border:'none', fontSize:11, color:'var(--gold)', letterSpacing:'0.12em', marginTop:8, cursor:'pointer' }}>Edit details</button>
+                <button type="button" className="checkout-edit" onClick={() => { setStockError(''); setPaymentRequestError(''); setStep('details') }} style={{ background:'none', border:'none', fontSize:11, color:'var(--gold)', letterSpacing:'0.12em', marginTop:8, cursor:'pointer' }}>Edit details</button>
               </div>
 
               <div style={{ display:'flex', flexDirection:'column', gap:12, marginBottom:36 }}>
@@ -754,19 +768,29 @@ function CheckoutContent() {
             </div>
 
             <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
-              <SummaryRow label="Subtotal (tax included)" value={fmtSettled(settlement.subtotalMinor)} />
-              {coupon && <SummaryRow label={<span translate="no" className="notranslate" style={{overflowWrap:"anywhere"}}>Promo: {coupon.code}</span>} value={`-${fmtSettled(settlement.discountMinor)}`} highlight />}
+              <SummaryRow label={ukVatIncluded ? 'Subtotal (UK VAT included)' : 'Subtotal'} value={fmtSettled(effectiveSubtotalMinor)} />
+              {coupon && <SummaryRow label={<span translate="no" className="notranslate" style={{overflowWrap:"anywhere"}}>Promo: {coupon.code}</span>} value={`-${fmtSettled(effectiveDiscountMinor)}`} highlight />}
               <SummaryRow
                 label="Shipping"
-                value={!shippingSettings ? '—' : settlement.freeShipping ? t('Free') : fmtSettled(settlement.shippingMinor)}
+                value={!shippingSettings ? '—' : effectiveFreeShipping ? t('Free') : fmtSettled(effectiveShippingMinor)}
               />
               <div style={{ height:1, background:'var(--warm)', margin:'8px 0' }} />
               <SummaryRow label="Total" value={!shippingSettings ? 'Calculating…' : displayTotal} bold />
-              {shippingSettings && settledCurrency !== 'GBP' && <p style={{ fontSize: 12, color: 'var(--osr-muted)', lineHeight: 1.6 }}>{t('All prices include tax · Charged in {currency}', { currency: settledCurrency })}</p>}
+              {shippingSettings && (
+                <p style={{ fontSize: 12, color: 'var(--osr-muted)', lineHeight: 1.6 }}>
+                  {ukVatIncluded
+                    ? (settledCurrency !== 'GBP'
+                      ? t('UK VAT included · Charged in {currency}', { currency: settledCurrency })
+                      : t('Includes 20% UK VAT'))
+                    : (settledCurrency !== 'GBP'
+                      ? t('Charged in {currency} · Local import duties or VAT may apply on delivery', { currency: settledCurrency })
+                      : t('Local import duties or VAT may apply on delivery'))}
+                </p>
+              )}
               {shippingError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:12, lineHeight:1.6 }}>{shippingError}</p>}
             </div>
 
-            {!settlement.freeShipping && shippingSettings?.freeShippingEnabled && (
+            {!effectiveFreeShipping && shippingSettings?.freeShippingEnabled && (
               <div style={{ marginTop:20, padding:'12px 16px', background:'var(--cream)', fontSize:11, color:'var(--deep)' }}>
                 {t('Add {amount} more for free shipping',{ amount:fmtSettled(settlement.amountToFreeShippingMinor) })}
               </div>

@@ -3,8 +3,11 @@ import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@osr/core/lib/auth'
+import { T, useLanguage } from '@/components/Language'
 import { useCart } from '@/lib/cart'
-import { CHECKOUT_DRAFT_KEY } from '@/lib/checkout-browser'
+import { CHECKOUT_DRAFT_KEY, clearCheckoutRequestKey } from '@/lib/checkout-browser'
+import { formatMajorCurrency } from '@/lib/markets'
+import { languageTag } from '@/lib/locale-paths'
 import { trackConfirmedPurchase } from '@/lib/storefront-analytics'
 
 const STATUS_ANNOUNCEMENTS = {
@@ -43,6 +46,7 @@ function OrderConfirmedContent() {
   const [retryCount, setRetryCount] = useState(0)
   const [copied, setCopied] = useState(false)
   const { user } = useAuth()
+  const { lang } = useLanguage()
   const query = new URLSearchParams({order:orderNumber}).toString()
 
   useEffect(() => {
@@ -92,8 +96,8 @@ function OrderConfirmedContent() {
         if (saved.couponCode && sessionStorage.getItem('osr-welcome-code') === saved.couponCode) sessionStorage.removeItem('osr-welcome-code')
         sessionStorage.removeItem('osr-checkout-basket')
         sessionStorage.removeItem(CHECKOUT_DRAFT_KEY)
-        if (saved.attempt?.storageKey && localStorage.getItem(saved.attempt.storageKey) === saved.attempt.requestKey) {
-          localStorage.removeItem(saved.attempt.storageKey)
+        if (saved.attempt?.storageKey && saved.attempt?.requestKey) {
+          clearCheckoutRequestKey(saved.attempt.storageKey, saved.attempt.requestKey)
         }
       }
       await clearMatchedBasket()
@@ -102,6 +106,7 @@ function OrderConfirmedContent() {
           orderNumber,
           value: conversion.value,
           currency: conversion.currency,
+          fxRate: conversion.fxRate || 1,
           items: matchedItems,
         })
       }
@@ -140,19 +145,24 @@ function OrderConfirmedContent() {
         )}
         <p style={{ margin: '0 auto 28px', maxWidth: 420, fontSize: 13, color: 'var(--deep)', lineHeight: 1.8 }}>
           {terminal
-            ? terminal.message
+            ? <T>{terminal.message}</T>
             : status === 'invalid' || status === 'not-confirmed'
-              ? 'Please use the confirmation link from checkout or check your order in your account.'
-              : 'Please do not pay again. Your basket has been kept. Refresh this page shortly or contact us if you need help.'}
+              ? <T>This confirmation link has expired or could not be verified. If you already paid, check your confirmation email, track your order below, or sign in to your account.</T>
+              : <T>Please do not pay again. Your basket has been kept. Refresh this page shortly or contact us if you need help.</T>}
         </p>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 20 }}>
           {canRetryStatus && (
             <button type="button" className="btn-primary" style={{ width: 'auto', padding: '14px 28px' }} onClick={() => { setPollExhausted(false); setStatus('checking'); setRetryCount(c => c + 1) }}>
-              Check status again
+              <T>Check status again</T>
             </button>
           )}
-          <Link href="/account" className={canRetryStatus ? 'btn-secondary' : 'btn-primary'} style={{ width: 'auto', padding: '14px 28px' }}>
-            View my account
+          {orderNumber && (status === 'invalid' || status === 'not-confirmed') && (
+            <Link href={`/track-order?order=${encodeURIComponent(orderNumber)}`} className="btn-primary" style={{ width: 'auto', padding: '14px 28px' }}>
+              <T>Track My Order</T>
+            </Link>
+          )}
+          <Link href="/account" className={canRetryStatus || (orderNumber && (status === 'invalid' || status === 'not-confirmed')) ? 'btn-secondary' : 'btn-primary'} style={{ width: 'auto', padding: '14px 28px' }}>
+            <T>View my account</T>
           </Link>
         </div>
         <p style={{ fontSize: 12, color: 'var(--osr-muted)' }}>
@@ -173,19 +183,19 @@ function OrderConfirmedContent() {
         </svg>
       </div>
 
-      <span className="eyebrow" style={{ marginBottom: 20 }}>Order Confirmed</span>
+      <span className="eyebrow" style={{ marginBottom: 20 }}><T>Order Confirmed</T></span>
       <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(36px,4vw,56px)', fontWeight: 300, color: 'var(--ink)', marginBottom: 16 }}>
-        Thank you for your order
+        <T>Thank you for your order</T>
       </h1>
       <p style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontStyle: 'italic', color: 'var(--osr-muted)', marginBottom: 48 }}>
-        Your payment has been confirmed
+        <T>Your payment has been confirmed</T>
       </p>
 
       {/* Order details card */}
       <div className="order-confirmed-card" style={{ maxWidth: 480, margin: '0 auto 48px', background: 'var(--sand)', textAlign: 'left' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Row
-            label="Order number"
+            label={<T>Order number</T>}
             value={(
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
                 <span>{orderNumber}</span>
@@ -195,32 +205,35 @@ function OrderConfirmedContent() {
                     onClick={copyOrderNumber}
                     style={{ background: 'none', border: '1px solid var(--warm)', padding: '2px 8px', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--deep)', cursor: 'pointer' }}
                   >
-                    {copied ? 'Copied' : 'Copy'}
+                    <T>{copied ? 'Copied' : 'Copy'}</T>
                   </button>
                 )}
               </span>
             )}
           />
-          <Row label="Estimated dispatch" value="Within 2 business days" />
-          <Row label="Delivery" value="7–15 days after dispatch" />
+          {conversion?.value > 0 && (
+            <Row label={<T>Total paid</T>} value={formatMajorCurrency(conversion.value, conversion.currency || 'GBP', languageTag(lang))} />
+          )}
+          <Row label={<T>Estimated dispatch</T>} value={<T>Within 2 business days</T>} />
+          <Row label={<T>Delivery</T>} value={<T>7–15 business days after dispatch</T>} />
           <div style={{ height: 1, background: 'var(--warm)' }} />
           <p style={{ fontSize: 12, color: 'var(--deep)', lineHeight: 1.8 }}>
-            Please check your inbox for your confirmation email. You&apos;ll receive a shipping notification with your tracking number once your order is dispatched.
+            <T>Please check your inbox for your confirmation email. You&apos;ll receive a shipping notification with your tracking number once your order is dispatched.</T>
           </p>
           <p style={{ fontSize: 11, color: 'var(--deep)', marginTop: 8 }}>
-            Need help? <a href="mailto:song@onesilkribbon.com" className="checkout-text-link">song@onesilkribbon.com</a>
+            <T>Need help?</T>{' '}<a href="mailto:song@onesilkribbon.com" className="checkout-text-link">song@onesilkribbon.com</a>
           </p>
         </div>
       </div>
 
       {!user && (
         <div style={{ maxWidth: 480, margin: '0 auto 36px', padding: '20px 24px', border: '1px solid var(--sand)', background: '#fff', textAlign: 'left' }}>
-          <p style={{ fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 8 }}>Save for next time</p>
+          <p style={{ fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--osr-gold)', marginBottom: 8 }}><T>Save for next time</T></p>
           <p style={{ fontSize: 13, color: 'var(--osr-muted)', lineHeight: 1.75, marginBottom: 14 }}>
-            Create an account with the email you used at checkout to view all orders, track deliveries in one place, and speed up future orders.
+            <T>Create an account with the email you used at checkout to view all orders, track deliveries in one place, and speed up future orders.</T>
           </p>
           <Link href="/login?next=/account/orders" className="checkout-text-link" style={{ fontSize: 12 }}>
-            Create an account or sign in →
+            <T>Create an account or sign in →</T>
           </Link>
         </div>
       )}
@@ -230,11 +243,11 @@ function OrderConfirmedContent() {
         {/* Each action is one link styled as a button: one element, one tab stop. */}
         <Link href={`/track-order?order=${encodeURIComponent(orderNumber)}`} className="btn-primary"
           style={{ width: 'auto', padding: '16px 40px' }}>
-          Track My Order
+          <T>Track My Order</T>
         </Link>
         <Link href="/collections" className="btn-secondary"
           style={{ width: 'auto', padding: '16px 40px' }}>
-          Continue Shopping
+          <T>Continue Shopping</T>
         </Link>
       </div>
 

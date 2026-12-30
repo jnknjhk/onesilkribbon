@@ -16,7 +16,8 @@ async function sessionForPayPalOrder(paypalOrderId) {
 }
 
 function paypalAmountMinor(value, currency) {
-  const scale = String(currency || 'GBP').toUpperCase() === 'JPY' ? 1 : 100
+  const code = String(currency || 'GBP').toUpperCase()
+  const scale = (code === 'JPY' || code === 'TWD' || code === 'HUF') ? 1 : 100
   return Math.round(Number(value) * scale)
 }
 

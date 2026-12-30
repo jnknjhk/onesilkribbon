@@ -13,7 +13,7 @@ export async function GET(req) {
   const proof = paymentProofDetails(readConfirmationCookie(req,orderNumber),orderNumber)
   if (!proof) return reply({error:'Payment verification link required'},400)
   const { data: order, error } = await supabaseAdmin.from('orders')
-    .select('status,payment_method,payment_intent_id,total_gbp,settlement_currency,settlement_amount_minor').eq('order_number', orderNumber).maybeSingle()
+    .select('status,payment_method,payment_intent_id,total_gbp,settlement_currency,settlement_amount_minor,fx_rate_snapshot').eq('order_number', orderNumber).maybeSingle()
   if (error) return reply({ error: 'Verification temporarily unavailable' }, 503)
   if (!order) {
     return reply({ error: 'Payment verification link invalid' }, 404)
@@ -33,10 +33,12 @@ export async function GET(req) {
       ? (zeroDecimal ? minor : Number((minor / 100).toFixed(2)))
       : null
     const gbpValue = Number(order.total_gbp)
+    const fxRate = Number(order.fx_rate_snapshot)
+    const safeFxRate = Number.isFinite(fxRate) && fxRate > 0 ? fxRate : 1
     if (settlementValue != null) {
-      conversion = { value: settlementValue, currency: settlementCurrency }
+      conversion = { value: settlementValue, currency: settlementCurrency, fxRate: settlementCurrency === 'GBP' ? 1 : safeFxRate }
     } else if (Number.isFinite(gbpValue) && gbpValue > 0) {
-      conversion = { value: Number(gbpValue.toFixed(2)), currency: 'GBP' }
+      conversion = { value: Number(gbpValue.toFixed(2)), currency: 'GBP', fxRate: 1 }
     }
   }
   return reply({ status,

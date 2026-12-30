@@ -19,7 +19,7 @@ function authorizedCronRequest(req) {
   return provided.length === target.length && crypto.timingSafeEqual(provided, target)
 }
 
-export async function POST(req) {
+async function runCron(req) {
   if (!authorizedCronRequest(req)) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 })
   }
@@ -30,4 +30,12 @@ export async function POST(req) {
     console.error('[cron/abandoned-checkout]', err?.message || err)
     return Response.json({ error: 'Failed to process abandoned checkouts' }, { status: 500 })
   }
+}
+
+export async function POST(req) {
+  return runCron(req)
+}
+
+export async function GET(req) {
+  return runCron(req)
 }

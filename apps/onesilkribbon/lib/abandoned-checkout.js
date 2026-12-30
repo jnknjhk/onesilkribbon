@@ -64,10 +64,14 @@ export async function findEligibleAbandonedCheckouts({
   const minCreatedAt = new Date(nowMs - maxAgeHours * 3600000).toISOString()
   const cooldownSince = new Date(nowMs - ABANDONED_COOLDOWN_HOURS * 3600000).toISOString()
 
+  // Stripe Checkout sessions expire after 45 min and transition to 'cancelled'
+  // (with paid_at IS NULL). Include both still-pending and unpaid-cancelled
+  // checkouts so abandoned Stripe sessions are eligible for recovery reminders.
   const { data: pending, error: pendingError } = await supabaseAdmin
     .from('orders')
     .select('id, order_number, customer_email, shipping_name, total_gbp, settlement_currency, settlement_total, fx_rate_snapshot, created_at')
-    .eq('status', 'pending')
+    .in('status', ['pending', 'cancelled'])
+    .is('paid_at', null)
     .is('abandoned_reminder_sent_at', null)
     .gte('created_at', minCreatedAt)
     .lte('created_at', maxCreatedAt)
@@ -144,7 +148,8 @@ export async function processAbandonedCheckouts({
       .from('orders')
       .update({ abandoned_reminder_sent_at: claimedAt })
       .eq('id', order.id)
-      .eq('status', 'pending')
+      .in('status', ['pending', 'cancelled'])
+      .is('paid_at', null)
       .is('abandoned_reminder_sent_at', null)
       .select('id')
       .maybeSingle()
@@ -187,6 +192,15 @@ export async function processAbandonedCheckouts({
       sent += 1
       results.push({ order_number: order.order_number, status: 'sent' })
     } catch (err) {
+      // Roll back the claim stamp so a transient mail outage does not permanently
+      // suppress the reminder for this abandoned checkout.
+      try {
+        await supabaseAdmin
+          .from('orders')
+          .update({ abandoned_reminder_sent_at: null })
+          .eq('id', order.id)
+          .eq('abandoned_reminder_sent_at', claimedAt)
+      } catch {}
       failed += 1
       results.push({ order_number: order.order_number, status: 'failed', error: err?.message || 'send failed' })
     }

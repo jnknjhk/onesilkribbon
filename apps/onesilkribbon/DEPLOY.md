@@ -100,13 +100,18 @@ ADMIN_EMAILS         = song@onesilkribbon.com
 > `ADMIN_EMAILS` 是逗号分隔的管理员邮箱。**没有它没人能登录 /admin。**
 > 它还必须与 `supabase/schema.sql` 里 `is_admin_user()` 的邮箱保持一致。
 
-### 退订链接签名
+### 退订链接签名与定时任务（弃单召回）
 ```
 UNSUBSCRIBE_SECRET = 一串足够长的随机字符
+CRON_SECRET        = 一串随机密钥（可选，外部/Vercel Cron 调用 /api/cron/abandoned-checkout 时使用）
 ```
 
-> 用于给营销邮件生成不可伪造的退订链接。留空时回退到 `SUPABASE_SERVICE_KEY`；
+> `UNSUBSCRIBE_SECRET` 用于给营销邮件生成不可伪造的退订链接。留空时回退到 `SUPABASE_SERVICE_KEY`；
 > 建议单独配置，轮换密钥不会影响订单数据。可用 `openssl rand -hex 32` 生成。
+>
+> **弃单召回定时任务**：
+> - **自托管 Node 生产服务（Contabo VPS）**：`instrumentation.js` 已内置每 30 分钟自动执行一次的调度器（启动后 5 分钟首次检查），无需额外配置 crontab；如需关闭可设 `OSR_ABANDONED_SCHEDULER=off`。
+> - **Vercel 部署**：仓库内 `vercel.json` 已配置每 30 分钟自动触发 `GET /api/cron/abandoned-checkout`，在环境变量里填入 `CRON_SECRET` 即可自动鉴权。
 
 ### Sentry（错误监控，可选但强烈建议）
 ```

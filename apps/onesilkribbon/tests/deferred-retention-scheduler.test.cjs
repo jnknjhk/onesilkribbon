@@ -174,29 +174,35 @@ test('instrumentation starts the retention scheduler only for production Node, n
     .replace("await import('./sentry.server.config')", 'await sentryRegister()')
     .replace("await import('./sentry.edge.config')", 'await edgeRegister()')
     .replace("await import('./lib/retention-cleanup')", 'await retentionModule')
-  const run = async (env, { retentionImportFails = false } = {}) => {
-    const calls = { sentry: 0, edge: 0, retention: 0, errors: [] }
+    .replace("await import('./lib/abandoned-checkout-scheduler')", 'await abandonedModule')
+  const run = async (env, { retentionImportFails = false, abandonedImportFails = false } = {}) => {
+    const calls = { sentry: 0, edge: 0, retention: 0, abandoned: 0, errors: [] }
     const console = { error: (...args) => calls.errors.push(args.join(' ')) }
     const sentryRegister = async () => { calls.sentry++ }
     const edgeRegister = async () => { calls.edge++ }
     const retentionModule = retentionImportFails
       ? Promise.reject(new Error('missing retention chunk'))
       : { startRetentionScheduler: () => { calls.retention++ } }
-    const module = new Function('process', 'captureRequestError', 'sentryRegister', 'edgeRegister', 'retentionModule', 'console',
+    const abandonedModule = abandonedImportFails
+      ? Promise.reject(new Error('missing abandoned chunk'))
+      : { startAbandonedCheckoutScheduler: () => { calls.abandoned++ } }
+    const module = new Function('process', 'captureRequestError', 'sentryRegister', 'edgeRegister', 'retentionModule', 'abandonedModule', 'console',
       source + '; return { register, onRequestError }')(
-      { env }, () => {}, sentryRegister, edgeRegister, retentionModule, console
+      { env }, () => {}, sentryRegister, edgeRegister, retentionModule, abandonedModule, console
     )
     await module.register()
     return calls
   }
-  assert.deepEqual(await run({ NEXT_RUNTIME: 'nodejs', NODE_ENV: 'production' }), { sentry: 1, edge: 0, retention: 1, errors: [] })
-  assert.deepEqual(await run({ NEXT_RUNTIME: 'nodejs', NODE_ENV: 'development' }), { sentry: 1, edge: 0, retention: 0, errors: [] })
-  assert.deepEqual(await run({ NEXT_RUNTIME: 'nodejs', NODE_ENV: 'test' }), { sentry: 1, edge: 0, retention: 0, errors: [] })
-  assert.deepEqual(await run({ NEXT_RUNTIME: 'nodejs', NODE_ENV: 'production', NEXT_PHASE: 'phase-production-build' }), { sentry: 1, edge: 0, retention: 0, errors: [] })
-  assert.deepEqual(await run({ NEXT_RUNTIME: 'nodejs', NODE_ENV: 'production', OSR_RETENTION_SCHEDULER: 'off' }), { sentry: 1, edge: 0, retention: 0, errors: [] })
-  assert.deepEqual(await run({ NEXT_RUNTIME: 'edge', NODE_ENV: 'production' }), { sentry: 0, edge: 1, retention: 0, errors: [] })
+  assert.deepEqual(await run({ NEXT_RUNTIME: 'nodejs', NODE_ENV: 'production' }), { sentry: 1, edge: 0, retention: 1, abandoned: 1, errors: [] })
+  assert.deepEqual(await run({ NEXT_RUNTIME: 'nodejs', NODE_ENV: 'development' }), { sentry: 1, edge: 0, retention: 0, abandoned: 0, errors: [] })
+  assert.deepEqual(await run({ NEXT_RUNTIME: 'nodejs', NODE_ENV: 'test' }), { sentry: 1, edge: 0, retention: 0, abandoned: 0, errors: [] })
+  assert.deepEqual(await run({ NEXT_RUNTIME: 'nodejs', NODE_ENV: 'production', NEXT_PHASE: 'phase-production-build' }), { sentry: 1, edge: 0, retention: 0, abandoned: 0, errors: [] })
+  assert.deepEqual(await run({ NEXT_RUNTIME: 'nodejs', NODE_ENV: 'production', OSR_RETENTION_SCHEDULER: 'off' }), { sentry: 1, edge: 0, retention: 0, abandoned: 1, errors: [] })
+  assert.deepEqual(await run({ NEXT_RUNTIME: 'nodejs', NODE_ENV: 'production', OSR_ABANDONED_SCHEDULER: 'off' }), { sentry: 1, edge: 0, retention: 1, abandoned: 0, errors: [] })
+  assert.deepEqual(await run({ NEXT_RUNTIME: 'edge', NODE_ENV: 'production' }), { sentry: 0, edge: 1, retention: 0, abandoned: 0, errors: [] })
   const failed = await run({ NEXT_RUNTIME: 'nodejs', NODE_ENV: 'production' }, { retentionImportFails: true })
   assert.equal(failed.sentry, 1)
   assert.equal(failed.retention, 0)
+  assert.equal(failed.abandoned, 1)
   assert.match(failed.errors.join(' '), /retention scheduler unavailable/)
 })

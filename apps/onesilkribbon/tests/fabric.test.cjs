@@ -710,3 +710,13 @@ test('fabric collection cards keep filter behaviour without serializing SKU or g
   assert.equal(card.fabric.image, '/cover.jpg')
   assert.doesNotMatch(JSON.stringify(card), /detail-only|gallery\.jpg|variant\.jpg|skuId|stockTotal/)
 })
+
+test('fabric collection filters render as buttons instead of crawlable query links while preserving static type links', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'components', 'fabric', 'FabricCollectionClient.jsx'), 'utf8')
+  assert.doesNotMatch(source, /filterHref/)
+  assert.doesNotMatch(source, /<Link[^>]*\?(?:type|use|weight)=/)
+  assert.match(source, /<button[^>]*onClick=\{\(\) => choose\('type', type\.id\)\}/)
+  assert.match(source, /<button[^>]*onClick=\{\(\) => choose\('use', use\.id\)\}/)
+  assert.match(source, /<button[^>]*onClick=\{\(\) => choose\('weight', weight\.id\)\}/)
+  assert.match(source, /typePages\.map\(page => <Link[^>]*href=\{typeHref\(page\.path\)\}/)
+})

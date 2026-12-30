@@ -26,8 +26,6 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
   const options = useMemo(() => initialOptions ?? buildFabricFilters(fabricProducts), [initialOptions, fabricProducts])
   const [filters, setFilters] = useState(initialFilters ?? EMPTY_FABRIC_FILTERS)
   const [sort, setSort] = useState('default')
-  const libraryPath = locale ? localPath('/collections/silk-fabric', locale) : '/collections/silk-fabric'
-  const filterHref = (key, value) => `${libraryPath}?${key}=${encodeURIComponent(value)}#fabric-library`
   const typeHref = path => locale ? localPath(path, locale) : path
   const plural = (count, one, many) => t(count === 1 ? one : many, { count })
 
@@ -135,14 +133,14 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
             <div className="fabric-type-grid">
               {options.types.map((type, index) => (
                 <Reveal key={type.id} className="fabric-type-card" delay={index * 60}>
-                  <Link href={filterHref('type', type.id)} onClick={event => { event.preventDefault(); choose('type', type.id) }}>
+                  <button type="button" aria-pressed={filters.type === type.id} onClick={() => choose('type', type.id)}>
                     <div className="fabric-type-media">
                       <FabricMedia src={type.image} alt={`${type.label} silk fabric`} sizes="(max-width: 700px) 100vw, (max-width: 1100px) 45vw, (max-width: 1440px) 29vw, 414px" />
                       <span className="osr-badge">{plural(type.count, '{count} cloth', '{count} cloths')}</span>
                     </div>
                     <h3><T>{type.label}</T></h3>
                     <span className="osr-textlink">{t('See {type}', { type: t(type.label) })}</span>
-                  </Link>
+                  </button>
                 </Reveal>
               ))}
             </div>
@@ -161,13 +159,13 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
             <div className="fabric-use-grid">
               {options.uses.map((use, index) => (
                 <Reveal key={use.id} delay={index * 50}>
-                  <Link className="fabric-use-card" href={filterHref('use', use.id)} onClick={event => { event.preventDefault(); choose('use', use.id) }}>
+                  <button type="button" className="fabric-use-card" aria-pressed={filters.use === use.id} onClick={() => choose('use', use.id)}>
                     <span>{String(index + 1).padStart(2, '0')}</span>
                     <div>
                       <h3><T>{use.label}</T></h3>
                       <p>{plural(use.count, '{count} suitable cloth', '{count} suitable cloths')}</p>
                     </div>
-                  </Link>
+                  </button>
                 </Reveal>
               ))}
             </div>
@@ -185,7 +183,7 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
             </Reveal>
             <div className="fabric-weight-list">
               {options.weights.map(weight => (
-                <Link key={weight.id} className="fabric-weight-row" href={filterHref('weight', weight.id)} onClick={event => { event.preventDefault(); choose('weight', weight.id) }}>
+                <button key={weight.id} type="button" className="fabric-weight-row" aria-pressed={filters.weight === weight.id} onClick={() => choose('weight', weight.id)}>
                   <div className="fabric-weight-media">
                     <FabricMedia src={weight.image} alt={`${weight.label} silk fabric`} sizes="86px" />
                   </div>
@@ -193,7 +191,7 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
                   <strong><T>{weight.range}</T></strong>
                   <p><T>{weight.note}</T></p>
                   <span className="osr-textlink">{plural(weight.count, 'Browse {count} cloth', 'Browse {count} cloths')}</span>
-                </Link>
+                </button>
               ))}
             </div>
           </section>

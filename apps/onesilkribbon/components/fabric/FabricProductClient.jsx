@@ -1,7 +1,7 @@
 'use client'
 import { T, ProductName, ProductDescription, useLanguage, translatedDelivery } from '@/components/Language'
 import { useMarket } from '@/components/Market'
-import { languageTag } from '@/lib/locale-paths'
+import { languageTag, localPath } from '@/lib/locale-paths'
 
 import '../../app/fabric.css'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -39,15 +39,15 @@ function preloadColourImage(src) {
 }
 
 function FabricBreadcrumb({ typePage }) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   return (
     <nav className="fabric-crumb" aria-label={t('Breadcrumb')}>
-      <Link href="/"><T>Home</T></Link>
+      <Link href={localPath('/', lang)}><T>Home</T></Link>
       <span aria-hidden="true">—</span>
-      <Link href="/collections/silk-fabric"><T>Silk Fabric by the Metre</T></Link>
+      <Link href={localPath('/collections/silk-fabric', lang)}><T>Silk Fabric by the Metre</T></Link>
       {typePage && <>
         <span aria-hidden="true">—</span>
-        <Link href={typePage.path}><T>{typePage.title}</T></Link>
+        <Link href={localPath(typePage.path, lang)}><T>{typePage.title}</T></Link>
       </>}
     </nav>
   )
@@ -471,7 +471,9 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           {!maxCut
             ? <T>The maximum continuous cut is not configured for this fabric, so it cannot be ordered yet.</T>
             : limit === 0
-              ? <T>No further continuous cut is available.</T>
+              ? (inBasket > 0 && remaining > 0
+                ? t('Up to {cut} m more can be adjusted in your basket.', { cut: remaining })
+                : <T>No further continuous cut is available.</T>)
               : t('One continuous cut up to {cut} m · {stock} m available in {colour}.', { cut: cutRemaining, stock: availableStock, colour: colour.name })}
         </p>
 
@@ -585,7 +587,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
 
         <div ref={buyControlsRef}>
           <button type="button" className="fabric-add" onClick={addCut} disabled={!canBuy}>
-            <T>{added ? '✓ Added to Basket' : !maxCut ? 'Cut length not configured' : limit === 0 ? (inBasket > 0 ? 'All Available Stock in Basket' : 'Sold Out') : 'Add to Basket'}</T>
+            <T>{added ? '✓ Added to Basket' : !maxCut ? 'Cut length not configured' : limit === 0 ? (inBasket > 0 ? (remaining > 0 ? 'Adjust Length in Basket' : 'All Available Stock in Basket') : 'Sold Out') : 'Add to Basket'}</T>
           </button>
           <button
             type="button"
@@ -703,7 +705,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
           <section className="fabric-related" aria-labelledby="fabric-related-title">
             <div className="fabric-related-head">
               <h2 id="fabric-related-title"><T>Other cloths to compare</T></h2>
-              <Link className="osr-textlink" href="/collections/silk-fabric"><T>All fabric</T></Link>
+              <Link className="osr-textlink" href={localPath('/collections/silk-fabric', lang)}><T>All fabric</T></Link>
             </div>
             <div className="fabric-related-grid">
               {related.map(item => (
@@ -729,7 +731,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
       <div className="product-sticky-bar" aria-label={t('Quick add to basket')}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {colour.name} · {parsed} m
+            {colour.name}{valid ? ` · ${parsed} m` : ''}
           </div>
           <div style={{ fontSize: 12, color: 'var(--osr-muted)' }}>
             {valid ? formatMoney(total) : formatMoney(colour.price)}
@@ -747,7 +749,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
             opacity: canBuy ? 1 : 0.5,
           }}
         >
-          <T>{added ? '✓ Added to Basket' : limit === 0 ? (inBasket > 0 ? 'All Available Stock in Basket' : 'Sold Out') : 'Add to Basket'}</T>
+          <T>{added ? '✓ Added to Basket' : limit === 0 ? (inBasket > 0 ? (remaining > 0 ? 'Adjust Length in Basket' : 'All Available Stock in Basket') : 'Sold Out') : 'Add to Basket'}</T>
         </button>
       </div>
     )}

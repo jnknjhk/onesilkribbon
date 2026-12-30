@@ -110,7 +110,7 @@ export default function WelcomePopup() {
     // interstitial. Wider screens, including large touch laptops, receive the
     // timed offer; the homepage button can still open this dialog by choice.
     if (window.matchMedia('(max-width: 900px)').matches) return
-    const timer = setTimeout(() => setShow(true), 3000)
+    const timer = setTimeout(() => setShow(true), 7000)
     return () => clearTimeout(timer)
   }, [pathname, searchParams])
 
@@ -201,7 +201,7 @@ export default function WelcomePopup() {
             <p style={{fontFamily:'var(--font-display)',fontSize:42,fontStyle:'italic',color:'var(--cream)',lineHeight:1.1,fontWeight:300,margin:'0 0 24px'}}><T>10%</T><br/><T>off</T></p>
             <p style={{fontSize:11,color:'#9A8878',lineHeight:1.8,letterSpacing:'0.05em'}}><T>your first order</T></p>
             <div style={{width:32,height:1,background:'var(--gold)',margin:'24px auto'}}/>
-            <p style={{fontSize:10,color:'#6a5a4a',lineHeight:1.8,letterSpacing:'0.05em'}}><T>Handcrafted mulberry silk ribbons, made with love</T></p>
+            <p style={{fontSize:10,color:'#C9B9A6',lineHeight:1.8,letterSpacing:'0.05em'}}><T>Handcrafted mulberry silk ribbons, made with love</T></p>
           </div>
         )}
 

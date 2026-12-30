@@ -52,9 +52,9 @@ export default function CookiePolicy() {
               <td>Persistent until updated</td>
             </tr>
             <tr>
-              <td><code>osr-language-v1</code> &amp; <code>osr-market</code></td>
+              <td><code>osr-language-v1</code> &amp; <code>osr-market-v1</code></td>
               <td>Browser local storage</td>
-              <td>Remembers your chosen display language, delivery region and currency estimate</td>
+              <td>Remembers your chosen display language, delivery region and display currency</td>
               <td>Persistent until changed</td>
             </tr>
             <tr>

@@ -110,7 +110,7 @@ export default function GalleryHero({ heroImages = null, freeThreshold = 45, fre
               width={1920}
               height={820}
               style={customDesktop ? { objectPosition: 'center center' } : undefined}
-              alt="Pearl White and Lotus Pink hand-frayed silk ribbons and a sage crinkle ribbon on wooden spools, arranged on red silk satin"
+              alt="Rows of vintage crinkle mulberry silk ribbons wound on wooden spools in studio colourways including blues, purples, greens, pinks and reds"
               loading="eager"
               fetchPriority="high"
             />
@@ -132,8 +132,8 @@ export default function GalleryHero({ heroImages = null, freeThreshold = 45, fre
 
         <div className="osr-hero-scroll" aria-hidden="true"><T>Scroll to enter</T></div>
         <div className="osr-hero-label">
-          <span>No. 01 — <T>Pearl White</T></span>
-          <strong><T>Hand-torn silk crepe satin, 19 momme</T></strong>
+          <span>No. 01 — <T>Vintage Crinkle Silk</T></span>
+          <strong><T>Hand-crinkled mulberry silk on wooden spools, 10mm</T></strong>
           <small>
             {(shipping?.freeShippingEnabled ?? freeEnabled)
               ? <T values={{ amount:thresholdDisplay(shipping?.freeShippingThreshold ?? freeThreshold) }}>{"Free shipping on orders of {amount} or more"}</T>

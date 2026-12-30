@@ -4,7 +4,10 @@ import { toPlainParagraphs } from './seo-meta.js'
 export const variantUrl = (url, sku) => `${url}?sku=${encodeURIComponent(sku.id)}`
 export const validSkus = skus => (skus || []).filter(s => s.is_active !== false && Number.isFinite(Number(s.price_gbp)) && Number(s.price_gbp) > 0)
 export function selectInitialSku(skus, requested) {
-  return skus.find(s => s.id === requested) || skus[0] || null
+  return skus.find(s => s.id === requested) ||
+    skus.find(s => s.stock_qty === undefined || Number(s.stock_qty) > 0) ||
+    skus[0] ||
+    null
 }
 
 // Deterministic SKU ordering for non-fabric products: lowest price first, then

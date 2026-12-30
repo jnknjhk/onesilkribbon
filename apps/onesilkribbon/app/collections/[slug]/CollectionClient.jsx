@@ -139,7 +139,7 @@ export default function CollectionClient({
         </div>
 
         {sorted.length === 0 ? (
-          <p className="coll-empty">No products found</p>
+          <p className="coll-empty"><T>No products found</T></p>
         ) : (
           <div className="coll-grid">
             {sorted.map(product => {
@@ -197,11 +197,11 @@ export default function CollectionClient({
           </aside>
         )}
 
-        {locale ? <section className="coll-guide">
+        {locale ? (ribbonGuides[slug] ? <section className="coll-guide">
           <h2><T>How to choose silk ribbon</T></h2>
           <p><T>{ribbonGuides[slug]}</T></p>
           <Link className="osr-textlink" href={localPath('/collections/silk-ribbons',locale)}><T>See all ribbons</T></Link>
-        </section> : products.length > 0 && <CollectionGuide meta={meta} relatedArticle={relatedArticle} slug={slug} />}
+        </section> : null) : products.length > 0 && <CollectionGuide meta={meta} relatedArticle={relatedArticle} slug={slug} />}
           </>
         )}
       </div>

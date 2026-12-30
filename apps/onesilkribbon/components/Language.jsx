@@ -193,13 +193,15 @@ export function ProductDescription({ id, children }) {
   return text ? <div style={{ whiteSpace:'pre-line', overflowWrap:'anywhere' }}>{text}</div> : children
 }
 
-export function LanguageSelect() {
+export function LanguageSelect({ value, onChange, id, name = 'language' } = {}) {
   const { t, lang, choose, failed, retry } = useLanguage()
+  const current = value ?? lang
+  const handleChange = onChange ?? choose
   return <label style={{ display:'grid',gap:5,fontSize:13 }}>
     {t('Language')}
-    <select aria-label={t('Language')} value={lang} onChange={e => choose(e.target.value)}
+    <select aria-label={t('Language')} id={id} name={name} value={current} onChange={e => handleChange(e.target.value)}
       style={{ background:'white',color:'#382f28',border:'1px solid #d9cdbd',padding:10,maxWidth:'100%' }}>
-      {Object.entries(languages).map(([code,name]) => <option key={code} value={code} lang={code}>{name}</option>)}
+      {Object.entries(languages).map(([code,label]) => <option key={code} value={code} lang={code}>{label}</option>)}
     </select>
     {failed && <span role="status"><T>Translations unavailable. Showing English.</T> <button type="button" onClick={retry}><T>Retry</T></button></span>}
   </label>

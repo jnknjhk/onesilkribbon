@@ -27,13 +27,13 @@ export default function Terms() {
 
       <h2>2. Ordering &amp; Pricing</h2>
       <p>All orders are subject to stock availability and payment verification. A binding contract between you and us is formed when we confirm payment and send your order confirmation email (or dispatch your items). If an item is unavailable or listed at an obvious pricing error, we may cancel the order prior to dispatch and issue a full refund to your original payment method.</p>
-      <p>Prices are set and charged in GBP (£). Other currencies are displayed as estimates for convenience. For UK consumer orders with a goods value up to £135, prices include UK VAT at 20% (UK VAT No. GB511227635). Orders exceeding £135 or shipped outside the UK may be subject to local import VAT, customs duties or handling fees payable upon arrival. We reserve the right to update prices at any time prior to order acceptance.</p>
+      <p>Base catalogue prices are set in GBP (£), and orders are charged directly in your selected currency at checkout (including GBP, USD, EUR, CAD, AUD and other supported currencies shown in the region selector). For UK consumer orders with a goods value up to £135, prices include UK VAT at 20% (UK VAT No. GB511227635). Orders exceeding £135 or shipped outside the UK may be subject to local import VAT, customs duties or handling fees payable upon arrival. We reserve the right to update prices at any time prior to order acceptance.</p>
 
       <h2>3. Payment</h2>
-      <p>We accept payment by debit and credit card via Stripe (including Apple Pay and Google Pay where available). All transactions are processed securely. We do not store any card details.</p>
+      <p>We accept payment via Stripe using major debit and credit cards (Visa, Mastercard, American Express), Apple Pay, Google Pay, Link, Klarna and eligible local payment methods where available for your currency. All transactions are processed securely. We do not store any card details.</p>
 
       <h2>4. Delivery</h2>
-      <p>Orders are shipped from our studio in China and are usually dispatched within 2 business days of payment being received. Orders are shipped by tracked air delivery and typically arrive within 7–15 days of dispatch. Delivery timescales are estimates and not guaranteed — we are not liable for delays caused by customs clearance, local postal services, or circumstances beyond our control.</p>
+      <p>Orders are shipped from our studio in China and are usually dispatched within 2 business days of payment being received. Orders are shipped by tracked air delivery and typically arrive within 7–15 business days of dispatch. Delivery timescales are estimates and not guaranteed — we are not liable for delays caused by customs clearance, local postal services, or circumstances beyond our control.</p>
       <p>Risk of loss and responsibility for items pass to you upon physical delivery to you or a person nominated by you to receive them.</p>
 
       <h2>5. Returns &amp; Refunds</h2>

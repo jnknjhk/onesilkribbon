@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { sendContactMessage } from '@/lib/contact-request'
+import { readAttribution } from '@/lib/attribution'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PROJECT_TYPES = [
@@ -83,9 +84,11 @@ export default function Bespoke() {
     setStatus('sending')
     setErrorMsg('')
     try {
+      const attribution = typeof readAttribution === 'function' ? readAttribution() : null
       const { ok, data } = await sendContactMessage({
         ...payload,
         subject: `Bespoke & Wholesale (${form.projectType}) — ${payload.name}`,
+        ...(attribution ? { attribution } : {}),
       })
       if (ok && data.success) setStatus('sent')
       else {

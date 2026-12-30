@@ -18,38 +18,51 @@ export function FreeShippingProgress({ shippingSettings, projectedPriceGbp = 0, 
   if (!Number.isFinite(thresholdGbp) || thresholdGbp <= 0) return null
 
   const basketPence = basketItems.map(lineSubtotalPence)
+  const basketSubtotalGbp = basketPence.reduce((sum, p) => sum + p, 0) / 100
   const itemPrice = Number(projectedPriceGbp)
   const itemQty = Number(projectedQty)
   const extraPence = Number.isFinite(itemPrice) && itemPrice > 0 && Number.isFinite(itemQty) && itemQty > 0
     ? lineSubtotalPence({ price: itemPrice, qty: itemQty })
     : 0
   const allPence = extraPence > 0 ? [...basketPence, extraPence] : basketPence
-  const subtotalGbp = allPence.reduce((sum, p) => sum + p, 0) / 100
+  const projectedSubtotalGbp = allPence.reduce((sum, p) => sum + p, 0) / 100
 
-  const settlement = calculateSettlementTotals({
-    linePenceList: allPence,
-    subtotalGbp,
+  const basketSettlement = calculateSettlementTotals({
+    linePenceList: basketPence,
+    subtotalGbp: basketSubtotalGbp,
     shippingSettings,
     currency,
     rate,
   })
-  if (!settlement.thresholdMinor || settlement.thresholdMinor <= 0) return null
+  const projectedSettlement = calculateSettlementTotals({
+    linePenceList: allPence,
+    subtotalGbp: projectedSubtotalGbp,
+    shippingSettings,
+    currency,
+    rate,
+  })
+  if (!projectedSettlement.thresholdMinor || projectedSettlement.thresholdMinor <= 0) return null
 
   const locale = languageTag(lang)
   const fmtMinor = minor => formatMinorCurrency(minor, currency, locale)
-  const pct = settlement.freeShipping
+  const basketQualified = basketPence.length > 0 && basketSettlement.freeShipping
+  const addingUnlocks = !basketQualified && extraPence > 0 && projectedSettlement.freeShipping
+  const activeSettlement = basketPence.length > 0 ? basketSettlement : projectedSettlement
+  const pct = basketQualified
     ? 100
-    : Math.min(99, Math.max(4, Math.round((settlement.subtotalMinor / settlement.thresholdMinor) * 100)))
+    : Math.min(99, Math.max(4, Math.round((activeSettlement.subtotalMinor / projectedSettlement.thresholdMinor) * 100)))
 
   return (
-    <div className={`product-free-shipping${settlement.freeShipping ? ' is-unlocked' : ''}`} aria-live="polite">
+    <div className={`product-free-shipping${basketQualified ? ' is-unlocked' : ''}`} aria-live="polite">
       <p className="product-free-shipping-text">
-        {settlement.freeShipping ? (
-          <>✓ <T>This order qualifies for free tracked delivery</T></>
+        {basketQualified ? (
+          <>✓ <T>Your basket qualifies for free tracked delivery</T></>
+        ) : addingUnlocks ? (
+          <>✓ <T>{basketPence.length > 0 ? 'Adding this item unlocks free tracked delivery' : 'This item qualifies for free tracked delivery'}</T></>
         ) : (
           t('Free tracked delivery from {threshold} — add {amount} more', {
-            threshold: fmtMinor(settlement.thresholdMinor),
-            amount: fmtMinor(settlement.amountToFreeShippingMinor),
+            threshold: fmtMinor(projectedSettlement.thresholdMinor),
+            amount: fmtMinor(activeSettlement.amountToFreeShippingMinor),
           })
         )}
       </p>

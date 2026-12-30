@@ -99,10 +99,11 @@ export function MarketDelivery({ fallback, destinations }) {
 
 export function MarketSelector() {
   const { country, currency, available, data, choose, preference } = useMarket()
-  const { t, lang } = useLanguage()
+  const { t, lang, choose: chooseLang } = useLanguage()
   const dialog = useRef(null)
   const [target, setTarget] = useState('GB')
   const [unit, setUnit] = useState('')
+  const [pendingLang, setPendingLang] = useState(lang)
   const pathname = usePathname()
   if (pathname.startsWith('/checkout')) return null
   const delivery = data && deliveryFor(data.base, data.rules, target)
@@ -114,25 +115,36 @@ export function MarketSelector() {
   const quoteMoney = quoteCurrency !== 'GBP' ? amount => localPrice(amount, quoteCurrency, quoteRate, locale) : amount => formatGBP(amount, locale)
   const quoteShippingMoney = amount => formatMinorCurrency(convertShippingRateMinor(amount, quoteCurrency, quoteRate), quoteCurrency, locale)
   const quoteThresholdMoney = amount => formatMinorCurrency(convertFreeThresholdMinor(amount, quoteCurrency, quoteRate), quoteCurrency, locale)
+  const regionLabel = c => {
+    if (lang === 'en') return c.name
+    try { return new Intl.DisplayNames([lang], { type: 'region' }).of(c.code) || c.name } catch { return c.name }
+  }
   return <>
     <button type="button" className={styles.trigger} aria-haspopup="dialog" title={t('Language / Delivery / Currency')} aria-label={t('Delivery country and currency: {value}', { value: country + ' / ' + currency })}
-      onClick={() => { setTarget(country); setUnit(preference); dialog.current.showModal() }}>
+      onClick={() => { setTarget(country); setUnit(preference); setPendingLang(lang); dialog.current.showModal() }}>
       {lang.toUpperCase()}<span> · {country}</span> / {currency} <small aria-hidden="true">⌄</small>
     </button>
     <dialog className={styles.dialog} ref={dialog} aria-labelledby="market-title">
-      <form onSubmit={e => { e.preventDefault(); choose(target, unit); dialog.current.close() }}>
+      <form onSubmit={e => {
+        e.preventDefault()
+        choose(target, unit)
+        dialog.current.close()
+        if (pendingLang && pendingLang !== lang && typeof chooseLang === 'function') {
+          chooseLang(pendingLang)
+        }
+      }}>
         <button type="button" className={styles.close} aria-label={t('Close region settings')} onClick={() => dialog.current.close()}>×</button>
         <p className={styles.kicker}>ONE SILK RIBBON</p>
         <h2 id="market-title"><T>Delivery &amp; currency</T></h2>
-        <LanguageSelect />
+        <LanguageSelect id="market-language" name="marketLanguage" value={pendingLang} onChange={setPendingLang} />
         {data ? <>
-          <label><T>Deliver to</T>
-            <select value={target} onChange={e => { setTarget(e.target.value); setUnit('') }}>
-              {available.map(c => <option key={c.code} value={c.code}>{lang === 'en' ? c.name : new Intl.DisplayNames([lang],{type:'region'}).of(c.code)}</option>)}
+          <label htmlFor="market-country"><T>Deliver to</T>
+            <select id="market-country" name="country" value={target} onChange={e => { setTarget(e.target.value); setUnit('') }}>
+              {available.map(c => <option key={c.code} value={c.code}>{regionLabel(c)}</option>)}
             </select>
           </label>
-          <label><T>Display currency</T>
-            <select value={unit} onChange={e => setUnit(e.target.value)}>
+          <label htmlFor="market-currency"><T>Display currency</T>
+            <select id="market-currency" name="currency" value={unit} onChange={e => setUnit(e.target.value)}>
               <option value="">{t("Local currency")} ({currencies[target]})</option>
               {['GBP', ...foreignCurrencies.filter(c => data.rates[c])].map(c => <option key={c}>{c}</option>)}
             </select>

@@ -184,7 +184,7 @@ export async function generateMetadata({ params }) {
     },
     'hand-frayed-silk-ribbons': {
       title: 'Frayed Silk Ribbon for Wedding Bouquets',
-      desc: 'Hand-frayed raw-edge 100% mulberry silk ribbon on wooden spools for wedding bouquets, invitations & gifts. 0.5"–2.5" widths, 16–30 momme. Tracked delivery.',
+      desc: 'Hand-frayed raw-edge mulberry silk ribbon on wooden spools for bridal bouquets, invitations & gifts. 0.5"–2.5" widths, 16–30 momme. Tracked delivery.',
     },
     'vintage-inspired-ribbons': {
       title: 'Vintage Crinkle Silk Ribbon — 10mm Spools',
@@ -193,6 +193,10 @@ export async function generateMetadata({ params }) {
     'silk-fabric': {
       title: 'Mulberry Silk Fabric by the Metre & Yard',
       desc: 'Shop 100% mulberry silk fabric by the metre (1 m ≈ 1.09 yd), cut to order in 0.1 m steps. Chiffon, crepe satin (charmeuse), habotai, organza & twill.',
+    },
+    'studio-tools': {
+      title: 'Wooden Ribbon Spools & Embroidery Frames',
+      desc: 'Explore hardwood wooden ribbon spools, adjustable beechwood embroidery hoops and tabletop stands designed for silk ribbon storage and needlework.',
     },
   }[slug]
   const title = enSeo?.title || meta.seoTitle || meta.name

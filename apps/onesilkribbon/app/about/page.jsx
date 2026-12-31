@@ -11,8 +11,8 @@ import Reveal from '@/components/home/Reveal'
 export const revalidate = 3600
 
 export const metadata = pageMetadata({
-  title: 'About the Studio — Independent Mulberry Silk Ribbon & Fabric Studio',
-  description: 'One Silk Ribbon is an independent one-person studio run by a fellow maker — offering Grade 6A mulberry silk ribbons, hand-torn edges, cut-to-order silk fabric by the metre, adornments and studio tools.',
+  title: 'About the Studio — Independent Silk Studio',
+  description: 'An independent one-person studio offering Grade 6A mulberry silk ribbons, hand-torn edges, cut-to-order silk fabric by the metre, adornments and tools.',
   path: '/about',
 })
 

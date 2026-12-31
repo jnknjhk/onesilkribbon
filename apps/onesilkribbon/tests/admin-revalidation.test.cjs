@@ -38,7 +38,7 @@ test('catalog, site-image and settings writes invalidate the ISR paths they affe
   tags.length = 0
   f.revalidateSettings()
   assert.deepEqual(tags, [[tag, { expire: 0 }]])
-  assert.deepEqual(calls, [['/'], ['/collections/[slug]/[productSlug]', 'page']])
+  assert.deepEqual(calls, [['/'], ['/faq'], ['/[lang]/faq', 'page'], ['/collections/[slug]/[productSlug]', 'page']])
   calls.length = 0
   tags.length = 0
   f.revalidateJournal()

@@ -301,14 +301,17 @@ test('FAQ page validates delivery settings, tolerates corrupt market rules and u
   assert.match(page, /marketDocument\(settings\)\.model\.rules/)
   assert.doesNotMatch(page, /JSON\.parse\(settings\.store_markets_v1\)/)
 
-  const body = page.split('export default async function FAQPage() {')[1].split('\n  return (')[0]
+  const body = page.split("export default async function FAQPage({ lang = 'en' } = {}) {")[1].split('\n  return (')[0]
   const pricing = compile(read('lib/pricing.js'), {}, '({ shippingSettingsFromApi, shippingDescription })')
   const countries = compile(read('lib/checkout-countries.js'), {}, '({ CHECKOUT_COUNTRIES })')
   const getFaqs = compile(read('app/faq/faq-data.js'), countries, 'getFaqs')
   const markets = require('../lib/markets.js')
-  const render = result => compile(`async function render() {${body}\nreturn { faqs, jsonLd };}`, {
+  const render = result => compile(`async function render(lang = 'en') {${body}\nreturn { faqs, jsonLd };}`, {
     ...pricing, getFaqs, marketDocument: markets.marketDocument,
-    readShippingSettings: async () => result, supabaseServer: {}, requestCspNonce: async () => 'test-nonce',
+    readShippingSettings: async () => result, supabaseServer: {},
+    localPath: (p, l = 'en') => (l === 'en' ? p : '/' + l + (p === '/' ? '' : p)),
+    languageTag: l => l,
+    origin: 'https://onesilkribbon.com',
   }, 'render')
   await assert.rejects(render({ settings: {}, error: { message: 'down' } })(), /Unable to load delivery settings/)
   const originalError = console.error

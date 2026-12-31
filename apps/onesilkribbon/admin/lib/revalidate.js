@@ -46,6 +46,8 @@ export function revalidateJournal() {
 export function revalidateSettings() {
   revalidateProductDetails()
   revalidatePath('/')
+  revalidatePath('/faq')
+  revalidatePath('/[lang]/faq', 'page')
   revalidatePath('/collections/[slug]/[productSlug]', 'page')
 }
 

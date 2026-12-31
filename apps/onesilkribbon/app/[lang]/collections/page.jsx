@@ -17,5 +17,5 @@ export async function generateMetadata({ params }) {
 export default async function InternationalCollections({ params }) {
   const { lang } = await params
   const { words } = await localizedPage(lang, '/collections')
-  return <LocalizedContent lang={lang} words={words}><CollectionsPage /></LocalizedContent>
+  return <LocalizedContent lang={lang} words={words}><CollectionsPage lang={lang} /></LocalizedContent>
 }

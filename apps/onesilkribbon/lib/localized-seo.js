@@ -22,16 +22,107 @@ const localizedDictionary = cache(async lang => {
   return { entries, words, chrome: chromeEntries(entries) }
 })
 
+const SHARED_GROUPS = ['导航与账户', '语言与地区']
+
+const ROUTE_GROUP_RULES = {
+  about: {
+    groups: new Set([...SHARED_GROUPS, '关于工作室']),
+    extraKeys: new Set(['Silk Ribbons', 'Silk Fabric by the Metre', 'Handcrafted Adornments', 'Studio Tools', 'Silk care guide']),
+    includeProductNames: false,
+  },
+  faq: {
+    groups: new Set([...SHARED_GROUPS, '常见问题']),
+    extraKeys: new Set(),
+    includeProductNames: false,
+  },
+  collectionsIndex: {
+    groups: new Set([...SHARED_GROUPS, '首页与系列', '国际搜索与选购指南']),
+    extraKeys: new Set(),
+    includeProductNames: false,
+  },
+  home: {
+    groups: new Set([...SHARED_GROUPS, '首页与系列', '国际搜索与选购指南']),
+    extraKeys: new Set(),
+    includeProductNames: true,
+  },
+  fabric: {
+    groups: new Set([...SHARED_GROUPS, '首页与系列', '国际搜索与选购指南', '商品与购物车', '商品规格']),
+    extraKeys: new Set(),
+    includeProductNames: true,
+  },
+  collection: {
+    groups: new Set([...SHARED_GROUPS, '首页与系列', '国际搜索与选购指南', '商品与购物车']),
+    extraKeys: new Set(),
+    includeProductNames: true,
+  },
+}
+
+let catalogGroupsByKey = null
+function getCatalogGroupsByKey() {
+  if (catalogGroupsByKey) return catalogGroupsByKey
+  const map = new Map()
+  for (const [group, source] of catalog) {
+    let groups = map.get(source)
+    if (!groups) {
+      groups = new Set()
+      map.set(source, groups)
+    }
+    groups.add(group)
+  }
+  catalogGroupsByKey = map
+  return map
+}
+
+function routeRuleFor(path) {
+  if (path === '/about') return ROUTE_GROUP_RULES.about
+  if (path === '/faq') return ROUTE_GROUP_RULES.faq
+  if (path === '/collections' || path === '/collections/silk-ribbons') return ROUTE_GROUP_RULES.collectionsIndex
+  if (path === '/') return ROUTE_GROUP_RULES.home
+  if (path.startsWith('/collections/silk-fabric')) return ROUTE_GROUP_RULES.fabric
+  return ROUTE_GROUP_RULES.collection
+}
+
+export function filterWordsForPath(allWords, path) {
+  if (!allWords || typeof allWords !== 'object') return {}
+  const rule = routeRuleFor(path)
+  const groupsByKey = getCatalogGroupsByKey()
+  const filtered = {}
+  for (const [key, value] of Object.entries(allWords)) {
+    if (key.startsWith('description:')) continue
+    if (key.startsWith('name:')) {
+      if (rule.includeProductNames) filtered[key] = value
+      continue
+    }
+    if (rule.extraKeys.has(key)) {
+      filtered[key] = value
+      continue
+    }
+    const groups = groupsByKey.get(key)
+    if (!groups) {
+      filtered[key] = value
+      continue
+    }
+    for (const group of groups) {
+      if (rule.groups.has(group)) {
+        filtered[key] = value
+        break
+      }
+    }
+  }
+  return filtered
+}
+
 export const localizedPage = cache(async (lang, path) => {
   if (!targets.includes(lang) || !indexedPaths.includes(path)) notFound()
-  let words
+  let allWords
   try {
-    ({ words } = await localizedDictionary(lang))
+    ({ words: allWords } = await localizedDictionary(lang))
   } catch (error) {
     console.error('Unable to load localized page translations', { lang, error: error?.name || 'Error' })
-    words = fallbackWords(lang)
+    allWords = fallbackWords(lang)
   }
-  return { words, t:source => translate(words,source), path:localPath(path,lang), tag:languageTag(lang) }
+  const words = filterWordsForPath(allWords, path)
+  return { words, t: source => translate(allWords, source), path: localPath(path, lang), tag: languageTag(lang) }
 })
 
 export const localizedChromeEntries = cache(async lang => {

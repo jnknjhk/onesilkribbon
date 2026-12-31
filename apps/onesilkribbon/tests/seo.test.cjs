@@ -476,7 +476,7 @@ test('storefront pages expose structured data, internal links, and rich social t
   assert.match(careGuide, /href="\/collections\/studio-tools"/)
 
   const about = read('app/about/page.jsx')
-  assert.match(about, /href="\/collections\/silk-ribbons"/)
+  assert.match(about, /hrefFor\('\/collections\/silk-ribbons'\)/)
 
   const productPage = read('app/collections/[slug]/[productSlug]/page.jsx')
   assert.match(productPage, /property="product:availability"/)

@@ -86,8 +86,8 @@ test('collection cards ignore zero-price active SKUs and related prices do the s
 
 test('collection index reads catalogues larger than the PostgREST row cap', async () => {
   const source = read('app/collections/page.jsx')
-  const prefix = source.split('export default async function CollectionsPage() {')[0]
-  const body = source.split('export default async function CollectionsPage() {')[1].split('\n  return (')[0]
+  const prefix = source.split("export default async function CollectionsPage({ lang = 'en' } = {}) {")[0]
+  const body = source.split("export default async function CollectionsPage({ lang = 'en' } = {}) {")[1].split('\n  return (')[0]
   const rows = Array.from({ length: 620 }, (_, index) => ({
     id: `p-${String(index).padStart(4, '0')}`, collection: 'fine', images: [`/img-${index}.jpg`],
   }))

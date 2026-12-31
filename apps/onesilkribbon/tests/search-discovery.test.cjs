@@ -65,9 +65,9 @@ function collectionIndex({ products = [], pictures = [], skus = null, error = nu
   const skuRows = skus || rows.map((product, index) => ({
     id: `s-${index}`, product_id: product.id, price_gbp: 10, is_active: true,
   }))
-  const prefix = read('app/collections/page.jsx').split('export default async function CollectionsPage() {')[0]
+  const prefix = read('app/collections/page.jsx').split("export default async function CollectionsPage({ lang = 'en' } = {}) {")[0]
   const body = read('app/collections/page.jsx')
-    .split('export default async function CollectionsPage() {')[1]
+    .split("export default async function CollectionsPage({ lang = 'en' } = {}) {")[1]
     .split('\n  return (')[0]
   return compile(prefix + `\nasync function render() {${body}\nreturn available;}`, {
     pageMetadata: value => value,

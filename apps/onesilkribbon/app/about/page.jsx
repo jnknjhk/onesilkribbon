@@ -1,5 +1,6 @@
 import { pageMetadata } from '@/lib/page-metadata'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
+import { languageTag, localPath, origin } from '@/lib/locale-paths'
 import Link from 'next/link'
 import Image from 'next/image'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
@@ -15,18 +16,22 @@ export const metadata = pageMetadata({
   path: '/about',
 })
 
-const aboutJsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'AboutPage',
-  name: 'About the Studio — One Silk Ribbon',
-  description: metadata.description,
-  url: 'https://onesilkribbon.com/about',
-  inLanguage: 'en-GB',
-  mainEntity: { '@id': 'https://onesilkribbon.com/#organization' },
-  breadcrumb: breadcrumbList([
-    { title: 'One Silk Ribbon', path: '/' },
-    { title: 'Our Story', path: '/about' },
-  ], 'https://onesilkribbon.com'),
+function buildAboutJsonLd(lang = 'en') {
+  const aboutPath = localPath('/about', lang)
+  const homePath = localPath('/', lang)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    name: 'About the Studio — One Silk Ribbon',
+    description: metadata.description,
+    url: origin + aboutPath,
+    inLanguage: lang === 'en' ? 'en-GB' : languageTag(lang),
+    mainEntity: { '@id': `${origin}/#organization` },
+    breadcrumb: breadcrumbList([
+      { title: 'One Silk Ribbon', path: homePath },
+      { title: 'Our Story', path: aboutPath },
+    ], origin),
+  }
 }
 
 const IMAGE_KEYS = ['about_hero', 'about_main', 'about_craft', 'about_colour', 'about_wedding', 'about_gifting', 'about_making']
@@ -121,13 +126,14 @@ function PhotoFrame({ src, alt, sizes, priority = false, gradient = 'linear-grad
   )
 }
 
-export default async function About() {
+export default async function About({ lang = 'en' } = {}) {
   const { data: images } = await supabaseServer.from('site_images').select('key, url').in('key', IMAGE_KEYS)
   const imgMap = Object.fromEntries((images || []).map(i => [i.key, displayImageUrl(i.url)]))
+  const hrefFor = path => localPath(path, lang)
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(aboutJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(buildAboutJsonLd(lang)) }} />
       <article className="osr-about">
         {/* EDITORIAL OPENING */}
         <section className="osr-about-hero">
@@ -142,7 +148,7 @@ export default async function About() {
                   <T>One Silk Ribbon isn’t a large brand or a warehouse. It’s an independent studio run by one fellow maker — built around Grade 6A mulberry silk ribbons, cut-to-order silk fabric, and the quiet tools that sit beside them on a worktable.</T>
                 </p>
                 <div className="osr-about-actions">
-                  <Link href="/collections" className="osr-about-btn">
+                  <Link href={hrefFor('/collections')} className="osr-about-btn">
                     <T>Explore the collection</T>
                   </Link>
                   <Link href="/bespoke" className="osr-about-link">
@@ -254,10 +260,10 @@ export default async function About() {
                   <T>Silk shifts subtly from morning daylight to warm evening light. Rather than offering only a handful of safe neutrals, I stock a wide palette — from quiet ivory, sage and antique rose to deep burgundy and espresso — and write practical shade notes on product pages to help you judge undertones before you order.</T>
                 </p>
                 <div className="osr-about-inline-links">
-                  <Link href="/collections/silk-ribbons" className="osr-about-link osr-about-link--accent">
+                  <Link href={hrefFor('/collections/silk-ribbons')} className="osr-about-link osr-about-link--accent">
                     <T>Explore all ribbons</T> <span aria-hidden="true">→</span>
                   </Link>
-                  <Link href="/collections/silk-fabric" className="osr-about-link">
+                  <Link href={hrefFor('/collections/silk-fabric')} className="osr-about-link">
                     <T>Browse silk fabric</T> <span aria-hidden="true">→</span>
                   </Link>
                 </div>
@@ -286,7 +292,7 @@ export default async function About() {
             <div className="osr-about-shelves">
               {STUDIO_SHELVES.map(({ title, href, body }, index) => (
                 <Reveal key={href} delay={index * 60}>
-                  <Link href={href} className="osr-about-shelf">
+                  <Link href={hrefFor(href)} className="osr-about-shelf">
                     <div className="osr-about-shelf-top">
                       <h3><T>{title}</T></h3>
                       <span className="osr-about-arrow" aria-hidden="true">→</span>
@@ -309,7 +315,7 @@ export default async function About() {
             <div className="osr-about-uses-grid">
               {MADE_FOR.map(({ title, body, cta, href, imgKey, alt }, index) => (
                 <Reveal key={title} delay={index * 70}>
-                  <Link href={href} className="osr-about-use-card">
+                  <Link href={hrefFor(href)} className="osr-about-use-card">
                     <div className="osr-about-media osr-about-media--card">
                       <PhotoFrame
                         src={imgMap[imgKey]}
@@ -342,7 +348,7 @@ export default async function About() {
                 <T>Because it’s just me running the studio, you’re always welcome to write with a photo of your flowers, fabric or paper — whether you need one spool or custom quantities for a wedding or studio project.</T>
               </p>
               <div className="osr-about-actions osr-about-actions--center">
-                <Link href="/collections" className="osr-about-btn">
+                <Link href={hrefFor('/collections')} className="osr-about-btn">
                   <T>Explore the collection</T>
                 </Link>
                 <Link href="/bespoke" className="osr-about-btn osr-about-btn--outline">

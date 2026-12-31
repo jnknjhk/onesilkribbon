@@ -149,8 +149,8 @@ test('collections index counts only publicly sellable products and includes cata
     return query
   } }
   const source = read('app/collections/page.jsx')
-  const prefix = source.split('export default async function CollectionsPage() {')[0]
-  const body = source.split('export default async function CollectionsPage() {')[1].split('\n  return (')[0]
+  const prefix = source.split("export default async function CollectionsPage({ lang = 'en' } = {}) {")[0]
+  const body = source.split("export default async function CollectionsPage({ lang = 'en' } = {}) {")[1].split('\n  return (')[0]
   const compile = (text, bindings, result) => new Function(...Object.keys(bindings),
     text.replace(/^import .*$/gm, '').replace(/^export /gm, '') + `;return ${result}`,
   )(...Object.values(bindings))

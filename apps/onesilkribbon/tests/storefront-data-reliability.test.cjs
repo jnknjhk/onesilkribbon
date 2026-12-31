@@ -126,7 +126,7 @@ test('shipping descriptions agree with checkout for zero charges, disabled offer
 
 test('the FAQ shows the delivery policy’s shipping terms in both the answer and structured data', async () => {
   const getFaqs = compile(read('app/faq/faq-data.js'), countries, 'getFaqs')
-  const body = read('app/faq/page.jsx').split('export default async function FAQPage() {')[1].split('\n  return (')[0]
+  const body = read('app/faq/page.jsx').split("export default async function FAQPage({ lang = 'en' } = {}) {")[1].split('\n  return (')[0]
   const question = 'Do you offer free shipping?'
   for (const [input, expected] of [
     [{ shipping_rate: '5.90', free_shipping_threshold: '49.50' }, 'free on orders of £49.50 or more, otherwise £5.90 per order'],
@@ -136,9 +136,11 @@ test('the FAQ shows the delivery policy’s shipping terms in both the answer an
   ]) {
     const data = Object.entries(input).map(([key, value]) => ({ key, value }))
     const result = { data, error: null }
-    const render = compile(`async function render() {${body}\nreturn {faqs,jsonLd};}`, {
+    const render = compile(`async function render(lang = 'en') {${body}\nreturn {faqs,jsonLd};}`, {
       ...pricing, getFaqs, readShippingSettings, supabaseServer: database(() => result),
-      requestCspNonce: async () => 'test-nonce',
+      localPath: (path, l = 'en') => (l === 'en' ? path : '/' + l + (path === '/' ? '' : path)),
+      languageTag: l => l,
+      origin: 'https://onesilkribbon.com',
     }, 'render')
     const { faqs, jsonLd } = await render()
     const visible = faqs.flatMap(group => group.items).find(item => item.q === question).a

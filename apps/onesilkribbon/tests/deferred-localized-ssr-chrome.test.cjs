@@ -438,6 +438,10 @@ test('localizedPage and layout chrome share one cached dictionary and publicEntr
     Shop: '选购',
     About: '关于我们',
     'The quiet theatre of silk.': '静赏真丝之美',
+    'About the studio': '关于工作室',
+    'Do you offer free shipping?': '你们提供免运费吗？',
+    'Silk Ribbons': '真丝丝带',
+    'Silk Ribbon FAQ: Orders, Delivery & Care': '真丝丝带常见问题：订购、配送与养护',
     'description:p1': '产品介绍',
     'name:p1': '商品名称',
   }
@@ -455,6 +459,7 @@ test('localizedPage and layout chrome share one cached dictionary and publicEntr
     notFound: () => { notFoundCalls++; const error = new Error('NEXT_NOT_FOUND'); error.digest = 'NEXT_NOT_FOUND'; throw error },
     targets,
     translate,
+    catalog,
     dictionary: async lang => {
       dictionaryCalls++
       if (lang === 'de') throw new Error('database down')
@@ -478,14 +483,29 @@ test('localizedPage and layout chrome share one cached dictionary and publicEntr
   assert.equal(page.t('Shop'), '选购')
   assert.equal(page.words.Shop, '选购')
   assert.equal(page.words['The quiet theatre of silk.'], '静赏真丝之美')
+  assert.equal(page.words['name:p1'], '商品名称')
   assert.equal(page.words['description:p1'], undefined)
+  assert.equal(page.words['About the studio'], undefined, 'homepage payload must omit about-only strings')
+  assert.equal(page.words['Do you offer free shipping?'], undefined, 'homepage payload must omit FAQ-only strings')
   assert.equal(page.path, '/zh')
   assert.equal(page.tag, 'zh-Hans')
+
+  const aboutPage = await seo.localizedPage('zh', '/about')
+  assert.equal(aboutPage.words['About the studio'], '关于工作室')
+  assert.equal(aboutPage.words['Silk Ribbons'], '真丝丝带')
+  assert.equal(aboutPage.words['name:p1'], undefined, 'about page payload must omit product names')
+  assert.equal(aboutPage.words['Do you offer free shipping?'], undefined)
+
+  const faqPage = await seo.localizedPage('zh', '/faq')
+  assert.equal(faqPage.words['Do you offer free shipping?'], '你们提供免运费吗？')
+  assert.equal(faqPage.t('Silk Ribbon FAQ: Orders, Delivery & Care'), '真丝丝带常见问题：订购、配送与养护')
+  assert.equal(faqPage.words['name:p1'], undefined, 'FAQ page payload must omit product names')
+  assert.equal(faqPage.words['About the studio'], undefined)
 
   const chrome = await seo.localizedChromeEntries('zh')
   assert.equal(dictionaryCalls, 1, 'layout chrome must reuse the cached dictionary')
   assert.equal(publicCalls, 1, 'layout chrome must reuse the cached publicEntries computation')
-  assert.deepEqual(chrome, { Shop: '选购', About: '关于我们' })
+  assert.deepEqual(chrome, { Shop: '选购', About: '关于我们', 'Silk Ribbons': '真丝丝带' })
   assert.equal(chrome['description:p1'], undefined)
   assert.equal(chrome['name:p1'], undefined)
   assert.equal(chrome['The quiet theatre of silk.'], undefined)

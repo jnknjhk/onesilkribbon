@@ -122,8 +122,10 @@ export async function POST(req) {
     }
 
     // 订单已保存；历史记录和邮件的失败分别反馈，避免误以为发货没成功而重复操作。
+    // 已 GDPR 擦除的客户邮箱（deleted-customer@invalid）自动跳过发信，避免 Resend 报错污染告警。
+    const canEmail = Boolean(saved?.customer_email && saved.customer_email !== 'deleted-customer@invalid')
     let emailSent = true
-    if (!skipEmail) {
+    if (!skipEmail && canEmail) {
       try {
         await sendShippingNotification({ order: saved, trackingNumber, carrier, trackingUrl })
       } catch {

@@ -47,13 +47,16 @@ export function FreeShippingProgress({ shippingSettings, projectedPriceGbp = 0, 
   const fmtMinor = minor => formatMinorCurrency(minor, currency, locale)
   const basketQualified = basketPence.length > 0 && basketSettlement.freeShipping
   const addingUnlocks = !basketQualified && extraPence > 0 && projectedSettlement.freeShipping
-  const activeSettlement = basketPence.length > 0 ? basketSettlement : projectedSettlement
-  const pct = basketQualified
+  const unlocked = basketQualified || addingUnlocks
+  // Keep remaining-spend math monotonic: always measure progress against the
+  // projected total (current basket + this item) so adding an item to the
+  // basket never causes the remaining amount to jump upward.
+  const pct = unlocked
     ? 100
-    : Math.min(99, Math.max(4, Math.round((activeSettlement.subtotalMinor / projectedSettlement.thresholdMinor) * 100)))
+    : Math.min(99, Math.max(4, Math.round((projectedSettlement.subtotalMinor / projectedSettlement.thresholdMinor) * 100)))
 
   return (
-    <div className={`product-free-shipping${basketQualified ? ' is-unlocked' : ''}`} aria-live="polite">
+    <div className={`product-free-shipping${unlocked ? ' is-unlocked' : ''}`} aria-live="polite">
       <p className="product-free-shipping-text">
         {basketQualified ? (
           <>✓ <T>Your basket qualifies for free tracked delivery</T></>
@@ -62,7 +65,7 @@ export function FreeShippingProgress({ shippingSettings, projectedPriceGbp = 0, 
         ) : (
           t('Free tracked delivery from {threshold} — add {amount} more', {
             threshold: fmtMinor(projectedSettlement.thresholdMinor),
-            amount: fmtMinor(activeSettlement.amountToFreeShippingMinor),
+            amount: fmtMinor(projectedSettlement.amountToFreeShippingMinor),
           })
         )}
       </p>

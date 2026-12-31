@@ -11,7 +11,7 @@ import { targets } from '@/lib/languages'
 
 const STORAGE_KEY = 'osr_popup'
 
-function cleanPopupUrl({ promo = false } = {}) {
+function cleanPopupUrl({ promo = false, verified = true } = {}) {
   const location = window.location || {}
   const href = location.href ||
     `${location.origin || 'https://onesilkribbon.com'}${location.pathname || '/'}${location.search || ''}${location.hash || ''}`
@@ -21,7 +21,8 @@ function cleanPopupUrl({ promo = false } = {}) {
     hashParams.delete('osr-promo')
     const hash = hashParams.toString()
     url.hash = hash ? '#' + hash : ''
-  } else {
+  }
+  if (verified) {
     url.searchParams.delete('verified')
     url.searchParams.delete('code')
   }
@@ -55,7 +56,7 @@ export default function WelcomePopup() {
     const code = /^(OSR-[A-HJKMNP-Z2-9]{8}|WELCOME-[A-F0-9]{32})$/i.test(candidate) ? candidate.toUpperCase() : ''
     if (code) {
       try { sessionStorage.setItem('osr-welcome-code', code) } catch {}
-      if (promo && !verified) cleanPopupUrl({ promo: true })
+      if (promo && !verified) cleanPopupUrl({ promo: true, verified: false })
     }
     // Older confirmation links may carry a custom code. Display it without auto-applying.
     const displayCode = code || (!promo && searchParams.get('code')?.slice(0,100))
@@ -63,7 +64,7 @@ export default function WelcomePopup() {
       setCouponCode(displayCode)
       setStep('success')
       setShow(true)
-      cleanPopupUrl({ promo: Boolean(promo) })
+      cleanPopupUrl({ promo: Boolean(promo), verified: true })
     } else if (verified === 'already') {
       setStep('already')
       setShow(true)

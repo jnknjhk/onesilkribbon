@@ -129,6 +129,15 @@ function withRequestLanguage(request, response) {
 
 // Next 16 的 Proxy 入口；鉴权逻辑在 admin/middleware.js。
 export function proxy(request) {
+  // This application does not use React Server Actions ('use server'). Reject
+  // unsolicited Next-Action probe requests cleanly before Next.js logs noisy
+  // invalid Server Reference ID errors.
+  if (request?.headers?.get?.('next-action')) {
+    return NextResponse.json(
+      { error: 'Invalid request' },
+      { status: 400, headers: { 'Cache-Control': 'no-store' } }
+    )
+  }
   const { pathname, searchParams } = request.nextUrl
   if (pathname === '/collections' && searchParams.get('q') === '{search_term_string}') {
     const base = typeof publicOrigin === 'function' ? publicOrigin(request) : request.url

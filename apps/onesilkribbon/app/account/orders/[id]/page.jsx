@@ -9,6 +9,7 @@ import AccountOrdersError from '@/components/AccountOrdersError'
 import OrderStatusBadge from '@/components/OrderStatusBadge'
 import { TRACKABLE_ORDER_STATUSES } from '@/lib/order-status'
 import { convertGbpMinorToCurrencyMinor, formatMajorCurrency, formatMinorCurrency } from '@/lib/markets'
+import { accountRequest } from '@/lib/account-request'
 
 function safeHttpsUrl(value) {
   if (typeof value !== 'string' || !/^https:\/\//i.test(value) || /[\s\\]/.test(value)) return ''
@@ -152,17 +153,12 @@ export default function OrderDetailPage() {
     setReceiptError('')
     setReceiptMessage('')
     try {
-      const headers = { 'Content-Type': 'application/json' }
-      if (user?.accessToken) headers.Authorization = `Bearer ${user.accessToken}`
-      const res = await fetch('/api/user/orders', {
+      const data = await accountRequest('/api/user/orders', user, {
         method: 'POST',
-        headers,
-        credentials: 'same-origin',
-        body: JSON.stringify({ orderId: order.id, action: 'confirm_delivery' }),
+        body: { orderId: order.id, action: 'confirm_delivery' },
+        refreshSession,
       })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || 'Could not confirm delivery right now. Please try again.')
-      if (data.order) setOrder(data.order)
+      if (data?.order) setOrder(data.order)
       setReceiptMessage('Thank you for confirming delivery. You can now leave a review for your pieces below.')
       setRetry(value => value + 1)
     } catch (err) {

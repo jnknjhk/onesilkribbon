@@ -16,7 +16,7 @@ const title = code => names.of(code) + ' · ' + code
 const tabs = [{ key: 'shipping', label: '国家与配送' }, { key: 'rates', label: '汇率管理' }]
 const modeLabel = { inherit: '沿用店铺', custom: '自定义', closed: '暂停配送' }
 const validAmount = value => /^\d{1,5}(?:\.\d{1,2})?$/.test(value)
-const validRateValue = value => /^\d{1,6}(?:\.\d{1,6})?$/.test(value) && Number(value) > 0
+const validRateValue = value => /^\d{1,5}(?:\.\d{1,6})?$/.test(value) && Number(value) > 0
 
 export default function MarketsPage() {
   const [data, setData] = useState(null)
@@ -82,7 +82,17 @@ function Editor({ data, onSaved }) {
 
   function patch(values) {
     if (selected === 'GB') return
-    setModel({ ...model, rules: { ...rules, [selected]: { ...current, ...values } } })
+    const nextRule = { ...current, ...values }
+    // Normalize disabled fields back to valid base defaults so clearing a field
+    // and then toggling off free-shipping or switching out of custom mode can
+    // never leave a hidden invalid value that deadlocks SaveBar.
+    if (nextRule.mode !== 'custom' && !validAmount(String(nextRule.shipping ?? ''))) {
+      nextRule.shipping = String(base.shippingRate)
+    }
+    if ((nextRule.mode !== 'custom' || !nextRule.free) && !validAmount(String(nextRule.threshold ?? ''))) {
+      nextRule.threshold = String(base.freeShippingThreshold)
+    }
+    setModel({ ...model, rules: { ...rules, [selected]: nextRule } })
   }
   function setRate(unit, value) {
     const next = { ...manual }

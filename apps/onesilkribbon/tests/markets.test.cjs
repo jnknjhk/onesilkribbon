@@ -178,6 +178,6 @@ test('admin order formatters and order/slip/recovery screens display multi-curre
   assert.match(slipsSrc, /orderSettledMoney\(o, 'total'\)/)
 
   const recoverySrc = read('admin/pages/settings/PaymentRecovery.jsx')
-  assert.match(recoverySrc, /minorCurrencyMoney\(row\.amount_pence, row\.currency \|\| 'GBP'\)/)
+  assert.match(recoverySrc, /minorCurrencyMoney\(row\.amount_pence, row\.currency \|\| 'GBP', row\.provider\)/)
   assert.match(recoverySrc, /orderDualMoney\(row\.orders, 'total'\)/)
 })

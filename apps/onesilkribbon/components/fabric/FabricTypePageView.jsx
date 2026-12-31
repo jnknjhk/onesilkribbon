@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ProductName, T } from '@/components/Language'
 import { MarketPrice } from '@/components/Market'
 import { fabricType, fabricWeight, fabricWidth } from '@/lib/fabric'
+import { translateSpecValue } from '@/lib/product-i18n'
 import { productTitle } from '@/lib/languages'
 import { languageTag, localPath } from '@/lib/locale-paths'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
@@ -72,19 +73,29 @@ export default function FabricTypePageView({ page, type, lang = '', t = value =>
       </header>
       <section aria-label={t(page.title)}>
         <div className="fabric-grid">
-          {page.products.map(product => (
+          {page.products.map(product => {
+            const isFeatured = Boolean(page.featured && product.id === page.featured.id)
+            const specs = [
+              fabricType(product, page.fabricTypes),
+              fabricWeight(product),
+              fabricWidth(product),
+            ]
+              .filter(Boolean)
+              .map(value => translateSpecValue(t, value))
+              .join(' · ')
+            return (
             <Link key={product.slug} className="fabric-card" href={locate(productPath(product))}>
               <div className="fabric-card-media">
                 {product.first_image && (
                   <Image src={product.first_image} alt={product.name} fill sizes={CARD_IMAGE_SIZES}
-                    loading={product === page.featured ? 'eager' : 'lazy'}
-                    fetchPriority={product === page.featured ? 'high' : undefined} />
+                    loading={isFeatured ? 'eager' : 'lazy'}
+                    fetchPriority={isFeatured ? 'high' : undefined} />
                 )}
               </div>
               <div className="fabric-card-body">
                 <h2 className="fabric-type-product-title"><ProductName id={product.id} name={product.name} /></h2>
                 <div className="fabric-card-specs">
-                  {[fabricType(product, page.fabricTypes), fabricWeight(product), fabricWidth(product)].filter(Boolean).join(' · ')}
+                  {specs}
                 </div>
                 {product.minPrice > 0 && (
                   <div className="fabric-card-price">
@@ -93,7 +104,8 @@ export default function FabricTypePageView({ page, type, lang = '', t = value =>
                 )}
               </div>
             </Link>
-          ))}
+            )
+          })}
         </div>
       </section>
       <section className="fabric-ways" aria-labelledby="choosing-cloth">

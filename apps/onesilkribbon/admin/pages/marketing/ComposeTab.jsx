@@ -7,7 +7,7 @@ import { useAdminConfig } from '../../config'
 import { api } from '../../lib/api'
 import { EMAIL_ATTACHMENT_ACCEPT, MAX_EMAIL_ATTACHMENT_MB, validateEmailAttachments } from '../../lib/email-attachments'
 import { sendAdminEmail } from '../../lib/upload-email-attachments'
-import { Card, Field, Input, Textarea, Button, Modal, Notice, useUnsavedWarning, useToast, styles as s } from '../../ui'
+import { Card, Checkbox, Field, Input, Textarea, Button, Modal, Notice, useUnsavedWarning, useToast, styles as s } from '../../ui'
 
 export default function ComposeTab({ get, set, onDirty }) {
   const cfg = useAdminConfig()
@@ -15,8 +15,9 @@ export default function ComposeTab({ get, set, onDirty }) {
   const orderNumber = get('order')
   const [ctx, setCtx] = useState({ to: get('to'), name: get('name').split(' ')[0], order: null })
   const [to, setTo] = useState(get('to'))
-  const [subject, setSubject] = useState('')
+  const [subject, setSubject] = useState(get('subject') || '')
   const [body, setBody] = useState('')
+  const [replyToEnquiry, setReplyToEnquiry] = useState(!orderNumber && get('enquiry') === '1')
   const [template, setTemplate] = useState('')
   const [sending, setSending] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -96,14 +97,20 @@ export default function ComposeTab({ get, set, onDirty }) {
     setSending(true)
     setError('')
     try {
-      await sendAdminEmail({ to: to.trim(), subject, body, orderNumber: orderNumber || null }, attachments)
+      await sendAdminEmail({
+        to: to.trim(),
+        subject,
+        body,
+        orderNumber: orderNumber || null,
+        replyToEnquiry: !orderNumber && replyToEnquiry,
+      }, attachments)
       toast.success(`邮件已发送给 ${to.trim()}`)
       setConfirmOpen(false)
-      setSubject(''); setBody(''); setTemplate('')
+      setSubject(''); setBody(''); setTemplate(''); setReplyToEnquiry(false)
       setAttachments([])
       setCtx({ to: '', name: '', order: null })
       setTo('')
-      if (orderNumber || get('to')) set({ order: '', to: '', name: '' })
+      if (orderNumber || get('to') || get('enquiry') || get('subject')) set({ order: '', to: '', name: '', enquiry: '', subject: '' })
     } catch (e) {
       setConfirmOpen(false)
       setError(e.status === 413 ? '附件和邮件内容合计过大，请减小附件后重试' : '发送失败：' + e.message)
@@ -127,6 +134,11 @@ export default function ComposeTab({ get, set, onDirty }) {
               {customers.map(c => <option key={c.email} value={c.email}>{c.name || ''}</option>)}
             </datalist>
           </Field>
+          {!orderNumber && (
+            <Checkbox checked={replyToEnquiry} disabled={sending} onChange={setReplyToEnquiry}>
+              回复顾客官网联系留言（可回复已退订营销邮件的咨询顾客，不附带营销退订页脚）
+            </Checkbox>
+          )}
           <Field label="主题" required>
             <Input value={subject} onChange={e => setSubject(e.target.value)} />
           </Field>

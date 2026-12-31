@@ -83,15 +83,21 @@ function StoreSettings({ onDirty }) {
 
   async function save() {
     const rate = parseFloat(form.shipping_rate)
-    const threshold = parseFloat(form.free_shipping_threshold)
+    const rawThreshold = parseFloat(form.free_shipping_threshold)
     const low = parseInt(form.low_stock_threshold, 10)
     if (!(rate >= 0)) { toast.error('运费请填一个数字'); return }
-    if (freeOn && !(threshold >= 0)) { toast.error('免运费门槛请填一个数字'); return }
+    if (freeOn && !(rawThreshold >= 0)) { toast.error('免运费门槛请填一个数字'); return }
     if (!(low >= 0)) { toast.error('低库存提醒请填 0 或以上的整数'); return }
+    // Normalize blank/invalid threshold when free shipping is disabled so the
+    // server never rejects a hidden disabled input with HTTP 400.
+    const payload = !freeOn && !(rawThreshold >= 0)
+      ? { ...form, free_shipping_threshold: '0' }
+      : form
     setSaving(true)
     try {
-      await api('/api/admin/settings', { method: 'POST', body: form })
-      setBaseline(JSON.stringify(form))
+      await api('/api/admin/settings', { method: 'POST', body: payload })
+      if (payload !== form) setForm(payload)
+      setBaseline(JSON.stringify(payload))
       toast.success('设置已保存，网站上立即生效')
     } catch (e) { toast.error(e.message) }
     setSaving(false)

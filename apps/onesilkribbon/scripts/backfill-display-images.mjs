@@ -8,6 +8,7 @@ import { encodeDisplayImage } from '../lib/encode-display-image.mjs'
 import {
   DISPLAY_IMAGE_CACHE, DISPLAY_IMAGE_DIR, DISPLAY_IMAGE_WIDTHS, displayVariant,
 } from '../lib/display-image-settings.mjs'
+import { publicMediaUrl } from '../lib/media-url.mjs'
 import { IMAGE_FORMAT, classifyImageSource, selectManifestEntries, storageObject } from './display-image-sources.mjs'
 
 const APP = fileURLToPath(new URL('../', import.meta.url))
@@ -192,7 +193,7 @@ async function convert(source, sample) {
 
   const key = createHash('sha256').update(source).digest('hex').slice(0, 32)
   const objectBase = `${DISPLAY_IMAGE_DIR}/${key}`
-  const publicBase = local ? `/${objectBase}` : bucket.getPublicUrl(objectBase).data.publicUrl
+  const publicBase = local ? `/${objectBase}` : publicMediaUrl(objectBase)
   let fullBytes
   for (const width of DISPLAY_IMAGE_WIDTHS) {
     const output = await encodeDisplayImage(bytes, width)

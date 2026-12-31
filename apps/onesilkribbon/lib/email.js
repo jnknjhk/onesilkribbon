@@ -4,22 +4,27 @@ import { logEmail } from '@/lib/email-log'
 import { escapeHtml } from '@osr/core/lib/escape-html'
 import { gbpToPence, lineSubtotalPence, penceToGBP } from '@/lib/pricing'
 
-function formatEmailCurrency(value, currency = 'GBP') {
+function emailCurrencyDecimals(code, provider = 'stripe') {
+  if (provider === 'paypal') return (code === 'JPY' || code === 'TWD' || code === 'HUF') ? 0 : 2
+  return (code === 'JPY' || code === 'KRW') ? 0 : 2
+}
+
+function formatEmailCurrency(value, currency = 'GBP', provider = 'stripe') {
   const code = String(currency || 'GBP').toUpperCase()
-  const decimals = (code === 'JPY' || code === 'KRW') ? 0 : 2
+  const decimals = emailCurrencyDecimals(code, provider)
   const num = Number(value)
   const formatted = Number.isFinite(num) ? num.toFixed(decimals) : (decimals === 0 ? '0' : '0.00')
   return code === 'GBP' ? `£${formatted}` : `${code} ${formatted}`
 }
 
-function orderLineAmount(item, currency = 'GBP', fxRate = 1) {
+function orderLineAmount(item, currency = 'GBP', fxRate = 1, provider = 'stripe') {
   try {
     const gbpPence = lineSubtotalPence(item)
     const code = String(currency || 'GBP').toUpperCase()
     if (code === 'GBP' || !(Number(fxRate) > 0)) return `£${penceToGBP(gbpPence)}`
-    const scale = (code === 'JPY' || code === 'KRW') ? 1 : 100
+    const scale = emailCurrencyDecimals(code, provider) === 0 ? 1 : 100
     const minor = Math.round((gbpPence / 100) * Number(fxRate) * scale)
-    return formatEmailCurrency(minor / scale, code)
+    return formatEmailCurrency(minor / scale, code, provider)
   } catch { return '—' }
 }
 
@@ -176,14 +181,15 @@ const layout = (content) => {
 // ─── 1. Order Confirmation ────────────────────────────────────────────────────
 export async function sendOrderConfirmation({ order, items, form, totals, deliveryKey }) {
   const state = deliveryAdminArea(form, order)
+  const provider = order?.payment_method === 'paypal' ? 'paypal' : 'stripe'
   const currency = String(totals?.settlementCurrency || order?.settlement_currency || 'GBP').toUpperCase()
   const fxRate = Number(totals?.fxRate || order?.fx_rate_snapshot || 1)
   const useSettled = currency !== 'GBP' && (totals?.settlementTotal != null || order?.settlement_total != null)
-  const dispSubtotal = useSettled ? formatEmailCurrency(totals.settlementSubtotal ?? order.settlement_subtotal ?? totals.subtotal, currency) : `£${money(totals.subtotal ?? totals.subtotalExVat)}`
+  const dispSubtotal = useSettled ? formatEmailCurrency(totals.settlementSubtotal ?? order.settlement_subtotal ?? totals.subtotal, currency, provider) : `£${money(totals.subtotal ?? totals.subtotalExVat)}`
   const rawDiscount = useSettled ? (totals.settlementDiscount ?? order.settlement_discount ?? 0) : totals.discount
-  const dispDiscount = Number(rawDiscount) > 0 ? formatEmailCurrency(rawDiscount, useSettled ? currency : 'GBP') : ''
-  const dispShipping = totals.freeShipping ? 'Free' : (useSettled ? formatEmailCurrency(totals.settlementShipping ?? order.settlement_shipping ?? 0, currency) : `£${money(totals.shipping)}`)
-  const dispTotal = useSettled ? formatEmailCurrency(totals.settlementTotal ?? order.settlement_total ?? totals.total, currency) : `£${money(totals.total)}`
+  const dispDiscount = Number(rawDiscount) > 0 ? formatEmailCurrency(rawDiscount, useSettled ? currency : 'GBP', provider) : ''
+  const dispShipping = totals.freeShipping ? 'Free' : (useSettled ? formatEmailCurrency(totals.settlementShipping ?? order.settlement_shipping ?? 0, currency, provider) : `£${money(totals.shipping)}`)
+  const dispTotal = useSettled ? formatEmailCurrency(totals.settlementTotal ?? order.settlement_total ?? totals.total, currency, provider) : `£${money(totals.total)}`
   const destCountry = String(form?.country || order?.shipping_country || '').trim().toUpperCase()
   const subtotalNum = Number(totals?.subtotal ?? totals?.subtotalExVat ?? order?.subtotal_gbp ?? 0)
   const ukVatIncluded = destCountry === 'GB' && Number.isFinite(subtotalNum) && subtotalNum <= 135
@@ -193,7 +199,7 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
       <span class="item-name">${escapeHtml(storefrontCopy(i.name))} <span style="color:#9A8878;font-size:12px;">× ${escapeHtml(i.qty)}</span><br>
         <span style="font-size:11px;color:#9A8878;">${escapeHtml(storefrontCopy(i.skuDesc || ''))}</span>
       </span>
-      <span class="item-price">${escapeHtml(orderLineAmount(i, useSettled ? currency : 'GBP', fxRate))}</span>
+      <span class="item-price">${escapeHtml(orderLineAmount(i, useSettled ? currency : 'GBP', fxRate, provider))}</span>
     </div>
   `).join('')
 
@@ -254,9 +260,10 @@ export async function sendOwnerNotification({ order, items, form, totals, delive
   const itemsText = items.map(i => `${escapeHtml(storefrontCopy(i.name))}${i.skuDesc ? ' · ' + escapeHtml(i.skuDesc) : ''} × ${escapeHtml(i.qty)} · £${escapeHtml(Number(i.price).toFixed(2))} — ${escapeHtml(orderLineAmount(i))}`).join('<br>')
   const discount = discountAmount(totals.discount)
   const state = deliveryAdminArea(form, order)
+  const provider = order?.payment_method === 'paypal' ? 'paypal' : 'stripe'
   const currency = String(totals?.settlementCurrency || order?.settlement_currency || 'GBP').toUpperCase()
   const settledTotal = currency !== 'GBP' && (totals?.settlementTotal != null || order?.settlement_total != null)
-    ? formatEmailCurrency(totals?.settlementTotal ?? order?.settlement_total, currency)
+    ? formatEmailCurrency(totals?.settlementTotal ?? order?.settlement_total, currency, provider)
     : ''
   const ownerTotalDisplay = settledTotal ? `${settledTotal} (£${money(totals.total)})` : `£${money(totals.total)}`
 
@@ -383,11 +390,12 @@ export async function sendDeliveryConfirmation({ order, reviewHref = '', deliver
 // ─── 2c. Refund Confirmation ──────────────────────────────────────────────────
 export async function sendRefundNotification({ order, amountMajor, currency, isPartial = false, reason = '', deliveryKey }) {
   const firstName = String(order?.shipping_name || '').trim().split(/\s+/)[0] || 'Customer'
+  const provider = order?.payment_method === 'paypal' ? 'paypal' : 'stripe'
   const code = String(currency || order?.settlement_currency || 'GBP').toUpperCase()
   const displayAmount = amountMajor != null
-    ? formatEmailCurrency(amountMajor, code)
+    ? formatEmailCurrency(amountMajor, code, provider)
     : (code !== 'GBP' && order?.settlement_total != null
-      ? formatEmailCurrency(order.settlement_total, code)
+      ? formatEmailCurrency(order.settlement_total, code, provider)
       : `£${money(order?.total_gbp)}`)
   const heading = isPartial ? 'Your partial refund has been issued' : 'Your refund has been issued'
   const html = layout(`
@@ -432,11 +440,12 @@ export async function sendRefundNotification({ order, amountMajor, currency, isP
 // ─── 3. Abandoned Checkout Reminder ───────────────────────────────────────────
 export async function sendAbandonedCheckoutEmail({ order, items = [], unsubscribeUrl, headers, resumeHref = '/collections' }) {
   const firstName = String(order?.shipping_name || '').trim().split(/\s+/)[0] || 'there'
+  const provider = order?.payment_method === 'paypal' ? 'paypal' : 'stripe'
   const settleCurr = String(order?.settlement_currency || 'GBP').toUpperCase()
   const hasForeign = settleCurr !== 'GBP' && order?.settlement_total != null && Number.isFinite(Number(order.settlement_total))
   const fxRate = Number(order?.fx_rate_snapshot) || 1
   const totalDisplay = hasForeign
-    ? formatEmailCurrency(order.settlement_total, settleCurr)
+    ? formatEmailCurrency(order.settlement_total, settleCurr, provider)
     : `£${money(order?.total_gbp)}`
   const base = siteBase()
   const ctaUrl = /^https?:\/\//i.test(resumeHref) ? resumeHref : `${base}${resumeHref.startsWith('/') ? resumeHref : '/collections'}`
@@ -448,7 +457,7 @@ export async function sendAbandonedCheckoutEmail({ order, items = [], unsubscrib
         ${item.sku_description ? `<br><span style="color:#9A8878;font-size:12px;">${escapeHtml(storefrontCopy(item.sku_description))}</span>` : ''}
         <span style="color:#9A8878;font-size:12px;"> × ${escapeHtml(item.quantity)}</span>
       </span>
-      <span style="white-space:nowrap;padding-left:16px;">${escapeHtml(orderLineAmount({ price: item.unit_price_gbp, qty: item.quantity }, hasForeign ? settleCurr : 'GBP', fxRate))}</span>
+      <span style="white-space:nowrap;padding-left:16px;">${escapeHtml(orderLineAmount({ price: item.unit_price_gbp, qty: item.quantity }, hasForeign ? settleCurr : 'GBP', fxRate, provider))}</span>
     </div>
   `).join('')
 

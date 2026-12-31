@@ -20,6 +20,8 @@ import FullResolutionImageLink from '@/components/FullResolutionImageLink'
 import ProductMiniFaq from '@/components/ProductMiniFaq'
 import ProductReviews from '@/components/ProductReviews'
 import { FreeShippingProgress, PaymentMethodsStrip } from '@/components/ProductPurchaseExtras'
+import { useBodyScrollLock } from '@/lib/use-body-scroll-lock'
+import { loopTabFocus } from '@/lib/loop-tab-focus'
 
 const COLOUR_THUMBNAIL_SIZE = '30px'
 const MAIN_IMAGE_SIZES = '(max-width: 960px) 100vw, (max-width: 1440px) 47vw, 666px'
@@ -185,6 +187,7 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
   const preloadIntentTimer = useRef(null)
   const lastWarmedColour = useRef(null)
   const buyControlsRef = useRef(null)
+  const lightboxRef = useRef(null)
   const addItem = useCart(state => state.addItem)
   const items = useCart(state => state.items)
   const { settings: baseShipping, error: shippingError } = useShippingSettings(initialShippingSettings)
@@ -198,6 +201,8 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
   const imageLoading = Boolean(image && imageResult?.src !== image && (mainImageSettled || colourId !== initialColour?.skuId))
   const imageFailed = imageResult?.src === image && imageResult?.failed
   const canZoom = Boolean(!greigeContact && image && !imageFailed)
+  const lightboxVisible = Boolean(lightboxOpen && canZoom)
+  useBodyScrollLock(lightboxVisible)
 
   const trimmedQuery = colourQuery.trim().toLowerCase()
   const filteredColours = useMemo(() => {
@@ -223,13 +228,30 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
   }, [])
 
   useEffect(() => {
-    if (!lightboxOpen) return
+    if (!lightboxVisible) return
+    const previous = document.activeElement
+    const dialog = lightboxRef.current
+    const closeBtn = dialog?.querySelector('.product-lightbox-close')
+    closeBtn?.focus({ preventScroll: true })
     const onKey = event => {
-      if (event.key === 'Escape') setLightboxOpen(false)
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setLightboxOpen(false)
+        return
+      }
+      if (event.key === 'Tab' && dialog) {
+        const focusables = [...dialog.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        loopTabFocus(event, focusables, document.activeElement, el => dialog.contains(el))
+      }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [lightboxOpen])
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      if (previous?.isConnected && typeof previous.focus === 'function') {
+        previous.focus({ preventScroll: true })
+      }
+    }
+  }, [lightboxVisible])
 
   useEffect(() => {
     const el = buyControlsRef.current
@@ -754,8 +776,9 @@ function OrderableFabricProduct({ product, typePage, initialSkuId = '', initialS
       </div>
     )}
 
-    {lightboxOpen && canZoom && (
+    {lightboxVisible && (
       <div
+        ref={lightboxRef}
         className="product-lightbox"
         role="dialog"
         aria-modal="true"

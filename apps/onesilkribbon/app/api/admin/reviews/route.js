@@ -1,11 +1,14 @@
 import { verifyAdmin } from '@/admin/auth'
 import { recordAdminAction } from '@/admin/lib/audit'
 import { revalidateProductDetails } from '@/admin/lib/revalidate'
+import { fetchAll } from '@/admin/api/_helpers'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { isValidUuid, sanitizePhotoUrls, validateReviewInput } from '@/lib/reviews'
 
 const VALID_STATUSES = new Set(['pending', 'approved', 'rejected'])
+const DEFAULT_PAGE_SIZE = 50
+const MAX_PAGE_SIZE = 200
 
 function safeRevalidateProducts() {
   try { revalidateProductDetails() } catch {}
@@ -18,35 +21,51 @@ export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url)
     const status = searchParams.get('status') || 'all'
+    const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1)
+    const pageSize = Math.max(1, Math.min(MAX_PAGE_SIZE, parseInt(searchParams.get('pageSize'), 10) || DEFAULT_PAGE_SIZE))
+    const from = (page - 1) * pageSize
+    const to = from + pageSize - 1
+
     let query = supabaseAdmin
       .from('product_reviews')
-      .select('id, product_id, author_name, author_location, author_email, order_number, variant_label, rating, title, body, photos, verified_purchase, status, created_at, updated_at, products(id, name, slug, collection)')
+      .select('id, product_id, author_name, author_location, author_email, order_number, variant_label, rating, title, body, photos, verified_purchase, status, created_at, updated_at, products(id, name, slug, collection)', { count: 'exact' })
       .order('created_at', { ascending: false })
-      .limit(200)
+      .order('id', { ascending: false })
+      .range(from, to)
     if (VALID_STATUSES.has(status)) query = query.eq('status', status)
 
-    const [reviewsRes, allStatusesRes, productsRes] = await Promise.all([
+    const [reviewsRes, pendingCountRes, approvedCountRes, rejectedCountRes, productsRes] = await Promise.all([
       query,
-      supabaseAdmin.from('product_reviews').select('status'),
-      supabaseAdmin.from('products').select('id, name, slug, collection').eq('is_active', true).order('name').limit(300),
+      supabaseAdmin.from('product_reviews').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabaseAdmin.from('product_reviews').select('id', { count: 'exact', head: true }).eq('status', 'approved'),
+      supabaseAdmin.from('product_reviews').select('id', { count: 'exact', head: true }).eq('status', 'rejected'),
+      fetchAll(() => supabaseAdmin.from('products').select('id, name, slug, collection').eq('is_active', true).order('name').order('id')),
     ])
     if (reviewsRes.error) {
       if (['42P01', 'PGRST205'].includes(reviewsRes.error.code)) {
-        return Response.json({ reviews: [], counts: { pending: 0, approved: 0, rejected: 0, all: 0 }, products: [], migrationPending: true })
+        return Response.json({ reviews: [], counts: { pending: 0, approved: 0, rejected: 0, all: 0 }, products: [], total: 0, page: 1, totalPages: 1, migrationPending: true })
       }
       throw reviewsRes.error
     }
+    if (pendingCountRes.error) throw pendingCountRes.error
+    if (approvedCountRes.error) throw approvedCountRes.error
+    if (rejectedCountRes.error) throw rejectedCountRes.error
+    if (productsRes.error) throw productsRes.error
 
-    const counts = { pending: 0, approved: 0, rejected: 0, all: 0 }
-    for (const row of allStatusesRes.data || []) {
-      counts.all += 1
-      if (Object.hasOwn(counts, row.status)) counts[row.status] += 1
-    }
+    const pending = pendingCountRes.count || 0
+    const approved = approvedCountRes.count || 0
+    const rejected = rejectedCountRes.count || 0
+    const counts = { pending, approved, rejected, all: pending + approved + rejected }
+    const total = reviewsRes.count ?? (VALID_STATUSES.has(status) ? counts[status] : counts.all)
 
     return Response.json({
       reviews: reviewsRes.data || [],
       counts,
       products: productsRes.data || [],
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
     })
   } catch (err) {
     return errorResponse(err, { tag: 'admin-reviews-get' })

@@ -10,6 +10,7 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { escapeLike, fetchAll, isMissingRpc, isMissingRelation } from './_helpers'
 import { ERASED_EMAIL, ERASED_NAME } from '../lib/erasure'
+import { revalidateProductDetails } from '../lib/revalidate'
 
 const DAY = 86400000
 
@@ -120,16 +121,21 @@ export async function planErasure(email) {
   const pendingUnpaid = unpaid.filter(o => o.status === 'pending')
   const keep = orders.filter(o => !isUnpaid(o))
 
-  const [sub, legacySub, enquiriesRes] = await Promise.all([
+  const [sub, legacySub, enquiriesRes, reviewsRes] = await Promise.all([
     supabaseAdmin.from('subscribers').select('id').eq('email', normalized),
     supabaseAdmin.from('newsletter_subscribers').select('id').ilike('email', escapeLike(normalized)),
     supabaseAdmin.from('contact_enquiries').select('id', { count: 'exact', head: true }).eq('email', normalized),
+    supabaseAdmin.from('product_reviews').select('id', { count: 'exact', head: true }).ilike('author_email', escapeLike(normalized)),
   ])
   if (sub.error) throw sub.error
   if (legacySub.error) throw legacySub.error
   if (enquiriesRes.error && !isMissingRelation(enquiriesRes.error) &&
       !/does not exist|relation .*contact_enquiries/i.test(enquiriesRes.error.message || '')) {
     throw enquiriesRes.error
+  }
+  if (reviewsRes.error && !isMissingRelation(reviewsRes.error) &&
+      !/does not exist|relation .*product_reviews/i.test(reviewsRes.error.message || '')) {
+    throw reviewsRes.error
   }
   const addresses = accounts.length
     ? await supabaseAdmin.from('user_addresses').select('id', { count: 'exact', head: true }).in('user_id', accounts.map(a => a.id))
@@ -146,6 +152,7 @@ export async function planErasure(email) {
       accounts: accounts.length,
       addresses: addresses.count || 0,
       enquiries: enquiriesRes.count || 0,
+      reviews: reviewsRes.count || 0,
       subscribed: (sub.data || []).length > 0 || (legacySub.data || []).length > 0,
       skippedAccounts: skipped.map(s => s.email),
     },
@@ -186,6 +193,9 @@ export async function eraseCustomer(email) {
   if (!error) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
       throw new Error('Invalid customer erasure response')
+    }
+    if (plan.summary.reviews > 0 && typeof revalidateProductDetails === 'function') {
+      try { revalidateProductDetails() } catch {}
     }
     return {
       ok: true,
@@ -312,6 +322,23 @@ async function eraseCustomerLegacy(plan) {
   // 8. 邮件记录里的收件人（联系表单没有 order_number，单独按邮箱清理）
   must(await supabaseAdmin.from('email_log').update({ to_email: ERASED_EMAIL, subject: null, error: null })
     .ilike('to_email', escapeLike(lower)), '更新邮件记录失败')
+
+  // 9. 匿名化商品评价中的个人信息及订单号关联，避免公开露出或反查已删除订单。
+  const reviewPatch = { author_name: 'Anonymous', author_email: null, author_location: null, order_number: null }
+  const reviewByEmail = await supabaseAdmin.from('product_reviews').update(reviewPatch).ilike('author_email', escapeLike(lower))
+  if (reviewByEmail.error && !isMissingRelation(reviewByEmail.error) &&
+      !/does not exist|relation .*product_reviews/i.test(reviewByEmail.error.message || '')) {
+    throw new Error(`匿名化商品评价失败：${reviewByEmail.error.message}`)
+  }
+  if (orderNumbers.length && !reviewByEmail.error) {
+    const reviewByOrder = await supabaseAdmin.from('product_reviews').update(reviewPatch).in('order_number', orderNumbers)
+    if (reviewByOrder.error && !isMissingRelation(reviewByOrder.error)) {
+      throw new Error(`匿名化订单评价失败：${reviewByOrder.error.message}`)
+    }
+  }
+  if (typeof revalidateProductDetails === 'function') {
+    try { revalidateProductDetails() } catch {}
+  }
 
   return { ok: true, done, skippedAccounts: plan.summary.skippedAccounts }
 }

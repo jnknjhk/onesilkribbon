@@ -1,3 +1,5 @@
+import { normalizeMediaUrl } from '../lib/media-url.mjs'
+
 export const SITE = 'https://onesilkribbon.com'
 export const IMAGE_FORMAT = /\.(?:png|jpe?g|avif)$/i
 const SITE_ORIGINS = new Set([SITE, 'https://www.onesilkribbon.com'])
@@ -7,7 +9,8 @@ const STORAGE_PATH = /^\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/
 // by full URL, so the manifest key must use the same form the storefront sends.
 export function classifyImageSource(input, { host, buckets, externalHosts }) {
   try {
-    const url = new URL(input, SITE)
+    const normalized = typeof input === 'string' ? normalizeMediaUrl(input) : input
+    const url = new URL(normalized, SITE)
     if (!IMAGE_FORMAT.test(url.pathname)) return {}
     const storage = url.pathname.match(STORAGE_PATH)
     if (storage && buckets.has(storage[1])) {

@@ -157,7 +157,15 @@ async function fetchTable(client, table) {
     }
     rows.push(...data)
     const next = data[data.length - 1]
-    if (last && next && !rowIsAfter(next, last, table.order)) {
+    // PostgreSQL locale collation (e.g. en_US.UTF-8) sorts mixed-case text keys
+    // differently from JS UTF-16 codepoints ('a' < 'B' in Postgres vs 'a' > 'B'
+    // in JS). Only enforce strict JS monotonicity when every key column is
+    // numeric/UUID; text tables are already guarded by `seen` uniqueness and
+    // final `rows.length === expected` count verification.
+    const isCodepointOrdered = v => typeof v === 'number'
+      || (typeof v === 'string' && (/^-?\d{1,15}$/.test(v) || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)))
+    const comparable = last && next && table.order.every(col => isCodepointOrdered(last[col]) && isCodepointOrdered(next[col]))
+    if (comparable && !rowIsAfter(next, last, table.order)) {
       throw new Error(`${table.name}: 分页排序键没有前进，无法安全导出`)
     }
     if (data.length < PAGE_SIZE) {

@@ -6,6 +6,17 @@ export const ABANDONED_MIN_AGE_HOURS = 2
 export const ABANDONED_MAX_AGE_HOURS = 48
 export const ABANDONED_COOLDOWN_HOURS = 72
 const ERASED_EMAIL = 'deleted-customer@invalid'
+const AUTO_EXPIRED_CANCEL_RE = /(?:过期|expired|abandoned|timeout|已取消未付款结账)/i
+
+export function isEligibleAbandonedStatus(order) {
+  if (!order) return false
+  if (order.status === 'pending') return true
+  if (order.status !== 'cancelled') return false
+  // Only include unpaid-cancelled checkouts that expired naturally (e.g. Stripe
+  // 45-min checkout expiry or PayPal hold expiry), never admin-cancelled orders.
+  const reason = String(order.cancel_reason || '').trim()
+  return !reason || AUTO_EXPIRED_CANCEL_RE.test(reason)
+}
 
 export function isEligibleEmail(email) {
   const normalized = normalizeEmail(email)
@@ -65,13 +76,14 @@ export async function findEligibleAbandonedCheckouts({
   const cooldownSince = new Date(nowMs - ABANDONED_COOLDOWN_HOURS * 3600000).toISOString()
 
   // Stripe Checkout sessions expire after 45 min and transition to 'cancelled'
-  // (with paid_at IS NULL). Include both still-pending and unpaid-cancelled
-  // checkouts so abandoned Stripe sessions are eligible for recovery reminders,
-  // while excluding pending Stripe async payments (SEPA/bank/Konbini).
+  // (with paid_at IS NULL). Include both still-pending and naturally expired
+  // unpaid-cancelled checkouts, while excluding manually cancelled orders and
+  // pending Stripe async payments (SEPA/bank/Konbini).
   const candidateLimit = Math.max(1, Math.min(200, limit * 4))
+  const selectCols = 'id, order_number, customer_email, shipping_name, total_gbp, settlement_currency, settlement_total, fx_rate_snapshot, payment_method, status, cancel_reason, created_at'
   let { data: pending, error: pendingError } = await supabaseAdmin
     .from('orders')
-    .select('id, order_number, customer_email, shipping_name, total_gbp, settlement_currency, settlement_total, fx_rate_snapshot, created_at')
+    .select(selectCols)
     .in('status', ['pending', 'cancelled'])
     .is('paid_at', null)
     .is('abandoned_reminder_sent_at', null)
@@ -84,7 +96,7 @@ export async function findEligibleAbandonedCheckouts({
     // Graceful fallback before the async_payment_submitted_at migration runs.
     ;({ data: pending, error: pendingError } = await supabaseAdmin
       .from('orders')
-      .select('id, order_number, customer_email, shipping_name, total_gbp, settlement_currency, settlement_total, fx_rate_snapshot, created_at')
+      .select(selectCols)
       .in('status', ['pending', 'cancelled'])
       .is('paid_at', null)
       .is('abandoned_reminder_sent_at', null)
@@ -95,24 +107,52 @@ export async function findEligibleAbandonedCheckouts({
   }
   if (pendingError) throw pendingError
 
-  const rows = (pending || []).filter(row => isEligibleEmail(row.customer_email))
+  const rows = (pending || []).filter(row => isEligibleEmail(row.customer_email) && isEligibleAbandonedStatus(row))
   if (rows.length === 0) return []
 
   const emails = [...new Set(rows.map(row => normalizeEmail(row.customer_email)))]
   const rawEmails = [...new Set([...emails, ...rows.map(row => String(row.customer_email || '').trim()).filter(Boolean)])]
 
-  const [paidRes, remindedRes, suppressedRes, unsubRes] = await Promise.all([
-    supabaseAdmin
-      .from('orders')
-      .select('customer_email, created_at, paid_at')
-      .in('customer_email', rawEmails)
-      .not('paid_at', 'is', null)
-      .gte('paid_at', minCreatedAt),
-    supabaseAdmin
-      .from('orders')
-      .select('customer_email')
-      .in('customer_email', rawEmails)
-      .gte('abandoned_reminder_sent_at', cooldownSince),
+  const readOrderExclusions = async () => {
+    if (typeof supabaseAdmin?.rpc === 'function') {
+      const rpcRes = await supabaseAdmin.rpc('abandoned_checkout_exclusions', {
+        p_emails: emails,
+        p_paid_since: minCreatedAt,
+        p_cooldown_since: cooldownSince,
+      })
+      if (!rpcRes.error && rpcRes.data && typeof rpcRes.data === 'object') {
+        return {
+          paidOrders: Array.isArray(rpcRes.data.paidOrders) ? rpcRes.data.paidOrders : [],
+          recentRemindedOrders: Array.isArray(rpcRes.data.recentRemindedOrders) ? rpcRes.data.recentRemindedOrders : [],
+        }
+      }
+      if (rpcRes.error && rpcRes.error.code !== 'PGRST202' && rpcRes.error.code !== '42883') {
+        throw rpcRes.error
+      }
+    }
+    const [paidRes, remindedRes] = await Promise.all([
+      supabaseAdmin
+        .from('orders')
+        .select('customer_email, created_at, paid_at')
+        .in('customer_email', rawEmails)
+        .not('paid_at', 'is', null)
+        .gte('paid_at', minCreatedAt),
+      supabaseAdmin
+        .from('orders')
+        .select('customer_email')
+        .in('customer_email', rawEmails)
+        .gte('abandoned_reminder_sent_at', cooldownSince),
+    ])
+    if (paidRes.error) throw paidRes.error
+    if (remindedRes.error) throw remindedRes.error
+    return {
+      paidOrders: paidRes.data || [],
+      recentRemindedOrders: remindedRes.data || [],
+    }
+  }
+
+  const [orderExclusions, suppressedRes, unsubRes] = await Promise.all([
+    readOrderExclusions(),
     supabaseAdmin
       .from('email_suppressions')
       .select('email')
@@ -126,8 +166,6 @@ export async function findEligibleAbandonedCheckouts({
 
   // Fail closed on exclusion query errors so a transient DB failure can never
   // send marketing reminders to unsubscribed, suppressed, paid, or cooled-down customers.
-  if (paidRes.error) throw paidRes.error
-  if (remindedRes.error) throw remindedRes.error
   if (unsubRes.error) throw unsubRes.error
   if (suppressedRes.error && suppressedRes.error.code !== 'PGRST205' && suppressedRes.error.code !== '42P01') {
     throw suppressedRes.error
@@ -138,8 +176,8 @@ export async function findEligibleAbandonedCheckouts({
 
   const eligible = filterEligibleAbandonedOrders({
     pendingOrders: rows,
-    paidOrders: paidRes.data || [],
-    recentRemindedOrders: remindedRes.data || [],
+    paidOrders: orderExclusions.paidOrders,
+    recentRemindedOrders: orderExclusions.recentRemindedOrders,
     suppressedEmails,
     unsubscribedEmails,
   })
@@ -170,15 +208,27 @@ export async function processAbandonedCheckouts({
     // Atomically claim the order before emailing so concurrent triggers never
     // send duplicate abandoned-checkout emails.
     const claimedAt = new Date().toISOString()
-    const { data: claimed, error: claimError } = await supabaseAdmin
+    let { data: claimed, error: claimError } = await supabaseAdmin
       .from('orders')
       .update({ abandoned_reminder_sent_at: claimedAt })
       .eq('id', order.id)
       .in('status', ['pending', 'cancelled'])
       .is('paid_at', null)
       .is('abandoned_reminder_sent_at', null)
+      .is('async_payment_submitted_at', null)
       .select('id')
       .maybeSingle()
+    if (claimError && (claimError.code === '42703' || claimError.code === 'PGRST204')) {
+      ;({ data: claimed, error: claimError } = await supabaseAdmin
+        .from('orders')
+        .update({ abandoned_reminder_sent_at: claimedAt })
+        .eq('id', order.id)
+        .in('status', ['pending', 'cancelled'])
+        .is('paid_at', null)
+        .is('abandoned_reminder_sent_at', null)
+        .select('id')
+        .maybeSingle())
+    }
 
     if (claimError || !claimed) {
       skipped += 1

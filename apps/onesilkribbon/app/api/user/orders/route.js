@@ -131,7 +131,7 @@ export async function POST(request) {
   }
 
   try {
-    await supabaseAdmin.from('tracking_events').insert({
+    const { error: eventError } = await supabaseAdmin.from('tracking_events').insert({
       order_id: updated.id,
       tracking_number: updated.tracking_number || '',
       carrier: updated.tracking_carrier || null,
@@ -140,6 +140,9 @@ export async function POST(request) {
       location: updated.shipping_city || null,
       event_time: deliveredAt,
     })
+    if (eventError) {
+      console.error('[user-orders] delivery confirmation event failed:', eventError.message || eventError)
+    }
   } catch (err) {
     console.error('[user-orders] delivery confirmation event failed:', err?.message || err)
   }

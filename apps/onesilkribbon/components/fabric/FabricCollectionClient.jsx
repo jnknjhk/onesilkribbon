@@ -81,7 +81,7 @@ export default function FabricCollectionClient({ products = [], initialOptions, 
           <span className="osr-eyebrow"><T>Silk Fabric by the Metre</T></span>
           <h2><T>The fabric room is being prepared.</T></h2>
           <p><T>No cloth has been published yet. The room will appear in the shop navigation when the first fabric is listed.</T></p>
-          <Link className="osr-textlink" href="/collections"><T>Back to collections</T></Link>
+          <Link className="osr-textlink" href={typeHref('/collections')}><T>Back to collections</T></Link>
         </section>
       </div>
     )

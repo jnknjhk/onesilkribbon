@@ -1112,7 +1112,7 @@ export function fabricSpecRows(product, view) {
     ['Weave', weave],
     ['Use', uses.join(' · ')],
     ['Max continuous cut', maxCutM ? `${maxCutM} m` : ''],
-    ['Care', cleanText(product?.care_instructions)],
+    ['Care', cleanText(product?.care_instructions || product?.careInstructions)],
   ]
   return rows.filter(([, value]) => value)
 }

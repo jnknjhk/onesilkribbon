@@ -17,15 +17,19 @@ export function hasForeignSettlement(order) {
     && Number.isFinite(Number(order.settlement_total))
 }
 
-export function currencyMoney(amount, currency = 'GBP') {
-  const code = String(currency || 'GBP').trim().toUpperCase() || 'GBP'
-  if (code === 'GBP') return money(amount)
-  return formatMajorCurrency(amount, code)
+export function orderProvider(order) {
+  return order?.payment_method === 'paypal' || order?.provider === 'paypal' ? 'paypal' : 'stripe'
 }
 
-export function minorCurrencyMoney(minor, currency = 'GBP') {
+export function currencyMoney(amount, currency = 'GBP', provider = 'stripe') {
   const code = String(currency || 'GBP').trim().toUpperCase() || 'GBP'
-  return formatMinorCurrency(minor, code)
+  if (code === 'GBP') return money(amount)
+  return formatMajorCurrency(amount, code, 'en-GB', provider)
+}
+
+export function minorCurrencyMoney(minor, currency = 'GBP', provider = 'stripe') {
+  const code = String(currency || 'GBP').trim().toUpperCase() || 'GBP'
+  return formatMinorCurrency(minor, code, 'en-GB', provider)
 }
 
 export function orderSettledMoney(order, field = 'total') {
@@ -33,7 +37,7 @@ export function orderSettledMoney(order, field = 'total') {
   const settlementKey = `settlement_${field}`
   const gbpKey = `${field}_gbp`
   if (hasForeignSettlement(order) && order[settlementKey] != null && Number.isFinite(Number(order[settlementKey]))) {
-    return currencyMoney(order[settlementKey], orderCurrency(order))
+    return currencyMoney(order[settlementKey], orderCurrency(order), orderProvider(order))
   }
   return money(order[gbpKey])
 }
@@ -44,7 +48,7 @@ export function orderDualMoney(order, field = 'total') {
   if (!hasForeignSettlement(order)) return gbp
   const settlementKey = `settlement_${field}`
   if (order[settlementKey] == null || !Number.isFinite(Number(order[settlementKey]))) return gbp
-  return `${currencyMoney(order[settlementKey], orderCurrency(order))} (${gbp})`
+  return `${currencyMoney(order[settlementKey], orderCurrency(order), orderProvider(order))} (${gbp})`
 }
 
 export function fxRateLabel(order) {

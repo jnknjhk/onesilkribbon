@@ -294,15 +294,22 @@ function CustomerDetail({ email, onBack }) {
           {enquiries.length > 0 && (
             <Card title={`联系留言（${enquiries.length}）`} subtitle="顾客通过官网 Contact 页面提交的留言">
               <div className={s.stack}>
-                {enquiries.map(enq => (
+                {enquiries.map(enq => {
+                  const replySubject = enq.subject ? (enq.subject.startsWith('Re:') ? enq.subject : `Re: ${enq.subject}`) : ''
+                  const replyHref = `/admin/marketing?tab=email&to=${encodeURIComponent(c.email)}${c.name ? `&name=${encodeURIComponent(c.name)}` : ''}&enquiry=1${replySubject ? `&subject=${encodeURIComponent(replySubject)}` : ''}`
+                  return (
                   <div key={enq.id} style={{ paddingBottom: 14, borderBottom: '1px solid var(--border)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 6, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 6, flexWrap: 'wrap' }}>
                       <span className={s.cellMain}>{enq.subject || '网站留言'}</span>
-                      <span className={s.muted} style={{ fontSize: 12 }}>{dateTime(enq.created_at)}</span>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                        <span className={s.muted} style={{ fontSize: 12 }}>{dateTime(enq.created_at)}</span>
+                        <ButtonLink size="sm" icon="mail" href={replyHref}>回复咨询</ButtonLink>
+                      </div>
                     </div>
                     <div style={{ fontSize: 14, color: 'var(--text-2)', whiteSpace: 'pre-wrap', lineHeight: 1.7 }}>{enq.message}</div>
                   </div>
-                ))}
+                  )
+                })}
               </div>
             </Card>
           )}
@@ -547,6 +554,7 @@ function EraseDialog({ email, name, onClose, onDone }) {
                 <li>保存的地址：{sm.addresses} 条</li>
                 <li>邮件订阅：{sm.subscribed ? '有，会取消' : '没有'}</li>
                 {sm.enquiries > 0 && <li>联系留言：{sm.enquiries} 条（以及关联的来源渠道记录）</li>}
+                {sm.reviews > 0 && <li>商品评价中的姓名、邮箱、地区与订单号：{sm.reviews} 条（将匿名化为 Anonymous）</li>}
               </ul>
             </div>
             <div>

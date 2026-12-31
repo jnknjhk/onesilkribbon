@@ -29,6 +29,7 @@ export function Navbar({
   const [searchError, setSearchError] = useState('')
   const [searchRetry, setSearchRetry] = useState(0)
   const [shopOpen, setShopOpen] = useState(false)
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState('')
   const searchInputRef = useRef(null)
   const accountRef = useRef(null)
   const navRef = useRef(null)
@@ -40,6 +41,8 @@ export function Navbar({
   const shopRestoreFocus = useRef(true)
   const shopOpenRef = useRef(false)
   const megaBlurTimer = useRef(null)
+  const accountTriggerRef = useRef(null)
+  const accountOpenRef = useRef(false)
   const { t, lang } = useLanguage()
   const pathname = usePathname()
 
@@ -144,7 +147,9 @@ export function Navbar({
   useEffect(() => {
     const onKeyDown = event => {
       if (event.key !== 'Escape') return
+      const restoreAccountFocus = accountOpenRef.current
       closeAll()
+      if (restoreAccountFocus) accountTriggerRef.current?.focus({ preventScroll: true })
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -213,6 +218,16 @@ export function Navbar({
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
   }, [])
+
+  useEffect(() => {
+    accountOpenRef.current = accountOpen
+  }, [accountOpen])
+
+  const handleAccountBlur = event => {
+    const next = event.relatedTarget
+    if (next && accountRef.current?.contains(next)) return
+    setAccountOpen(false)
+  }
 
   // Close the desktop Shop menu when focus leaves the header overlay.
   // The deferral lets Escape and link-click closes finish first, so their
@@ -308,9 +323,10 @@ export function Navbar({
           </button>
 
           {!loading && (
-            <div className="osr-desktop-account" ref={accountRef} style={{ position: 'relative' }}>
+            <div className="osr-desktop-account" ref={accountRef} onBlur={handleAccountBlur} style={{ position: 'relative' }}>
               {user ? (
                 <button
+                  ref={accountTriggerRef}
                   type="button"
                   onClick={() => setAccountOpen(value => !value)}
                   className="osr-icon-btn"
@@ -318,13 +334,15 @@ export function Navbar({
                   aria-expanded={accountOpen}
                   style={{ padding: 4 }}
                 >
-                  {user.avatar ? (
+                  {user.avatar && failedAvatarSrc !== user.avatar ? (
                     <img
                       src={user.avatar}
                       alt={user.name || user.email}
                       width={28}
                       height={28}
                       decoding="async"
+                      referrerPolicy="no-referrer"
+                      onError={() => setFailedAvatarSrc(user.avatar)}
                       style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover', display: 'block', border: '1.5px solid var(--osr-gold)' }}
                     />
                   ) : (

@@ -161,7 +161,7 @@ export default function PaymentRecovery() {
         <div style={{ minWidth: 0 }}>
           <Link className={s.mono} href={`/admin/orders/${encodeURIComponent(row.order_number)}`}>{row.order_number}</Link>
           <div style={{ color: 'var(--text-2)', fontSize: 13, marginTop: 4 }}>
-            {row.provider} · {minorCurrencyMoney(row.amount_pence, row.currency || 'GBP')}
+            {row.provider} · {minorCurrencyMoney(row.amount_pence, row.currency || 'GBP', row.provider)}
             {row.full_refund ? ' · 全额' : ' · 部分'} · {date(row.created_at)}
           </div>
         </div>
@@ -195,7 +195,7 @@ export default function PaymentRecovery() {
           <Link className={s.mono} href={`/admin/orders/${encodeURIComponent(row.order_number)}`}>{row.order_number}</Link>
           <div style={{ color: 'var(--text-2)', fontSize: 13, marginTop: 4 }}>
             {orderDualMoney(row, 'total')} · {row.payment_method}
-            {` · 已记录退款 ${minorCurrencyMoney(row.effective_refund_pence, row.settlement_currency || 'GBP')}`}
+            {` · 已记录退款 ${minorCurrencyMoney(row.effective_refund_pence, row.settlement_currency || 'GBP', row.payment_method)}`}
             {row.refund_reason ? ` · ${row.refund_reason}` : ''} · {date(row.created_at)}
           </div>
         </div>
@@ -213,7 +213,7 @@ export default function PaymentRecovery() {
             : <span className={s.mono}>{row.dispute_id}</span>}
           <div style={{ color: 'var(--text-2)', fontSize: 13, marginTop: 4 }}>
             {row.provider} · {row.status}
-            {row.amount_pence != null && ` · ${minorCurrencyMoney(row.amount_pence, row.currency || 'GBP')}`}
+            {row.amount_pence != null && ` · ${minorCurrencyMoney(row.amount_pence, row.currency || 'GBP', row.provider)}`}
             {row.evidence_due_by && ` · 举证截止 ${date(row.evidence_due_by)}`}
             {row.resolved_at && ` · 已结案 ${date(row.resolved_at)}`}
           </div>

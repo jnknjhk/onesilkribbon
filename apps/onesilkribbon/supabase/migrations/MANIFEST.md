@@ -82,6 +82,7 @@
 | 73 | `2026-12-31-revoke-public-rpc-execute.sql` | 回收 27 个历史 `SECURITY DEFINER` 与内部辅助/触发器函数对 `PUBLIC/anon/authenticated` 的执行权限，仅允许 `service_role` 调用服务端 RPC |
 | 74 | `2026-12-31-revoke-public-table-writes.sql` | 纵深防御：回收 `anon` 对全部 `public` 表的表级写权限，以及 `authenticated` 除 `user_addresses`/`user_profiles` 外全部表的表级写权限 |
 | 75 | `2026-12-31-audit-hardening-fixes.sql` | 订单异步付款标记列、PayPal `PAYER_ACTION_REQUIRED` 预占重置、退款未发单前转手动、提前退款收据强校验、`admin_media_usage` 覆盖商品评价图 |
+| 76 | `2026-12-31-audit-round2-fixes.sql` | 客户 GDPR 删除匿名化 `product_reviews`、`refund_state_mismatches()` 返回结算币种、`close_unpaid_order` 拒绝 `capturing`、弃单排重忽略大小写 RPC |
 
 ## 安全说明
 

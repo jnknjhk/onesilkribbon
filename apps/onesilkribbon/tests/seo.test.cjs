@@ -591,7 +591,7 @@ test('localized silk-fabric breadcrumbs, journal shopping links, and title/descr
   assert.match(fabricTypeView, /numberOfItems: page\.products\.length/)
 
   const collectionPage = read('app/collections/[slug]/page.jsx')
-  assert.match(collectionPage, /lang && isFabric/)
+  assert.match(collectionPage, /const crumbChain = isFabric/)
 
   const journalPost = read('app/journal/[slug]/page.jsx')
   assert.match(journalPost, /JOURNAL_SHOPPING_BY_SLUG/)

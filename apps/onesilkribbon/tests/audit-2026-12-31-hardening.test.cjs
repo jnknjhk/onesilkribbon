@@ -84,6 +84,7 @@ test('abandoned checkout compares paid_at (not only created_at) and fails closed
               return resolve({
                 data: [{
                   id: 'o-1', order_number: 'OSR-1', customer_email: 'buyer@example.com',
+                  status: 'pending',
                   created_at: new Date(Date.now() - 4 * 3600000).toISOString(),
                 }],
                 error: null,

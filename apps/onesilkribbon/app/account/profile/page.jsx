@@ -15,6 +15,7 @@ export default function ProfilePage() {
   const [loaded, setLoaded] = useState(false)
   const [retry, setRetry] = useState(0)
   const [resetState, setResetState] = useState('idle') // idle | sending | sent | error
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState('')
   const loadedUser = useRef(null)
   const savingRef = useRef(false)
   const successTimer = useRef(null)
@@ -74,8 +75,8 @@ export default function ProfilePage() {
       <div style={{ background: '#fff', border: '1px solid var(--sand)', padding: '28px 24px', maxWidth: 520 }}>
         {/* Google 账户显示 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 0 20px', borderBottom: '1px solid var(--mist)', marginBottom: 24 }}>
-          {user?.avatar
-            ? <img src={user.avatar} alt="" width={40} height={40} loading="lazy" decoding="async" style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }} />
+          {user?.avatar && failedAvatarSrc !== user.avatar
+            ? <img src={user.avatar} alt="" width={40} height={40} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedAvatarSrc(user.avatar)} style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }} />
             : <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--gold)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>{(user?.name || user?.email || '?')[0].toUpperCase()}</div>
           }
           <div>

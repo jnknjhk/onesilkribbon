@@ -5,7 +5,7 @@ import { dateTime } from '../lib/format'
 import { useListRequest } from '../lib/use-list-request'
 import {
   Badge, Button, Card, Checkbox, EmptyState, Field, Input, Modal, Notice, PageHeader,
-  Select, Tabs, TabPanel, Textarea, useToast, styles as s,
+  Pager, Select, Tabs, TabPanel, Textarea, useToast, styles as s,
 } from '../ui'
 
 const STATUS_META = {
@@ -17,9 +17,10 @@ const STATUS_META = {
 export default function ReviewsPage() {
   const toast = useToast()
   const [tab, setTab] = useState('pending')
+  const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
   const [busyId, setBusyId] = useState('')
-  const { data, loading, error, reload } = useListRequest(`/api/admin/reviews?status=${tab}`, { keepDataOnReload: true })
+  const { data, loading, error, reload } = useListRequest(`/api/admin/reviews?status=${tab}&page=${page}`, { keepDataOnReload: true })
 
   const reviews = data?.reviews || []
   const counts = data?.counts || {}
@@ -67,7 +68,7 @@ export default function ReviewsPage() {
         actions={<Button variant="primary" icon="plus" onClick={() => setCreateOpen(true)}>录入老客评价</Button>}
       />
 
-      <Tabs idPrefix="reviews" tabs={tabs} value={tab} onChange={setTab} />
+      <Tabs idPrefix="reviews" tabs={tabs} value={tab} onChange={next => { setTab(next); setPage(1) }} />
 
       <TabPanel idPrefix="reviews" tabKey={tab}>
         {error && <Notice tone="danger" style={{ marginBottom: 14 }}>{error}</Notice>}
@@ -135,6 +136,9 @@ export default function ReviewsPage() {
               )
             })}
           </div>
+          {data && data.totalPages > 1 && (
+            <Pager page={data.page || page} totalPages={data.totalPages} total={data.total} unit="条评价" onChange={setPage} />
+          )}
         </Card>
       </TabPanel>
 

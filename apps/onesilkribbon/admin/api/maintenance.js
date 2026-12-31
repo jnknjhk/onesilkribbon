@@ -9,6 +9,27 @@ import { REVENUE_STATUSES } from '../lib/status'
 import { fetchAll } from './_helpers'
 import { recordAdminAction } from '../lib/audit'
 import { reconcileExpiredStripeReservations } from '../../lib/stripe-reservations'
+import { cancelUnpaidOrder } from '../../lib/checkout-cancel'
+
+const SESSION_PROTECTION_BATCH = 100
+
+async function readProtectedSessionNumbers(orderNumbers) {
+  const protectedSet = new Set()
+  const unique = [...new Set((orderNumbers || []).filter(Boolean))]
+  for (let i = 0; i < unique.length; i += SESSION_PROTECTION_BATCH) {
+    const batch = unique.slice(i, i + SESSION_PROTECTION_BATCH)
+    const [checkouts, receipts] = await Promise.all([
+      supabaseAdmin.from('payment_checkouts').select('order_number').in('order_number', batch),
+      supabaseAdmin.from('payment_receipts').select('order_number').in('order_number', batch),
+    ])
+    if (checkouts.error) throw checkouts.error
+    if (receipts.error) throw receipts.error
+    for (const r of [...(checkouts.data || []), ...(receipts.data || [])]) {
+      if (r?.order_number) protectedSet.add(r.order_number)
+    }
+  }
+  return protectedSet
+}
 
 const STALE_DAYS = 7 // 超过这么多天还停在待付款的订单，视为顾客已放弃
 // 与 2026-12-18-retention-cleanup.sql 中的保留期保持一致。
@@ -53,18 +74,9 @@ export async function GET() {
     const missingItems = allOrders.data.filter(o => !withItems.has(o.id) && REVENUE_STATUSES.includes(o.status))
 
     // 有 payment_checkouts / payment_receipts 的 session 受数据库触发器保护，
-    // 不能删；不要把它们显示成“可以放心删除”。
+    // 不能删；分批查询避免 >1000 条时被 PostgREST 截断或触发 URL 长度限制。
     const sessionNumbers = expiredSessions.data.map(s => s.order_number).filter(Boolean)
-    let protectedSessions = new Set()
-    if (sessionNumbers.length > 0) {
-      const [checkouts, receipts] = await Promise.all([
-        supabaseAdmin.from('payment_checkouts').select('order_number').in('order_number', sessionNumbers),
-        supabaseAdmin.from('payment_receipts').select('order_number').in('order_number', sessionNumbers),
-      ])
-      if (checkouts.error) throw checkouts.error
-      if (receipts.error) throw receipts.error
-      protectedSessions = new Set([...(checkouts.data || []), ...(receipts.data || [])].map(r => r.order_number))
-    }
+    const protectedSessions = await readProtectedSessionNumbers(sessionNumbers)
     const deletableSessions = expiredSessions.data.filter(s => !protectedSessions.has(s.order_number))
 
     return Response.json({
@@ -106,25 +118,42 @@ export async function POST(req) {
     }
 
     if (action === 'closeOrders' || action === 'deleteOrders') {
-      // 只能关闭待付款订单——已付款/已发货的订单是财务凭证，绝不能从这里动。
+      // 只能关闭超过 STALE_DAYS 的待付款订单——已付款/已发货的订单是财务凭证，绝不能从这里动。
+      const staleCutoffMs = Date.now() - STALE_DAYS * 86400000
       const { data: targets, error: readErr } = await supabaseAdmin.from('orders')
-        .select('id, order_number, status').in('id', ids)
+        .select('id, order_number, status, created_at, payment_method, payment_intent_id').in('id', ids)
       if (readErr) throw readErr
       if ((targets || []).some(o => o.status !== 'pending')) {
         return Response.json({ error: '只能关闭待付款订单，选中的里面有已付款或已发货的订单' }, { status: 400 })
       }
+      if ((targets || []).some(o => o.created_at && new Date(o.created_at).getTime() > staleCutoffMs)) {
+        return Response.json({ error: `仅允许批量关闭超过 ${STALE_DAYS} 天未付款的滞留订单` }, { status: 400 })
+      }
       if (!targets?.length) return Response.json({ success: true, closed: 0, blocked: [] })
 
-      // 数据库函数会先检查 payment_receipts；有支付证据的订单会拒绝关闭，
-      // 返回给页面让运营先核对，而不是静默取消一笔可能已经付款的订单。
+      // 优先通过 cancelUnpaidOrder 向 Stripe/PayPal 核验真实状态再释放预占；
+      // 防止漏投 webhook 的已付款单或正在捕获中的订单被误关。
       const results = []
       for (const order of targets) {
-        const { data, error } = await supabaseAdmin.rpc('close_unpaid_order', {
-          p_order_number: order.order_number,
-          p_reason: '后台清理长期未付款订单',
-        })
-        if (error) results.push({ order_number: order.order_number, ok: false, error: error.message })
-        else results.push({ order_number: order.order_number, ok: true, status: data?.status })
+        try {
+          if (typeof cancelUnpaidOrder === 'function') {
+            const outcome = await cancelUnpaidOrder(order.order_number, '后台清理长期未付款订单')
+            if (outcome?.ok === false) {
+              results.push({ order_number: order.order_number, ok: false, error: outcome.error || '订单状态不允许关闭' })
+            } else {
+              results.push({ order_number: order.order_number, ok: true, status: outcome?.status || 'cancelled' })
+            }
+          } else {
+            const { data, error } = await supabaseAdmin.rpc('close_unpaid_order', {
+              p_order_number: order.order_number,
+              p_reason: '后台清理长期未付款订单',
+            })
+            if (error) results.push({ order_number: order.order_number, ok: false, error: error.message })
+            else results.push({ order_number: order.order_number, ok: true, status: data?.status })
+          }
+        } catch (err) {
+          results.push({ order_number: order.order_number, ok: false, error: err?.message || '关闭失败' })
+        }
       }
       await recordAdminAction(admin, 'maintenance.close_orders', {
         detail: {
@@ -151,14 +180,10 @@ export async function POST(req) {
       const eligible = (expired || []).filter(session => session?.id)
       const orderNumbers = [...new Set(eligible.map(session => session.order_number).filter(Boolean))]
       let protectedSessions = new Set()
-      if (orderNumbers.length > 0) {
-        const [checkouts, receipts] = await Promise.all([
-          supabaseAdmin.from('payment_checkouts').select('order_number').in('order_number', orderNumbers),
-          supabaseAdmin.from('payment_receipts').select('order_number').in('order_number', orderNumbers),
-        ])
-        if (checkouts.error) return errorResponse(checkouts.error, { tag: 'admin-maintenance-delete-sessions' })
-        if (receipts.error) return errorResponse(receipts.error, { tag: 'admin-maintenance-delete-sessions' })
-        protectedSessions = new Set([...(checkouts.data || []), ...(receipts.data || [])].map(r => r.order_number))
+      try {
+        protectedSessions = await readProtectedSessionNumbers(orderNumbers)
+      } catch (err) {
+        return errorResponse(err, { tag: 'admin-maintenance-delete-sessions' })
       }
 
       const deletableIds = eligible

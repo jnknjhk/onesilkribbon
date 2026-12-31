@@ -39,6 +39,7 @@ export function LanguageProvider({ children, initialLang = '', initialEntries = 
   const contentPath = path.length > 1 ? path.replace(/\/+$/, '') || '/' : path
   const translatesContent = hasLocalizedUrl ||
     contentPath === '/checkout' ||
+    contentPath === '/order-confirmed' ||
     contentPath === '/login' ||
     /^\/collections\/[^/]+$/.test(contentPath) ||
     /^\/collections\/[^/]+\/[^/]+$/.test(contentPath) ||

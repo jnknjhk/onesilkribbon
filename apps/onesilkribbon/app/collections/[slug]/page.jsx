@@ -308,7 +308,7 @@ export default async function CollectionPage({ params }) {
   const isRibbonHouse = typeof RIBBON_HOUSE_SLUGS !== 'undefined' && RIBBON_HOUSE_SLUGS.includes(slug)
   const ribbonHubPath = typeof RIBBON_HUB_PATH !== 'undefined' ? RIBBON_HUB_PATH : '/collections/silk-ribbons'
   const homeCrumb = { name: 'One Silk Ribbon', item: 'https://onesilkribbon.com' + localPath('/', lang) }
-  const crumbChain = lang && isFabric
+  const crumbChain = isFabric
     ? [homeCrumb, { name: t(meta.name), item: url }]
     : isRibbonHouse
       ? [homeCrumb, { name: t('Mulberry Silk Ribbons'), item: 'https://onesilkribbon.com' + localPath(ribbonHubPath, lang) }, { name: t(meta.name), item: url }]

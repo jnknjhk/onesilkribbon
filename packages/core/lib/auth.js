@@ -1,16 +1,37 @@
 'use client'
-import { useState, useEffect, createContext, useContext } from 'react'
-import { createSupabaseBrowserClient } from './supabase-browser'
+import { useState, useEffect, useRef, useCallback, createContext, useContext } from 'react'
+import { usePathname } from 'next/navigation'
 
 const AuthContext = createContext(null)
+
+let browserClientPromise = null
+function loadSupabaseBrowserClient() {
+  if (!browserClientPromise) {
+    browserClientPromise = import('./supabase-browser').then(mod => mod.createSupabaseBrowserClient())
+  }
+  return browserClientPromise
+}
+
+function hasSupabaseAuthCookie() {
+  if (typeof document === 'undefined') return false
+  return /(?:^|;\s*)sb-[^=;]+-auth-token/.test(document.cookie || '')
+}
+
+function isAuthAwareRoute(pathname) {
+  return /^\/(?:login|account|auth|checkout|admin|admin-login)(?:\/|$)/.test(String(pathname || ''))
+}
 
 export function userInitial(user) {
   return String(user?.name || user?.email || '?').charAt(0).toUpperCase()
 }
 
 export function AuthProvider({ children }) {
+  const pathname = usePathname() || ''
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const subscribedRef = useRef(false)
+  const unsubRef = useRef(null)
+  const activeRef = useRef(true)
 
   function buildUser(session) {
     if (!session?.user) return null
@@ -27,26 +48,55 @@ export function AuthProvider({ children }) {
     }
   }
 
-  useEffect(() => {
-    let active = true
-    const supabase = createSupabaseBrowserClient()
+  const buildUserRef = useRef(buildUser)
+  useEffect(() => { buildUserRef.current = buildUser })
 
-    const applySession = session => {
-      if (!active) return
-      setUser(buildUser(session))
-      setLoading(false)
+  const ensureAuthClient = useCallback(async () => {
+    const supabase = await loadSupabaseBrowserClient()
+    if (!subscribedRef.current && activeRef.current) {
+      subscribedRef.current = true
+      const applySession = session => {
+        if (!activeRef.current) return
+        setUser(buildUserRef.current(session))
+        setLoading(false)
+      }
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => applySession(session))
+      unsubRef.current = subscription
+      supabase.auth.getSession()
+        .then(({ data: { session } }) => applySession(session))
+        .catch(() => applySession(null))
     }
-
-    supabase.auth.getSession()
-      .then(({ data: { session } }) => applySession(session))
-      .catch(() => applySession(null))
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => applySession(session))
-
-    return () => { active = false; subscription.unsubscribe() }
+    return supabase
   }, [])
 
+  useEffect(() => {
+    activeRef.current = true
+    return () => {
+      activeRef.current = false
+      unsubRef.current?.unsubscribe?.()
+      unsubRef.current = null
+      subscribedRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (subscribedRef.current) return
+    if (!hasSupabaseAuthCookie() && !isAuthAwareRoute(pathname)) {
+      Promise.resolve().then(() => {
+        if (activeRef.current && !subscribedRef.current) setLoading(false)
+      })
+      return
+    }
+    ensureAuthClient().catch(() => {
+      if (activeRef.current) {
+        setUser(null)
+        setLoading(false)
+      }
+    })
+  }, [pathname, ensureAuthClient])
+
   async function signInWithGoogle(next = '/account') {
-    const supabase = createSupabaseBrowserClient()
+    const supabase = await ensureAuthClient()
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}` },
@@ -55,14 +105,14 @@ export function AuthProvider({ children }) {
   }
 
   async function signInWithEmail(email, password) {
-    const supabase = createSupabaseBrowserClient()
+    const supabase = await ensureAuthClient()
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) throw error
     return data
   }
 
   async function signUpWithEmail(email, password, name, next = '/account', extraData = null) {
-    const supabase = createSupabaseBrowserClient()
+    const supabase = await ensureAuthClient()
     const emailRedirectTo = typeof window !== 'undefined'
       ? `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(next)}`
       : undefined
@@ -78,7 +128,7 @@ export function AuthProvider({ children }) {
   }
 
   async function sendPasswordReset(email) {
-    const supabase = createSupabaseBrowserClient()
+    const supabase = await ensureAuthClient()
     const redirectTo = typeof window !== 'undefined'
       ? `${window.location.origin}/account/reset-password`
       : undefined
@@ -87,7 +137,7 @@ export function AuthProvider({ children }) {
   }
 
   async function refreshSession() {
-    const supabase = createSupabaseBrowserClient()
+    const supabase = await ensureAuthClient()
     const { data } = await supabase.auth.refreshSession()
     const nextUser = data?.session ? buildUser(data.session) : null
     if (nextUser) setUser(nextUser)
@@ -95,7 +145,7 @@ export function AuthProvider({ children }) {
   }
 
   async function signOut() {
-    const supabase = createSupabaseBrowserClient()
+    const supabase = await ensureAuthClient()
     await supabase.auth.signOut()
     setUser(null)
   }

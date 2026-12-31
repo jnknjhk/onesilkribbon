@@ -79,6 +79,7 @@
 | 70 | `2026-12-24-customer-acquisition-and-enquiries.sql` | 联系留言入库、客户首次录入来源与站外流量渠道记录、扩展客户目录并接入 GDPR 擦除 |
 | 71 | `2026-12-27-multicurrency-settlement.sql` | 订单新增多币种实付结算字段与汇率快照，结账入库、支付核验及退款判定按订单实付币种与最小货币单位严格校验 |
 | 72 | `2026-12-27-abandoned-checkout-and-reviews.sql` | 订单新增弃单提醒时间戳索引，新增受审核控制的商品评价表 `product_reviews`（仅服务端可写，公开读取仅返回已审核评价且不含邮箱） |
+| 73 | `2026-12-31-revoke-public-rpc-execute.sql` | 回收 27 个历史 `SECURITY DEFINER` 与内部辅助/触发器函数对 `PUBLIC/anon/authenticated` 的执行权限，仅允许 `service_role` 调用服务端 RPC |
 
 ## 安全说明
 

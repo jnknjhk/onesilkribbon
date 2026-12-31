@@ -214,5 +214,5 @@ test('server-only Supabase module is separated from the browser client', () => {
   ]) {
     assert.match(read(file), /@osr\/core\/lib\/supabase-browser/)
   }
-  assert.match(core('lib/auth.js'), /from '\.\/supabase-browser'/)
+  assert.match(core('lib/auth.js'), /from '\.\/supabase-browser'|import\('\.\/supabase-browser'\)/)
 })

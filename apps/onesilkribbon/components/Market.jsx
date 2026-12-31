@@ -127,7 +127,7 @@ export function MarketSelector() {
     <dialog className={styles.dialog} ref={dialog} aria-labelledby="market-title">
       <form onSubmit={e => {
         e.preventDefault()
-        choose(target, unit)
+        if (data) choose(target, unit)
         dialog.current.close()
         if (pendingLang && pendingLang !== lang && typeof chooseLang === 'function') {
           chooseLang(pendingLang)
@@ -163,7 +163,10 @@ export function MarketSelector() {
           </p>
           <p><T>Prices are charged in your selected currency at checkout (shipping rounds up to .90, free-shipping thresholds round up to 9).</T></p>
           <button type="submit" disabled={!delivery} className="btn-primary"><T>Apply preferences</T></button>
-        </> : <p><T>Currency options are unavailable. You can still shop in GBP and select a destination at checkout.</T></p>}
+        </> : <>
+          <p><T>Currency options are unavailable. You can still shop in GBP and select a destination at checkout.</T></p>
+          <button type="submit" className="btn-primary"><T>Apply preferences</T></button>
+        </>}
       </form>
     </dialog>
   </>

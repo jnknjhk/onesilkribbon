@@ -14,7 +14,7 @@ import { useRouter } from 'next/navigation'
 import { useCart } from '@/lib/cart'
 import { skuAttributes, matchSku, merchantVariantAttributes, variantUrl } from '@/lib/product-variants'
 import { shippingDescription, formatGBP } from '@/lib/pricing'
-import { languageTag } from '@/lib/locale-paths'
+import { languageTag, localPath } from '@/lib/locale-paths'
 import { useShippingSettings } from '@/lib/use-shipping-settings'
 import { productOptionGroups, selectionIsComplete, selectedOptionRows, selectNextAttributes, displayAttributeLabel } from '@/lib/product-selection'
 import { estimatedDeliveryRange } from '@/lib/delivery-estimate'
@@ -483,15 +483,15 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
 
         {/* Breadcrumb */}
         <nav aria-label={t('Breadcrumb')} style={{ padding: '16px 60px', borderBottom: '1px solid var(--sand)', fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--taupe)' }} className="bc-pad">
-          <Link href="/" style={{ color: 'inherit', textDecoration: 'none' }}><T>Home</T></Link>
+          <Link href={localPath('/', lang)} style={{ color: 'inherit', textDecoration: 'none' }}><T>Home</T></Link>
           <span aria-hidden="true" style={{ margin: '0 10px', opacity: 0.3 }}>·</span>
           {ribbonProduct ? (
-            <Link href="/collections/silk-ribbons" style={{ color: 'inherit', textDecoration: 'none' }}><T>Silk Ribbons</T></Link>
+            <Link href={localPath('/collections/silk-ribbons', lang)} style={{ color: 'inherit', textDecoration: 'none' }}><T>Silk Ribbons</T></Link>
           ) : (
-            <Link href="/collections" style={{ color: 'inherit', textDecoration: 'none' }}><T>Collections</T></Link>
+            <Link href={localPath('/collections', lang)} style={{ color: 'inherit', textDecoration: 'none' }}><T>Collections</T></Link>
           )}
           <span aria-hidden="true" style={{ margin: '0 10px', opacity: 0.3 }}>·</span>
-          <Link href={`/collections/${collectionSlug}`} style={{ color: 'inherit', textDecoration: 'none' }}><T>{collectionName}</T></Link>
+          <Link href={localPath(`/collections/${collectionSlug}`, lang)} style={{ color: 'inherit', textDecoration: 'none' }}><T>{collectionName}</T></Link>
           <span aria-hidden="true" style={{ margin: '0 10px', opacity: 0.3 }}>·</span>
           <span aria-current="page" style={{ color: 'var(--ink)' }}><ProductName id={product.id} name={safe(product.name)} /></span>
         </nav>
@@ -871,9 +871,9 @@ export default function ProductClient({ initialProduct, initialSkus, initialSku,
             <Link href="/care-guide"><T>Caring for silk ribbon</T></Link>
           </>}
           {collectionSlug === 'vintage-inspired-ribbons' && <Link href="/journal/vintage-crinkle-silk-ribbon-guide-dolls-journals-weddings"><T>Vintage crinkle styling guide</T></Link>}
-          {collectionSlug === 'fine-silk-ribbons' && <Link href="/collections/studio-tools"><T>Studio tools for embroidery</T></Link>}
+          {collectionSlug === 'fine-silk-ribbons' && <Link href={localPath('/collections/studio-tools', lang)}><T>Studio tools for embroidery</T></Link>}
           {collectionSlug === 'studio-tools' && <Link href="/journal/beechwood-embroidery-hoop-stand-and-wooden-spool-guide"><T>Hoops, stands &amp; wooden spools guide</T></Link>}
-          <Link href={`/collections/${collectionSlug}`}><T>Browse</T> <T>{collectionName}</T></Link>
+          <Link href={localPath(`/collections/${collectionSlug}`, lang)}><T>Browse</T> <T>{collectionName}</T></Link>
           <Link href="/shipping-returns"><T>Delivery &amp; returns</T></Link>
         </nav>
 

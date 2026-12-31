@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { sendEmail, unsubscribeFooter } from '@/lib/email'
 import { prepareUnsubscribeLinks } from '@/lib/unsubscribe'
+import { publicOrigin } from '@/lib/public-origin'
 
 const styles = `
   body{margin:0;padding:0;background:#F7F3EE;font-family:'Georgia',serif}
@@ -43,7 +44,8 @@ async function isSuppressedEmail(email) {
 function redirectResponse(req, path) {
   let target
   try {
-    target = new URL(path, req?.url || 'https://onesilkribbon.com')
+    const origin = typeof publicOrigin === 'function' ? publicOrigin(req) : (req?.url || 'https://onesilkribbon.com')
+    target = new URL(path, origin)
   } catch {
     target = new URL(path, 'https://onesilkribbon.com')
   }

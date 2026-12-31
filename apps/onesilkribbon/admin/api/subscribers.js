@@ -37,7 +37,7 @@ export async function GET(req) {
       let q = supabaseAdmin.from('subscribers')
         .select('id, email, source, status, verified, subscribed_at, created_at')
         .order('created_at', { ascending: false }).order('id')
-      if (search) q = q.ilike('email', `%${search}%`)
+      if (search) q = q.ilike('email', `%${escapeLike(search)}%`)
       return q
     }, exportOptions)
     if (error) {
@@ -52,7 +52,7 @@ export async function GET(req) {
         let q = supabaseAdmin.from('newsletter_subscribers')
           .select('email, subscribed_at')
           .order('subscribed_at', { ascending: false }).order('email')
-        if (search) q = q.ilike('email', `%${search}%`)
+        if (search) q = q.ilike('email', `%${escapeLike(search)}%`)
         return q
       }, exportOptions)
       if (legacyError) {

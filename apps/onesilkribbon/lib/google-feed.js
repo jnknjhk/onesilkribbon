@@ -226,9 +226,17 @@ function buildItemXml({
   if (!image) return '' // 没有图片的变体，Google 一定会拒收，不如干脆不提交这一条
 
   const baseLink = variantUrl(`${FEED_SITE_URL}/collections/${product.collection}/${product.slug}`, sku)
-  const link = market && market.country !== 'GB'
+  let link = market && market.country !== 'GB'
     ? `${baseLink}&market=${encodeURIComponent(market.country)}`
     : baseLink
+  if (market && market.country !== 'GB' && lang) {
+    const defaultLang = typeof localizers?.feedLanguageForCountry === 'function'
+      ? localizers.feedLanguageForCountry(market.country)
+      : 'en'
+    if (lang !== defaultLang) {
+      link += `&lang=${encodeURIComponent(lang)}`
+    }
+  }
   const { color: attributeColor, size } = merchantVariantAttributes(product, sku)
   const rawColor = colourLabel === undefined ? attributeColor : colourLabel
   const fixedSize = family?.sizes?.[product.id]

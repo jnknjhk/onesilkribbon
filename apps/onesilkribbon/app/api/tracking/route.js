@@ -1,4 +1,5 @@
-import { supabaseAdmin, getUser as getAuthUser } from '@osr/core/lib/supabase'
+import { supabaseAdmin } from '@osr/core/lib/supabase'
+import { getAuthUser } from '@osr/core/lib/get-auth-user'
 import { clientIpKey as sharedClientIpKey } from '@/lib/client-ip'
 import { aftershipSlug, carrierKey, currentShipment } from '@/lib/tracking-parcels'
 

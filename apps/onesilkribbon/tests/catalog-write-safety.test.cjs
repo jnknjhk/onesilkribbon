@@ -40,7 +40,7 @@ function stock({ rpcResult = [], rpcError = null, authorized = true } = {}) {
   }
   const PATCH = load('apps/onesilkribbon/admin/api/stock.js', { supabaseAdmin, recordAdminAction: async () => {},
     verifyAdmin: async () => authorized, errorResponse, parseStockQuantity,
-    revalidateProductDetails: () => { invalidations++ } }, 'PATCH')
+    revalidateCatalog: () => { invalidations++ } }, 'PATCH')
   return { calls, get invalidations() { return invalidations }, patch: body => PATCH({ json: async () => body }) }
 }
 

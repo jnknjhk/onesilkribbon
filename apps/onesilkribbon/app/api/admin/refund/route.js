@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '@/admin/auth'
 import { recordAdminAction } from '@/admin/lib/audit'
 import { errorResponse } from '@osr/core/lib/api-error'
+import { currencyScale, orderExpectedSettlement } from '@/lib/markets'
 
 export async function POST(req) {
   const admin = await verifyAdmin()
@@ -22,6 +23,7 @@ export async function POST(req) {
       p_reason: String(reason || (manual ? '已在支付平台手动退款' : '')).slice(0, 2000),
     })
     if (beginError) throw beginError
+    let executedRefund = null
     if (!manual && !request.completed_at && request.provider_status !== 'succeeded') {
       const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
       let intent = order.payment_intent_id
@@ -45,10 +47,25 @@ export async function POST(req) {
         }
       }
       if (!refund) {
-        // Also recover a previous response lost after the provider completed the refund.
+        // Also recover a previous response lost after the provider completed the refund,
+        // or detect an external full refund issued directly in Stripe Dashboard.
         const previous = await stripe.refunds.list({ payment_intent: intent, limit: 100 })
-        const recorded = (previous.data || []).filter(r => r.metadata?.osr_order_id === orderId)
+        const allRefunds = previous.data || []
+        const recorded = allRefunds.filter(r => r.metadata?.osr_order_id === orderId)
         refund = recorded.find(r => !['failed', 'canceled'].includes(r.status))
+        if (!refund) {
+          const expected = typeof orderExpectedSettlement === 'function'
+            ? orderExpectedSettlement(order)
+            : { currency: String(order?.settlement_currency || 'GBP').toUpperCase(), amountMinor: Math.round(Number(order?.total_gbp || 0) * 100) }
+          const succeededExternal = allRefunds.filter(r =>
+            r.status === 'succeeded' &&
+            String(r.currency || '').toUpperCase() === expected.currency,
+          )
+          const refundedSum = succeededExternal.reduce((sum, r) => sum + (Number(r.amount) || 0), 0)
+          if (expected.amountMinor > 0 && refundedSum >= expected.amountMinor) {
+            refund = succeededExternal[0]
+          }
+        }
         if (!refund) {
           const failedRefund = recorded.find(r => ['failed', 'canceled'].includes(r.status))
           refund = await stripe.refunds.create({
@@ -57,6 +74,7 @@ export async function POST(req) {
         }
       }
       if (refund.payment_intent !== intent) throw new Error('Refund payment mismatch')
+      executedRefund = refund
       const { error: saveError } = await supabaseAdmin.from('refund_requests')
         .update({ provider_id: refund.id, provider_status: refund.status }).eq('order_id', orderId)
       if (saveError) throw saveError
@@ -85,8 +103,25 @@ export async function POST(req) {
       try {
         const emailMod = await import('@/lib/email')
         if (typeof emailMod?.sendRefundNotification === 'function') {
+          const expected = typeof orderExpectedSettlement === 'function'
+            ? orderExpectedSettlement(order)
+            : { currency: String(order?.settlement_currency || 'GBP').toUpperCase(), amountMinor: Math.round(Number(order?.total_gbp || 0) * 100) }
+          const refundCurrency = executedRefund?.currency
+            ? String(executedRefund.currency).toUpperCase()
+            : expected.currency
+          const refundMinor = Number.isSafeInteger(executedRefund?.amount) && executedRefund.amount > 0
+            ? executedRefund.amount
+            : null
+          const scale = typeof currencyScale === 'function'
+            ? currencyScale(refundCurrency, 'stripe')
+            : (['JPY', 'KRW'].includes(refundCurrency) ? 1 : 100)
+          const amountMajor = refundMinor != null
+            ? refundMinor / scale
+            : undefined
+          const isPartial = refundMinor != null && expected.amountMinor > 0 && refundMinor < expected.amountMinor
           await emailMod.sendRefundNotification({
             order,
+            ...(amountMajor != null ? { amountMajor, currency: refundCurrency, isPartial } : {}),
             reason: typeof reason === 'string' ? reason.trim().slice(0, 500) : '',
             deliveryKey: `refund/${order.order_number}`,
           })

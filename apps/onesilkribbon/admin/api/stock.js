@@ -13,7 +13,7 @@ import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { parseStockQuantity } from '../lib/stock-quantity'
-import { revalidateProductDetails } from '../lib/revalidate'
+import { revalidateCatalog } from '../lib/revalidate'
 
 export async function PATCH(req) {
   const admin = await verifyAdmin()
@@ -58,7 +58,7 @@ export async function PATCH(req) {
     const outcomes = Array.isArray(results) ? results : []
     if (outcomes.some(result => result?.ok)) {
       await recordAdminAction(admin, 'stock.update', { targetType: 'sku', detail: { saved: outcomes.filter(r => r.ok).length, requested: payload.length } })
-      try { revalidateProductDetails() } catch {}
+      try { revalidateCatalog() } catch {}
     }
     return Response.json({ results: outcomes })
   } catch (err) {

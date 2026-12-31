@@ -312,7 +312,7 @@ export default async function CollectionPage({ params }) {
     ? [homeCrumb, { name: t(meta.name), item: url }]
     : isRibbonHouse
       ? [homeCrumb, { name: t('Mulberry Silk Ribbons'), item: 'https://onesilkribbon.com' + localPath(ribbonHubPath, lang) }, { name: t(meta.name), item: url }]
-      : [homeCrumb, { name: 'Collections', item: 'https://onesilkribbon.com/collections' }, { name: t(meta.name), item: url }]
+      : [homeCrumb, { name: t('Collections'), item: 'https://onesilkribbon.com' + localPath('/collections', lang) }, { name: t(meta.name), item: url }]
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',

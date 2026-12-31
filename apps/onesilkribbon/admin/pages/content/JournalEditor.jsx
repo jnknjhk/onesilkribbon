@@ -53,14 +53,24 @@ export default function JournalEditor({ id, onBack, onCreated }) {
       setPost(found); setError('')
     } catch (e) { setError(e.message) }
   }
-  useEffect(() => { if (!isNew) load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setError('')
+    if (isNew) {
+      setPost('new')
+      return
+    }
+    setPost(null)
+    load()
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const back = { onClick: onBack, label: '文章列表' }
   if (error) return <div><PageHeader back={back} title="文章" /><Notice tone="danger">{error}</Notice></div>
   if (!post) return <div><PageHeader back={back} title="加载中…" /><Card><SkeletonRows rows={8} /></Card></div>
 
+  const formKey = `${post === 'new' ? 'new' : post.id}:${version}`
+
   return (
-    <Form key={version} post={post} cfg={cfg} onBack={onBack}
+    <Form key={formKey} post={post} cfg={cfg} onBack={onBack}
       onSaved={async newId => {
         if (isNew) onCreated(newId)
         else { await load(); setVersion(v => v + 1) }

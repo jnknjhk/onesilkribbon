@@ -54,16 +54,19 @@ test('checkout budget counts, denies and resets fixed windows', async () => {
   } finally { await db.close() }
 })
 
-test('checkout budget sends hashed IP and email buckets and permits checkout', async () => {
-  let invoked
+test('checkout budget sends hashed IP and email buckets sequentially and permits checkout', async () => {
+  const calls = []
   const consume = budgetFor(async (name, args) => {
-    invoked = { name, args }
+    calls.push({ name, args })
     return { data: { allowed: true, buckets: [] }, error: null }
   })
-  const response = await consume({ req: checkoutRequest(), form: { email: 'Buyer@Example.com' } })
+  const response = await consume({ req: checkoutRequest(), form: { email: 'Buyer+promo@Example.com' } })
   assert.equal(response, null)
-  assert.equal(invoked.name, 'consume_checkout_budget')
-  const [ipBucket, emailBucket] = invoked.args.p_buckets
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0].name, 'consume_checkout_budget')
+  assert.equal(calls[1].name, 'consume_checkout_budget')
+  const [ipBucket] = calls[0].args.p_buckets
+  const [emailBucket] = calls[1].args.p_buckets
   assert.equal(ipBucket.limit, 5)
   assert.equal(ipBucket.window_seconds, 600)
   assert.equal(ipBucket.key, `ip:${expectedIpFingerprint('10.0.0.1')}:10m`,
@@ -73,18 +76,32 @@ test('checkout budget sends hashed IP and email buckets and permits checkout', a
   assert.equal(emailBucket.limit, 5)
   assert.equal(emailBucket.window_seconds, 2700)
   assert.match(emailBucket.key, /^email:[0-9a-f]{32}:45m$/)
+  assert.equal(emailBucket.key, `email:${expectedIpFingerprint('buyer@example.com')}:45m`,
+    'email bucket must normalize case and +tag sub-addressing')
   assert.doesNotMatch(emailBucket.key, /example/i)
+})
+
+test('checkout budget stops at throttled IP without incrementing victim email bucket', async () => {
+  const calls = []
+  const consume = budgetFor(async (name, args) => {
+    calls.push({ name, args })
+    return { data: { allowed: false, buckets: [{ key: args.p_buckets[0].key, allowed: false, retry_after: 42 }] }, error: null }
+  })
+  const response = await consume({ req: checkoutRequest(), form: { email: 'victim@example.com' } })
+  assert.equal(response.status, 429)
+  assert.equal(calls.length, 1, 'throttled IP must not consume target email bucket')
+  assert.match(calls[0].args.p_buckets[0].key, /^ip:/)
 })
 
 test('checkout budget ignores x-real-ip, handles oversized XFF prefixes and fixes missing-header bucket', async () => {
   const ipKeysFor = async headers => {
-    let buckets
+    let ipBucket
     const consume = budgetFor(async (_name, args) => {
-      buckets = args.p_buckets
+      if (!ipBucket) ipBucket = args.p_buckets[0]
       return { data: { allowed: true }, error: null }
     })
     await consume({ req: checkoutRequest(headers), form: { email: 'buyer@example.com' } })
-    return buckets[0].key
+    return ipBucket.key
   }
   const rightmost = await ipKeysFor({ 'x-forwarded-for': '203.0.113.9, 10.0.0.1' })
   const spoofedRealIp = await ipKeysFor({ 'x-real-ip': '198.51.100.2', 'x-forwarded-for': '203.0.113.9, 10.0.0.1' })
@@ -102,13 +119,13 @@ test('checkout budget ignores x-real-ip, handles oversized XFF prefixes and fixe
 })
 
 test('checkout budget gives signed-in buyers a larger IP allowance', async () => {
-  let buckets
+  const calls = []
   const consume = budgetFor(async (_name, args) => {
-    buckets = args.p_buckets
+    calls.push(args.p_buckets[0])
     return { data: { allowed: true }, error: null }
   })
   await consume({ req: checkoutRequest(), form: { email: 'buyer@example.com' }, user: { id: 'user-1' } })
-  assert.equal(buckets[0].limit, 10)
+  assert.equal(calls[0].limit, 10)
 })
 
 test('checkout budget returns 429 with Retry-After when a bucket is exhausted', async () => {

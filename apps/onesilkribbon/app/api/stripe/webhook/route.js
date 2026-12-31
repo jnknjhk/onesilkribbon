@@ -174,7 +174,23 @@ export async function POST(req) {
     return Response.json({ received: true })
   }
   const session = event.data.object
-  if (session.payment_status !== 'paid') return Response.json({ received: true })
+  if (session.payment_status !== 'paid') {
+    // Async payment methods (SEPA, bank transfer, Konbini) complete Checkout
+    // with payment_status='unpaid' while funds clear over days. Stamp the
+    // order so the abandoned-checkout job never emails a reminder for it.
+    const asyncOrderNumber = session.metadata?.orderNumber
+    if (event.type === 'checkout.session.completed' && asyncOrderNumber) {
+      try {
+        await supabaseAdmin
+          .from('orders')
+          .update({ async_payment_submitted_at: new Date().toISOString() })
+          .eq('order_number', asyncOrderNumber)
+          .eq('status', 'pending')
+          .is('async_payment_submitted_at', null)
+      } catch { /* non-fatal during rollout before migration */ }
+    }
+    return Response.json({ received: true })
+  }
   try {
     const orderNumber = session.metadata?.orderNumber
     const paymentId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id

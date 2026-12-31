@@ -70,9 +70,9 @@ export default function CollectionClient({
                 <Link href={localPath('/collections/silk-ribbons', locale)}><T>Mulberry Silk Ribbons</T></Link>
                 <span style={{ margin: '0 10px', opacity: 0.5 }}>—</span>
               </>
-            ) : !locale && slug !== 'silk-fabric' ? (
+            ) : slug !== 'silk-fabric' ? (
               <>
-                <Link href="/collections"><T>Collections</T></Link>
+                <Link href={localPath('/collections', locale)}><T>Collections</T></Link>
                 <span style={{ margin: '0 10px', opacity: 0.5 }}>—</span>
               </>
             ) : null}

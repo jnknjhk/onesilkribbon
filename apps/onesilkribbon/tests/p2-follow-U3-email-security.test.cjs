@@ -477,9 +477,13 @@ test('#150 auth callback and recovery pass Secure cookieOptions to Supabase', as
       recoveryOptions = options
       return { auth: { verifyOtp: async () => ({ data: { session: { access_token: 'token' } }, error: null }) } }
     },
-  }, 'GET').GET
-  const recoveryResponse = await recovery(new NextRequest('https://localhost:3100/api/auth/recovery?token_hash=good-token&type=recovery'))
-  assert.equal(recoveryResponse.status, 307)
+  }, 'POST').POST
+  const recoveryResponse = await recovery(new NextRequest('https://localhost:3100/api/auth/recovery', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'token_hash=good-token&type=recovery',
+  }))
+  assert.equal(recoveryResponse.status, 303)
   assert.equal(recoveryOptions.cookieOptions.path, '/')
   assert.equal(recoveryOptions.cookieOptions.sameSite, 'lax')
   assert.equal(recoveryOptions.cookieOptions.secure, true)

@@ -377,9 +377,7 @@ export default async function ProductPage({ params, searchParams }) {
     vintageColoursRequest,
     product.collection === FABRIC_COLLECTION ? getSameWeaveFabricSiblings(product).catch(() => []) : [],
     getCachedProductReviews(product.id).catch(() => ({ reviews: [], reviewCount: 0, averageRating: 0 })),
-    requestedMarket && requestedMarket !== 'GB' && Object.hasOwn(currencies, requestedMarket)
-      ? getMarketSnapshot()
-      : Promise.resolve(null),
+    getMarketSnapshot(),
   ])
   const fabricColours = fabricProduct?.fabric.colours || []
   const initialSku = fabricProduct
@@ -431,7 +429,10 @@ export default async function ProductPage({ params, searchParams }) {
   // 满额免邮时，一件商品是否免邮取决于整车金额，单品页面无法确定，
   // 所以这里申报的是「不满额时的标准运费」——宁可报高不报低，免得客户看到
   // 搜索结果写免邮、到结账却要付钱。
-  const shippingCountryCodes = CHECKOUT_COUNTRIES.map(country => country.code)
+  const marketRules = marketSnapshot?.model?.rules || marketSnapshot?.rules || {}
+  const shippingCountryCodes = CHECKOUT_COUNTRIES
+    .filter(country => marketRules[country.code]?.mode !== 'closed')
+    .map(country => country.code)
   const shippingDetails = settings ? {
     '@type': 'OfferShippingDetails',
     shippingRate: {

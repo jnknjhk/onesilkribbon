@@ -1,11 +1,54 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
+import { createHmac } from 'node:crypto'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { recoverPayPal } from '@/lib/paypal-payment'
 import { PAYPAL_BASE, getPayPalToken } from '@/lib/paypal-api'
 import { recordExternalRefund } from '@/lib/payment-orders'
 import { mapPayPalDispute, recordAndNotifyDispute } from '@/lib/payment-disputes'
+import { clientIpKey as sharedClientIpKey } from '@/lib/client-ip'
 
 const received = () => Response.json({ received: true })
+const MAX_PAYPAL_WEBHOOK_BYTES = 256 * 1024
+const MAX_PAYPAL_CLOCK_SKEW_MS = 5 * 60 * 1000
+const ALLOWED_PAYPAL_CERT_HOSTS = new Set([
+  'api.paypal.com',
+  'api-m.paypal.com',
+  'api.sandbox.paypal.com',
+  'api-m.sandbox.paypal.com',
+])
+
+function isValidPayPalCertUrl(value) {
+  try {
+    const parsed = new URL(String(value || ''))
+    return parsed.protocol === 'https:' && ALLOWED_PAYPAL_CERT_HOSTS.has(parsed.hostname.toLowerCase())
+  } catch {
+    return false
+  }
+}
+
+function isFreshTransmissionTime(value) {
+  const ts = Date.parse(String(value || ''))
+  return Number.isFinite(ts) && Math.abs(Date.now() - ts) <= MAX_PAYPAL_CLOCK_SKEW_MS
+}
+
+async function checkPayPalWebhookRateLimit(req) {
+  if (typeof supabaseAdmin?.rpc !== 'function') return null
+  const ip = typeof sharedClientIpKey === 'function' ? sharedClientIpKey(req) : 'unknown'
+  const secret = process.env.CHECKOUT_RATE_SALT || process.env.SUPABASE_SERVICE_KEY || 'osr-paypal-webhook'
+  const hash = typeof createHmac === 'function'
+    ? createHmac('sha256', secret).update(String(ip)).digest('hex').slice(0, 32)
+    : String(ip)
+  try {
+    const { data, error } = await supabaseAdmin.rpc('consume_checkout_budget', {
+      p_buckets: [{ key: `ppwh:${hash}:1m`, limit: 60, window_seconds: 60 }],
+    })
+    if (error) return null
+    if (data?.allowed === false) {
+      return Response.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': '60' } })
+    }
+  } catch {}
+  return null
+}
 
 async function sessionForPayPalOrder(paypalOrderId) {
   if (!paypalOrderId) return null
@@ -53,9 +96,9 @@ export async function POST(req) {
     return Response.json({ error: 'PayPal webhook is not configured' }, { status: 503 })
   }
 
-  let event
-  try { event = await req.json() } catch {
-    return Response.json({ error: 'Invalid webhook body' }, { status: 400 })
+  const contentLength = Number(req.headers.get('content-length'))
+  if (Number.isFinite(contentLength) && contentLength > MAX_PAYPAL_WEBHOOK_BYTES) {
+    return Response.json({ error: 'Webhook payload too large' }, { status: 413 })
   }
 
   const header = name => req.headers.get(name)
@@ -67,6 +110,30 @@ export async function POST(req) {
   if (!authAlgo || !certUrl || !transmissionId || !transmissionSig || !transmissionTime) {
     return Response.json({ error: 'Missing PayPal signature headers' }, { status: 400 })
   }
+  if (!isValidPayPalCertUrl(certUrl)) {
+    return Response.json({ error: 'Invalid PayPal certificate URL' }, { status: 400 })
+  }
+  if (!isFreshTransmissionTime(transmissionTime)) {
+    return Response.json({ error: 'Stale PayPal webhook timestamp' }, { status: 400 })
+  }
+
+  let event
+  if (typeof req.text === 'function') {
+    const rawBody = await req.text()
+    if (Buffer.byteLength(rawBody, 'utf8') > MAX_PAYPAL_WEBHOOK_BYTES) {
+      return Response.json({ error: 'Webhook payload too large' }, { status: 413 })
+    }
+    try { event = JSON.parse(rawBody) } catch {
+      return Response.json({ error: 'Invalid webhook body' }, { status: 400 })
+    }
+  } else {
+    try { event = await req.json() } catch {
+      return Response.json({ error: 'Invalid webhook body' }, { status: 400 })
+    }
+  }
+
+  const throttled = await checkPayPalWebhookRateLimit(req)
+  if (throttled) return throttled
 
   let token
   try {

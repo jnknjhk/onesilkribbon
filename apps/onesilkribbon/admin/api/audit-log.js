@@ -2,7 +2,7 @@
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '../auth'
 import { errorResponse } from '@osr/core/lib/api-error'
-import { escapeLike, isMissingRelation } from './_helpers'
+import { cleanSearch, isMissingRelation } from './_helpers'
 
 const PAGE_SIZE = 50
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -26,8 +26,8 @@ export async function GET(req) {
 
   if (action) query = query.eq('action', action)
   if (q) {
-    const safe = escapeLike(q)
-    query = query.or(`actor_email.ilike.%${safe}%,target_id.ilike.%${safe}%`)
+    const safe = cleanSearch(q)
+    if (safe) query = query.or(`actor_email.ilike.%${safe}%,target_id.ilike.%${safe}%`)
   }
   if (DATE_RE.test(fromDate)) query = query.gte('created_at', `${fromDate}T00:00:00.000Z`)
   if (DATE_RE.test(toDate)) query = query.lte('created_at', `${toDate}T23:59:59.999Z`)

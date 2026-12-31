@@ -99,6 +99,7 @@ async function generateCountryFeedXml({ country, currency, rate, lang }) {
     lang,
     entries: translationDict?.entries || null,
     localizers: {
+      feedLanguageForCountry,
       localizeProductName,
       localizeFeedColour,
       localizeFeedSize,

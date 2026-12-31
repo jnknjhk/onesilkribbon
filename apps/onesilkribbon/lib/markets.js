@@ -100,12 +100,16 @@ export function isUkVatIncluded(country, subtotalGbp) {
   return code === 'GB' && Number.isFinite(amount) && amount <= 135
 }
 
-export function currencyMinorUnits(currency) {
-  return ZERO_DECIMAL_CURRENCIES.has(String(currency || 'GBP').toUpperCase()) ? 0 : 2
+export function currencyMinorUnits(currency, provider = 'stripe') {
+  const code = String(currency || 'GBP').toUpperCase()
+  if (provider === 'paypal') {
+    return PAYPAL_ZERO_DECIMAL_CURRENCIES.has(code) ? 0 : 2
+  }
+  return ZERO_DECIMAL_CURRENCIES.has(code) ? 0 : 2
 }
 
-export function currencyScale(currency) {
-  return currencyMinorUnits(currency) === 0 ? 1 : 100
+export function currencyScale(currency, provider = 'stripe') {
+  return currencyMinorUnits(currency, provider) === 0 ? 1 : 100
 }
 
 export function isPayPalCurrency(currency) {
@@ -120,25 +124,25 @@ export function settlementCurrencyFor(requestedCurrency, rate, provider = 'strip
   return code
 }
 
-export function minorToDecimalString(minor, currency = 'GBP') {
+export function minorToDecimalString(minor, currency = 'GBP', provider = 'stripe') {
   if (!Number.isSafeInteger(minor)) throw new TypeError('Invalid minor amount')
-  const units = currencyMinorUnits(currency)
+  const units = currencyMinorUnits(currency, provider)
   if (units === 0) return String(minor)
   const sign = minor < 0 ? '-' : ''
   const abs = Math.abs(minor)
   return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`
 }
 
-export function decimalToMinor(value, currency = 'GBP') {
+export function decimalToMinor(value, currency = 'GBP', provider = 'stripe') {
   const num = Number(value)
   if (!Number.isFinite(num)) throw new TypeError('Invalid currency amount')
-  return Math.round(num * currencyScale(currency))
+  return Math.round(num * currencyScale(currency, provider))
 }
 
-export function formatMinorCurrency(minor, currency = 'GBP', locale = 'en-GB') {
+export function formatMinorCurrency(minor, currency = 'GBP', locale = 'en-GB', provider = 'stripe') {
   const code = String(currency || 'GBP').toUpperCase()
-  const units = currencyMinorUnits(code)
-  const major = Number(minor) / currencyScale(code)
+  const units = currencyMinorUnits(code, provider)
+  const major = Number(minor) / currencyScale(code, provider)
   return new Intl.NumberFormat(locale || 'en-GB', {
     style: 'currency',
     currency: code,
@@ -148,22 +152,22 @@ export function formatMinorCurrency(minor, currency = 'GBP', locale = 'en-GB') {
   }).format(major)
 }
 
-export function formatMajorCurrency(amount, currency = 'GBP', locale = 'en-GB') {
+export function formatMajorCurrency(amount, currency = 'GBP', locale = 'en-GB', provider = 'stripe') {
   const code = String(currency || 'GBP').toUpperCase()
-  return formatMinorCurrency(decimalToMinor(amount, code), code, locale)
+  return formatMinorCurrency(decimalToMinor(amount, code, provider), code, locale, provider)
 }
 
-export function convertGbpMinorToCurrencyMinor(gbpPence, currency, rate) {
+export function convertGbpMinorToCurrencyMinor(gbpPence, currency, rate, provider = 'stripe') {
   const code = String(currency || 'GBP').toUpperCase()
   if (code === 'GBP') return Math.round(Number(gbpPence))
-  return Math.round((Number(gbpPence) / 100) * Number(rate) * currencyScale(code))
+  return Math.round((Number(gbpPence) / 100) * Number(rate) * currencyScale(code, provider))
 }
 
-export function convertGbpAmountString(amountGbp, currency = 'GBP', rate = 1) {
+export function convertGbpAmountString(amountGbp, currency = 'GBP', rate = 1, provider = 'stripe') {
   const code = String(currency || 'GBP').toUpperCase()
   const gbpPence = Math.round(Number(amountGbp || 0) * 100)
-  const minor = convertGbpMinorToCurrencyMinor(gbpPence, code, rate)
-  return minorToDecimalString(minor, code)
+  const minor = convertGbpMinorToCurrencyMinor(gbpPence, code, rate, provider)
+  return minorToDecimalString(minor, code, provider)
 }
 
 export function marketCountryFromSearch(search, rules = {}) {
@@ -191,13 +195,13 @@ export function resolveOfferMarket(countryCode, snapshot) {
   return { country, currency, rate, delivery }
 }
 
-// Shipping rates in foreign currencies round UP to .90 (or nearest ...90 for JPY).
-export function convertShippingRateMinor(gbpShipping, currency, rate) {
+// Shipping rates in foreign currencies round UP to .90 (or nearest ...90 for zero-decimal currencies).
+export function convertShippingRateMinor(gbpShipping, currency, rate, provider = 'stripe') {
   const gbpPence = Math.round(Number(gbpShipping) * 100)
   if (!(gbpPence > 0)) return 0
   const code = String(currency || 'GBP').toUpperCase()
   if (code === 'GBP') return gbpPence
-  if (ZERO_DECIMAL_CURRENCIES.has(code)) {
+  if (currencyMinorUnits(code, provider) === 0) {
     const raw = Math.round((gbpPence / 100) * Number(rate))
     return Math.max(0, Math.ceil((raw - 90) / 100)) * 100 + 90
   }
@@ -205,13 +209,13 @@ export function convertShippingRateMinor(gbpShipping, currency, rate) {
   return Math.max(0, Math.ceil((rawCents - 90) / 100)) * 100 + 90
 }
 
-// Free-shipping thresholds in foreign currencies round UP to end in 9 (e.g. 69.00, 59.00; or ...900 for JPY).
-export function convertFreeThresholdMinor(gbpThreshold, currency, rate) {
+// Free-shipping thresholds in foreign currencies round UP to end in 9 (e.g. 69.00, 59.00; or ...900 for zero-decimal currencies).
+export function convertFreeThresholdMinor(gbpThreshold, currency, rate, provider = 'stripe') {
   const gbpPence = Math.round(Number(gbpThreshold) * 100)
   if (!(gbpPence > 0)) return 0
   const code = String(currency || 'GBP').toUpperCase()
   if (code === 'GBP') return gbpPence
-  if (ZERO_DECIMAL_CURRENCIES.has(code)) {
+  if (currencyMinorUnits(code, provider) === 0) {
     const raw = Math.round((gbpPence / 100) * Number(rate))
     return Math.max(0, Math.ceil((raw - 900) / 1000)) * 1000 + 900
   }
@@ -247,20 +251,18 @@ export function calculateSettlementTotals({
   let lineSettlementMinors = []
   let subtotalMinor
   if (Array.isArray(linePenceList)) {
-    lineSettlementMinors = linePenceList.map(pence => convertGbpMinorToCurrencyMinor(pence, settlementCurrency, fxRate))
+    lineSettlementMinors = linePenceList.map(pence => convertGbpMinorToCurrencyMinor(pence, settlementCurrency, fxRate, provider))
     subtotalMinor = lineSettlementMinors.reduce((sum, n) => sum + n, 0)
   } else {
-    subtotalMinor = convertGbpMinorToCurrencyMinor(Math.round(Number(subtotalGbp) * 100), settlementCurrency, fxRate)
+    subtotalMinor = convertGbpMinorToCurrencyMinor(Math.round(Number(subtotalGbp) * 100), settlementCurrency, fxRate, provider)
   }
 
   const minChargeMinor = settlementCurrency === 'GBP'
     ? 30
-    : ZERO_DECIMAL_CURRENCIES.has(settlementCurrency)
-      ? 50
-      : Math.max(50, convertGbpMinorToCurrencyMinor(50, settlementCurrency, fxRate))
+    : Math.max(50, convertGbpMinorToCurrencyMinor(50, settlementCurrency, fxRate, provider))
 
   const rawDiscountMinor = Number(discountGbp) > 0
-    ? convertGbpMinorToCurrencyMinor(Math.round(Number(discountGbp) * 100), settlementCurrency, fxRate)
+    ? convertGbpMinorToCurrencyMinor(Math.round(Number(discountGbp) * 100), settlementCurrency, fxRate, provider)
     : 0
   const discountMinor = rawDiscountMinor > 0
     ? Math.max(0, Math.min(rawDiscountMinor, Math.max(0, subtotalMinor - minChargeMinor)))
@@ -268,8 +270,8 @@ export function calculateSettlementTotals({
 
   const netMinor = Math.max(0, subtotalMinor - discountMinor)
   const freeEnabled = shippingSettings?.freeShippingEnabled ?? true
-  const shippingRateMinor = convertShippingRateMinor(shippingSettings?.shippingRate ?? 3.95, settlementCurrency, fxRate)
-  const thresholdMinor = convertFreeThresholdMinor(shippingSettings?.freeShippingThreshold ?? 45, settlementCurrency, fxRate)
+  const shippingRateMinor = convertShippingRateMinor(shippingSettings?.shippingRate ?? 3.95, settlementCurrency, fxRate, provider)
+  const thresholdMinor = convertFreeThresholdMinor(shippingSettings?.freeShippingThreshold ?? 45, settlementCurrency, fxRate, provider)
   const freeShipping = shippingRateMinor === 0 || (freeEnabled && netMinor >= thresholdMinor)
   const shippingMinor = freeShipping ? 0 : shippingRateMinor
   const totalMinor = netMinor + shippingMinor
@@ -278,7 +280,7 @@ export function calculateSettlementTotals({
   return {
     settlementCurrency,
     fxRate,
-    minorUnits: currencyMinorUnits(settlementCurrency),
+    minorUnits: currencyMinorUnits(settlementCurrency, provider),
     subtotalMinor,
     discountMinor,
     shippingMinor,
@@ -287,23 +289,24 @@ export function calculateSettlementTotals({
     thresholdMinor,
     amountToFreeShippingMinor,
     freeShipping,
-    settlementSubtotal: minorToDecimalString(subtotalMinor, settlementCurrency),
-    settlementDiscount: minorToDecimalString(discountMinor, settlementCurrency),
-    settlementShipping: minorToDecimalString(shippingMinor, settlementCurrency),
-    settlementTotal: minorToDecimalString(totalMinor, settlementCurrency),
-    settlementAmountToFreeShipping: minorToDecimalString(amountToFreeShippingMinor, settlementCurrency),
+    settlementSubtotal: minorToDecimalString(subtotalMinor, settlementCurrency, provider),
+    settlementDiscount: minorToDecimalString(discountMinor, settlementCurrency, provider),
+    settlementShipping: minorToDecimalString(shippingMinor, settlementCurrency, provider),
+    settlementTotal: minorToDecimalString(totalMinor, settlementCurrency, provider),
+    settlementAmountToFreeShipping: minorToDecimalString(amountToFreeShippingMinor, settlementCurrency, provider),
     lineSettlementMinors,
   }
 }
 
 export function orderExpectedSettlement(order) {
+  const provider = order?.payment_method === 'paypal' ? 'paypal' : 'stripe'
   const currency = String(order?.settlement_currency || 'GBP').toUpperCase()
   const rawMinor = order?.settlement_amount_minor
   const amountMinor = rawMinor != null && Number.isSafeInteger(Number(rawMinor)) && Number(rawMinor) > 0
     ? Number(rawMinor)
     : Math.round(Number(order?.total_gbp) * 100)
   const total = order?.settlement_total != null
-    ? minorToDecimalString(amountMinor, currency)
+    ? minorToDecimalString(amountMinor, currency, provider)
     : Number(order?.total_gbp || 0).toFixed(2)
   return { currency, amountMinor, total }
 }

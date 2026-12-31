@@ -1,15 +1,14 @@
-import { revalidateTag } from 'next/cache'
 import { verifyAdmin } from '@/admin/auth'
 import { recordAdminAction } from '@/admin/lib/audit'
+import { revalidateProductDetails } from '@/admin/lib/revalidate'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { isValidUuid, sanitizePhotoUrls, validateReviewInput } from '@/lib/reviews'
-import { PRODUCT_DETAIL_CACHE_TAG } from '@/lib/product-detail-cache'
 
 const VALID_STATUSES = new Set(['pending', 'approved', 'rejected'])
 
 function safeRevalidateProducts() {
-  try { revalidateTag(PRODUCT_DETAIL_CACHE_TAG, 'max') } catch {}
+  try { revalidateProductDetails() } catch {}
 }
 
 export async function GET(req) {

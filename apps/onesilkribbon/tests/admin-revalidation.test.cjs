@@ -22,9 +22,9 @@ test('catalog, site-image and settings writes invalidate the ISR paths they affe
   f.revalidateCatalog()
   assert.deepEqual(tags, [[tag, { expire: 0 }], ['storefront-catalog', { expire: 0 }]])
   assert.deepEqual(calls, [
-    ['/'], ['/collections'], ['/[lang]/collections', 'page'], ['/collections/silk-ribbons'], ['/collections/[slug]', 'page'],
-    ['/collections/[slug]/[productSlug]', 'page'], ['/collections/silk-fabric/types/[type]', 'page'],
-    ['/sitemap.xml'], ['/api/google-feed'],
+    ['/'], ['/[lang]', 'page'], ['/collections'], ['/[lang]/collections', 'page'], ['/collections/silk-ribbons'], ['/collections/[slug]', 'page'],
+    ['/[lang]/collections/[slug]', 'page'], ['/collections/[slug]/[productSlug]', 'page'], ['/collections/silk-fabric/types/[type]', 'page'],
+    ['/[lang]/collections/silk-fabric/types/[type]', 'page'], ['/sitemap.xml'], ['/api/google-feed'],
   ])
   calls.length = 0
   tags.length = 0
@@ -38,7 +38,7 @@ test('catalog, site-image and settings writes invalidate the ISR paths they affe
   tags.length = 0
   f.revalidateSettings()
   assert.deepEqual(tags, [[tag, { expire: 0 }], ['storefront-settings', { expire: 0 }]])
-  assert.deepEqual(calls, [['/'], ['/faq'], ['/[lang]/faq', 'page'], ['/shipping-returns'], ['/collections/[slug]/[productSlug]', 'page']])
+  assert.deepEqual(calls, [['/'], ['/[lang]', 'page'], ['/faq'], ['/[lang]/faq', 'page'], ['/shipping-returns'], ['/collections/[slug]/[productSlug]', 'page']])
   calls.length = 0
   tags.length = 0
   f.revalidateJournal()

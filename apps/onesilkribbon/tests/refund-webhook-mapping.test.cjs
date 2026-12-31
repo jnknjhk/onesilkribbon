@@ -82,8 +82,8 @@ function paypalWebhookHarness({ event, lookup, session = null, order = null }) {
     process: { env: { PAYPAL_MODE: 'sandbox', PAYPAL_WEBHOOK_ID: 'wh', NEXT_PUBLIC_PAYPAL_CLIENT_ID: 'id', PAYPAL_SECRET: 'secret' } },
   }, 'POST')
   const headers = new Headers({
-    'paypal-auth-algo': 'SHA256withRSA', 'paypal-cert-url': 'https://paypal.test/cert',
-    'paypal-transmission-id': 't', 'paypal-transmission-sig': 's', 'paypal-transmission-time': 'now',
+    'paypal-auth-algo': 'SHA256withRSA', 'paypal-cert-url': 'https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1',
+    'paypal-transmission-id': 't', 'paypal-transmission-sig': 's', 'paypal-transmission-time': new Date().toISOString(),
   })
   return {
     refunds,
@@ -281,8 +281,8 @@ test('a PayPal capture refund delivered before capture finalization maps through
     process: { env: { PAYPAL_MODE: 'sandbox', PAYPAL_WEBHOOK_ID: 'wh', NEXT_PUBLIC_PAYPAL_CLIENT_ID: 'id', PAYPAL_SECRET: 'secret' } },
   }, 'POST')
   const headers = new Headers({
-    'paypal-auth-algo': 'SHA256withRSA', 'paypal-cert-url': 'https://paypal.test/cert',
-    'paypal-transmission-id': 't', 'paypal-transmission-sig': 's', 'paypal-transmission-time': 'now',
+    'paypal-auth-algo': 'SHA256withRSA', 'paypal-cert-url': 'https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1',
+    'paypal-transmission-id': 't', 'paypal-transmission-sig': 's', 'paypal-transmission-time': new Date().toISOString(),
   })
   const response = await POST({ json: async () => event, headers })
   assert.equal(response.status, 200)

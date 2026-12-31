@@ -15,16 +15,23 @@ export async function GET(request) {
   const next = safeNextPath(searchParams.get('next'))
   const error = searchParams.get('error')
 
+  const redirect = path => {
+    const res = NextResponse.redirect(`${origin}${path}`)
+    res.headers.set('Cache-Control', 'no-store')
+    res.headers.set('Referrer-Policy', 'no-referrer')
+    return res
+  }
+
   if (error) {
-    return NextResponse.redirect(`${origin}/login?error=auth_failed`)
+    return redirect('/login?error=auth_failed')
   }
 
   if (!code && !tokenHash) {
-    return NextResponse.redirect(`${origin}/login?error=no_code`)
+    return redirect('/login?error=no_code')
   }
 
   // 先建一个指向目标页的 response
-  const response = NextResponse.redirect(`${origin}${next}`)
+  const response = redirect(next)
 
   // 用 NextResponse 的 cookies 来读写，这样 cookie 才能真正写入浏览器
   const supabase = createServerClient(
@@ -55,7 +62,7 @@ export async function GET(request) {
 
   if (exchangeError) {
     console.error('Exchange error:', exchangeError)
-    return NextResponse.redirect(`${origin}/login?error=auth_failed`)
+    return redirect('/login?error=auth_failed')
   }
 
   // 建档的主力是数据库上的 on_auth_user_created 触发器（注册时必经）。

@@ -1,6 +1,6 @@
 import { isAdminUser, isAdminEmail, hasVerifiedMfaFactor } from '@/admin/auth'
 import { recordAdminAction } from '@/admin/lib/audit'
-import { authJsonResponse, checkLoginLockout, clearLoginFailures, createAdminLoginSupabase, loginRateKey, parseAdminLoginBody, recordLoginFailure } from '@/admin/lib/login-guard'
+import { authJsonResponse, checkLoginLockout, clearLoginFailures, createAdminLoginSupabase, loginIpRateKey, loginRateKey, MAX_IP_LOGIN_ATTEMPTS, parseAdminLoginBody, recordLoginFailure } from '@/admin/lib/login-guard'
 
 const GENERIC_LOGIN_ERROR = 'invalid_credentials'
 
@@ -35,14 +35,26 @@ export async function POST(request) {
     return authJsonResponse({ error: 'invalid_request' }, 400)
   }
 
-  // Only attempts against configured admin emails are stored and alerted;
-  // arbitrary addresses still get the same generic response but cannot amplify
-  // owner alert mail or fill the failure table.
+  // Enforce a per-IP throttle across ALL emails (including non-admin emails)
+  // so arbitrary addresses cannot hammer Supabase Auth without bound. Only
+  // configured admin emails write per-account failure records and owner alerts.
+  const ipKey = typeof loginIpRateKey === 'function' ? loginIpRateKey(request) : null
+  const ipLimit = typeof MAX_IP_LOGIN_ATTEMPTS === 'number' ? MAX_IP_LOGIN_ATTEMPTS : 20
+  if (ipKey) {
+    const ipLockout = await checkLoginLockout(ipKey, ipLimit)
+    if (ipLockout?.locked) return genericLoginFailureResponse()
+  }
+
   const trackFailure = typeof isAdminEmail !== 'function' || isAdminEmail(email)
   const key = loginRateKey(request, email)
   if (trackFailure) {
     const lockout = await checkLoginLockout(key)
     if (lockout?.locked) return genericLoginFailureResponse()
+  }
+
+  const noteFailure = async () => {
+    if (ipKey) await recordLoginFailure(ipKey, { limit: ipLimit, alert: false })
+    if (trackFailure) await recordLoginFailure(key)
   }
 
   const { supabase, getPendingCookies } = createAdminLoginSupabase(request)
@@ -51,19 +63,19 @@ export async function POST(request) {
   try {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error || !data?.user || !data?.session) {
-      if (trackFailure) await recordLoginFailure(key)
+      await noteFailure()
       return genericLoginFailureResponse()
     }
     user = data.user
   } catch {
-    if (trackFailure) await recordLoginFailure(key)
+    await noteFailure()
     return genericLoginFailureResponse()
   }
 
   if (typeof isAdminUser !== 'function' || !isAdminUser(user)) {
     // Drop the Supabase cookies collected during signInWithPassword: a valid
     // non-admin (or unconfirmed) sign-in must not create a browser session here.
-    if (trackFailure) await recordLoginFailure(key)
+    await noteFailure()
     return genericLoginFailureResponse()
   }
 

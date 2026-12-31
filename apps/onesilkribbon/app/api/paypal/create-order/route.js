@@ -13,6 +13,7 @@ import { consumeCheckoutBudget } from '@/lib/checkout-budget'
 import { publicOrigin } from '@/lib/public-origin'
 import { checkoutInProgress, checkoutAlreadyCompleted, checkoutRestarted, invalidCheckoutDetails, checkoutStockChanged } from '@/lib/checkout-conflicts'
 import { lineSubtotalPence, penceToGBP } from '@/lib/pricing'
+import { currencyMinorUnits, minorToDecimalString } from '@/lib/markets'
 
 function paymentOrigin(req) {
   if (typeof publicOrigin === 'function' && typeof req?.headers?.get === 'function') {
@@ -88,9 +89,13 @@ export async function POST(req) {
     const shippingAmount = parseFloat(totals.shipping) || 0
     const grandTotal     = parseFloat(totals.total)
     const ppCurrency     = String(totals.settlementCurrency || 'GBP').toUpperCase()
-    const ppDecimals     = ['JPY', 'TWD', 'HUF'].includes(ppCurrency) ? 0 : 2
+    const ppDecimals     = typeof currencyMinorUnits === 'function'
+      ? currencyMinorUnits(ppCurrency, 'paypal')
+      : (['JPY', 'TWD', 'HUF'].includes(ppCurrency) ? 0 : 2)
     const ppFormat       = value => Number(value).toFixed(ppDecimals)
-    const ppMinorToStr   = minor => ppDecimals === 0 ? String(minor) : `${Math.floor(minor / 100)}.${String(minor % 100).padStart(2, '0')}`
+    const ppMinorToStr   = minor => typeof minorToDecimalString === 'function'
+      ? minorToDecimalString(minor, ppCurrency, 'paypal')
+      : (ppDecimals === 0 ? String(minor) : `${Math.floor(minor / 100)}.${String(minor % 100).padStart(2, '0')}`)
     const ppItemsTotal   = totals.settlementSubtotal ?? itemsTotal.toFixed(ppDecimals)
     const ppShipping     = totals.settlementShipping ?? shippingAmount.toFixed(ppDecimals)
     const ppDiscount     = totals.settlementDiscount ?? discountAmount.toFixed(ppDecimals)

@@ -106,10 +106,11 @@ function CheckoutContent() {
   const [couponError, setCouponError] = useState('')
   const [couponLoading, setCouponLoading] = useState(false)
   const [deliveryQuote, setDeliveryQuote] = useState(null)
-  const { currency, rate } = useMarket(form.country)
+  const { currency, rate, ready: marketReady } = useMarket(form.country)
   const locale = languageTag(lang)
   const closed = market.data?.rules[form.country]?.mode === 'closed'
   const shippingSettings = !closed && deliveryQuote?.country === form.country ? deliveryQuote.settings : null
+  const pricingReady = Boolean(marketReady && shippingSettings)
   const savedAddress = useRef(false)
   const [shippingError, setShippingError] = useState('')
   const [shippingRetry, setShippingRetry] = useState(0)
@@ -408,7 +409,7 @@ function CheckoutContent() {
   const shippingFailed = !shippingSettings && !!shippingError
 
   const handleContinue = async () => {
-    if (!shippingSettings || couponLoading) return
+    if (!pricingReady || couponLoading) return
     if (!validate()) return
     setContinuing(true)
     // 重新验证优惠码，等待结果后再跳转，避免价格闪变
@@ -541,7 +542,7 @@ function CheckoutContent() {
 
   const handleSubmit = () => {
     // loading 是异步 state，快速双击可能在重渲染前进入两次；用 ref 同步挡住第二次提交。
-    if (submittingRef.current || loading || couponLoading || !shippingSettings || !validate()) return
+    if (submittingRef.current || loading || couponLoading || !pricingReady || !validate()) return
     submittingRef.current = true
     const request = handlePayment()
     Promise.resolve(request).finally(() => { submittingRef.current = false })
@@ -661,7 +662,7 @@ function CheckoutContent() {
               {shippingFailed && !closed ? (
                 <button type="button" className="btn-primary" onClick={retryShipping}><T>Retry delivery charges</T></button>
               ) : (
-                <button type="button" className="btn-primary" onClick={handleContinue} disabled={closed || couponLoading || continuing || !shippingSettings} aria-busy={continuing}>{closed ? 'Delivery unavailable' : continuing ? 'Verifying…' : !shippingSettings ? 'Loading delivery charges…' : t('Continue to Payment')}</button>
+                <button type="button" className="btn-primary" onClick={handleContinue} disabled={closed || couponLoading || continuing || !pricingReady} aria-busy={continuing}>{closed ? 'Delivery unavailable' : continuing ? 'Verifying…' : !pricingReady ? 'Loading delivery charges…' : t('Continue to Payment')}</button>
               )}
             </>
           )}
@@ -704,13 +705,13 @@ function CheckoutContent() {
                 </div>
               )}
               {paymentRequestError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:13, lineHeight:1.6, marginBottom:16 }}>{paymentRequestError}</p>}
-              {shippingSettings && settledCurrency !== 'GBP' && <p style={{ marginBottom: 12 }}>{t('You’ll be charged {amount} at checkout.', { amount: displayTotal })}</p>}
+              {pricingReady && settledCurrency !== 'GBP' && <p style={{ marginBottom: 12 }}>{t('You’ll be charged {amount} at checkout.', { amount: displayTotal })}</p>}
               {shippingFailed && !closed && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'12px 14px', color:'#B91C1C', fontSize:12, lineHeight:1.6, marginBottom:12 }}>{shippingError}</p>}
               {shippingFailed && !closed ? (
                 <button type="button" className="btn-primary" onClick={retryShipping}><T>Retry delivery charges</T></button>
               ) : (
-                <button type="button" className="btn-primary" onClick={handleSubmit} disabled={couponLoading || loading || !shippingSettings} aria-busy={loading}>
-                  {loading ? 'Processing…' : !shippingSettings ? 'Loading delivery charges…' : t('Place Order · {amount}',{ amount:displayTotal })}
+                <button type="button" className="btn-primary" onClick={handleSubmit} disabled={couponLoading || loading || !pricingReady} aria-busy={loading}>
+                  {loading ? 'Processing…' : !pricingReady ? 'Loading delivery charges…' : t('Place Order · {amount}',{ amount:displayTotal })}
                 </button>
               )}
               <p style={{ fontSize:11, color:'var(--taupe)', textAlign:'center', marginTop:16, lineHeight:1.8 }}>
@@ -737,7 +738,7 @@ function CheckoutContent() {
                     <p style={{ fontSize:13, color:'var(--ink)', marginBottom:4, fontFamily:'var(--font-display)', fontWeight:400 }}><ProductName id={item.productId} name={storefrontCopy(item.name)} /></p>
                     <p style={{ fontSize:11, color:'var(--deep)' }}>{fabricCartItemDescription(item)}</p>
                   </div>
-                  <p style={{ fontFamily:'var(--font-display)', fontSize:16, color:'var(--deep)', flexShrink:0, whiteSpace:'nowrap' }}>{fmtSettled(settlement.lineSettlementMinors[idx])}</p>
+                  <p style={{ fontFamily:'var(--font-display)', fontSize:16, color:'var(--deep)', flexShrink:0, whiteSpace:'nowrap' }}>{!marketReady ? '…' : fmtSettled(settlement.lineSettlementMinors[idx])}</p>
                 </div>
               ))}
             </div>
@@ -768,15 +769,15 @@ function CheckoutContent() {
             </div>
 
             <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
-              <SummaryRow label={ukVatIncluded ? 'Subtotal (UK VAT included)' : 'Subtotal'} value={fmtSettled(effectiveSubtotalMinor)} />
-              {coupon && <SummaryRow label={<span translate="no" className="notranslate" style={{overflowWrap:"anywhere"}}>Promo: {coupon.code}</span>} value={`-${fmtSettled(effectiveDiscountMinor)}`} highlight />}
+              <SummaryRow label={ukVatIncluded ? 'Subtotal (UK VAT included)' : 'Subtotal'} value={!marketReady ? '…' : fmtSettled(effectiveSubtotalMinor)} />
+              {coupon && <SummaryRow label={<span translate="no" className="notranslate" style={{overflowWrap:"anywhere"}}>Promo: {coupon.code}</span>} value={!marketReady ? '…' : `-${fmtSettled(effectiveDiscountMinor)}`} highlight />}
               <SummaryRow
                 label="Shipping"
-                value={!shippingSettings ? '—' : effectiveFreeShipping ? t('Free') : fmtSettled(effectiveShippingMinor)}
+                value={!pricingReady ? '—' : effectiveFreeShipping ? t('Free') : fmtSettled(effectiveShippingMinor)}
               />
               <div style={{ height:1, background:'var(--warm)', margin:'8px 0' }} />
-              <SummaryRow label="Total" value={!shippingSettings ? 'Calculating…' : displayTotal} bold />
-              {shippingSettings && (
+              <SummaryRow label="Total" value={!pricingReady ? 'Calculating…' : displayTotal} bold />
+              {pricingReady && (
                 <p style={{ fontSize: 12, color: 'var(--osr-muted)', lineHeight: 1.6 }}>
                   {ukVatIncluded
                     ? (settledCurrency !== 'GBP'

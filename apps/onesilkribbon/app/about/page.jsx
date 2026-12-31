@@ -1,6 +1,6 @@
 import { pageMetadata } from '@/lib/page-metadata'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
-import { languageTag, localPath, origin } from '@/lib/locale-paths'
+import { aboutDescription, aboutTitle, languageTag, localPath, origin } from '@/lib/locale-paths'
 import Link from 'next/link'
 import Image from 'next/image'
 import { supabaseAdmin as supabaseServer } from '@osr/core/lib/supabase'
@@ -16,20 +16,22 @@ export const metadata = pageMetadata({
   path: '/about',
 })
 
-function buildAboutJsonLd(lang = 'en') {
+function buildAboutJsonLd(lang = 'en', t = value => value) {
   const aboutPath = localPath('/about', lang)
   const homePath = localPath('/', lang)
+  const name = lang === 'en' ? 'About the Studio — One Silk Ribbon' : `${aboutTitle[lang] || t('About the studio')} — One Silk Ribbon`
+  const description = lang === 'en' ? metadata.description : (aboutDescription[lang] || metadata.description)
   return {
     '@context': 'https://schema.org',
     '@type': 'AboutPage',
-    name: 'About the Studio — One Silk Ribbon',
-    description: metadata.description,
+    name,
+    description,
     url: origin + aboutPath,
     inLanguage: lang === 'en' ? 'en-GB' : languageTag(lang),
     mainEntity: { '@id': `${origin}/#organization` },
     breadcrumb: breadcrumbList([
       { title: 'One Silk Ribbon', path: homePath },
-      { title: 'Our Story', path: aboutPath },
+      { title: lang === 'en' ? 'Our Story' : t('Our story'), path: aboutPath },
     ], origin),
   }
 }
@@ -126,14 +128,14 @@ function PhotoFrame({ src, alt, sizes, priority = false, gradient = 'linear-grad
   )
 }
 
-export default async function About({ lang = 'en' } = {}) {
+export default async function About({ lang = 'en', t = value => value } = {}) {
   const { data: images } = await supabaseServer.from('site_images').select('key, url').in('key', IMAGE_KEYS)
   const imgMap = Object.fromEntries((images || []).map(i => [i.key, displayImageUrl(i.url)]))
   const hrefFor = path => localPath(path, lang)
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(buildAboutJsonLd(lang)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(buildAboutJsonLd(lang, t)) }} />
       <article className="osr-about">
         {/* EDITORIAL OPENING */}
         <section className="osr-about-hero">

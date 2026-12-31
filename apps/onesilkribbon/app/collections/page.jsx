@@ -1,7 +1,7 @@
 import { T } from '@/components/Language'
 import { pageMetadata } from '@/lib/page-metadata'
 import { breadcrumbList, safeJsonLd } from '@/lib/safe-json-ld'
-import { languageTag, localPath } from '@/lib/locale-paths'
+import { collectionsDescription, collectionsTitle, languageTag, localPath } from '@/lib/locale-paths'
 import Link from 'next/link'
 import Image from 'next/image'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
@@ -27,6 +27,7 @@ const COLLECTIONS = Object.entries(COLLECTION_META).map(([slug, meta]) => ({ slu
 const PRODUCT_FIELDS = 'id, collection, images, specifications, attribute_config'
 
 export default async function CollectionsPage({ lang = 'en' } = {}) {
+  const t = typeof arguments[0]?.t === 'function' ? arguments[0].t : (value => value)
   const [catalog, pictures] = await Promise.all([
     supabaseAdmin.from('products').select(PRODUCT_FIELDS).eq('is_active', true),
     supabaseAdmin.from('site_images').select('key, url').in('key', COLLECTIONS.map(collection => `home_col_${collection.slug}`)),
@@ -74,7 +75,7 @@ export default async function CollectionsPage({ lang = 'en' } = {}) {
 
   return (
     <div className="collections-page">
-      <CollectionsIndexSchema available={available} hasRibbons={ribbonHouseItems().length > 0} lang={lang} />
+      <CollectionsIndexSchema available={available} hasRibbons={ribbonHouseItems().length > 0} lang={lang} t={t} />
       <header className="osr-collections-head osr-container">
         <span className="osr-eyebrow">One Silk Ribbon</span>
         <h1 className="osr-title"><T fallback={<>All <em>Collections</em></>}>All collections</T></h1>
@@ -166,24 +167,24 @@ export default async function CollectionsPage({ lang = 'en' } = {}) {
   )
 }
 
-function CollectionsIndexSchema({ available, hasRibbons, lang = 'en' }) {
+function CollectionsIndexSchema({ available, hasRibbons, lang = 'en', t = value => value }) {
   const origin = 'https://onesilkribbon.com'
   const homePath = localPath('/', lang)
   const collectionsPath = localPath('/collections', lang)
   const listEntries = [
-    ...(hasRibbons ? [{ name: 'Mulberry Silk Ribbons', path: localPath(RIBBON_HUB_PATH, lang) }] : []),
-    ...available.map(collection => ({ name: collection.name, path: localPath(`/collections/${collection.slug}`, lang) })),
+    ...(hasRibbons ? [{ name: lang === 'en' ? 'Mulberry Silk Ribbons' : t('Mulberry Silk Ribbons'), path: localPath(RIBBON_HUB_PATH, lang) }] : []),
+    ...available.map(collection => ({ name: lang === 'en' ? collection.name : t(collection.name), path: localPath(`/collections/${collection.slug}`, lang) })),
   ]
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: 'All Collections',
-    description: metadata.description,
+    name: lang === 'en' ? 'All Collections' : (collectionsTitle[lang] || t('All collections')),
+    description: lang === 'en' ? metadata.description : (collectionsDescription[lang] || metadata.description),
     url: `${origin}${collectionsPath}`,
     inLanguage: lang === 'en' ? 'en-GB' : languageTag(lang),
     breadcrumb: breadcrumbList([
       { title: 'One Silk Ribbon', path: homePath },
-      { title: 'Collections', path: collectionsPath },
+      { title: lang === 'en' ? 'Collections' : t('Collections'), path: collectionsPath },
     ], origin),
     ...(listEntries.length > 0 ? {
       mainEntity: {

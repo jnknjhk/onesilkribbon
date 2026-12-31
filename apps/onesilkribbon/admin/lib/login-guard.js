@@ -6,27 +6,49 @@ import { clientIpKey as sharedClientIpKey } from '@/lib/client-ip'
 import { sendEmail } from '@/lib/email'
 
 export const MAX_LOGIN_ATTEMPTS = 5
+export const MAX_IP_LOGIN_ATTEMPTS = 20
+export const MAX_ACCOUNT_MFA_ATTEMPTS = 15
 export const LOGIN_WINDOW_SECONDS = 15 * 60
 export const MAX_ADMIN_LOGIN_BODY_BYTES = 8 * 1024
 const OWNER_ALERT_EMAIL = 'song@onesilkribbon.com'
+const GLOBAL_ALERT_COOLDOWN_MS = 30 * 60 * 1000
+let lastGlobalAlertAt = 0
+
+function rateSecret() {
+  return process.env.ADMIN_LOGIN_RATE_SALT || process.env.SUPABASE_SERVICE_KEY || 'osr-admin-login-rate'
+}
 
 // Key stored in admin_login_failures: salted hash of normalized email + client
 // IP. Shared by password and MFA steps so both share one failure bucket per
 // email+IP; plaintext email/IP never leave this function or reach the DB.
 export function loginRateKey(request, email) {
   const ip = typeof sharedClientIpKey === 'function' ? sharedClientIpKey(request) : 'unknown'
-  const secret = process.env.ADMIN_LOGIN_RATE_SALT || process.env.SUPABASE_SERVICE_KEY || 'osr-admin-login-rate'
-  return createHmac('sha256', secret)
+  return createHmac('sha256', rateSecret())
     .update(`admin-login|${String(email || '').trim().toLowerCase()}|${ip}`)
     .digest('hex')
     .slice(0, 32)
 }
 
-export async function checkLoginLockout(key) {
+export function loginIpRateKey(request) {
+  const ip = typeof sharedClientIpKey === 'function' ? sharedClientIpKey(request) : 'unknown'
+  return createHmac('sha256', rateSecret())
+    .update(`admin-login-ip|${ip}`)
+    .digest('hex')
+    .slice(0, 32)
+}
+
+export function loginAccountRateKey(email, scope = 'mfa') {
+  return createHmac('sha256', rateSecret())
+    .update(`admin-login-${scope}|${String(email || '').trim().toLowerCase()}`)
+    .digest('hex')
+    .slice(0, 32)
+}
+
+export async function checkLoginLockout(key, limit = MAX_LOGIN_ATTEMPTS) {
   try {
     const { data, error } = await supabaseAdmin.rpc('check_admin_login_lockout', {
       p_key: key,
-      p_limit: MAX_LOGIN_ATTEMPTS,
+      p_limit: limit,
       p_window_seconds: LOGIN_WINDOW_SECONDS,
     })
     if (error) {
@@ -42,6 +64,9 @@ export async function checkLoginLockout(key) {
 
 async function sendLoginAlert(data) {
   try {
+    const now = Date.now()
+    if (now - lastGlobalAlertAt < GLOBAL_ALERT_COOLDOWN_MS) return
+    lastGlobalAlertAt = now
     const count = Math.max(0, Number.parseInt(data?.count, 10) || 0)
     if (typeof sendEmail !== 'function') return
     await sendEmail({
@@ -59,22 +84,22 @@ async function sendLoginAlert(data) {
   }
 }
 
-export async function recordLoginFailure(key) {
+export async function recordLoginFailure(key, { limit = MAX_LOGIN_ATTEMPTS, alert = true } = {}) {
   try {
     const { data, error } = await supabaseAdmin.rpc('record_admin_login_failure', {
       p_key: key,
-      p_limit: MAX_LOGIN_ATTEMPTS,
+      p_limit: limit,
       p_window_seconds: LOGIN_WINDOW_SECONDS,
     })
     if (error) {
       console.error('[auth/admin-login] failure counter unavailable:', error.code || 'error')
       return { count: 0, locked: false, alert: false }
     }
-    if (data?.alert === true) await sendLoginAlert(data)
+    if (alert && data?.alert === true) await sendLoginAlert(data)
     return {
       count: Number(data?.count) || 0,
       locked: data?.locked === true,
-      alert: data?.alert === true,
+      alert: Boolean(alert && data?.alert === true),
     }
   } catch {
     console.error('[auth/admin-login] failure counter failed')

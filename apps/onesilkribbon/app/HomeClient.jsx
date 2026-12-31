@@ -205,7 +205,7 @@ export default function HomeClient({ lang, heroImages, doors = [], ribbonHouses 
             <p>
               <T>Today our collections bring together silk ribbons and handcrafted details, with colour, texture and care at the heart of each piece.</T>
             </p>
-            <Link className="osr-textlink osr-textlink--light" href="/about"><T>Read our story</T></Link>
+            <Link className="osr-textlink osr-textlink--light" href={localPath('/about', lang)}><T>Read our story</T></Link>
           </Reveal>
         </div>
       </section>

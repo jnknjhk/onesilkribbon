@@ -140,10 +140,10 @@ test('login callback writes SDK session cookies and redirects only to the site',
   assert.equal(codes.length, 1)
 })
 
-test('recovery route verifies token_hash on the server and sets session cookies', async () => {
+test('recovery route renders a confirmation form on GET without consuming the token, and verifies on POST', async () => {
   const { safeNextPath } = compile(core('lib/safe-next.js'), {}, 'safeNextPath')
   const calls = []
-  const { GET } = compile(read('app/api/auth/recovery/route.js'), {
+  const { GET, POST } = compile(read('app/api/auth/recovery/route.js'), {
     publicOrigin: require('../lib/public-origin.js').publicOrigin,
     NextResponse, safeNextPath,
     createServerClient: (_url, _key, options) => ({ auth: { verifyOtp: async args => {
@@ -152,16 +152,31 @@ test('recovery route verifies token_hash on the server and sets session cookies'
       options.cookies.setAll([{ name: 'test-session', value: 'verified-session', options: { path: '/', httpOnly: true } }])
       return { data: { session: { access_token: 'verified' } }, error: null }
     } } }),
-  }, 'GET')
+  }, 'GET, POST')
 
-  const response = await GET(new NextRequest('https://localhost:3100/api/auth/recovery?token_hash=good-token&type=recovery&next=/account/reset-password'))
+  // GET must not consume single-use token (protects against email scanner prefetch)
+  const preview = await GET(new NextRequest('https://localhost:3100/api/auth/recovery?token_hash=good-token&type=recovery&next=/account/reset-password'))
+  assert.equal(preview.status, 200)
+  assert.equal(preview.headers.get('cache-control'), 'no-store')
+  assert.equal(preview.headers.get('referrer-policy'), 'no-referrer')
+  assert.match(await preview.text(), /method="POST" action="\/api\/auth\/recovery"/)
+  assert.equal(calls.length, 0)
+
+  const formBody = new URLSearchParams({ token_hash: 'good-token', type: 'recovery', next: '/account/reset-password' })
+  const response = await POST(new NextRequest('https://localhost:3100/api/auth/recovery', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: formBody.toString(),
+  }))
+  assert.equal(response.status, 303)
   assert.equal(response.headers.get('location'), 'https://onesilkribbon.com/account/reset-password')
   assert.equal(response.headers.get('cache-control'), 'no-store')
   assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
   assert.equal(response.cookies.get('test-session').value, 'verified-session')
   assert.deepEqual(calls, [{ type: 'recovery', token_hash: 'good-token' }])
 
-  const expired = await GET(new NextRequest('https://localhost:3100/api/auth/recovery?token_hash=bad-token&type=recovery'))
+  const expired = await POST(new NextRequest('https://localhost:3100/api/auth/recovery', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token_hash: 'bad-token', type: 'recovery' }).toString(),
+  }))
   assert.equal(expired.headers.get('location'), 'https://onesilkribbon.com/account/reset-password?error=expired')
   const missing = await GET(new NextRequest('https://localhost:3100/api/auth/recovery?type=recovery'))
   assert.equal(missing.headers.get('location'), 'https://onesilkribbon.com/account/reset-password?error=missing_token')
@@ -173,7 +188,7 @@ test('recovery route verifies token_hash on the server and sets session cookies'
 test('recovery route accepts self-hosted GoTrue token and redirect_to parameters', async () => {
   const { safeNextPath } = compile(core('lib/safe-next.js'), {}, 'safeNextPath')
   const calls = []
-  const { GET } = compile(read('app/api/auth/recovery/route.js'), {
+  const { GET, POST } = compile(read('app/api/auth/recovery/route.js'), {
     publicOrigin: require('../lib/public-origin.js').publicOrigin,
     NextResponse, safeNextPath,
     createServerClient: (_url, _key, options) => ({ auth: { verifyOtp: async args => {
@@ -181,9 +196,19 @@ test('recovery route accepts self-hosted GoTrue token and redirect_to parameters
       options.cookies.setAll([{ name: 'test-session', value: 'verified-session', options: { path: '/', httpOnly: true } }])
       return { data: { session: { access_token: 'verified' } }, error: null }
     } } }),
-  }, 'GET')
+  }, 'GET, POST')
 
-  const response = await GET(new NextRequest('https://localhost:3100/api/auth/recovery?token=good-token&type=recovery&redirect_to=https%3A%2F%2Fevil.example%2Fphish'))
+  const preview = await GET(new NextRequest('https://localhost:3100/api/auth/recovery?token=good-token&type=recovery&redirect_to=https%3A%2F%2Fevil.example%2Fphish'))
+  assert.equal(preview.status, 200)
+  const html = await preview.text()
+  assert.match(html, /value="good-token"/)
+  assert.doesNotMatch(html, /evil\.example/)
+  assert.equal(calls.length, 0)
+
+  const response = await POST(new NextRequest('https://localhost:3100/api/auth/recovery', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token: 'good-token', type: 'recovery', redirect_to: 'https://evil.example/phish' }).toString(),
+  }))
   assert.equal(response.headers.get('location'), 'https://onesilkribbon.com/account/reset-password')
   assert.equal(response.cookies.get('test-session').value, 'verified-session')
   assert.deepEqual(calls, [{ type: 'recovery', token_hash: 'good-token' }])

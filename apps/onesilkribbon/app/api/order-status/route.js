@@ -28,7 +28,9 @@ export async function GET(req) {
       ? order.settlement_currency.trim().toUpperCase()
       : 'GBP'
     const minor = Number(order.settlement_amount_minor)
-    const zeroDecimal = settlementCurrency === 'JPY' || settlementCurrency === 'KRW'
+    const zeroDecimal = order.payment_method === 'paypal'
+      ? (settlementCurrency === 'JPY' || settlementCurrency === 'TWD' || settlementCurrency === 'HUF')
+      : (settlementCurrency === 'JPY' || settlementCurrency === 'KRW')
     const settlementValue = Number.isSafeInteger(minor) && minor > 0
       ? (zeroDecimal ? minor : Number((minor / 100).toFixed(2)))
       : null

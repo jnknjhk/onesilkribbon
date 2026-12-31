@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { supabaseAdmin as db } from '@osr/core/lib/supabase'
 import { verifyAdmin } from '@/admin/auth'
 import { recordAdminAction } from '@/admin/lib/audit'
+import { revalidateSettings } from '@/admin/lib/revalidate'
 import { markets } from '@/lib/market-server'
 import { marketKey, validMarkets } from '@/lib/markets'
 
@@ -34,5 +35,6 @@ export async function POST(req) {
   await recordAdminAction(admin, 'markets.update', { targetType: 'settings', detail: {
     destinations: Object.keys(model.rules), manualRates: Object.keys(model.manual),
   } })
+  try { revalidateSettings() } catch {}
   return Response.json({ revision: next })
 }

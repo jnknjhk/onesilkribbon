@@ -278,8 +278,8 @@ test('stripe and PayPal dispute webhooks forward verified disputes to the notifi
   const paypalResponse = await paypalPost({
     json: async () => event,
     headers: new Headers({
-      'paypal-auth-algo': 'SHA256withRSA', 'paypal-cert-url': 'https://paypal.test/cert',
-      'paypal-transmission-id': 't', 'paypal-transmission-sig': 's', 'paypal-transmission-time': 'now',
+      'paypal-auth-algo': 'SHA256withRSA', 'paypal-cert-url': 'https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1',
+      'paypal-transmission-id': 't', 'paypal-transmission-sig': 's', 'paypal-transmission-time': new Date().toISOString(),
     }),
   })
   assert.equal(paypalResponse.status, 200)

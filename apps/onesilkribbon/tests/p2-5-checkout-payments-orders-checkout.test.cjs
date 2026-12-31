@@ -67,9 +67,10 @@ test('failed delivery charge loading offers a visible retry beside both buttons'
   assert.equal((page.match(/Retry delivery charges/g) || []).length, 2)
   assert.match(page, /onClick=\{retryShipping\}/)
   assert.match(page, /setDeliveryQuote\(null\); setShippingError\(/)
-  // Paid fallback remains impossible before a successful delivery quote.
-  assert.match(page, /if \(submittingRef\.current \|\| loading \|\| couponLoading \|\| !shippingSettings \|\| !validate\(\)\) return/)
-  assert.match(page, /disabled=\{couponLoading \|\| loading \|\| !shippingSettings\}/)
+  // Paid fallback remains impossible before a successful delivery quote and market rates load.
+  assert.match(page, /const pricingReady = Boolean\(marketReady && shippingSettings\)/)
+  assert.match(page, /if \(submittingRef\.current \|\| loading \|\| couponLoading \|\| !pricingReady \|\| !validate\(\)\) return/)
+  assert.match(page, /disabled=\{couponLoading \|\| loading \|\| !pricingReady\}/)
 })
 
 test('PayPal is hidden at checkout while the merchant account is unavailable; card payment is the default', () => {

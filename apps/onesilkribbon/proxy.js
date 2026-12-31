@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { adminMiddleware } from './admin/middleware'
 import { localeFromPathname } from './lib/request-locale'
 import { createCspNonce, buildCspRequestHeaders, cspHeaderName, buildBaselineContentSecurityPolicy, shouldEmitNonceCspReportOnly } from './lib/csp'
+import { publicOrigin } from './lib/public-origin'
 
 const LANG_HEADER = 'x-osr-lang'
 const NONCE_HEADER = 'x-nonce'
@@ -130,7 +131,8 @@ function withRequestLanguage(request, response) {
 export function proxy(request) {
   const { pathname, searchParams } = request.nextUrl
   if (pathname === '/collections' && searchParams.get('q') === '{search_term_string}') {
-    const destination = new URL(request.url)
+    const base = typeof publicOrigin === 'function' ? publicOrigin(request) : request.url
+    const destination = new URL(pathname + request.nextUrl.search, base)
     destination.searchParams.delete('q')
     return NextResponse.redirect(destination, 308)
   }

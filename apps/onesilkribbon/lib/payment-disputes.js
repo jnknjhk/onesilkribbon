@@ -62,7 +62,11 @@ function alertPayload(dispute) {
 export async function sendDisputeAlert(input) {
   const dispute = alertPayload(input)
   const curr = String(dispute.currency || 'GBP').toUpperCase()
-  const zeroDecimal = curr === 'JPY' || curr === 'KRW' || curr === 'TWD' || curr === 'HUF'
+  // Stripe sends TWD/HUF in 1/100 minor units (only JPY/KRW are zero-decimal);
+  // PayPal treats JPY/TWD/HUF as zero-decimal.
+  const zeroDecimal = dispute.provider === 'paypal'
+    ? (curr === 'JPY' || curr === 'TWD' || curr === 'HUF')
+    : (curr === 'JPY' || curr === 'KRW')
   const amount = dispute.amountPence != null
     ? (curr === 'GBP'
       ? `£${(dispute.amountPence / 100).toFixed(2)}`

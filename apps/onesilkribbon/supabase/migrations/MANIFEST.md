@@ -81,6 +81,7 @@
 | 72 | `2026-12-27-abandoned-checkout-and-reviews.sql` | 订单新增弃单提醒时间戳索引，新增受审核控制的商品评价表 `product_reviews`（仅服务端可写，公开读取仅返回已审核评价且不含邮箱） |
 | 73 | `2026-12-31-revoke-public-rpc-execute.sql` | 回收 27 个历史 `SECURITY DEFINER` 与内部辅助/触发器函数对 `PUBLIC/anon/authenticated` 的执行权限，仅允许 `service_role` 调用服务端 RPC |
 | 74 | `2026-12-31-revoke-public-table-writes.sql` | 纵深防御：回收 `anon` 对全部 `public` 表的表级写权限，以及 `authenticated` 除 `user_addresses`/`user_profiles` 外全部表的表级写权限 |
+| 75 | `2026-12-31-audit-hardening-fixes.sql` | 订单异步付款标记列、PayPal `PAYER_ACTION_REQUIRED` 预占重置、退款未发单前转手动、提前退款收据强校验、`admin_media_usage` 覆盖商品评价图 |
 
 ## 安全说明
 

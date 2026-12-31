@@ -136,7 +136,7 @@ function paymentHarness(paymentMethod, fetchResponse, handlePricingConflict = ()
   const bindings = {
     paymentMethod, items, form, handlePricingConflict,
     user: { accessToken: 'test-token' },
-    validate: () => true, shippingSettings: {}, loading: false, couponLoading: false, coupon:{code:'OSR-K8XM7PR4'}, submittingRef: { current: false },
+    validate: () => true, shippingSettings: {}, pricingReady: true, loading: false, couponLoading: false, coupon:{code:'OSR-K8XM7PR4'}, submittingRef: { current: false },
     preparePaymentRequest: async () => ({ body: JSON.stringify({ requestKey: attempt.requestKey }), attempt }),
     setLoading: value => { state.loading = value },
     setStockError: value => { state.stockError = value },

@@ -73,14 +73,18 @@ async function buildUsageIndex() {
     index.get(objectPath).add(label)
   }
   const tables = [
-    { table: 'products',      cols: 'id, name, images, attribute_config, specifications', label: r => `商品「${r.name}」` },
-    { table: 'product_skus',  cols: 'id, product_id, images',                             label: () => '商品 SKU' },
-    { table: 'site_images',   cols: 'key, url',                                           label: r => `网站图片 ${r.key}` },
-    { table: 'journal_posts', cols: 'id, title, cover_image, sections',                   label: r => `文章「${r.title}」` },
+    { table: 'products',        cols: 'id, name, images, attribute_config, specifications', label: r => `商品「${r.name}」` },
+    { table: 'product_skus',    cols: 'id, product_id, images',                             label: () => '商品 SKU' },
+    { table: 'site_images',     cols: 'key, url',                                           label: r => `网站图片 ${r.key}` },
+    { table: 'journal_posts',   cols: 'id, title, cover_image, sections',                   label: r => `文章「${r.title}」` },
+    { table: 'product_reviews', cols: 'id, photos',                                         label: () => '商品评价', optional: true },
   ]
   const results = await Promise.all(tables.map(async u => {
     const { data, error } = await fetchAll(() => supabaseAdmin.from(u.table).select(u.cols).order(u.cols.split(',')[0].trim()))
-    if (error) throw error
+    if (error) {
+      if (u.optional && (error.code === 'PGRST205' || error.code === '42P01')) return { u, rows: [] }
+      throw error
+    }
     return { u, rows: data || [] }
   }))
   for (const { u, rows } of results) {
@@ -247,10 +251,11 @@ export async function POST(req) {
 
 // 哪些地方在用这张图。整行转成文字查找 url，不依赖列是 text[] 还是 jsonb
 const USAGE = [
-  { table: 'products',      cols: 'id, name, images, attribute_config', label: r => `商品「${r.name}」` },
-  { table: 'product_skus',  cols: 'id, product_id, images',             label: () => '商品 SKU' },
-  { table: 'site_images',   cols: 'key, url',                           label: r => `网站图片 ${r.key}` },
-  { table: 'journal_posts', cols: 'id, title, cover_image, sections',   label: r => `文章「${r.title}」` },
+  { table: 'products',        cols: 'id, name, images, attribute_config', label: r => `商品「${r.name}」` },
+  { table: 'product_skus',    cols: 'id, product_id, images',             label: () => '商品 SKU' },
+  { table: 'site_images',     cols: 'key, url',                           label: r => `网站图片 ${r.key}` },
+  { table: 'journal_posts',   cols: 'id, title, cover_image, sections',   label: r => `文章「${r.title}」` },
+  { table: 'product_reviews', cols: 'id, photos',                         label: () => '商品评价', optional: true },
 ]
 
 // 优先让数据库做包含查询，避免把商品、SKU、文章整表拉到 Node 再逐行匹配。
@@ -265,7 +270,10 @@ async function legacyFindUsage(url) {
   const used = []
   for (const u of USAGE) {
     const { data, error } = await fetchAll(() => supabaseAdmin.from(u.table).select(u.cols).order(u.cols.split(',')[0].trim()))
-    if (error) throw error
+    if (error) {
+      if (u.optional && (error.code === 'PGRST205' || error.code === '42P01')) continue
+      throw error
+    }
     for (const row of data) if (JSON.stringify(row).includes(url)) used.push(u.label(row))
   }
   return [...new Set(used)]

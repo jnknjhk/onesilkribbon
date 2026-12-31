@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import { isAdminEmail, isAdminUser, isAdminAccessAllowed, ADMIN_HEADER } from './auth'
+import { publicOrigin } from '@/lib/public-origin'
 
 // 本站的后台鉴权中间件。
 //
@@ -79,6 +80,7 @@ export async function adminMiddleware(request) {
       ? `/admin-login?next=${encodeURIComponent(pathname + request.nextUrl.search)}`
       : '/admin-login'
 
+  const redirectBase = typeof publicOrigin === 'function' ? publicOrigin(request) : request.url
   const response = isAuthorized
     ? NextResponse.next({ request: { headers: forwardedHeaders } })
     // /api/admin/* 是接口，未授权时必须返回 401 JSON——重定向到登录页对 fetch() 调用方
@@ -86,7 +88,12 @@ export async function adminMiddleware(request) {
     // 这里也会先拦住
     : isAdminApi
       ? NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-      : NextResponse.redirect(new URL(loginTarget, request.url))
+      : NextResponse.redirect(new URL(loginTarget, redirectBase))
+
+  if (isAdminApi) {
+    response.headers.set('Cache-Control', 'private, no-store')
+    response.headers.set('Vary', 'Cookie')
+  }
 
   pendingCookies.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
   return response

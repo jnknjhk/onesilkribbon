@@ -6,7 +6,7 @@ import { FABRIC_COLLECTION } from '@/lib/fabric'
 import { useAdminConfig, collectionLabel } from '../../config'
 import { api } from '../../lib/api'
 import { useListRequest } from '../../lib/use-list-request'
-import { money } from '../../lib/format'
+import { csvField, money } from '../../lib/format'
 import { parseStockQuantity } from '../../lib/stock-quantity'
 import QuickProduct from './QuickProduct'
 import FabricTypeManager from './FabricTypeManager'
@@ -208,12 +208,7 @@ export default function ProductList({ data, loading, reload, get, set, grid, sta
 
   function exportCurrentPageCsv() {
     if (!products.length) return
-    const esc = v => {
-      let str = v == null ? '' : String(v)
-      if (/^[=+\-@\t\r]/.test(str)) str = "'" + str
-      str = str.replace(/[\u0000-\u001f\u007f]/g, ' ')
-      return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
-    }
+    const esc = csvField
     const header = ['Name', 'Internal Name', 'Collection', 'Status', 'SKUs', 'Min Price GBP', 'Max Price GBP', 'Total Stock', 'Issues']
     const lines = [header.map(esc).join(',')]
     for (const item of products) {

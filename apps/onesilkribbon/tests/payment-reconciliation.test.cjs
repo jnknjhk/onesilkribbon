@@ -132,7 +132,7 @@ function paypalRoute(event, { verify = 'SUCCESS', captureResponse, ...options } 
       'paypal-cert-url': 'https://api.paypal.com/cert',
       'paypal-transmission-id': 'tid',
       'paypal-transmission-sig': 'sig',
-      'paypal-transmission-time': '2026-11-07T00:00:00Z',
+      'paypal-transmission-time': new Date().toISOString(),
     }),
   })
   return { POST, recovered, refunds, rpc, req, fetchCalls: () => fetchCalls }
@@ -171,7 +171,10 @@ test('PayPal denied or declined capture releases a pending reservation', async (
     const event = { event_type: type, resource: { supplementary_data: { related_ids: { order_id: 'PP1' } } } }
     const h = paypalRoute(event, { order: { order_number: 'OSR-1', total_gbp: 20, status: 'pending', payment_method: 'paypal' } })
     assert.equal((await h.POST(h.req())).status, 200)
-    assert.deepEqual(h.rpc, [{ name: 'release_failed_paypal_capture', args: { p_paypal_order_id: 'PP1' } }])
+    assert.deepEqual(
+      h.rpc.filter(call => call.name !== 'consume_checkout_budget'),
+      [{ name: 'release_failed_paypal_capture', args: { p_paypal_order_id: 'PP1' } }],
+    )
   }
 })
 

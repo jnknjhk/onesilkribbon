@@ -287,7 +287,15 @@ export async function recoverPayPal(orderNumber, token, { capture = true, notify
         const payerAction = (data.links || []).find(link => link.rel === 'payer-action')?.href
         if (data.status === 'PAYER_ACTION_REQUIRED' && payerAction) {
           // The provider wants the buyer to choose another funding source.
-          // Keep the reservation and let the client retry through this link.
+          // Reset the reservation from 'capturing' back to 'active' so expiry,
+          // buyer cancel, and admin cancel can still release stock/coupons if
+          // the buyer abandons the retry flow.
+          try {
+            const { error: resetError } = await supabaseAdmin.rpc('reset_paypal_capture_reservation', { p_paypal_order_id: token })
+            if (resetError && resetError.code !== 'PGRST202' && resetError.code !== '42883') {
+              console.warn('Could not reset PayPal capture reservation', token, resetError.message)
+            }
+          } catch {}
           return { status: 'payer_action', approvalUrl: payerAction }
         }
         if (DECLINED_CAPTURE_ISSUES.includes(failureIssue) || data.status === 'PAYER_ACTION_REQUIRED') {

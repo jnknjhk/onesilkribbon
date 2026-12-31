@@ -22,7 +22,7 @@ export function filterEligibleAbandonedOrders({
   const latestPaidByEmail = new Map()
   for (const row of paidOrders) {
     const email = normalizeEmail(row.customer_email)
-    const ts = new Date(row.created_at).getTime()
+    const ts = new Date(row.paid_at || row.created_at).getTime()
     if (!email || !Number.isFinite(ts)) continue
     if (!latestPaidByEmail.has(email) || ts > latestPaidByEmail.get(email)) {
       latestPaidByEmail.set(email, ts)
@@ -66,36 +66,53 @@ export async function findEligibleAbandonedCheckouts({
 
   // Stripe Checkout sessions expire after 45 min and transition to 'cancelled'
   // (with paid_at IS NULL). Include both still-pending and unpaid-cancelled
-  // checkouts so abandoned Stripe sessions are eligible for recovery reminders.
-  const { data: pending, error: pendingError } = await supabaseAdmin
+  // checkouts so abandoned Stripe sessions are eligible for recovery reminders,
+  // while excluding pending Stripe async payments (SEPA/bank/Konbini).
+  const candidateLimit = Math.max(1, Math.min(200, limit * 4))
+  let { data: pending, error: pendingError } = await supabaseAdmin
     .from('orders')
     .select('id, order_number, customer_email, shipping_name, total_gbp, settlement_currency, settlement_total, fx_rate_snapshot, created_at')
     .in('status', ['pending', 'cancelled'])
     .is('paid_at', null)
     .is('abandoned_reminder_sent_at', null)
+    .is('async_payment_submitted_at', null)
     .gte('created_at', minCreatedAt)
     .lte('created_at', maxCreatedAt)
     .order('created_at', { ascending: false })
-    .limit(Math.max(1, Math.min(200, limit * 4)))
+    .limit(candidateLimit)
+  if (pendingError && (pendingError.code === '42703' || pendingError.code === 'PGRST204')) {
+    // Graceful fallback before the async_payment_submitted_at migration runs.
+    ;({ data: pending, error: pendingError } = await supabaseAdmin
+      .from('orders')
+      .select('id, order_number, customer_email, shipping_name, total_gbp, settlement_currency, settlement_total, fx_rate_snapshot, created_at')
+      .in('status', ['pending', 'cancelled'])
+      .is('paid_at', null)
+      .is('abandoned_reminder_sent_at', null)
+      .gte('created_at', minCreatedAt)
+      .lte('created_at', maxCreatedAt)
+      .order('created_at', { ascending: false })
+      .limit(candidateLimit))
+  }
   if (pendingError) throw pendingError
 
   const rows = (pending || []).filter(row => isEligibleEmail(row.customer_email))
   if (rows.length === 0) return []
 
   const emails = [...new Set(rows.map(row => normalizeEmail(row.customer_email)))]
+  const rawEmails = [...new Set([...emails, ...rows.map(row => String(row.customer_email || '').trim()).filter(Boolean)])]
 
   const [paidRes, remindedRes, suppressedRes, unsubRes] = await Promise.all([
     supabaseAdmin
       .from('orders')
-      .select('customer_email, created_at')
-      .in('status', ['paid', 'shipped', 'delivered'])
-      .gte('created_at', minCreatedAt)
-      .limit(500),
+      .select('customer_email, created_at, paid_at')
+      .in('customer_email', rawEmails)
+      .not('paid_at', 'is', null)
+      .gte('paid_at', minCreatedAt),
     supabaseAdmin
       .from('orders')
       .select('customer_email')
-      .gte('abandoned_reminder_sent_at', cooldownSince)
-      .limit(500),
+      .in('customer_email', rawEmails)
+      .gte('abandoned_reminder_sent_at', cooldownSince),
     supabaseAdmin
       .from('email_suppressions')
       .select('email')
@@ -107,13 +124,22 @@ export async function findEligibleAbandonedCheckouts({
       .in('email', emails),
   ])
 
+  // Fail closed on exclusion query errors so a transient DB failure can never
+  // send marketing reminders to unsubscribed, suppressed, paid, or cooled-down customers.
+  if (paidRes.error) throw paidRes.error
+  if (remindedRes.error) throw remindedRes.error
+  if (unsubRes.error) throw unsubRes.error
+  if (suppressedRes.error && suppressedRes.error.code !== 'PGRST205' && suppressedRes.error.code !== '42P01') {
+    throw suppressedRes.error
+  }
+
   const suppressedEmails = new Set((suppressedRes.error ? [] : (suppressedRes.data || [])).map(r => normalizeEmail(r.email)))
-  const unsubscribedEmails = new Set((unsubRes.error ? [] : (unsubRes.data || [])).map(r => normalizeEmail(r.email)))
+  const unsubscribedEmails = new Set((unsubRes.data || []).map(r => normalizeEmail(r.email)))
 
   const eligible = filterEligibleAbandonedOrders({
     pendingOrders: rows,
-    paidOrders: paidRes.error ? [] : (paidRes.data || []),
-    recentRemindedOrders: remindedRes.error ? [] : (remindedRes.data || []),
+    paidOrders: paidRes.data || [],
+    recentRemindedOrders: remindedRes.data || [],
     suppressedEmails,
     unsubscribedEmails,
   })

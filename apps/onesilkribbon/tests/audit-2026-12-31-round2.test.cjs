@@ -202,4 +202,5 @@ test('static invariants for LCP ID check, WelcomePopup cleanup, FreeShippingProg
   assert.match(read('admin/pages/ReviewsPage.jsx'), /<Pager /)
   assert.match(read('components/fabric/FabricProductClient.jsx'), /useBodyScrollLock\(lightboxVisible\)/)
   assert.match(read('components/fabric/FabricProductClient.jsx'), /loopTabFocus\(/)
+  assert.match(read('lib/localized-seo.js'), /t: \(source, values\) => translate\(allWords, source, values\)/)
 })

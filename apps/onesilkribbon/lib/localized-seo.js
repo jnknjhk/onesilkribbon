@@ -122,7 +122,7 @@ export const localizedPage = cache(async (lang, path) => {
     allWords = fallbackWords(lang)
   }
   const words = filterWordsForPath(allWords, path)
-  return { words, t: source => translate(allWords, source), path: localPath(path, lang), tag: languageTag(lang) }
+  return { words, t: (source, values) => translate(allWords, source, values), path: localPath(path, lang), tag: languageTag(lang) }
 })
 
 export const localizedChromeEntries = cache(async lang => {

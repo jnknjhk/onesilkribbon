@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server'
 import { adminMiddleware } from './admin/middleware'
 import { localeFromPathname } from './lib/request-locale'
-import { createCspNonce, buildCspRequestHeaders, cspHeaderName } from './lib/csp'
+import { createCspNonce, buildCspRequestHeaders, cspHeaderName, buildBaselineContentSecurityPolicy, shouldEmitNonceCspReportOnly } from './lib/csp'
 
 const LANG_HEADER = 'x-osr-lang'
 const NONCE_HEADER = 'x-nonce'
 const CSP_REQUEST_HEADER = 'content-security-policy-report-only'
 const CSP_PLAIN_HEADER = 'content-security-policy'
 const CSP_RESPONSE_HEADER = 'Content-Security-Policy-Report-Only'
+const CSP_ENFORCED_HEADER = 'Content-Security-Policy'
 const OVERRIDE_HEADERS = 'x-middleware-override-headers'
 const OVERRIDE_PREFIX = 'x-middleware-request-'
 
@@ -51,18 +52,33 @@ function cspRequestPolicy(nonce) {
   }
 }
 
+function cspBaselinePolicy() {
+  if (typeof buildBaselineContentSecurityPolicy !== 'function') return ''
+  try {
+    const dev = process.env.NODE_ENV === 'development'
+    return buildBaselineContentSecurityPolicy({ dev }) || ''
+  } catch {
+    return ''
+  }
+}
+
 // Forward server-derived security headers to Server Components via Next's
-// request override mechanism: the localized route locale and a per-request CSP
-// nonce/policy (Report-Only). Any client-supplied copies are always stripped.
+// request override mechanism: the localized route locale, an enforced baseline
+// CSP on every page, and a per-request CSP nonce/Report-Only policy only on
+// dynamic (non-ISR) routes where the rendered HTML carries the matching nonce.
+// Any client-supplied copies are always stripped.
 function withRequestLanguage(request, response) {
   if (!isPassThrough(response)) return response
   const headers = response.headers
   if (typeof headers.set !== 'function' || typeof headers.delete !== 'function') return response
 
-  const lang = pathLocale(request?.nextUrl?.pathname)
+  const pathname = String(request?.nextUrl?.pathname || '')
+  const lang = pathLocale(pathname)
   const page = isPageRequest(request)
-  const nonce = page && typeof createCspNonce === 'function' ? createCspNonce() : ''
-  const policy = page ? cspRequestPolicy(nonce) : ''
+  const baseline = page ? cspBaselinePolicy() : ''
+  const emitNonce = page && (typeof shouldEmitNonceCspReportOnly === 'function' ? shouldEmitNonceCspReportOnly(pathname) : true)
+  const nonce = emitNonce && typeof createCspNonce === 'function' ? createCspNonce() : ''
+  const policy = emitNonce ? cspRequestPolicy(nonce) : ''
 
   const dynamic = new Map()
   if (lang) dynamic.set(LANG_HEADER, lang)
@@ -100,6 +116,9 @@ function withRequestLanguage(request, response) {
       headers.set(OVERRIDE_PREFIX + name, value)
     }
     headers.set(OVERRIDE_HEADERS, names.join(','))
+  }
+  if (baseline) {
+    headers.set(CSP_ENFORCED_HEADER, baseline)
   }
   if (policy) {
     headers.set(typeof cspHeaderName === 'function' ? cspHeaderName() : CSP_RESPONSE_HEADER, policy)

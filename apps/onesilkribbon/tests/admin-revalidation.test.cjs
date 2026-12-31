@@ -13,11 +13,11 @@ test('catalog, site-image and settings writes invalidate the ISR paths they affe
   const tags = []
   const f = new Function(
     'revalidatePath', 'revalidateTag', 'PRODUCT_DETAIL_CACHE_TAG',
-    'STOREFRONT_CATALOG_CACHE_TAG', 'STOREFRONT_JOURNAL_CACHE_TAG', 'STOREFRONT_SITE_IMAGES_CACHE_TAG', 'STOREFRONT_TRANSLATIONS_CACHE_TAG',
+    'STOREFRONT_CATALOG_CACHE_TAG', 'STOREFRONT_JOURNAL_CACHE_TAG', 'STOREFRONT_SETTINGS_CACHE_TAG', 'STOREFRONT_SITE_IMAGES_CACHE_TAG', 'STOREFRONT_TRANSLATIONS_CACHE_TAG',
     source + ';return {revalidateCatalog,revalidateSiteImages,revalidateSettings,revalidateJournal,revalidateTranslations}',
   )(
     (...args) => calls.push(args), (...args) => tags.push(args), tag,
-    'storefront-catalog', 'storefront-journal', 'storefront-site-images', 'storefront-translations',
+    'storefront-catalog', 'storefront-journal', 'storefront-settings', 'storefront-site-images', 'storefront-translations',
   )
   f.revalidateCatalog()
   assert.deepEqual(tags, [[tag, { expire: 0 }], ['storefront-catalog', { expire: 0 }]])
@@ -37,8 +37,8 @@ test('catalog, site-image and settings writes invalidate the ISR paths they affe
   calls.length = 0
   tags.length = 0
   f.revalidateSettings()
-  assert.deepEqual(tags, [[tag, { expire: 0 }]])
-  assert.deepEqual(calls, [['/'], ['/faq'], ['/[lang]/faq', 'page'], ['/collections/[slug]/[productSlug]', 'page']])
+  assert.deepEqual(tags, [[tag, { expire: 0 }], ['storefront-settings', { expire: 0 }]])
+  assert.deepEqual(calls, [['/'], ['/faq'], ['/[lang]/faq', 'page'], ['/shipping-returns'], ['/collections/[slug]/[productSlug]', 'page']])
   calls.length = 0
   tags.length = 0
   f.revalidateJournal()

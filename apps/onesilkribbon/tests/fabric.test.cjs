@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'fabric.js'), '
   .replace(/^export /gm, '')
 const fabric = new Function('storefrontCopy', `${source};return {
   FABRIC_COLLECTION,FABRIC_WEIGHT_GROUPS,FABRIC_COLOUR_NAMES,FABRIC_TYPE_ALIASES,
-  fabricView,fabricCollectionCard,fabricQuantityError,fabricQuantityLimit,
+  fabricView,fabricCollectionCard,compactFabricCard,fabricQuantityError,fabricQuantityLimit,
   fabricSkuDescription,fabricFilterSlug,buildFabricFilters,filterFabricProducts,parseFabricFilters,fabricDraftTemplate,
   fabricSpecRows,fabricType,fabricWeight,fabricWidth,fabricUses,fabricMaxCutM,parseFabricMaxCut,
   fabricMomme,parseFabricMomme,fabricWeightGroup,fabricPublishErrors,normalizeFabricDraftSkus,
@@ -705,10 +705,21 @@ test('fabric collection cards keep filter behaviour without serializing SKU or g
   const variants = skus.map(sku => ({ ...sku, images: ['/variant.jpg'] }))
   const full = fabric.fabricView(fullProduct, variants)
   const card = fabric.fabricCollectionCard(fullProduct, variants)
-  assert.deepEqual(fabric.buildFabricFilters([card]), fabric.buildFabricFilters([full]))
+  const options = fabric.buildFabricFilters([card])
+  assert.deepEqual(options, fabric.buildFabricFilters([full]))
   assert.equal(card.fabric.priceFrom, full.fabric.priceFrom)
   assert.equal(card.fabric.image, '/cover.jpg')
   assert.doesNotMatch(JSON.stringify(card), /detail-only|gallery\.jpg|variant\.jpg|skuId|stockTotal/)
+
+  const compact = fabric.compactFabricCard(card)
+  assert.equal(compact.fabric.colourCount, card.fabric.colours.length)
+  assert.equal(compact.fabric.colours, undefined)
+  assert.doesNotMatch(JSON.stringify(compact), /rawName/)
+  const firstColourId = options.colours[0]?.id
+  if (firstColourId) {
+    assert.equal(fabric.filterFabricProducts([compact], { colour: firstColourId }).length, 1)
+    assert.equal(fabric.filterFabricProducts([compact], { colour: 'nonexistent-colour' }).length, 0)
+  }
 })
 
 test('fabric collection filters render as buttons instead of crawlable query links while preserving static type links', () => {

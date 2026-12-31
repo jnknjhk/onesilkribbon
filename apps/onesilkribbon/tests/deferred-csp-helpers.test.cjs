@@ -66,10 +66,26 @@ test('root layout stays static and JSON-LD/static pages do not depend on request
 })
 
 test('CSP policy is report-only, nonce + strict-dynamic for scripts, and adds optional origins', async () => {
-  const { createCspNonce, buildContentSecurityPolicy, cspHeaderName, buildCspRequestHeaders } = await load()
+  const { createCspNonce, buildContentSecurityPolicy, cspHeaderName, buildCspRequestHeaders, buildBaselineContentSecurityPolicy, shouldEmitNonceCspReportOnly } = await load()
   const nonce = createCspNonce()
   assert.match(nonce, /^[A-Za-z0-9+/_-]+={0,2}$/)
   assert.notEqual(createCspNonce(), nonce)
+
+  const baseline = buildBaselineContentSecurityPolicy()
+  assert.match(baseline, /base-uri 'self'/)
+  assert.match(baseline, /object-src 'none'/)
+  assert.match(baseline, /frame-ancestors 'none'/)
+  assert.match(baseline, /form-action 'self'/)
+  assert.match(baseline, /upgrade-insecure-requests/)
+  assert.doesNotMatch(buildBaselineContentSecurityPolicy({ dev: true }), /upgrade-insecure-requests/)
+  assert.equal(shouldEmitNonceCspReportOnly('/'), false)
+  assert.equal(shouldEmitNonceCspReportOnly('/zh/about'), false)
+  assert.equal(shouldEmitNonceCspReportOnly('/collections/silk-fabric'), false)
+  assert.equal(shouldEmitNonceCspReportOnly('/collections/silk-fabric/types/chiffon'), false)
+  assert.equal(shouldEmitNonceCspReportOnly('/api/search'), false)
+  assert.equal(shouldEmitNonceCspReportOnly('/admin/products'), true)
+  assert.equal(shouldEmitNonceCspReportOnly('/checkout'), true)
+  assert.equal(shouldEmitNonceCspReportOnly('/collections/fine-silk-ribbons/ivory'), true)
 
   const policy = buildContentSecurityPolicy({
     nonce,

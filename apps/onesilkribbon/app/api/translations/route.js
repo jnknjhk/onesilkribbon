@@ -8,6 +8,6 @@ export async function GET(req) {
   if (!targets.includes(lang)) return Response.json({}, { status:400 })
   try {
     const { entries } = await dictionary(lang)
-    return Response.json(await publicEntries(entries), { headers:{ 'Cache-Control':'private, no-store' } })
+    return Response.json(await publicEntries(entries), { headers:{ 'Cache-Control':'public, max-age=60, stale-while-revalidate=300' } })
   } catch { return Response.json({}, { status:503 }) }
 }

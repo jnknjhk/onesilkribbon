@@ -9,8 +9,7 @@ import { shippingSettingsFromApi, shippingDescription } from '@/lib/pricing'
 import { STANDARD_RETURN_DAYS } from '@/lib/merchant-return-policy'
 import { CHECKOUT_COUNTRIES } from '@/lib/checkout-countries'
 
-export const dynamic = 'force-dynamic'
-export const fetchCache = 'force-no-store'
+export const revalidate = 60
 
 export const metadata = pageMetadata({
   title: 'Shipping & Returns',

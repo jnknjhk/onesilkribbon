@@ -71,6 +71,49 @@ export function cspHeaderName() {
   return 'Content-Security-Policy-Report-Only'
 }
 
+// Enforced baseline CSP safe for both ISR cached pages and dynamic pages:
+// blocks clickjacking, plugin/object injection, <base> hijacking, cross-origin
+// form submission, and HTTP downgrade without colliding with cached ISR script
+// nonces or third-party analytics/payment SDKs.
+export function buildBaselineContentSecurityPolicy({ dev = false } = {}) {
+  return [
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    "frame-src 'self' https://www.paypal.com https://*.paypal.com https://js.stripe.com https://hooks.stripe.com",
+    ...(dev ? [] : ['upgrade-insecure-requests']),
+  ].join('; ')
+}
+
+const DYNAMIC_NONCE_PREFIXES = [
+  '/admin',
+  '/admin-login',
+  '/account',
+  '/checkout',
+  '/login',
+  '/auth',
+  '/order-confirmed',
+  '/track-order',
+  '/unsubscribe',
+  '/products',
+]
+
+// Only emit per-request nonce CSP Report-Only on dynamic (non-ISR) routes where
+// Next.js renders fresh HTML per request so the header nonce actually matches
+// the HTML script nonces instead of causing false-positive mismatches on ISR hits.
+export function shouldEmitNonceCspReportOnly(pathname) {
+  const path = String(pathname || '')
+  if (!path || path === '/api' || path.startsWith('/api/')) return false
+  for (const prefix of DYNAMIC_NONCE_PREFIXES) {
+    if (path === prefix || path.startsWith(prefix + '/')) return true
+  }
+  // Product detail pages (/collections/<slug>/<productSlug>) are dynamic
+  // (read ?sku= and ?market=), excluding /collections/silk-fabric/types/<type> (ISR).
+  if (/^\/collections\/[^/]+\/[^/]+$/.test(path)) return true
+  return false
+}
+
 export function buildCspRequestHeaders(nonce, options = {}) {
   const value = buildContentSecurityPolicy({ nonce, ...options })
   return {

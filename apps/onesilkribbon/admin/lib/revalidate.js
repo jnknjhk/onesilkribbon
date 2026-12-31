@@ -1,6 +1,6 @@
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { PRODUCT_DETAIL_CACHE_TAG } from '@/lib/product-detail-cache'
-import { STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_JOURNAL_CACHE_TAG, STOREFRONT_SITE_IMAGES_CACHE_TAG, STOREFRONT_TRANSLATIONS_CACHE_TAG } from '@/lib/cache-tags'
+import { STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_JOURNAL_CACHE_TAG, STOREFRONT_SETTINGS_CACHE_TAG, STOREFRONT_SITE_IMAGES_CACHE_TAG, STOREFRONT_TRANSLATIONS_CACHE_TAG } from '@/lib/cache-tags'
 
 export function revalidateProductDetails() {
   revalidateTag(PRODUCT_DETAIL_CACHE_TAG, { expire: 0 })
@@ -45,9 +45,11 @@ export function revalidateJournal() {
 
 export function revalidateSettings() {
   revalidateProductDetails()
+  revalidateTag(STOREFRONT_SETTINGS_CACHE_TAG, { expire: 0 })
   revalidatePath('/')
   revalidatePath('/faq')
   revalidatePath('/[lang]/faq', 'page')
+  revalidatePath('/shipping-returns')
   revalidatePath('/collections/[slug]/[productSlug]', 'page')
 }
 

@@ -1,16 +1,19 @@
+import { createHmac } from 'node:crypto'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { clientIpKey } from '@/lib/client-ip'
 import { isValidUuid, readApprovedProductReviews, validateReviewInput, verifyPurchaseForOrder } from '@/lib/reviews'
 
+const MAX_BODY_BYTES = 64 * 1024
 const RATE_WINDOW_MS = 15 * 60 * 1000
 const RATE_MAX_REQUESTS = 5
+const GLOBAL_REVIEWS_PER_HOUR = 30
 const ipBuckets = new Map()
 
-function allowReviewSubmission(ip) {
+function allowReviewFallback(ip) {
   const now = Date.now()
   const key = ip || 'unknown'
   const recent = (ipBuckets.get(key) || []).filter(ts => now - ts < RATE_WINDOW_MS)
-  if (recent.length >= RATE_MAX_REQUESTS) return false
+  if (recent.length >= RATE_MAX_REQUESTS) return { allowed: false, retryAfter: 900 }
   recent.push(now)
   ipBuckets.set(key, recent)
   if (ipBuckets.size > 500) {
@@ -18,7 +21,42 @@ function allowReviewSubmission(ip) {
       if (!list.some(ts => now - ts < RATE_WINDOW_MS)) ipBuckets.delete(k)
     }
   }
-  return true
+  return { allowed: true, retryAfter: 0 }
+}
+
+function fingerprintIp(ip) {
+  const key = process.env.REVIEW_RATE_SALT || process.env.SUPABASE_SERVICE_KEY || 'osr-review-rate'
+  return createHmac('sha256', key).update(`ip:${ip || 'unknown'}`).digest('hex').slice(0, 32)
+}
+
+async function consumeReviewBudget(ip) {
+  if (typeof supabaseAdmin?.rpc !== 'function') return allowReviewFallback(ip)
+  try {
+    const ipHash = fingerprintIp(ip)
+    const { data: source, error: sourceErr } = await supabaseAdmin.rpc('consume_checkout_budget', {
+      p_buckets: [{ key: `review:ip:${ipHash}:15m`, limit: RATE_MAX_REQUESTS, window_seconds: 900 }],
+    })
+    if (sourceErr) return allowReviewFallback(ip)
+    if (source?.allowed === false) {
+      const retryAfter = Math.max(1, ...(source.buckets || [])
+        .filter(b => b?.allowed === false)
+        .map(b => Math.ceil(Number(b.retry_after) || 900)))
+      return { allowed: false, retryAfter }
+    }
+    const { data: global, error: globalErr } = await supabaseAdmin.rpc('consume_checkout_budget', {
+      p_buckets: [{ key: 'review:global:1h', limit: GLOBAL_REVIEWS_PER_HOUR, window_seconds: 3600 }],
+    })
+    if (globalErr) return allowReviewFallback(ip)
+    if (global?.allowed === false) {
+      const retryAfter = Math.max(1, ...(global.buckets || [])
+        .filter(b => b?.allowed === false)
+        .map(b => Math.ceil(Number(b.retry_after) || 3600)))
+      return { allowed: false, retryAfter }
+    }
+    return { allowed: true, retryAfter: 0 }
+  } catch {
+    return allowReviewFallback(ip)
+  }
 }
 
 export async function GET(req) {
@@ -40,9 +78,18 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
+    const contentLength = Number(req?.headers?.get?.('content-length'))
+    if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+      return Response.json({ error: 'Request is too large' }, { status: 413 })
+    }
+
     const ip = clientIpKey(req)
-    if (!allowReviewSubmission(ip)) {
-      return Response.json({ error: 'Too many review submissions. Please try again later.' }, { status: 429 })
+    const budget = await consumeReviewBudget(ip)
+    if (!budget.allowed) {
+      return Response.json({ error: 'Too many review submissions. Please try again later.' }, {
+        status: 429,
+        headers: { 'Retry-After': String(budget.retryAfter || 900), 'Cache-Control': 'no-store' },
+      })
     }
 
     const body = await req.json().catch(() => null)

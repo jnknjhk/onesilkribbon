@@ -820,6 +820,24 @@ export function fabricCollectionCard(product, skus, types = []) {
 // Pick the first-screen colour for a fabric page. Without an explicit visible
 // ?sku= selection, start on the cheapest sellable colour so the page price
 // matches the collection card's priceFrom.
+// Compact a fabric collection card for the client RSC boundary after server-side
+// filter options have already been built: drops full per-colour objects and
+// internal Chinese rawName labels, keeping only normalized colourIds for
+// client-side filtering and colourCount for catalogue-only display.
+export function compactFabricCard(product) {
+  if (!product?.fabric || !Array.isArray(product.fabric.colours)) return product
+  const { colours, ...rest } = product.fabric
+  const colourIds = [...new Set(colours.map(colour => fabricFilterSlug(colour.name)))]
+  return {
+    ...product,
+    fabric: {
+      ...rest,
+      colourIds,
+      colourCount: colours.length,
+    },
+  }
+}
+
 export function initialFabricSku(fabricProduct, orderedSkus = [], requestedSkuId = '') {
   const skus = Array.isArray(orderedSkus) ? orderedSkus : []
   const requestedMatch = requestedSkuId ? skus.find(sku => sku?.id === requestedSkuId) || null : null
@@ -1053,7 +1071,12 @@ export function filterFabricProducts(products = [], filters = {}, fabricTypes = 
     if (filters.use && !fabric.uses.some(use => fabricFilterSlug(use) === filters.use)) return false
     if (filters.weight && fabric.weightGroup?.id !== filters.weight) return false
     if (filters.width && (!fabric.width || fabricFilterSlug(fabric.width) !== filters.width)) return false
-    if (filters.colour && !fabric.colours.some(colour => fabricColourFilterIds(colour).includes(filters.colour))) return false
+    if (filters.colour) {
+      const matched = Array.isArray(fabric.colourIds)
+        ? fabric.colourIds.includes(filters.colour)
+        : (fabric.colours || []).some(colour => fabricColourFilterIds(colour).includes(filters.colour))
+      if (!matched) return false
+    }
     return true
   })
 }

@@ -10,7 +10,7 @@ import { notFound } from 'next/navigation'
 import CollectionClient from './CollectionClient'
 import { COLLECTION_META } from '@/lib/collections'
 import { RIBBON_HOUSE_SLUGS, RIBBON_HUB_PATH } from '@/lib/storefront-nav'
-import { FABRIC_COLLECTION, buildFabricFilters, fabricCollectionCard, sellablePublicProducts } from '@/lib/fabric'
+import { FABRIC_COLLECTION, buildFabricFilters, compactFabricCard, fabricCollectionCard, sellablePublicProducts } from '@/lib/fabric'
 import { getPublicFabricTypes } from '@/lib/fabric-types-server'
 import { displayImageUrl } from '@/lib/display-image'
 import { STOREFRONT_CATALOG_CACHE_TAG, STOREFRONT_JOURNAL_CACHE_TAG, STOREFRONT_SITE_IMAGES_CACHE_TAG } from '@/lib/cache-tags'
@@ -338,13 +338,17 @@ export default async function CollectionPage({ params }) {
     } : {}),
   }
 
+  const clientProducts = isFabric
+    ? (products || []).map(compactFabricCard)
+    : (products || [])
+
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
-      <CollectionClient locale={lang} initialProducts={products || []} slug={slug} initialHeroImage={hero} relatedArticle={relatedArticle}
+      <CollectionClient locale={lang} initialProducts={clientProducts} slug={slug} initialHeroImage={hero} relatedArticle={relatedArticle}
         fabricFilterOptions={filterOptions} />
     </>
   )

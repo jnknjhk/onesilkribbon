@@ -1,24 +1,39 @@
+import { unstable_cache } from 'next/cache'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { NextResponse } from 'next/server'
 import { errorResponse } from '@osr/core/lib/api-error'
 import { readShippingSettings } from '@/lib/read-shipping-settings'
+import { PRODUCT_DETAIL_CACHE_TAG } from '@/lib/product-detail-cache'
+import { STOREFRONT_SETTINGS_CACHE_TAG } from '@/lib/cache-tags'
 
 // 前台读运费设置用，公开。写入在 /api/admin/settings——管理员接口必须放在
 // /api/admin 下面，才有中间件那一层 401 兜底。
-//
-// 必须声明成动态：Next 14 会把只有 GET 的 route handler 在构建时静态化，
-// 后台改了运费前台却一直读到构建那一刻的值，直到下次部署。
-// （以前同一个文件里还有 POST，顺带让整个路由变成了动态，所以没暴露出来。）
+// 保持 force-dynamic 以按 ?country= 动态响应，底层通过带标签的 unstable_cache
+// 缓存 60 秒，后台调用 revalidateSettings() 时会立即失效，避免每次请求直打 Supabase。
 export const dynamic = 'force-dynamic'
-// 光有 force-dynamic 还不够：Next 14 里只有 GET 的路由，里面的 fetch（supabase-js 底层就是 fetch）
-// 默认会进 Data Cache 并且永不过期，还会和其它页面里一模一样的查询共用缓存——
-// 结果后台改了运费，购物车里显示的还是旧运费，而结账按新运费收钱。这里强制每次都查库。
-export const fetchCache = 'force-no-store'
+
+const getCachedShippingSettings = unstable_cache(
+  async (country) => {
+    const result = await readShippingSettings(supabaseAdmin, undefined, country)
+    // Never cache transient DB errors; throw so Next.js skips caching and the
+    // route handler returns a 500 errorResponse.
+    if (result.error) throw result.error
+    return result
+  },
+  ['api-shipping-settings'],
+  { revalidate: 60, tags: [STOREFRONT_SETTINGS_CACHE_TAG, PRODUCT_DETAIL_CACHE_TAG] },
+)
 
 export async function GET(req) {
-  const country = req?.nextUrl?.searchParams.get('country') || 'GB'
-  const { settings, error, blocked } = await readShippingSettings(supabaseAdmin, undefined, country)
-  if (blocked) return NextResponse.json({ error: 'Delivery unavailable' }, { status: 422 })
-  if (error) return errorResponse(error, { tag: 'settings-get' })
-  return NextResponse.json(settings)
+  const rawCountry = req?.nextUrl?.searchParams.get('country') || 'GB'
+  const country = /^[A-Za-z]{2}$/.test(rawCountry.trim()) ? rawCountry.trim().toUpperCase() : 'GB'
+  try {
+    const { settings, blocked } = await getCachedShippingSettings(country)
+    if (blocked) return NextResponse.json({ error: 'Delivery unavailable' }, { status: 422 })
+    return NextResponse.json(settings, {
+      headers: { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=120' },
+    })
+  } catch (error) {
+    return errorResponse(error, { tag: 'settings-get' })
+  }
 }

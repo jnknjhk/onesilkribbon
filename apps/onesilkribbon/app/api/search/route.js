@@ -11,6 +11,10 @@ const SELLABLE_SKU_BATCH = 200
 const SELLABLE_SKU_PAGE = 500
 const RESULT_LIMIT = 8
 const CANDIDATE_LIMIT = Math.max(40, RESULT_LIMIT * 5)
+const MAX_SEARCH_TERMS = 6
+const MAX_SKU_COLOUR_TERMS = 6
+const MAX_SKU_QUERIES = 24
+const SKU_SEARCH_ROW_LIMIT = 250
 const SEARCH_SKU_ID_LIMIT = 96
 const SEARCH_IP_LIMIT_PER_MINUTE = 30
 const SEARCH_CACHE_TTL_MS = 60 * 1000
@@ -115,9 +119,20 @@ function writeCachedSearch(key, payload) {
 }
 
 function searchTerms(query) {
-  if (typeof sharedSearchTerms === 'function') return sharedSearchTerms(query)
-  const catalogueSpelling = query.replace(/\bcrepe\b/gi, 'crêpe').replace(/\bvivid blossoms\b/gi, 'Chazi Yanhong')
-  return [...new Set([query, catalogueSpelling, storefrontCopy(query)])]
+  const raw = typeof sharedSearchTerms === 'function'
+    ? sharedSearchTerms(query)
+    : [query, query.replace(/\bcrepe\b/gi, 'crêpe').replace(/\bvivid blossoms\b/gi, 'Chazi Yanhong'), storefrontCopy(query)]
+  const seen = new Set()
+  const out = []
+  for (const term of raw || []) {
+    if (typeof term !== 'string' || !term) continue
+    const key = term.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(term)
+    if (out.length >= MAX_SEARCH_TERMS) break
+  }
+  return out
 }
 
 const escapePattern = term => `%${term.replace(/[\\%_]/g, character => '\\' + character).replace(/\*/g, '_')}%`
@@ -136,13 +151,15 @@ async function findSkuProductIds(terms) {
   const queries = []
   const patterns = { colour: new Set(), colour_search: new Set(), search_text: new Set() }
   const pushColumn = (column, term) => {
+    if (queries.length >= MAX_SKU_QUERIES) return
     const pattern = escapePattern(term)
-    if (!pattern || patterns[column].has(pattern)) return
-    patterns[column].add(pattern)
+    const key = pattern.toLowerCase()
+    if (!pattern || patterns[column].has(key)) return
+    patterns[column].add(key)
     queries.push({
       generated: column === 'colour_search' || column === 'search_text',
       query: supabase.from('product_skus').select('product_id')
-        .eq('is_active', true).ilike(column, pattern).limit(40),
+        .eq('is_active', true).ilike(column, pattern).limit(SKU_SEARCH_ROW_LIMIT),
     })
   }
   // search_text/colour_search are generated columns covering the colour column
@@ -154,16 +171,27 @@ async function findSkuProductIds(terms) {
     pushColumn('search_text', term)
   }
   const pushNumber = (column, value) => {
+    if (queries.length >= MAX_SKU_QUERIES) return
     queries.push({
       generated: false,
       query: supabase.from('product_skus').select('product_id')
-        .eq('is_active', true).eq(column, value).limit(40),
+        .eq('is_active', true).eq(column, value).limit(SKU_SEARCH_ROW_LIMIT),
     })
   }
-  for (const term of terms) {
+  const colourSeen = new Set()
+  let colourCount = 0
+  for (let i = 0; i < terms.length; i++) {
+    const term = terms[i]
     pushTerm(term)
-    if (typeof fabricColourSearchTerms === 'function') {
-      for (const spelling of fabricColourSearchTerms(term) || []) pushTerm(spelling)
+    if (i < 2 && typeof fabricColourSearchTerms === 'function' && colourCount < MAX_SKU_COLOUR_TERMS) {
+      for (const spelling of fabricColourSearchTerms(term) || []) {
+        const key = String(spelling || '').toLowerCase()
+        if (!key || colourSeen.has(key)) continue
+        colourSeen.add(key)
+        colourCount++
+        pushTerm(spelling)
+        if (colourCount >= MAX_SKU_COLOUR_TERMS) break
+      }
     }
     const width = term.match(/(?:^|[^\d.])(\d+(?:\.\d+)?)\s*mm\b/i)
     const widthValue = width ? Number(width[1]) : NaN
@@ -230,8 +258,9 @@ async function findProductTextProductIds(terms) {
   const patterns = new Set()
   for (const term of terms) {
     const pattern = escapePattern(term)
-    if (patterns.has(pattern)) continue
-    patterns.add(pattern)
+    const key = pattern.toLowerCase()
+    if (patterns.has(key)) continue
+    patterns.add(key)
     queries.push(supabase.from('products').select(PRODUCT_COLUMNS)
       .eq('is_active', true).ilike('search_text', pattern).limit(CANDIDATE_LIMIT))
   }

@@ -14,6 +14,8 @@ const PRIVATE_FIELDS = new Set([
   'ip', 'ipaddr', 'clientip', 'remoteip', 'remoteaddr', 'remoteaddress',
   'line1', 'line2', 'city', 'state', 'province', 'postcode', 'postalcode', 'zipcode', 'dialcode',
   'body', 'requestbody', 'query', 'querystring', 'search', 'hash', 'fragment',
+  'urlquery', 'httpquery', 'dbstatement', 'dbquerytext',
+  'clientaddress', 'netpeerip', 'networkpeeraddress', 'useragent', 'useragentoriginal',
   'sdkprocessingmetadata', 'attachments', 'proto', 'constructor', 'prototype', 'tojson',
 ])
 // Unknown/custom headers can carry credentials too; retain only useful diagnostics.
@@ -94,6 +96,8 @@ function scrub(input) {
           const normalized = normalizeKey(key)
           if (PRIVATE_KEYS.test(normalized) || PRIVATE_FIELDS.has(normalized)) continue
           if (field === 'headers' && !SAFE_HEADERS.has(normalized)) continue
+          const otelHeader = /^http(?:request|response)header(.+)$/.exec(normalized)
+          if (otelHeader && !SAFE_HEADERS.has(otelHeader[1])) continue
           if ((field === 'request' || field === 'normalizedrequest') && normalized === 'data') continue
           const clean = visit(descriptor.value, depth + 1, normalized)
           if (clean === OMIT) continue

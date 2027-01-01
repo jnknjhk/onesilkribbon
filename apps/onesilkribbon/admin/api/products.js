@@ -643,7 +643,9 @@ function availability(query, status, threshold, prefix = '', collection = '') {
     return fabric ? query.gte(qty, 1).lte(qty, threshold) : query.gt(qty, 0).lte(qty, threshold)
   }
   const options = prefix ? { referencedTable: prefix.slice(0,-1) } : undefined
-  if (status === 'out' && fabric) return query.or('stock_qty.is.null,stock_qty.lt.1', options)
+  if (fabric && (status === 'out' || (status === 'warning' && threshold < 1))) {
+    return query.or('stock_qty.is.null,stock_qty.lt.1', options)
+  }
   const limit = status === 'out' ? 0 : threshold
   return query.or('stock_qty.is.null,stock_qty.lte.' + limit, options)
 }
@@ -651,10 +653,12 @@ function availability(query, status, threshold, prefix = '', collection = '') {
 // Global product stock filters cannot express a cross-relation collection
 // condition inside one PostgREST .or(), so fabric (< 1 m = out) and non-fabric
 // thresholds run as two collection-scoped queries and their product ids are
-// unioned in memory. Warning stays a single threshold query like stockList.
+// unioned in memory. Warning stays a single threshold query when threshold >= 1
+// (since <= threshold already covers < 1 m fabric rows), and splits only when
+// threshold < 1 so sold-out 0.1–0.9 m fabric SKUs are still included.
 function needsSplitStockFilter(filters) {
   return Boolean(filters.stockFilter) && !filters.skipStockFilter && !filters.collection &&
-    (filters.status === 'low' || filters.status === 'out')
+    (filters.status === 'low' || filters.status === 'out' || (filters.status === 'warning' && filters.threshold < 1))
 }
 
 async function stockFilteredProductIds(filters) {
@@ -730,7 +734,13 @@ async function stockList(params, threshold, includeInternalNames, catalog) {
     const common = builder => builder.not('products.is_active', 'is', false)
       .not('is_active', 'is', false).gt('price_gbp', 0)
     if (status === 'warning') {
-      return [common(makeBase()).or('stock_qty.is.null,stock_qty.lte.' + threshold)]
+      if (threshold >= 1) return [common(makeBase()).or('stock_qty.is.null,stock_qty.lte.' + threshold)]
+      if (collection === FABRIC_COLLECTION) return [common(makeBase()).or('stock_qty.is.null,stock_qty.lt.1')]
+      if (collection) return [common(makeBase()).or('stock_qty.is.null,stock_qty.lte.' + threshold)]
+      return [
+        common(makeBase()).eq('products.collection', FABRIC_COLLECTION).or('stock_qty.is.null,stock_qty.lt.1'),
+        common(makeBase()).neq('products.collection', FABRIC_COLLECTION).or('stock_qty.is.null,stock_qty.lte.' + threshold),
+      ]
     }
     if (collection === FABRIC_COLLECTION) {
       const query = common(makeBase())

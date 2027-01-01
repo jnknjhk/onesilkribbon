@@ -41,8 +41,9 @@ export default function ProductStockEditor({ product, threshold, edits, conflict
             const conflict = conflicts[k.id]
             const qty = Number(base ?? 0)
             const active = k.is_active !== false && productActive
+            const soldOut = fabric ? qty < 1 : qty <= 0
             const state = k.is_active === false ? <Badge>停用</Badge>
-              : qty <= 0 ? <Badge tone="danger">售罄</Badge>
+              : soldOut ? <Badge tone="danger">售罄</Badge>
               : qty <= threshold ? <Badge tone="warning">偏低</Badge>
               : <Badge tone="success">充足</Badge>
             return <div className={p.skuRow + (conflict ? ' ' + p.skuConflict : '')} key={k.id}>

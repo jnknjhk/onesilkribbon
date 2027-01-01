@@ -24,6 +24,15 @@ Sentry.init({
   environment: process.env.NODE_ENV,
   enabled: process.env.NODE_ENV === 'production',
   sendDefaultPii: false,
+  // Sentry v11 replaced sendDefaultPii with dataCollection (all enabled by default).
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: false,
+    httpBodies: [],
+    urlQueryParams: false,
+    databaseQueryData: false,
+  },
   ...telemetryPrivacyHooks,
   integrations: [Sentry.requestDataIntegration({
     include: { data: false, cookies: false, query_string: false, user: false, ip: false, headers: false },

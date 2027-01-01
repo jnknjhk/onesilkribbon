@@ -1,4 +1,4 @@
-import { validSkus, variantUrl } from './product-variants'
+import { orderProductSkus, validSkus, variantUrl } from './product-variants'
 import { logInvalidConfiguration, safeParseJsonObject } from './json-safety'
 
 export const FINE_SILK_SPLIT = {
@@ -52,7 +52,8 @@ export async function splitProductChoices(db, split, family, { columns, failure,
   if (error) throw new Error(failure)
 
   return (data || []).flatMap(product => {
-    const skus = validSkus(product.product_skus)
+    const valid = validSkus(product.product_skus)
+    const skus = typeof orderProductSkus === 'function' ? orderProductSkus(product, valid) : valid
     return skus.length ? [{
       id: product.id, path: `/collections/${split.collection}/${product.slug}`, firstSkuId: skus[0].id,
       ...choice(product, skus, members[product.id]),

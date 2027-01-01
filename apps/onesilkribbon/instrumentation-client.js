@@ -11,6 +11,15 @@ Sentry.init({
   // 只在生产环境开启，本地开发不上报
   enabled: process.env.NODE_ENV === 'production',
   sendDefaultPii: false,
+  // Sentry v11 replaced sendDefaultPii with dataCollection (all enabled by default).
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: false,
+    httpBodies: [],
+    urlQueryParams: false,
+    databaseQueryData: false,
+  },
   ...telemetryPrivacyHooks,
 
   // 性能追踪只抽样 10%；tracesSampleRate 不控制错误事件的采样。

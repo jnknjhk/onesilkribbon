@@ -170,13 +170,63 @@ function siteBase() {
   catch { return 'https://onesilkribbon.com' }
 }
 
-export async function POST(req) {
+async function readJsonBody(req, maxBytes) {
   const contentLength = Number(req?.headers?.get?.('content-length'))
-  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
-    return Response.json({ error: 'Request is too large' }, { status: 413 })
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    return { error: 'Request is too large', status: 413 }
+  }
+  let body
+  if (typeof req?.text === 'function') {
+    let raw
+    try { raw = await req.text() } catch {
+      return { error: 'Invalid request body', status: 400 }
+    }
+    if (Buffer.byteLength(raw, 'utf8') > maxBytes) {
+      return { error: 'Request is too large', status: 413 }
+    }
+    try { body = JSON.parse(raw) } catch {
+      return { error: 'Invalid request body', status: 400 }
+    }
+  } else {
+    try { body = await req.json() } catch {
+      return { error: 'Invalid request body', status: 400 }
+    }
+    try {
+      if (Buffer.byteLength(JSON.stringify(body ?? null), 'utf8') > maxBytes) {
+        return { error: 'Request is too large', status: 413 }
+      }
+    } catch {
+      return { error: 'Invalid request body', status: 400 }
+    }
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { error: 'Invalid request body', status: 400 }
+  }
+  return { body }
+}
+
+async function isSuppressed(email) {
+  try {
+    const table = typeof supabaseAdmin?.from === 'function' ? supabaseAdmin.from('email_suppressions') : null
+    if (!table || typeof table.select !== 'function') return false
+    const { data, error } = await table.select('email').eq('email', email).maybeSingle()
+    if (error) {
+      if (error.code === 'PGRST205' || error.code === '42P01') return false
+      return false
+    }
+    return Boolean(data)
+  } catch {
+    return false
+  }
+}
+
+export async function POST(req) {
+  const parsed = await readJsonBody(req, MAX_BODY_BYTES)
+  if (parsed.error) {
+    return Response.json({ error: parsed.error }, { status: parsed.status })
   }
   try {
-    const body = await req.json()
+    const body = parsed.body
     const name    = String(body.name    ?? '').trim()
     const email   = String(body.email   ?? '').trim().toLowerCase()
     const subject = String(body.subject ?? '').trim()
@@ -273,10 +323,11 @@ export async function POST(req) {
       }
     }
 
-    // 超过上限就只是不发自动回复，留言照常送到站主；对客户的响应保持一样，
-    // 不让刷接口的人看出自己被限了
-    const sendReply = budget.replyAllowed
-    if (!sendReply) console.error('[contact] 自动回复已达频率上限，本次跳过', { scope: 'autoreply', limited: true })
+    // 超过上限或邮箱已在退信/投诉抑制名单中时跳过自动回复，留言照常送到站主；
+    // 对客户的响应保持一样，不让刷接口的人看出差异
+    const suppressed = budget.replyAllowed ? await isSuppressed(email) : false
+    const sendReply = budget.replyAllowed && !suppressed
+    if (!budget.replyAllowed) console.error('[contact] 自动回复已达频率上限，本次跳过', { scope: 'autoreply', limited: true })
 
     const [ownerSent, replySent] = await Promise.all([
       send({ to: 'song@onesilkribbon.com', replyTo: email, subject: oneLine(`New Enquiry: ${subject || 'Website Contact'} — ${name}`), html: ownerHtml, kind: 'contact' }),

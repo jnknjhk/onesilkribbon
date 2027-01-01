@@ -224,7 +224,26 @@ export async function POST(req) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 413 })
   }
   let body
-  try { body = await req.json() } catch {
+  if (typeof req?.text === 'function') {
+    let raw
+    try { raw = await req.text() } catch {
+      return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
+    }
+    if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) {
+      return NextResponse.json({ error: 'Invalid request' }, { status: 413 })
+    }
+    try { body = JSON.parse(raw) } catch {
+      return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
+    }
+  } else {
+    try { body = await req.json() } catch {
+      return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
+    }
+    if (body && Buffer.byteLength(JSON.stringify(body), 'utf8') > MAX_BODY_BYTES) {
+      return NextResponse.json({ error: 'Invalid request' }, { status: 413 })
+    }
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   }
   try {

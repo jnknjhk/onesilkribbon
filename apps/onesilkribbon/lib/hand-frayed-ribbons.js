@@ -16,7 +16,7 @@ function shortColourName(product) {
 export async function handFrayedColourChoices(db) {
   const { data, error } = await db
     .from('products')
-    .select('id, name, slug, collection, images, attribute_config, sort_order, created_at, product_skus!inner(id, attributes, colour, width_mm, length_m, price_gbp, is_active)')
+    .select('id, name, slug, collection, images, attribute_config, sort_order, created_at, product_skus!inner(id, sku_code, attributes, colour, width_mm, length_m, price_gbp, is_active)')
     .eq('collection', HAND_FRAYED_COLLECTION)
     .eq('is_active', true)
     .order('sort_order', { ascending: true, nullsFirst: false })

@@ -8,7 +8,7 @@ export const vintageCrinkleLegacyTarget = (db, skuId) => splitLegacyTarget(db, V
 
 export function vintageCrinkleColourChoices(db, family) {
   return splitProductChoices(db, VINTAGE_CRINKLE_SPLIT, family, {
-    columns: 'id,slug,images,product_skus!inner(id,price_gbp,is_active)',
+    columns: 'id,slug,images,attribute_config,product_skus!inner(id,sku_code,attributes,colour,width_mm,length_m,price_gbp,is_active)',
     failure: 'Unable to load vintage crinkle silk ribbon colour links.',
     choice: (product, _skus, name) => ({
       name,

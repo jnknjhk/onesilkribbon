@@ -31,29 +31,40 @@ export function duplicateRequestId(random = globalThis.crypto) {
 }
 
 export function buildDuplicateBody(p, skus, suffix = copySuffix(), requestId = duplicateRequestId()) {
+  const nameSuffix = ' (Copy)'
+  const rawName = String(p?.name || 'Product').trim()
+  const safeName = rawName.length + nameSuffix.length <= 200
+    ? `${rawName}${nameSuffix}`
+    : `${rawName.slice(0, Math.max(1, 200 - nameSuffix.length)).trimEnd()}${nameSuffix}`
+  const slugSuffix = `-copy-${suffix}`
+  const rawSlug = String(p?.slug || 'product').trim().toLowerCase()
+  const maxSlugBase = Math.max(1, 80 - slugSuffix.length)
+  const slugBase = rawSlug.slice(0, maxSlugBase).replace(/-+$/g, '') || 'product'
   return {
     action: 'create',
     request_id: requestId,
     product: {
-      name: `${p.name} (Copy)`,
-      slug: `${p.slug}-copy-${suffix}`,
-      description: p.description,
+      name: safeName,
+      slug: `${slugBase}${slugSuffix}`,
+      description: typeof p?.description === 'string' ? p.description : '',
       care_instructions: p.care_instructions ?? null,
       collection: p.collection,
       is_active: false,
       is_featured: false,
       sort_order: p.sort_order || 0,
-      images: p.images || [],
-      attribute_config: p.attribute_config || [],
-      specifications: p.specifications || [],
+      images: Array.isArray(p?.images) ? p.images : [],
+      attribute_config: Array.isArray(p?.attribute_config) ? p.attribute_config : [],
+      specifications: Array.isArray(p?.specifications) ? p.specifications : [],
       // Backend admin_save_product copies admin_sku_costs from this product id.
       ...(p.id ? { duplicate_from: p.id } : {}),
     },
     // 以前复制时没带 colour / width_mm / length_m，属性里没写这几项的 SKU 复制出来就丢了
     skus: (skus || []).map(k => ({
-      attributes: k.attributes, colour: k.colour, colour_hex: k.colour_hex,
+      attributes: k?.attributes && typeof k.attributes === 'object' && !Array.isArray(k.attributes) ? k.attributes : {},
+      colour: k.colour, colour_hex: k.colour_hex,
       width_mm: k.width_mm, length_m: k.length_m,
-      price_gbp: k.price_gbp, stock_qty: k.stock_qty, is_active: k.is_active, images: k.images || [],
+      price_gbp: k.price_gbp, stock_qty: k.stock_qty, is_active: k.is_active,
+      images: Array.isArray(k?.images) ? k.images : [],
     })),
   }
 }

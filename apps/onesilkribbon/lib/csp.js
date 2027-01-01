@@ -5,6 +5,8 @@
 // to its own framework scripts/styles. Static page shell and JSON-LD scripts
 // do not read request headers; style elements are nonce-gated while inline
 // style attributes remain explicitly allowed via style-src-attr.
+import { resolveSentryDsn } from './sentry-dsn.js'
+
 const NONCE_PATTERN = /^[A-Za-z0-9+/_-]+={0,2}$/
 
 function originOf(value) {
@@ -38,8 +40,9 @@ export function buildContentSecurityPolicy({
     'https://ct.pinterest.com',
     'https://*.ingest.sentry.io',
     'https://*.ingest.de.sentry.io',
+    'https://*.ingest.us.sentry.io',
   ]
-  for (const origin of [originOf(supabaseUrl), originOf(sentryDsn)]) {
+  for (const origin of [originOf(supabaseUrl), originOf(resolveSentryDsn(sentryDsn))]) {
     if (origin && !connect.includes(origin)) connect.push(origin)
   }
   if (dev) connect.push('ws:', 'wss:')

@@ -92,8 +92,21 @@ export async function POST(req) {
       })
     }
 
-    const body = await req.json().catch(() => null)
-    if (!body || typeof body !== 'object') {
+    let body = null
+    if (typeof req?.text === 'function') {
+      const raw = await req.text().catch(() => null)
+      if (raw === null) return Response.json({ error: 'Invalid request body' }, { status: 400 })
+      if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) {
+        return Response.json({ error: 'Request is too large' }, { status: 413 })
+      }
+      try { body = JSON.parse(raw) } catch { body = null }
+    } else {
+      body = await req.json().catch(() => null)
+      if (body && Buffer.byteLength(JSON.stringify(body), 'utf8') > MAX_BODY_BYTES) {
+        return Response.json({ error: 'Request is too large' }, { status: 413 })
+      }
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return Response.json({ error: 'Invalid request body' }, { status: 400 })
     }
     // Silent honeypot for automated bots

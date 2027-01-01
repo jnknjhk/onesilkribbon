@@ -144,13 +144,30 @@ export function variantImage(product, sku) {
   const skuImage = firstImage(sku.images)
   if (skuImage) return skuImage
   const attributes = skuAttributes(product, sku)
+  const norm = value => typeof value === 'string' || typeof value === 'number'
+    ? String(value).normalize('NFKC').trim().toLowerCase()
+    : ''
   let hasFabricColourPhotos = false
   for (const attribute of product.attribute_config || []) {
     const options = attribute.options || []
-    const option = options.find(value => value && typeof value === 'object' && value.value === attributes[attribute.name])
-    if (typeof option?.image === 'string' && option.image.trim()) return option.image
-    if (product.collection === 'silk-fabric' && /^(colou?r|颜色)$/i.test(String(attribute.name || '').trim())) {
-      hasFabricColourPhotos ||= options.some(value => typeof value?.image === 'string' && value.image.trim())
+    const exact = options.find(value => value && typeof value === 'object' && value.value === attributes[attribute.name])
+    if (typeof exact?.image === 'string' && exact.image.trim()) return exact.image
+    const isColourAttr = /^(colou?r|颜色)$/i.test(String(attribute.name || '').trim())
+    if (isColourAttr) {
+      const candidates = [
+        attributes[attribute.name],
+        sku.colour,
+        typeof fabricSkuColour === 'function' ? fabricSkuColour(sku) : '',
+      ].map(norm).filter(Boolean)
+      if (candidates.length) {
+        const fuzzy = options.find(value =>
+          value && typeof value === 'object' && candidates.includes(norm(value.value)),
+        )
+        if (typeof fuzzy?.image === 'string' && fuzzy.image.trim()) return fuzzy.image
+      }
+      if (product.collection === 'silk-fabric') {
+        hasFabricColourPhotos ||= options.some(value => typeof value?.image === 'string' && value.image.trim())
+      }
     }
   }
   if (hasFabricColourPhotos) return null

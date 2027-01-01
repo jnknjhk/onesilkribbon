@@ -29,15 +29,20 @@ const SEARCH_REPLACEMENTS = [
   { pattern: /\b(?:Boutonnière|Boutonni&egrave;re|Buttonhole)\b/gi, targets: ['Boutonnière', 'Buttonhole'] },
 ]
 
+const MAX_SEARCH_SPELLINGS = 12
+
 export function catalogueSearchSpellings(query) {
   if (typeof query !== 'string' || !query) return []
   const variants = new Set([query, storefrontCopy(query)])
   for (const { pattern, targets } of SEARCH_REPLACEMENTS) {
+    if (variants.size >= MAX_SEARCH_SPELLINGS) break
     for (const value of [...variants]) {
       for (const target of targets) {
+        if (variants.size >= MAX_SEARCH_SPELLINGS) break
         const replaced = value.replace(pattern, target)
         if (replaced !== value) variants.add(replaced)
       }
+      if (variants.size >= MAX_SEARCH_SPELLINGS) break
     }
   }
   return [...variants]

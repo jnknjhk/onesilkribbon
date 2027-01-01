@@ -144,6 +144,14 @@ export async function POST(req) {
     return Response.json({ received: true })
   }
 
+  // Only permanently suppress hard bounces (Permanent / Undetermined / omitted).
+  // Transient soft bounces (full inbox, temporary deferral) must not blacklist
+  // valid customers permanently.
+  if (event.type === 'email.bounced' &&
+      String(event.data?.bounce?.type || '').trim().toLowerCase() === 'transient') {
+    return Response.json({ received: true, ignored: true })
+  }
+
   const reason = event.type === 'email.bounced' ? 'bounced' : 'complained'
   const recipients = recipientsFrom(event.data)
   if (recipients.length === 0) return Response.json({ received: true })

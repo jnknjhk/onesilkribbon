@@ -9,12 +9,19 @@ export const fineSilkLegacyTarget = (db, skuId) => splitLegacyTarget(db, FINE_SI
 
 export function fineSilkColourChoices(db, family) {
   return splitProductChoices(db, FINE_SILK_SPLIT, family, {
-    columns: 'id,slug,images,attribute_config,product_skus!inner(id,attributes,colour,width_mm,length_m,price_gbp,is_active)',
+    columns: 'id,slug,images,attribute_config,product_skus!inner(id,sku_code,attributes,colour,width_mm,length_m,price_gbp,is_active)',
     failure: 'Unable to load fine silk ribbon colour links.',
-    choice: (product, skus, name) => ({
-      name,
-      image: product.images?.[0],
-      sizes: Object.fromEntries(skus.map(sku => [merchantVariantAttributes(product, sku).size, sku.id])),
-    }),
+    choice: (product, skus, name) => {
+      const sizes = {}
+      for (const sku of skus) {
+        const size = merchantVariantAttributes(product, sku).size
+        if (size && !Object.hasOwn(sizes, size)) sizes[size] = sku.id
+      }
+      return {
+        name,
+        image: product.images?.[0],
+        sizes,
+      }
+    },
   })
 }

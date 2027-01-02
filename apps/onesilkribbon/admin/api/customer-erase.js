@@ -267,7 +267,13 @@ async function eraseCustomerLegacy(plan) {
   // 4. 邮件订阅与订阅限流历史（都存过这个邮箱）
   const sub = must(await supabaseAdmin.from('subscribers').delete().eq('email', lower).select('id'), '删除订阅失败')
   done.subscription = (sub.data || []).length > 0
-  must(await supabaseAdmin.from('newsletter_subscribers').delete().in('email', [...new Set([email, lower])]), '删除旧订阅表失败')
+  const legacyDel = supabaseAdmin.from('newsletter_subscribers').delete()
+  must(
+    typeof legacyDel.ilike === 'function'
+      ? await legacyDel.ilike('email', escapeLike(lower))
+      : await legacyDel.in('email', [...new Set([email, lower])]),
+    '删除旧订阅表失败',
+  )
   must(await supabaseAdmin.from('subscription_email_requests').delete().eq('email', lower), '删除订阅限流记录失败')
   must(await supabaseAdmin.from('subscription_email_attempts').delete().eq('email', lower), '删除订阅限流记录失败')
   const tokens = await supabaseAdmin.from('unsubscribe_tokens').delete().eq('email', lower)

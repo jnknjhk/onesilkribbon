@@ -8,7 +8,7 @@ import ComposeTab from './ComposeTab'
 import EmailLogTab from './EmailLogTab'
 import AbandonedTab from './AbandonedTab'
 
-const DEFAULTS = { tab: 'coupons', q: '', kind: '', status: '', page: '1', order: '', to: '', name: '' }
+const DEFAULTS = { tab: 'coupons', q: '', kind: '', status: '', page: '1', order: '', to: '', name: '', enquiry: '', subject: '' }
 const TABS = [
   { key: 'coupons', label: '优惠码' },
   { key: 'abandoned', label: '弃单挽回' },
@@ -26,7 +26,7 @@ export default function MarketingPage() {
       <Tabs idPrefix="marketing" value={tab} onChange={v => {
         if (tab === v || (tab === 'email' && dirty && !window.confirm('邮件尚未发送，放弃草稿？'))) return
         setDirty(false)
-        set({ tab: v, filter: '', days: '', q: '', kind: '', status: '', page: 1, order: '', to: '', name: '' })
+        set({ tab: v, filter: '', days: '', q: '', kind: '', status: '', page: 1, order: '', to: '', name: '', enquiry: '', subject: '' })
       }} tabs={TABS} />
       {tab === 'coupons' && <TabPanel idPrefix="marketing" tabKey="coupons"><CouponsTab get={get} set={set} /></TabPanel>}
       {tab === 'abandoned' && <TabPanel idPrefix="marketing" tabKey="abandoned"><AbandonedTab /></TabPanel>}

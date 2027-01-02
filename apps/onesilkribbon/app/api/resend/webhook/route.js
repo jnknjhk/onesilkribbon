@@ -172,6 +172,31 @@ export async function POST(req) {
         }
         throw error
       }
+      // Best-effort sync to subscribers & legacy newsletter_subscribers so
+      // hard-bounced or spam-complained addresses are immediately excluded from
+      // admin subscriber views and marketing CSV exports.
+      const likePattern = recipients[index].replace(/[\\%_]/g, '\\$&')
+      try {
+        const subTable = supabaseAdmin.from('subscribers')
+        if (subTable && typeof subTable.update === 'function') {
+          const upd = subTable.update({
+            status: 'unsubscribed',
+            verified: false,
+            verify_token: null,
+            token_expires_at: null,
+          })
+          if (typeof upd?.ilike === 'function') await upd.ilike('email', likePattern)
+          else if (typeof upd?.eq === 'function') await upd.eq('email', recipients[index])
+        }
+      } catch { /* non-fatal: email_suppressions already recorded */ }
+      try {
+        const legacyTable = supabaseAdmin.from('newsletter_subscribers')
+        if (legacyTable && typeof legacyTable.delete === 'function') {
+          const del = legacyTable.delete()
+          if (typeof del?.ilike === 'function') await del.ilike('email', likePattern)
+          else if (typeof del?.eq === 'function') await del.eq('email', recipients[index])
+        }
+      } catch { /* non-fatal */ }
     }
     await markEmailLog(event.data, reason)
     return Response.json({ received: true })

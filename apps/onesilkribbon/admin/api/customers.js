@@ -11,7 +11,11 @@ import { planErasure, eraseCustomer } from './customer-erase'
 import { ERASED_EMAIL } from '../lib/erasure'
 import { recordAdminAction, auditEmail } from '../lib/audit'
 
-const notErasable = email => !email || email === ERASED_EMAIL || email === 'unknown'
+const normalizeEmailInput = email => (typeof email === 'string' ? email.trim().toLowerCase() : '')
+const notErasable = email => {
+  const normalized = normalizeEmailInput(email)
+  return !normalized || normalized === ERASED_EMAIL || normalized === 'unknown'
+}
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const ENTRY_PRIORITY = {
   welcome_popup: 1,
@@ -303,8 +307,8 @@ function buildTimeline({ orders, profile, subscriber, enquiries, emails, acquisi
 }
 
 async function customerDetail(email) {
-  if (email === ERASED_EMAIL) return Response.json({ error: '这位客户已经删除，个人信息已抹去' }, { status: 404 })
-  const normalized = String(email || '').trim().toLowerCase()
+  const normalized = normalizeEmailInput(email)
+  if (!normalized || normalized === ERASED_EMAIL) return Response.json({ error: '这位客户已经删除，个人信息已抹去' }, { status: 404 })
   const { data: orders, error } = await supabaseAdmin.from('orders')
     .select('id, order_number, status, total_gbp, settlement_currency, settlement_total, created_at, paid_at, shipping_name, shipping_line1, shipping_line2, shipping_city, shipping_state, shipping_postcode, shipping_country, phone, user_id')
     .ilike('customer_email', escapeLike(normalized))

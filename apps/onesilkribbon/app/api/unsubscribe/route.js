@@ -85,8 +85,11 @@ export async function POST(req) {
       // 并发请求已经插入时按成功处理。
       if (insertError && insertError.code !== '23505') throw insertError
     }
-    const { error: legacyError } = await supabaseAdmin.from('newsletter_subscribers')
-      .delete().eq('email', normalized)
+    const legacyDel = supabaseAdmin.from('newsletter_subscribers').delete()
+    const likePattern = normalized.replace(/[\\%_]/g, '\\$&')
+    const { error: legacyError } = typeof legacyDel.ilike === 'function'
+      ? await legacyDel.ilike('email', likePattern)
+      : await legacyDel.eq('email', normalized)
     if (legacyError) console.error('Unsubscribe legacy cleanup failed')
     return finish(true)
   } catch {

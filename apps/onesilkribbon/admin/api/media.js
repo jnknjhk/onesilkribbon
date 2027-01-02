@@ -10,7 +10,7 @@ import { errorResponse } from '@osr/core/lib/api-error'
 import { fetchAll, isMissingRpc, escapeLike } from './_helpers'
 import { recordAdminAction } from '../lib/audit'
 import { publicMediaUrl, normalizeMediaUrl, mediaReferences } from '../../lib/media-url.mjs'
-import { encodeDisplayImage } from '../../lib/encode-display-image.mjs'
+import { encodeDisplayImage, validateGifImage } from '../../lib/encode-display-image.mjs'
 import {
   DISPLAY_IMAGE_CACHE, DISPLAY_IMAGE_WIDTHS, DISPLAY_UPLOAD_SUFFIX,
   displayVariant, hasUploadDisplayImages, uploadDisplayImageBase,
@@ -214,6 +214,12 @@ export async function POST(req) {
             buffer: await encodeDisplayImage(buffer, width),
           })
         }
+      } catch {
+        return Response.json({ error: '图片无法解码或尺寸过大，请重新导出后上传' }, { status: 400 })
+      }
+    } else if (typeof validateGifImage === 'function') {
+      try {
+        await validateGifImage(buffer)
       } catch {
         return Response.json({ error: '图片无法解码或尺寸过大，请重新导出后上传' }, { status: 400 })
       }

@@ -251,7 +251,8 @@ function CheckoutContent() {
             ? splitCheckoutPhone(def.phone, getCountry(savedCountry).dialCode, dialCodes)
             : { dialCode: getCountry(savedCountry).dialCode }
           savedAddress.current = true
-          if (savedCountry !== marketInfo?.country && typeof marketInfo?.choose === 'function') {
+          const hasEditedAddress = ['line1', 'line2', 'city', 'adminArea1', 'postcode', 'country'].some(field => editedFields.current.has(field))
+          if (!hasEditedAddress && savedCountry !== marketInfo?.country && typeof marketInfo?.choose === 'function') {
             marketInfo.choose(savedCountry)
           }
           setForm(prev => mergeCheckoutAutofill(prev, {
@@ -369,7 +370,7 @@ function CheckoutContent() {
   }
 
   const discountAmount = coupon ? coupon.discountAmount : 0
-  const quote = updatedQuote?.country === form.country && updatedQuote.basket === items && updatedQuote.couponCode === (coupon?.code || '') ? updatedQuote : null
+  const quote = updatedQuote?.country === form.country && updatedQuote.basket === items && updatedQuote.couponCode === (coupon?.code || '') && (!updatedQuote.paymentMethod || updatedQuote.paymentMethod === paymentMethod) ? updatedQuote : null
   const baseTotals = quote?.totals || {
     ...calculateTotals(subtotalValue, shippingSettings, discountAmount),
     discount: discountAmount.toFixed(2),
@@ -388,13 +389,16 @@ function CheckoutContent() {
     provider: paymentMethod,
   })
   const settledCurrency = settlement.settlementCurrency
-  const fmtSettled = minor => formatMinorCurrency(minor, settledCurrency, locale)
+  const fmtSettled = minor => formatMinorCurrency(minor, settledCurrency, locale, paymentMethod)
   const quoteMinor = value => {
-    try { return decimalToMinor(value, settledCurrency) } catch { return null }
+    try { return decimalToMinor(value, settledCurrency, paymentMethod) } catch { return null }
   }
   const effectiveSubtotalMinor = quote?.totals?.settlementSubtotal != null ? (quoteMinor(quote.totals.settlementSubtotal) ?? settlement.subtotalMinor) : settlement.subtotalMinor
   const effectiveDiscountMinor = quote?.totals?.settlementDiscount != null ? (quoteMinor(quote.totals.settlementDiscount) ?? settlement.discountMinor) : settlement.discountMinor
   const effectiveFreeShipping = quote?.totals?.freeShipping != null ? Boolean(quote.totals.freeShipping) : settlement.freeShipping
+  const effectiveAmountToFreeShippingMinor = quote?.totals?.settlementAmountToFreeShipping != null
+    ? (quoteMinor(quote.totals.settlementAmountToFreeShipping) ?? settlement.amountToFreeShippingMinor)
+    : settlement.amountToFreeShippingMinor
   const effectiveShippingMinor = effectiveFreeShipping
     ? 0
     : (quote?.totals?.settlementShipping != null ? (quoteMinor(quote.totals.settlementShipping) ?? settlement.shippingMinor) : settlement.shippingMinor)
@@ -450,7 +454,7 @@ function CheckoutContent() {
       setPaymentRequestError(data?.error || 'Your prices or delivery charges changed. Please review the updated total, then place your order again.')
       return
     }
-    setUpdatedQuote({ country: form.country, basket: items, couponCode, totals: data.totals, lineItems: data.lineItems })
+    setUpdatedQuote({ country: form.country, basket: items, couponCode, paymentMethod, totals: data.totals, lineItems: data.lineItems })
     setPaymentRequestError(data.error)
   }
 
@@ -577,7 +581,7 @@ function CheckoutContent() {
           <details className="checkout-mobile-summary">
             <summary style={{ padding: '14px 16px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: 'var(--ink)' }}>
               <span><T>Order Summary</T> ({items.length})</span>
-              <strong style={{ fontWeight: 500 }}>{shippingSettings ? displayTotal : t('Calculating…')}</strong>
+              <strong style={{ fontWeight: 500 }}>{pricingReady ? displayTotal : t('Calculating…')}</strong>
             </summary>
             <div style={{ padding: '0 16px 16px', borderTop: '1px solid var(--sand)' }}>
               {items.map((item, idx) => (
@@ -586,7 +590,7 @@ function CheckoutContent() {
                     <div style={{ color: 'var(--ink)' }}><ProductName id={item.productId} name={storefrontCopy(item.name)} /></div>
                     <div style={{ fontSize: 11, color: 'var(--osr-muted)' }}>{fabricCartItemDescription(item)} × {item.qty}{item.unit === 'm' ? 'm' : ''}</div>
                   </div>
-                  <span style={{ color: 'var(--ink)', flexShrink: 0 }}>{fmtSettled(settlement.lineSettlementMinors[idx])}</span>
+                  <span style={{ color: 'var(--ink)', flexShrink: 0 }}>{!marketReady ? '…' : fmtSettled(settlement.lineSettlementMinors[idx])}</span>
                 </div>
               ))}
               <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 10, fontSize: 11 }}>
@@ -801,9 +805,9 @@ function CheckoutContent() {
               {shippingError && <p role="alert" style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', padding:'14px 16px', color:'#B91C1C', fontSize:12, lineHeight:1.6 }}>{shippingError}</p>}
             </div>
 
-            {!effectiveFreeShipping && shippingSettings?.freeShippingEnabled && (
+            {!effectiveFreeShipping && shippingSettings?.freeShippingEnabled && effectiveAmountToFreeShippingMinor > 0 && (
               <div style={{ marginTop:20, padding:'12px 16px', background:'var(--cream)', fontSize:11, color:'var(--deep)' }}>
-                {t('Add {amount} more for free shipping',{ amount:fmtSettled(settlement.amountToFreeShippingMinor) })}
+                {t('Add {amount} more for free shipping',{ amount:fmtSettled(effectiveAmountToFreeShippingMinor) })}
               </div>
             )}
           </div>

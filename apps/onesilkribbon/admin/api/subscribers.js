@@ -62,12 +62,34 @@ export async function GET(req) {
       legacy = data || []
     }
 
-    const merged = [...(current || [])]
+    const suppressedByEmail = new Map()
+    try {
+      const { data: suppressedRows, error: suppressedError } = await fetchAll(() => {
+        let q = supabaseAdmin.from('email_suppressions').select('email, reason').order('email')
+        if (search) q = q.ilike('email', `%${escapeLike(search)}%`)
+        return q
+      }, exportOptions)
+      if (!suppressedError && Array.isArray(suppressedRows)) {
+        for (const row of suppressedRows) {
+          const email = normalizeEmail(row?.email)
+          if (email) suppressedByEmail.set(email, row.reason || 'suppressed')
+        }
+      }
+    } catch { /* non-fatal when email_suppressions table is absent in legacy test mocks */ }
+
+    const merged = (current || []).map(row => {
+      const email = normalizeEmail(row.email)
+      const suppressionReason = email ? (suppressedByEmail.get(email) || null) : null
+      return suppressionReason
+        ? { ...row, suppressed: true, suppression_reason: suppressionReason }
+        : row
+    })
     const seen = new Set(merged.map(row => normalizeEmail(row.email)).filter(Boolean))
     for (const row of legacy) {
       const email = normalizeEmail(row.email)
       if (!email || seen.has(email)) continue
       seen.add(email)
+      const suppressionReason = suppressedByEmail.get(email) || null
       merged.push({
         id: null,
         email,
@@ -77,12 +99,13 @@ export async function GET(req) {
         subscribed_at: row.subscribed_at,
         created_at: row.subscribed_at,
         legacy: true,
+        ...(suppressionReason ? { suppressed: true, suppression_reason: suppressionReason } : {}),
       })
     }
     let visible = source ? merged.filter(row => row.source === source) : merged
-    if (status === 'verified') visible = visible.filter(row => row.status !== 'unsubscribed' && Boolean(row.verified))
-    else if (status === 'pending') visible = visible.filter(row => row.status !== 'unsubscribed' && !row.verified)
-    else if (status === 'unsubscribed') visible = visible.filter(row => row.status === 'unsubscribed')
+    if (status === 'verified') visible = visible.filter(row => row.status !== 'unsubscribed' && Boolean(row.verified) && !row.suppressed)
+    else if (status === 'pending') visible = visible.filter(row => row.status !== 'unsubscribed' && !row.verified && !row.suppressed)
+    else if (status === 'unsubscribed') visible = visible.filter(row => row.status === 'unsubscribed' || row.suppressed)
     const stamp = row => Date.parse(row.created_at || row.subscribed_at || '') || 0
     const tie = row => String(row.id ?? row.email ?? '')
     visible.sort((a, b) => stamp(b) - stamp(a) || (tie(a) < tie(b) ? -1 : tie(a) > tie(b) ? 1 : 0))

@@ -297,7 +297,7 @@ export default function AddressesPage() {
               {mode?.edit?.id === addr.id ? (
                 <div style={{ padding: '24px' }}>
                   <p style={{ fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--taupe)', marginBottom: 20 }}>Edit Address</p>
-                  <AddressForm initial={addr} onSave={saveAddress} onCancel={() => setMode(null)} saving={saving} />
+                  <AddressForm initial={mode.edit} onSave={saveAddress} onCancel={() => setMode(null)} saving={saving} />
                 </div>
               ) : (
                 <div className="address-card-head" style={{ padding: '18px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>

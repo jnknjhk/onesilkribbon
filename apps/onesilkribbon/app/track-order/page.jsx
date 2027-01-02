@@ -132,7 +132,7 @@ function TrackOrderContent() {
           <input
             id="tracking-order" name="order" className="input" value={orderNum} required maxLength={100} autoCapitalize="characters" spellCheck={false}
             onChange={e => setOrderNum(e.target.value)}
-            placeholder="e.g. OSR-2026-0001"
+            placeholder="e.g. OSR-20270102-K7M3Q9"
             style={{ width: '100%', marginBottom: 12 }}
           />
           <label htmlFor="tracking-email" className="input-label">Email address used at checkout</label>

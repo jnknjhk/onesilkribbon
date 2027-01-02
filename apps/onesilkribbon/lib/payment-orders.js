@@ -1,10 +1,19 @@
 import { formatCheckoutPhone } from '@/lib/checkout-phone'
-import { randomUUID } from 'crypto'
+import { randomInt } from 'crypto'
 import { supabaseAdmin } from '@osr/core/lib/supabase'
 import { sendOrderConfirmation, sendOwnerNotification } from '@/lib/email'
 import { orderMailDetails } from '@/lib/order-mail-details'
 
-export const newOrderNumber = () => `OSR-${new Date().getFullYear()}-${randomUUID()}`
+const ORDER_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+
+export const newOrderNumber = (now = new Date()) => {
+  const date = now.toISOString().slice(0, 10).replace(/-/g, '')
+  let suffix = ''
+  for (let i = 0; i < 6; i++) {
+    suffix += ORDER_CODE_ALPHABET[randomInt(0, ORDER_CODE_ALPHABET.length)]
+  }
+  return `OSR-${date}-${suffix}`
+}
 
 export function orderRecord({ orderNumber, form, totals, userId, provider }) {
   const settlementCurrency = String(totals.settlementCurrency || 'GBP').toUpperCase()

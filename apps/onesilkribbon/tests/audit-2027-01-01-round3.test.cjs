@@ -321,3 +321,22 @@ test('Round 3 SQL migration and manifest cleanup are consistent and secure', () 
   assert.match(sql, /p\.collection = 'silk-fabric' and coalesce\(s\.stock_qty, 0\) < 1/)
   assert.doesNotMatch(read('lib/display-image-manifest.json'), /127\.0\.0\.1|localhost/)
 })
+
+test('newOrderNumber generates OSR-YYYYMMDD-XXXXXX with 6 unambiguous random characters', () => {
+  const crypto = require('node:crypto')
+  const { newOrderNumber } = new Function(
+    'formatCheckoutPhone', 'randomInt', 'supabaseAdmin', 'sendOrderConfirmation', 'sendOwnerNotification', 'orderMailDetails',
+    `${strip(read('lib/payment-orders.js'))};return { newOrderNumber }`,
+  )(() => null, crypto.randomInt, {}, async () => {}, async () => {}, () => ({}))
+
+  const fixed = new Date('2027-01-02T08:00:00Z')
+  const seen = new Set()
+  for (let i = 0; i < 30; i++) {
+    const num = newOrderNumber(fixed)
+    assert.match(num, /^OSR-20270102-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/)
+    assert.equal(num.length, 19)
+    assert.doesNotMatch(num.slice(-6), /[0O1IL]/)
+    seen.add(num)
+  }
+  assert.equal(seen.size, 30)
+})

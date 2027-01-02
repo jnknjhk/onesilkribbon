@@ -9,7 +9,7 @@ export async function POST(req) {
   const admin = await verifyAdmin()
   if (!admin) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   try {
-    const { orderId, manual = false, restock = false, reason } = await req.json()
+    const { orderId, manual = false, restock = false, reason, customerNote = '' } = await req.json()
     if (typeof orderId !== 'string' || typeof manual !== 'boolean' || typeof restock !== 'boolean') {
       return Response.json({ error: '退款参数无效' }, { status: 400 })
     }
@@ -122,7 +122,8 @@ export async function POST(req) {
           await emailMod.sendRefundNotification({
             order,
             ...(amountMajor != null ? { amountMajor, currency: refundCurrency, isPartial } : {}),
-            reason: typeof reason === 'string' ? reason.trim().slice(0, 500) : '',
+            // Only forward explicit customer-facing English note, never the internal Chinese admin reason.
+            reason: typeof customerNote === 'string' ? customerNote.trim().slice(0, 500) : '',
             deliveryKey: `refund/${order.order_number}`,
           })
         }

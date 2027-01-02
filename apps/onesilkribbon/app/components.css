@@ -1069,8 +1069,28 @@ html:has(#admin-main){scroll-padding-bottom:120px}
   }
 }
 
+.print-only { display: none; }
+
 @media print {
-  .no-print { display: none !important; }
+  .no-print,
+  header,
+  footer,
+  .site-nav,
+  .osr-nav,
+  .site-footer,
+  .osr-footer,
+  .cookie-banner,
+  .cart-drawer,
+  .welcome-popup {
+    display: none !important;
+  }
+  .print-only { display: block !important; }
+  main { padding-top: 0 !important; }
+  .account-grid {
+    display: block !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
 }
 
 /* Batch 3: Policy page breadcrumb, tables, embedded cookie button & policy cross-links */

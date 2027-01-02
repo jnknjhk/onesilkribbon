@@ -35,8 +35,9 @@ export default function AccountPage() {
   const fmtDate = s => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
   const fmtOrderTotal = order => {
     const curr = String(order.settlement_currency || 'GBP').toUpperCase()
+    const provider = order.payment_method === 'paypal' ? 'paypal' : 'stripe'
     if (curr !== 'GBP' && order.settlement_total != null) {
-      return formatMajorCurrency(order.settlement_total, curr)
+      return formatMajorCurrency(order.settlement_total, curr, 'en-GB', provider)
     }
     return `£${Number(order.total_gbp).toFixed(2)}`
   }

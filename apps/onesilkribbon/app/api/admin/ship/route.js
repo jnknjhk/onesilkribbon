@@ -96,24 +96,25 @@ export async function POST(req) {
     if (saveError) return errorResponse(saveError, { tag: 'admin-ship-save' })
     if (!saved) return NextResponse.json({ error: '订单状态或快递信息已变化，请刷新后再操作' }, { status: 409 })
 
-    // 落一条发货轨迹。tracking_events 之前只被读、从来没被写过，
-    // 导致物流历史完全依赖 AfterShip 实时查询——一旦不再用 AfterShip
-    // 或它清了数据，过往轨迹就永久消失了。
+    // 落一条发货轨迹。仅首次发货或更换包裹（单号/承运商变化）时写入，
+    // 避免仅修正追踪链接时重复插入多条 Dispatched 记录。
     let historySaved = true
-    try {
-      const { error: historyError } = await supabaseAdmin.from('tracking_events').insert({
-        order_id:        order.id,
-        tracking_number: trackingNumber,
-        carrier,
-        status:          'Dispatched',
-        message:         'Order dispatched from the studio',
-        location:        'One Silk Ribbon',
-        event_time:      eventTime,
-      })
-      if (historyError) throw historyError
-    } catch (err) {
-      historySaved = false
-      errorResponse(err, { tag: 'admin-ship-history' })
+    if (order.status !== 'shipped' || parcelChanged) {
+      try {
+        const { error: historyError } = await supabaseAdmin.from('tracking_events').insert({
+          order_id:        order.id,
+          tracking_number: trackingNumber,
+          carrier,
+          status:          'Dispatched',
+          message:         'Order dispatched from the studio',
+          location:        'One Silk Ribbon',
+          event_time:      eventTime,
+        })
+        if (historyError) throw historyError
+      } catch (err) {
+        historySaved = false
+        errorResponse(err, { tag: 'admin-ship-history' })
+      }
     }
 
     // Best-effort AfterShip parcel registration so live tracking lookups find it.
@@ -125,7 +126,13 @@ export async function POST(req) {
     // 已 GDPR 擦除的客户邮箱（deleted-customer@invalid）自动跳过发信，避免 Resend 报错污染告警。
     const canEmail = Boolean(saved?.customer_email && saved.customer_email !== 'deleted-customer@invalid')
     let emailSent = true
-    if (!skipEmail && canEmail) {
+    let emailSkipped = null
+    if (skipEmail) {
+      emailSkipped = 'operator'
+    } else if (!canEmail) {
+      emailSent = false
+      emailSkipped = 'erased'
+    } else {
       try {
         await sendShippingNotification({ order: saved, trackingNumber, carrier, trackingUrl })
       } catch {
@@ -135,9 +142,9 @@ export async function POST(req) {
     }
 
     await recordAdminAction(admin, 'order.ship', {
-      targetType: 'order', targetId: orderNumber, detail: { carrier, skipEmail },
+      targetType: 'order', targetId: orderNumber, detail: { carrier, skipEmail, ...(emailSkipped ? { emailSkipped } : {}) },
     })
-    return NextResponse.json({ ok: true, emailSent, historySaved })
+    return NextResponse.json({ ok: true, emailSent, ...(emailSkipped ? { emailSkipped } : {}), historySaved })
   } catch (err) {
     return errorResponse(err, { tag: 'admin-ship-email' })
   }

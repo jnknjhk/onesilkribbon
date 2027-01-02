@@ -11,6 +11,23 @@ import { Button, ButtonLink, Notice, SkeletonRows, styles as s } from '../../ui'
 
 const NON_SHIPPABLE_STATUSES = new Set(['cancelled', 'refunded', 'pending'])
 
+function isMetreItem(it) {
+  if (it?.unit === 'm') return true
+  if (/\bcontinuous cut\b/i.test(String(it?.sku_description || ''))) return true
+  const q = Number(it?.quantity)
+  return Number.isFinite(q) && !Number.isInteger(q)
+}
+
+function fmtQty(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return '0'
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100)
+}
+
+function stripCutLength(desc) {
+  return String(desc || '').replace(/\s*·\s*continuous cut\s+[\d.]+\s*m\b/i, '').trim()
+}
+
 export default function PrintSlips() {
   const cfg = useAdminConfig()
   const numbers = useSearchParams().get('numbers') || ''
@@ -44,9 +61,13 @@ export default function PrintSlips() {
     const map = new Map()
     for (const o of visibleOrders) {
       for (const it of o.items || []) {
-        const key = `${it.product_name || ''}||${it.sku_description || ''}`
-        const prev = map.get(key) || { product_name: it.product_name || '—', sku_description: it.sku_description || '', qty: 0, orders: 0 }
-        prev.qty = Math.round((prev.qty + (Number(it.quantity) || 0)) * 100) / 100
+        const metre = isMetreItem(it)
+        const baseDesc = metre ? stripCutLength(it.sku_description) : (it.sku_description || '')
+        const key = `${it.product_name || ''}||${baseDesc}||${metre ? 'm' : 'pcs'}`
+        const prev = map.get(key) || { product_name: it.product_name || '—', sku_description: baseDesc, metre, qty: 0, cuts: [], orders: 0 }
+        const q = Number(it.quantity) || 0
+        prev.qty = Math.round((prev.qty + q) * 100) / 100
+        if (metre && q > 0) prev.cuts.push(fmtQty(q))
         prev.orders += 1
         map.set(key, prev)
       }
@@ -115,7 +136,13 @@ export default function PrintSlips() {
                   <td>{row.product_name}</td>
                   <td>{row.sku_description || '—'}</td>
                   <td style={{ textAlign: 'right' }}>{row.orders}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 600 }}>{row.qty}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600 }}>
+                    {row.metre
+                      ? (row.cuts.length > 1
+                        ? `${row.cuts.map(c => `${c} m`).join(' + ')}（共 ${fmtQty(row.qty)} m，分剪 ${row.cuts.length} 段）`
+                        : `${fmtQty(row.qty)} m`)
+                      : fmtQty(row.qty)}
+                  </td>
                   <td>☐</td>
                 </tr>
               ))}
@@ -163,7 +190,7 @@ export default function PrintSlips() {
                 <tr key={it.id}>
                   <td>{storefrontCopy(it.product_name)}</td>
                   <td>{storefrontCopy(it.sku_description)}</td>
-                  <td style={{ textAlign: 'right' }}>{it.quantity}</td>
+                  <td style={{ textAlign: 'right' }}>{isMetreItem(it) ? `${fmtQty(it.quantity)} m` : fmtQty(it.quantity)}</td>
                   <td>☐</td>
                 </tr>
               ))}

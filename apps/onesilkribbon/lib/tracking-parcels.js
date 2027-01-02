@@ -12,6 +12,8 @@ const CARRIER_ALIASES = new Map([
   ['ups', 'ups'], ['fedex', 'fedex'],
   ['chinapost', 'chinapost'], ['yunexpress', 'yunexpress'],
   ['4px', '4px'], ['yanwen', 'yanwen'],
+  ['sfexpress', 'sfexpress'], ['sfb2c', 'sfexpress'],
+  ['ems', 'ems'], ['chinaems', 'ems'],
 ])
 
 export const carrierKey = value => {

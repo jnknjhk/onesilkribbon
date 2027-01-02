@@ -153,6 +153,16 @@ export async function GET() {
   return reply({error:'Please use the tracking form.'},{status:405})
 }
 
+function normalizeTrackingOrderNumber(raw) {
+  if (typeof raw !== 'string') return ''
+  const stripped = raw.trim().replace(/^#+/, '').trim()
+  if (!stripped) return ''
+  // Legacy UUID order numbers store lowercase hex after OSR-YYYY-; preserve that casing.
+  const legacyUuid = /^(OSR-\d{4}-)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(stripped)
+  if (legacyUuid) return `${legacyUuid[1].toUpperCase()}${legacyUuid[2].toLowerCase()}`
+  return stripped.toUpperCase()
+}
+
 export async function POST(req) {
   const contentLength = Number(req?.headers?.get?.('content-length'))
   if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
@@ -160,7 +170,7 @@ export async function POST(req) {
   }
   let body
   try { body = await req.json() } catch { return reply({error:'Invalid request'},{status:400}) }
-  const orderNumber = typeof body?.order==='string' ? body.order.trim() : ''
+  const orderNumber = normalizeTrackingOrderNumber(body?.order)
   const email = typeof body?.email==='string' ? body.email.trim() : ''
 
   // 光凭订单号就能查到收件人、城市和物流单号，所以必须同时验证下单邮箱

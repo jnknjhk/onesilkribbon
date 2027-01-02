@@ -6,7 +6,7 @@ export async function cancelUnpaidOrder(order, reason) {
   if (order.status === 'cancelled') return order
   if (order.status !== 'pending') throw new Error('已付款订单不能取消，请先核对付款或退款。')
   if (order.payment_method === 'stripe') {
-    const result = await reconcileStripeReservation(order.order_number, { cancel: true })
+    const result = await reconcileStripeReservation(order.order_number, { cancel: true, reason })
     if (result.status !== 'cancelled') throw new Error('Stripe 已付款或仍待核对，不能取消。')
     const { data, error } = await supabaseAdmin.from('orders').select('*').eq('order_number',order.order_number).single()
     if (error) throw error

@@ -37,10 +37,11 @@ export async function GET(req) {
     const gbpValue = Number(order.total_gbp)
     const fxRate = Number(order.fx_rate_snapshot)
     const safeFxRate = Number.isFinite(fxRate) && fxRate > 0 ? fxRate : 1
+    const provider = order.payment_method === 'paypal' ? 'paypal' : 'stripe'
     if (settlementValue != null) {
-      conversion = { value: settlementValue, currency: settlementCurrency, fxRate: settlementCurrency === 'GBP' ? 1 : safeFxRate }
+      conversion = { value: settlementValue, currency: settlementCurrency, fxRate: settlementCurrency === 'GBP' ? 1 : safeFxRate, provider }
     } else if (Number.isFinite(gbpValue) && gbpValue > 0) {
-      conversion = { value: Number(gbpValue.toFixed(2)), currency: 'GBP', fxRate: 1 }
+      conversion = { value: Number(gbpValue.toFixed(2)), currency: 'GBP', fxRate: 1, provider }
     }
   }
   return reply({ status,

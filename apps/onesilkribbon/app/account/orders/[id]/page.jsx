@@ -133,18 +133,32 @@ export default function OrderDetailPage() {
   const fmtTime = s => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const fmtGBP = n => `£${Number(n).toFixed(2)}`
   const orderCurrency = String(order?.settlement_currency || 'GBP').toUpperCase()
+  const orderProvider = order?.payment_method === 'paypal' ? 'paypal' : 'stripe'
   const fxRate = Number(order?.fx_rate_snapshot)
   const useSettled = orderCurrency !== 'GBP' && order?.settlement_total != null
-  const fmtOrder = (settledVal, gbpVal) => useSettled && settledVal != null ? formatMajorCurrency(settledVal, orderCurrency) : fmtGBP(gbpVal)
+  const fmtOrder = (settledVal, gbpVal) => useSettled && settledVal != null ? formatMajorCurrency(settledVal, orderCurrency, 'en-GB', orderProvider) : fmtGBP(gbpVal)
   const fmtItemLine = gbpVal => {
     const num = Number(gbpVal)
     if (!Number.isFinite(num)) return '—'
     if (useSettled && Number.isFinite(fxRate) && fxRate > 0) {
-      const minor = convertGbpMinorToCurrencyMinor(Math.round(num * 100), orderCurrency, fxRate)
-      return formatMinorCurrency(minor, orderCurrency)
+      const minor = convertGbpMinorToCurrencyMinor(Math.round(num * 100), orderCurrency, fxRate, orderProvider)
+      return formatMinorCurrency(minor, orderCurrency, 'en-GB', orderProvider)
     }
     return fmtGBP(num)
   }
+  const isMetreItem = item => {
+    if (item?.unit === 'm') return true
+    if (/\bcontinuous cut\b/i.test(String(item?.sku_description || ''))) return true
+    const q = Number(item?.quantity)
+    return Number.isFinite(q) && !Number.isInteger(q)
+  }
+  const fmtQty = value => {
+    const n = Number(value)
+    if (!Number.isFinite(n)) return '0'
+    return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100)
+  }
+  const isUkOrder = String(order?.shipping_country || '').trim().toUpperCase() === 'GB'
+  const isUkVatIncluded = isUkOrder && Number(order?.subtotal_gbp || 0) <= 135
   const trackingHref = safeHttpsUrl(order?.tracking_url)
 
   const handleConfirmReceipt = async () => {
@@ -171,7 +185,7 @@ export default function OrderDetailPage() {
   return (
     <AccountLayout>
       {/* 面包屑 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 24, flexWrap: 'wrap', minWidth: 0 }}>
+      <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 24, flexWrap: 'wrap', minWidth: 0 }}>
         <Link href="/account/orders" style={{ fontSize: 11, color: 'var(--taupe)', textDecoration: 'none', letterSpacing: '.06em' }}>My Orders</Link>
         <span style={{ color: 'var(--warm)', fontSize: 11 }}>›</span>
         <span style={{ fontSize: 11, color: 'var(--ink)', minWidth: 0, overflowWrap: 'anywhere' }}>{order?.order_number || '…'}</span>
@@ -192,6 +206,27 @@ export default function OrderDetailPage() {
         </div>
       ) : order && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+
+          {/* 打印收据抬头：仅打印时显示；UK VAT 税号仅对英国订单显示，避免误导非英国国际买家 */}
+          <div className="print-only" style={{ borderBottom: '1px solid var(--sand)', paddingBottom: 14, marginBottom: 4 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
+              <div>
+                <p style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 400, color: 'var(--ink)', margin: 0 }}>One Silk Ribbon</p>
+                <p style={{ fontSize: 11, color: 'var(--deep)', marginTop: 4 }}>
+                  One Silk Ribbon is a trading name of Jinan Yuanmi Trading Co., Ltd.
+                </p>
+                {isUkOrder && (
+                  <p style={{ fontSize: 11, color: 'var(--deep)', marginTop: 2 }}>
+                    UK VAT No. GB511227635{isUkVatIncluded ? ' · UK VAT included' : ''}
+                  </p>
+                )}
+              </div>
+              <div style={{ textAlign: 'right', fontSize: 11, color: 'var(--deep)' }}>
+                <p style={{ margin: 0 }}>onesilkribbon.com</p>
+                <p style={{ margin: '2px 0 0' }}>song@onesilkribbon.com</p>
+              </div>
+            </div>
+          </div>
 
           {/* 标题 + 状态 */}
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
@@ -313,7 +348,9 @@ export default function OrderDetailPage() {
                   </p>
                   {item.sku_description && <p style={{ fontSize: 11, color: 'var(--taupe)' }}>{storefrontCopy(item.sku_description)}</p>}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginTop: 2 }}>
-                    <p style={{ fontSize: 11, color: 'var(--taupe)' }}>Qty: {item.quantity}</p>
+                    <p style={{ fontSize: 11, color: 'var(--taupe)' }}>
+                      {isMetreItem(item) ? `Length: ${fmtQty(item.quantity)} m` : `Qty: ${fmtQty(item.quantity)}`}
+                    </p>
                     {item.product_href && ['shipped', 'delivered'].includes(order.status) && (
                       <Link
                         href={`${item.product_href}?review=1&order=${encodeURIComponent(order.order_number)}#product-reviews-heading`}

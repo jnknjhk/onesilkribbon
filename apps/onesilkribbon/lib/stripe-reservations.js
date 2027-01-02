@@ -157,7 +157,8 @@ export async function recoverStripeCheckout(orderNumber, { stripe = client() } =
   return { status: 'restart' }
 }
 
-export async function reconcileStripeReservation(orderNumber, { cancel = false, stripe = client() } = {}) {
+export async function reconcileStripeReservation(orderNumber, { cancel = false, reason = '', stripe = client() } = {}) {
+  const cleanReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 500) : ''
   const { data: order, error } = await supabaseAdmin.from('orders').select('*').eq('order_number', orderNumber).single()
   if (error) throw error
   if (order.payment_method !== 'stripe') throw new Error('Not a Stripe order')
@@ -170,6 +171,10 @@ export async function reconcileStripeReservation(orderNumber, { cancel = false, 
     if (!attempt.provider_started_at) {
       const { error: releaseError } = await supabaseAdmin.rpc('release_unstarted_stripe_checkout',{p_order_number:orderNumber})
       if (releaseError) throw releaseError
+      if (cleanReason) {
+        await supabaseAdmin.from('orders').update({ cancel_reason: cleanReason })
+          .eq('order_number', orderNumber).eq('status', 'cancelled')
+      }
       return { status:'cancelled' }
     }
   }
@@ -180,7 +185,7 @@ export async function reconcileStripeReservation(orderNumber, { cancel = false, 
     if (!attempt || Date.now() < new Date(attempt.expires_at).getTime()+120000) {
       throw new Error('Stripe creation may still be in progress; reservation retained')
     }
-    await release(orderNumber, 'Stripe 创建截止时间已过，平台完整查询确认无付款链接')
+    await release(orderNumber, cleanReason || 'Stripe 创建截止时间已过，平台完整查询确认无付款链接')
     return { status: 'cancelled' }
   }
   const expected = expectedStripeSettlement(order)
@@ -202,7 +207,7 @@ export async function reconcileStripeReservation(orderNumber, { cancel = false, 
   }
   if (session.status === 'open' && !cancel) return { status: 'pending' }
   await closeUnpaidSession(stripe, session)
-  await release(orderNumber, 'Stripe 平台已确认未付款链接关闭')
+  await release(orderNumber, cleanReason || 'Stripe 平台已确认未付款链接关闭')
   return { status: 'cancelled' }
 }
 

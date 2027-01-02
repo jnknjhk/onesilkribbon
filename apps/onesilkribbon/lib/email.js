@@ -178,6 +178,20 @@ const layout = (content) => {
 `
 }
 
+const isMetreOrderItem = item => {
+  if (item?.unit === 'm') return true
+  const desc = String(item?.skuDesc ?? item?.sku_description ?? '')
+  if (/\bcontinuous cut\b/i.test(desc)) return true
+  const q = Number(item?.qty ?? item?.quantity)
+  return Number.isFinite(q) && !Number.isInteger(q)
+}
+
+const formatItemQty = item => {
+  const n = Number(item?.qty ?? item?.quantity)
+  const text = Number.isFinite(n) ? (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100)) : String(item?.qty ?? item?.quantity ?? '')
+  return isMetreOrderItem(item) ? `${text} m` : text
+}
+
 // ─── 1. Order Confirmation ────────────────────────────────────────────────────
 export async function sendOrderConfirmation({ order, items, form, totals, deliveryKey }) {
   const state = deliveryAdminArea(form, order)
@@ -196,7 +210,7 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
 
   const itemsHtml = items.map(i => `
     <div class="item-row">
-      <span class="item-name">${escapeHtml(storefrontCopy(i.name))} <span style="color:#9A8878;font-size:12px;">× ${escapeHtml(i.qty)}</span><br>
+      <span class="item-name">${escapeHtml(storefrontCopy(i.name))} <span style="color:#9A8878;font-size:12px;">× ${escapeHtml(formatItemQty(i))}</span><br>
         <span style="font-size:11px;color:#9A8878;">${escapeHtml(storefrontCopy(i.skuDesc || ''))}</span>
       </span>
       <span class="item-price">${escapeHtml(orderLineAmount(i, useSettled ? currency : 'GBP', fxRate, provider))}</span>
@@ -257,7 +271,7 @@ export async function sendOrderConfirmation({ order, items, form, totals, delive
 
 // ─── Owner Notification ───────────────────────────────────────────────────────
 export async function sendOwnerNotification({ order, items, form, totals, deliveryKey }) {
-  const itemsText = items.map(i => `${escapeHtml(storefrontCopy(i.name))}${i.skuDesc ? ' · ' + escapeHtml(i.skuDesc) : ''} × ${escapeHtml(i.qty)} · £${escapeHtml(Number(i.price).toFixed(2))} — ${escapeHtml(orderLineAmount(i))}`).join('<br>')
+  const itemsText = items.map(i => `${escapeHtml(storefrontCopy(i.name))}${i.skuDesc ? ' · ' + escapeHtml(i.skuDesc) : ''} × ${escapeHtml(formatItemQty(i))} · £${escapeHtml(Number(i.price).toFixed(2))}${isMetreOrderItem(i) ? '/m' : ''} — ${escapeHtml(orderLineAmount(i))}`).join('<br>')
   const discount = discountAmount(totals.discount)
   const state = deliveryAdminArea(form, order)
   const provider = order?.payment_method === 'paypal' ? 'paypal' : 'stripe'
@@ -455,7 +469,7 @@ export async function sendAbandonedCheckoutEmail({ order, items = [], unsubscrib
       <span>
         <strong>${escapeHtml(storefrontCopy(item.product_name || 'Silk piece'))}</strong>
         ${item.sku_description ? `<br><span style="color:#9A8878;font-size:12px;">${escapeHtml(storefrontCopy(item.sku_description))}</span>` : ''}
-        <span style="color:#9A8878;font-size:12px;"> × ${escapeHtml(item.quantity)}</span>
+        <span style="color:#9A8878;font-size:12px;"> × ${escapeHtml(formatItemQty(item))}</span>
       </span>
       <span style="white-space:nowrap;padding-left:16px;">${escapeHtml(orderLineAmount({ price: item.unit_price_gbp, qty: item.quantity }, hasForeign ? settleCurr : 'GBP', fxRate, provider))}</span>
     </div>

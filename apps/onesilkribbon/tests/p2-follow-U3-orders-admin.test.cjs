@@ -59,7 +59,7 @@ test('#55 customer order detail selects discount_gbp without leaking internal fi
 // ── #58 OrderDetail refund restock unit for fractional fabric metres ─────────
 test('#58 refund toast uses metres for fractional fabric restocks and pieces otherwise', () => {
   const source = read('admin/pages/orders/OrderDetail.jsx')
-  assert.match(source, /function RefundModal\(\{ order, items = \[\], onClose, onDone \}\)/)
+  assert.match(source, /function RefundModal\(\{ order, items = \[\],(?: refunds = \[\],)? onClose, onDone \}\)/)
   assert.match(source, /<RefundModal order=\{order\} items=\{items\}/)
   assert.match(source, /hasFractionalQuantity/)
   assert.match(source, /!Number\.isInteger\(qty\)/)

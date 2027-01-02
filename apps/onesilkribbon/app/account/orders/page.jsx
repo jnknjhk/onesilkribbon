@@ -100,7 +100,7 @@ export default function OrdersPage() {
                 <div><OrderStatusBadge status={order.status} /></div>
                 <p style={{ fontSize: 13, color: 'var(--ink)', fontWeight: 400 }}>
                   {order.settlement_currency && order.settlement_currency !== 'GBP' && order.settlement_total != null
-                    ? formatMajorCurrency(order.settlement_total, order.settlement_currency)
+                    ? formatMajorCurrency(order.settlement_total, order.settlement_currency, 'en-GB', order.payment_method === 'paypal' ? 'paypal' : 'stripe')
                     : fmtGBP(order.total_gbp)}
                 </p>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--warm)" strokeWidth="1.5">

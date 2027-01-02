@@ -90,7 +90,7 @@ export async function GET(request) {
 
   const { data: orders, error } = await supabaseAdmin
     .from('orders')
-    .select('id, order_number, status, discount_gbp, total_gbp, settlement_currency, settlement_total, settlement_amount_minor, created_at, shipping_name, shipping_country, tracking_number, tracking_carrier, tracking_url')
+    .select('id, order_number, status, payment_method, discount_gbp, total_gbp, settlement_currency, settlement_total, settlement_amount_minor, created_at, shipping_name, shipping_country, tracking_number, tracking_carrier, tracking_url')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
 

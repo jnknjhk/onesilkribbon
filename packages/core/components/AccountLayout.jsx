@@ -107,7 +107,7 @@ export default function AccountLayout({ children }) {
         className="account-grid"
       >
         {/* ── 侧边栏 ── */}
-        <aside style={{ minWidth: 0 }}>
+        <aside className="no-print" style={{ minWidth: 0 }}>
           {/* 用户卡片 */}
           <div style={{
             background: '#fff',

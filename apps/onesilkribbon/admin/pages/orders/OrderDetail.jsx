@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import EmailDeliveryStatus from '../EmailDeliveryStatus'
 import { orderCostReport } from '../../lib/profit'
 import { api } from '../../lib/api'
-import { money, dateTime, orderCurrency, hasForeignSettlement, orderSettledMoney, orderDualMoney, fxRateLabel } from '../../lib/format'
+import { money, dateTime, orderCurrency, hasForeignSettlement, orderSettledMoney, orderDualMoney, fxRateLabel, minorCurrencyMoney } from '../../lib/format'
 import { ORDER_STATUS, ORDER_TABS, CAN } from '../../lib/status'
 import { isErased } from '../../lib/erasure'
 import { useAdminCounts } from '../../shell/AdminCounts'
@@ -16,6 +16,38 @@ import ShipFields, { initialShipValue, carrierName, shipValueValid } from './Shi
 import { carrierKey } from '../../../lib/tracking-parcels'
 
 import { EMAIL_KIND } from '../../lib/email-kinds'
+
+function isMetreItem(item) {
+  if (item?.unit === 'm') return true
+  if (/\bcontinuous cut\b/i.test(String(item?.sku_description || ''))) return true
+  const qty = Number(item?.quantity)
+  return Number.isFinite(qty) && !Number.isInteger(qty)
+}
+
+function formatQtyNum(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return '0'
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100)
+}
+
+function itemsCountSummary(items) {
+  let pieces = 0
+  let tenths = 0
+  for (const it of items || []) {
+    const q = Number(it?.quantity) || 0
+    if (isMetreItem(it)) tenths += Math.round(q * 100)
+    else pieces += q
+  }
+  const parts = []
+  if (pieces > 0) parts.push(`${formatQtyNum(pieces)} 件`)
+  if (tenths > 0) parts.push(`${formatQtyNum(tenths / 100)} 米`)
+  return parts.join(' · ') || '0 件'
+}
+
+function formatRefundRecord(r) {
+  const amt = minorCurrencyMoney(r.amount_pence, r.currency || 'GBP', r.provider === 'paypal' ? 'paypal' : 'stripe')
+  return `${r.provider || ''} ${amt}${r.full_refund ? '（全额）' : '（部分）'}${r.created_at ? ` · ${dateTime(r.created_at)}` : ''}`.trim()
+}
 
 function backHref(status) {
   const tab = ORDER_TABS.find(t => t.statuses?.includes(status))?.key
@@ -51,7 +83,7 @@ export default function OrderDetail({ number }) {
   if (error) return <div><PageHeader title={number} back="/admin/orders" /><Notice tone="danger">{error}</Notice></div>
   if (!data) return <div><PageHeader title={number} back="/admin/orders" /><Card><SkeletonRows rows={6} /></Card></div>
 
-  const { order, items, events, emails, disputes = [] } = data
+  const { order, items, events, emails, disputes = [], refunds = [], refundRequest = null } = data
   const st = ORDER_STATUS[order.status] || { label: order.status, tone: 'neutral' }
   const done = () => { setModal(null); load(); refreshCounts() }
   const erased = isErased(order) // 客户已删除：没有联系方式了，不显示发邮件这类操作
@@ -106,27 +138,39 @@ export default function OrderDetail({ number }) {
           请到支付平台提交证据；这里的订单状态不会自动改变。
         </Notice>
       )}
+      {refunds.length > 0 && order.status !== 'refunded' && (
+        <Notice tone="warning" style={{ marginBottom: 16 }}>
+          支付平台已记录 {refunds.length} 笔退款（订单当前仍为“{st.label}”）：
+          {refunds.map(r => formatRefundRecord(r)).join('；')}。继续退款前请先到支付平台核对剩余可退金额。
+        </Notice>
+      )}
 
       <div className={s.split}>
         <div className={s.stack}>
-          <Card title="商品" subtitle={`${items.reduce((n, i) => n + (i.quantity || 0), 0)} 件`}>
+          <Card title="商品" subtitle={itemsCountSummary(items)}>
             {items.length === 0
               ? <Notice tone="warning">这单没有商品明细（写入失败或数据缺失），发货前请到支付后台核对顾客买了什么。</Notice>
-              : items.map(it => (
+              : items.map(it => {
+                const metre = isMetreItem(it)
+                const qtyText = formatQtyNum(it.quantity)
+                return (
                 <div key={it.id} className={s.itemRow}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     {it.internal_name && (
                       <div className={s.cellMain}>
-                        {it.internal_name}{it.packing_width ? ` · ${it.packing_width}` : ''} × {it.quantity}
+                        {it.internal_name}{it.packing_width ? ` · ${it.packing_width}` : ''} × {qtyText}{metre ? ' 米' : ''}
                       </div>
                     )}
                     <div className={it.internal_name ? s.cellSub : s.cellMain}>{it.product_name}</div>
                     {it.sku_description && <div className={s.cellSub}>{it.sku_description}</div>}
                   </div>
-                  <div className={s.num} style={{ color: 'var(--text-2)' }}>{money(it.unit_price_gbp)} × {it.quantity}</div>
+                  <div className={s.num} style={{ color: 'var(--text-2)' }}>
+                    {money(it.unit_price_gbp)}{metre ? '/米' : ''} × {qtyText}{metre ? ' 米' : ''}
+                  </div>
                   <div className={s.num} style={{ width: 80, textAlign: 'right', fontWeight: 500 }}>{money(it.line_total_gbp)}</div>
                 </div>
-              ))}
+                )
+              })}
             <div className={s.totals} style={{ marginTop: 10 }}>
               <div><span className={s.muted}>小计</span><span className={s.num}>{foreign ? orderDualMoney(order, 'subtotal') : money(order.subtotal_gbp)}</span></div>
               {hasDiscount && <div><span className={s.muted}>折扣</span><span className={cx(s.num, s.textSuccess)}>−{foreign ? orderDualMoney(order, 'discount') : money(order.discount_gbp)}</span></div>}
@@ -145,7 +189,7 @@ export default function OrderDetail({ number }) {
             <OrderProfit key={order.id} order={order} items={items} />}
 
           <Card title="进度">
-            <Timeline order={order} events={events} emails={emails} />
+            <Timeline order={order} events={events} emails={emails} refunds={refunds} refundRequest={refundRequest} />
           </Card>
         </div>
 
@@ -199,7 +243,7 @@ export default function OrderDetail({ number }) {
       </div>
 
       {modal === 'ship' && <ShipModal order={order} onClose={() => setModal(null)} onDone={done} />}
-      {modal === 'refund' && <RefundModal order={order} items={items} onClose={() => setModal(null)} onDone={done} />}
+      {modal === 'refund' && <RefundModal order={order} items={items} refunds={refunds} onClose={() => setModal(null)} onDone={done} />}
       {modal === 'cancel' && <CancelModal order={order} onClose={() => setModal(null)} onDone={done} />}
       <ConfirmDialog open={modal === 'resend'} title="重新发送订单确认邮件"
         message={`将重新发送订单确认邮件给 ${order.customer_email}。`} confirmLabel="发送" loading={resending}
@@ -258,9 +302,10 @@ function Address({ order }) {
   )
 }
 
-function Timeline({ order, events, emails }) {
+function Timeline({ order, events, emails, refunds = [], refundRequest = null }) {
   const parcelKey = (number, carrier) => `${String(number || '').trim()}|${carrierKey(carrier)}`
   const currentParcel = parcelKey(order.tracking_number, order.tracking_carrier)
+  const refundedAt = refundRequest?.completed_at || refunds.find(r => r.full_refund)?.created_at || refunds[0]?.created_at || null
   const steps = [
     { at: order.created_at, title: '下单' },
     order.paid_at && { at: order.paid_at, title: '付款成功' },
@@ -279,7 +324,12 @@ function Timeline({ order, events, emails }) {
     })),
     order.delivered_at && { at: order.delivered_at, title: '已送达' },
     order.cancelled_at && { at: order.cancelled_at, title: '订单已取消', meta: order.cancel_reason },
-    order.status === 'refunded' && { at: null, title: '已退款', meta: order.refund_reason },
+    ...(refunds || []).filter(r => !r.full_refund).map(r => ({
+      at: r.created_at,
+      title: `部分退款 · ${minorCurrencyMoney(r.amount_pence, r.currency || 'GBP', r.provider === 'paypal' ? 'paypal' : 'stripe')}`,
+      meta: [r.provider, r.refund_id].filter(Boolean).join(' · '),
+    })),
+    order.status === 'refunded' && { at: refundedAt, title: '已退款', meta: order.refund_reason },
     ...(emails || []).map(m => ({ at: m.created_at, title: `${EMAIL_KIND[m.kind] || m.kind}${m.status === 'failed' ? '（发送失败）' : ''}`, meta: m.status === 'failed' ? m.error : m.to_email, failed: m.status === 'failed', email: m })),
   ].filter(Boolean).sort((a, b) => (a.at ? new Date(a.at) : Infinity) - (b.at ? new Date(b.at) : Infinity))
 
@@ -338,7 +388,8 @@ function ShipModal({ order, onClose, onDone }) {
                 carrier: carrierName(value), trackingUrl: value.trackingUrl.trim(),
                 ...(editing && skipEmail ? { skipEmail: true } : {}),
               } })
-              if (res.emailSent === false) toast.error('已标记发货，但通知邮件没发出去。可使用「重发发货通知」重试。')
+              if (res.emailSkipped === 'erased') toast.success(editing ? '快递信息已更新（客户资料已删除，未发送邮件）' : '已发货（客户资料已删除，未发送邮件）')
+              else if (res.emailSent === false) toast.error('已标记发货，但通知邮件没发出去。可使用「重发发货通知」重试。')
               else toast.success(editing ? (skipEmail ? '快递信息已更新（未重发邮件）' : '快递信息已更新，已重新通知顾客') : '已发货，已通知顾客')
               if (res.historySaved === false) toast.error('发货信息已保存，但物流历史记录未保存，请核对；无需重复发货')
               onDone()
@@ -356,11 +407,12 @@ function ShipModal({ order, onClose, onDone }) {
   )
 }
 
-function RefundModal({ order, items = [], onClose, onDone }) {
+function RefundModal({ order, items = [], refunds = [], onClose, onDone }) {
   const toast = useToast()
   const canAuto = order.payment_method === 'stripe'
   const [mode, setMode] = useState(canAuto ? 'auto' : 'manual')
   const [reason, setReason] = useState('')
+  const [customerNote, setCustomerNote] = useState('')
   // 还没发货的，货还在手上，默认把库存加回去；已发出的默认不加
   const [restock, setRestock] = useState(order.status === 'paid')
   const [confirmedAuto, setConfirmedAuto] = useState(false)
@@ -373,13 +425,10 @@ function RefundModal({ order, items = [], onClose, onDone }) {
         <Button variant="danger" loading={saving} disabled={mode === 'auto' && !confirmedAuto} onClick={async () => {
           setSaving(true)
           try {
-            const res = await api('/api/admin/refund', { method: 'POST', body: { orderId: order.id, reason, manual: mode === 'manual', restock } })
+            const res = await api('/api/admin/refund', { method: 'POST', body: { orderId: order.id, reason, customerNote, manual: mode === 'manual', restock } })
             if (res.success === false) { toast.error(res.error); if (res.needsManual) setMode('manual'); setSaving(false); return }
             const restockedCount = Number(res.restocked?.ok)
-            const hasFractionalQuantity = items.some(item => {
-              const qty = Number(item?.quantity)
-              return Number.isFinite(qty) && !Number.isInteger(qty)
-            })
+            const hasFractionalQuantity = items.some(item => isMetreItem(item))
             const unit = hasFractionalQuantity || (Number.isFinite(restockedCount) && !Number.isInteger(restockedCount)) ? '米' : '件'
             toast.success(`已退款${res.restocked ? `，已加回 ${res.restocked.ok} ${unit}库存` : ''}`)
             if (res.restocked?.failed) toast.error(`有 ${res.restocked.failed} 个 SKU 的库存没能加回，请到商品里手动调整`)
@@ -388,6 +437,11 @@ function RefundModal({ order, items = [], onClose, onDone }) {
         }}>{mode === 'auto' ? `确认退款 ${refundAmountLabel}` : '标记为已退款'}</Button>
       </>}>
       <div className={s.stack}>
+        {refunds.length > 0 && (
+          <Notice tone="danger">
+            注意：该订单在支付平台已有 {refunds.length} 笔退款记录（{refunds.map(r => formatRefundRecord(r)).join('；')}），请先核对剩余金额，避免重复退款。
+          </Notice>
+        )}
         <Field label="退款方式" group>
           <Segmented value={mode} onChange={next => { setMode(next); setConfirmedAuto(false) }} options={[
             ...(canAuto ? [{ value: 'auto', label: '通过 Stripe 自动退款' }] : []),
@@ -400,8 +454,11 @@ function RefundModal({ order, items = [], onClose, onDone }) {
               {order.payment_method === 'paypal' ? 'PayPal 订单需要先在 PayPal 后台退款。' : '请先在支付后台完成退款。'}
               这里只把订单记录为“已退款”，不会再动钱。
             </Notice>}
-        <Field label="退款原因（可选）">
-          <Textarea value={reason} onChange={e => setReason(e.target.value)} placeholder="比如：顾客取消、商品缺货…" style={{ minHeight: 70 }} />
+        <Field label="内部退款原因（可选，仅后台可见，不会发给顾客）">
+          <Textarea value={reason} onChange={e => setReason(e.target.value)} placeholder="比如：顾客取消、商品缺货…" style={{ minHeight: 64 }} />
+        </Field>
+        <Field label="发给顾客的英文说明（可选，会显示在退款通知邮件中）">
+          <Textarea value={customerNote} onChange={e => setCustomerNote(e.target.value)} placeholder="Optional English note shown in the customer's refund email…" style={{ minHeight: 64 }} />
         </Field>
         <Checkbox checked={restock} onChange={setRestock}>把这单的商品数量加回库存（货没寄出或已退回时勾选）</Checkbox>
         {mode === 'auto' && (

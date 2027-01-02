@@ -212,7 +212,7 @@ function OrderConfirmedContent() {
             )}
           />
           {conversion?.value > 0 && (
-            <Row label={<T>Total paid</T>} value={formatMajorCurrency(conversion.value, conversion.currency || 'GBP', languageTag(lang))} />
+            <Row label={<T>Total paid</T>} value={formatMajorCurrency(conversion.value, conversion.currency || 'GBP', languageTag(lang), conversion.provider || 'stripe')} />
           )}
           <Row label={<T>Estimated dispatch</T>} value={<T>Within 2 business days</T>} />
           <Row label={<T>Delivery</T>} value={<T>7–15 business days after dispatch</T>} />

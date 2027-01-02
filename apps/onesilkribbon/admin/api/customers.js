@@ -405,7 +405,7 @@ async function customerDetail(email) {
       entrySource: firstEntry?.source || acquisition?.entry_source || null,
       enquiries: enquiries.length,
       hasAccount: !!userId,
-      subscribed: !!subscriber && subscriber.status !== 'unsubscribed',
+      subscribed: !!subscriber && subscriber.status !== 'unsubscribed' && (subscriber.verified === true || subscriber.status === 'active'),
       acquisition: acquisition || null,
     },
     orders: orders || [],

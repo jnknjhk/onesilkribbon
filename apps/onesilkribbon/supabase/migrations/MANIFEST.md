@@ -84,6 +84,7 @@
 | 75 | `2026-12-31-audit-hardening-fixes.sql` | 订单异步付款标记列、PayPal `PAYER_ACTION_REQUIRED` 预占重置、退款未发单前转手动、提前退款收据强校验、`admin_media_usage` 覆盖商品评价图 |
 | 76 | `2026-12-31-audit-round2-fixes.sql` | 客户 GDPR 删除匿名化 `product_reviews`、`refund_state_mismatches()` 返回结算币种、`close_unpaid_order` 拒绝 `capturing`、弃单排重忽略大小写 RPC |
 | 77 | `2027-01-01-audit-round3-fixes.sql` | `admin_sku_costs` 写入自动同步 `admin_profit_v1` 并轮换版本号、搜索生成列 `pg_trgm` GIN 索引、看板 `lowStock` 纳入 `< 1m` 面料 SKU、清洗残留 `127.0.0.1:8100` 媒体 URL |
+| 78 | `2027-01-02-p0-optout-and-directory.sql` | `prepare_subscription_email` 在双重确认前保留已退订用户的 `unsubscribed` 状态，`customer_directory` 不再把未验证的 `pending` 订阅者标为已订阅 |
 
 ## 安全说明
 

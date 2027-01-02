@@ -147,6 +147,11 @@ export function AuthProvider({ children }) {
   async function signOut() {
     const supabase = await ensureAuthClient()
     await supabase.auth.signOut()
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem('osr-checkout-return-details')
+      }
+    } catch {}
     setUser(null)
   }
 

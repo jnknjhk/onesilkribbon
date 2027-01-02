@@ -84,7 +84,7 @@ function CheckoutContent() {
   const toggleCart = useCart(state => state.toggleCart)
   const hasItems = items.length > 0
   const getSubtotal = useCart(state => state.getSubtotal)
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const subtotalValue = getSubtotal ? getSubtotal() : 0
 
   // ── 所有 state 必须在 useEffect 之前定义 ──────────────────────────────────
@@ -112,6 +112,7 @@ function CheckoutContent() {
   const shippingSettings = !closed && deliveryQuote?.country === form.country ? deliveryQuote.settings : null
   const pricingReady = Boolean(marketReady && shippingSettings)
   const savedAddress = useRef(false)
+  const restoredDraftFor = useRef(undefined)
   const [shippingError, setShippingError] = useState('')
   const [shippingRetry, setShippingRetry] = useState(0)
   const [hydrated, setHydrated] = useState(false)
@@ -202,8 +203,7 @@ function CheckoutContent() {
     return () => { active = false; clearTimeout(timeout); controller.abort() }
   }, [form.country, shippingRetry, hydrated, hasItems, closed])
 
-  // Restore saved checkout draft after returning from Stripe/PayPal (including browser Back)
-  // and clear stuck loading state when restored from bfcache.
+  // Clear stuck loading state when restored from browser bfcache (Back button).
   useEffect(() => {
     const onPageShow = event => {
       if (event?.persisted) {
@@ -212,15 +212,25 @@ function CheckoutContent() {
       }
     }
     window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
+  }, [])
+
+  // Restore saved checkout draft only after auth resolves, passing explicit
+  // user?.id ?? null so another signed-in user's PII can never leak to a guest
+  // or a different account on a shared device/tab.
+  useEffect(() => {
+    if (authLoading === true) return
+    const authKey = user?.id ?? null
+    if (restoredDraftFor.current === authKey) return
+    restoredDraftFor.current = authKey
     try {
-      const draft = readCheckoutDraft(user?.id)
+      const draft = readCheckoutDraft(authKey)
       if (draft) {
         for (const field of Object.keys(draft)) editedFields.current.add(field)
         setForm(prev => ({ ...prev, ...draft }))
       }
     } catch {}
-    return () => window.removeEventListener('pageshow', onPageShow)
-  }, [paymentError])
+  }, [authLoading, user?.id, paymentError])
 
   // ── 登录用户自动预填默认地址与个人资料 ────────────────────────────────────
   useEffect(() => {

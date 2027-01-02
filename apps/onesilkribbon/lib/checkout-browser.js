@@ -59,6 +59,10 @@ export function saveCheckoutDraft(form, userId = null) {
   }))
 }
 
+export function clearCheckoutDraft() {
+  try { sessionStorage.removeItem(CHECKOUT_DRAFT_KEY) } catch {}
+}
+
 export function readCheckoutDraft(userId = undefined) {
   const raw = sessionStorage.getItem(CHECKOUT_DRAFT_KEY)
   const draft = JSON.parse(raw || 'null')
